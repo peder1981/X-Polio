@@ -93,10 +93,10 @@ func (v *VM) po3bPageMethod(c *poComp, method string, args []advplrt.Value) (boo
 		if c.typ == "pagejobscheduler" {
 			a.setProp(c, "parameters", poStrArray(getArg(args, 0)))
 		}
-	case "ONLOGIN", "ONSUBMIT", "ONCLOSE":
-		// handlers["login"|"submit"|"close"]; login/submit são síncronos
-		// (round-trip beforeResult), close é evento comum.
-		key := map[string]string{"ONLOGIN": "login", "ONSUBMIT": "submit", "ONCLOSE": "close"}[method]
+	case "ONLOGIN", "ONSUBMIT", "ONCLOSE", "ONLANGUAGECHANGE":
+		// handlers["login"|"submit"|"close"|"languagechange"]; login/submit são síncronos
+		// (round-trip beforeResult), close/languagechange são eventos comuns.
+		key := map[string]string{"ONLOGIN": "login", "ONSUBMIT": "submit", "ONCLOSE": "close", "ONLANGUAGECHANGE": "languagechange"}[method]
 		c.handlers[key] = getArg(args, 0)
 	default:
 		return false, advplrt.Nil, nil
@@ -120,6 +120,7 @@ func (v *VM) poLoginHook(a *poAppState, c *poComp, ev string, val []byte) {
 			User    string `json:"user"`
 			Pass    string `json:"pass"`
 			NewPass string `json:"new"`
+			Lang    string `json:"lang"`
 		} `json:"data"`
 	}
 	reqID := int64(0)
@@ -134,6 +135,9 @@ func (v *VM) poLoginHook(a *poAppState, c *poComp, ev string, val []byte) {
 	}
 	if body.NewPass == "" {
 		body.NewPass = body.Data.NewPass
+	}
+	if body.Data.Lang != "" {
+		a.lang = body.Data.Lang
 	}
 	h, ok := c.handlers[ev].(*advplrt.CodeBlockValue)
 	if !ok {
