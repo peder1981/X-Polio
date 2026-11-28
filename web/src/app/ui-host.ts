@@ -558,7 +558,7 @@ function listaTexto(x: unknown): string[] {
           <po-page-login [p-product-name]="node.props['product'] || ''" [p-literals]="node.props['literals'] || {}"
                          [p-recovery]="loginRecuperacao(node)" [p-login-errors]="loginErrosLista(node.id)"
                          [p-environment]="node.props['environment'] || ''" [p-languages]="node.props['languages']"
-                         (p-language-change)="post(node.id, 'languagechange', $event)"
+                         (p-language-change)="langTrocou(node, $event)"
                          (p-login-submit)="loginSubmitTpl(node, $event)"></po-page-login>
         }
         @case ('pagechangepassword') {
@@ -932,6 +932,17 @@ export class UiHostComponent {
 
   protected loginSubmitTpl(node: UiNode, ev: { login?: string; password?: string }) {
     void this.credSubmit(node, 'login', { user: ev?.login ?? '', pass: ev?.password ?? '' });
+  }
+
+  // Seletor do po-page-login: propaga ao serviço de idioma (getLanguage()
+  // lê localStorage, que setLanguage() atualiza) para o credSubmit postar a
+  // escolha efetiva — o componente só emite o evento, não aplica no service.
+  protected langTrocou(node: UiNode, ev: any) {
+    const l = typeof ev === 'string' ? ev : ev?.language;
+    if (typeof l === 'string' && l) {
+      this.langService.setLanguage(l);
+    }
+    this.post(node.id, 'languagechange', ev);
   }
 
   protected senhaSubmitTpl(node: UiNode, ev: { currentPassword?: string; newPassword?: string }) {
