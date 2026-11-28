@@ -47,6 +47,7 @@ func (v *VM) po3cAppMethod(a *poAppState, obj *advplrt.ObjectValue, method strin
 		if !poIdiomas[lang] {
 			return true, advplrt.Nil, fmt.Errorf("PoApp:SetLanguage: idioma inválido %q (pt, en, es, ru)", lang)
 		}
+		a.lang = lang
 		a.addOp(map[string]any{"op": "language", "value": lang})
 	case "ONMEDIACHANGE":
 		a.handlers["mediachange"] = getArg(args, 0)

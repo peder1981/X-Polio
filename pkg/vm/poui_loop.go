@@ -243,6 +243,18 @@ func (v *VM) poDispatch(a *poAppState, id int, ev string, val []byte) {
 		case "recoverysubmit":
 			// PoModalPasswordRecovery:OnSubmit(oModal, jDados) — p-submit.
 			h, args = c.handlers["recoverysubmit"], []advplrt.Value{c.obj, poFromJSONPoEvent(val)}
+		case "languagechange":
+			// po-page-login: o usuário trocou o idioma pelo seletor —
+			// guarda em a.lang (PoApp:Language()) e dispara
+			// OnLanguageChange(oComp, jIdioma).
+			var lc struct {
+				Language string `json:"language"`
+			}
+			_ = json.Unmarshal(val, &lc)
+			if lc.Language != "" {
+				a.lang = lc.Language
+			}
+			h, args = c.handlers["languagechange"], []advplrt.Value{c.obj, poFromJSONPoEvent(val)}
 		case "customaction":
 			// PoPageDynamicTable:OnCustomAction(oSelf, cAcao, oLinha) —
 			// ações do po-page-dynamic-table chegam como {acao, linha}.

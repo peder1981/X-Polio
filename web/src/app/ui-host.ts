@@ -22,6 +22,7 @@ import {
   PoButtonModule, PoChartModule, PoChartSerie, PoContainerModule, PoDividerModule, PoDynamicModule, PoFieldModule, PoSearchModule,
   PoGaugeModule, PoInfoModule, PoListViewModule, PoPageAction, PoPageModule, PoProgressModule,
   PoTableModule, PoTabsModule, PoTagModule, PoTooltipModule, PoTreeViewItem, PoTreeViewModule, PoWidgetModule,
+  PoLanguageService,
 } from '@po-ui/ng-components';
 
 // Espelho do protocolo de componentes (pkg/vm/poui.go, op "mount"/"batch").
@@ -557,6 +558,7 @@ function listaTexto(x: unknown): string[] {
           <po-page-login [p-product-name]="node.props['product'] || ''" [p-literals]="node.props['literals'] || {}"
                          [p-recovery]="loginRecuperacao(node)" [p-login-errors]="loginErrosLista(node.id)"
                          [p-environment]="node.props['environment'] || ''" [p-languages]="node.props['languages']"
+                         (p-language-change)="post(node.id, 'languagechange', $event)"
                          (p-login-submit)="loginSubmitTpl(node, $event)"></po-page-login>
         }
         @case ('pagechangepassword') {
@@ -794,6 +796,7 @@ export class UiHostComponent {
   // URL reservada de dyn-hooks.ts, respondida pelo round-trip ao AdvPL.
 
   private http = inject(HttpClient);
+  private langService = inject(PoLanguageService);
 
   // Referências estáveis: o PO-UI reexecuta os setters a cada entrada nova,
   // então cada valor só é recriado quando a prop de origem muda.
@@ -921,7 +924,9 @@ export class UiHostComponent {
   // Credenciais vão só no payload do evento (round-trip síncrono): nunca
   // em props, console ou Get().
   private async credSubmit(node: UiNode, ev: 'login' | 'submit', data: { user?: string; pass?: string; new?: string }) {
-    const ok = await dynAntes(this.post, node.id, ev, data);
+    // lang: o AdvPL precisa saber o idioma efetivo (seletor ou browser)
+    // para montar menus/mensagens na sessão que começa no login.
+    const ok = await dynAntes(this.post, node.id, ev, { ...data, lang: this.langService.getLanguage() });
     this.loginErros.update(m => ({ ...m, [node.id]: ok ? '' : 'Falha na autenticação' }));
   }
 
