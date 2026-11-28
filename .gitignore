@@ -56,6 +56,9 @@ cmd/advplc/fuzz*.log
 
 # Bancos SQLite locais de dev (o banco real de runtime vive em ~/.advpp/)
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
 
 # Modelos GGUF de teste local (arquivos de GBs, nunca versionados)
 *.gguf
