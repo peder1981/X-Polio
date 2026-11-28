@@ -171,8 +171,9 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   serve src relativa de imagem com a mesma checagem de caminho do upload
   (`DirUploadPermitido` + rejeição de traversal + limite 10 MB).
 - ✅ **Onda 3b.5 — páginas especiais**: `PoPageLogin` (`SetLiterals`/
-  `SetRecovery`, `OnLogin(cUsuario,cSenha)→lOk` síncrono via
-  `beforeResult`), `PoPageChangePassword` (`SetRequirements`,
+  `SetRecovery`, props `environment`/`languages` — `languages` vazio
+  esconde o seletor de idioma —, `OnLogin(cUsuario,cSenha)→lOk` síncrono
+  via `beforeResult`), `PoPageChangePassword` (`SetRequirements`,
   `OnSubmit(cAtual,cNova)→lOk`), `PoPageBlockedUser` (`SetContactEmail`),
   `PoPageSlide` (`Open`/`Close`, `OnClose`, aceita filhos) e
   `PoPageJobScheduler` (`SetParameters`, `cUrlServico` com RestPrefix).
