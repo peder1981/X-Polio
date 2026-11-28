@@ -64,6 +64,7 @@ type poAppState struct {
 	handlers map[string]advplrt.Value // mediachange, networkchange, guideend
 	deferred []poPending              // eventos lidos durante round-trip síncrono
 	nextReq  int                      // reqId dos pedidos síncronos (StorageGet)
+	lang     string                   // idioma atual do cliente (po-i18n); vazio = não reportado
 }
 
 // poAppNodeID é o id reservado dos eventos de nível de app no protocolo

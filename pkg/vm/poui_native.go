@@ -274,6 +274,11 @@ func (v *VM) callPoAppMethod(obj *advplrt.ObjectValue, method string, args []adv
 		a.addOp(map[string]any{"op": "open", "app": app})
 	case "LOADING":
 		a.addOp(map[string]any{"op": "loading", "on": advplrt.ToBool(getArg(args, 0)), "text": argTexto(args, 1, "")})
+	case "LANGUAGE":
+		// Idioma reportado pelo cliente (seletor do po-page-login, payload
+		// do login) ou fixado via SetLanguage. "" = ainda não informado.
+		v.push(advplrt.NewString(a.lang))
+		return nil
 	case "NOTIFY":
 		// Notify(cMsg, cTipo[, nDuracao, cOrientacao, cAcaoLabel, bAcao])
 		op := map[string]any{"op": "notify", "text": advplrt.ToString(getArg(args, 0)), "type": argTexto(args, 1, "information")}
