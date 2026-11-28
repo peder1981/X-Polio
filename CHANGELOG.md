@@ -2,6 +2,37 @@
 
 Todas as mudanças relevantes no projeto AdvPP.
 
+## [4.11.1] - 2026-11-28
+
+### Fixed
+- **`po-page-login` nunca autenticava**: o frontend posta as credenciais
+  como `{reqId, data:{user, pass}}` (payload genérico do `dynAntes`/
+  `credSubmit`), mas `poLoginHook` lia `user`/`pass` no topo do objeto —
+  chegavam vazios e o `OnLogin` AdvPL sempre recebia strings nulas,
+  retornando `.F.` ("Falha na autenticação"). O hook agora faz fallback
+  para o objeto `data` aninhado. Qualquer app que use `PoPageLogin`
+  passa a autenticar de verdade.
+- **`RemoteSQLEngine` enviava `?` literal ao banco remoto**: `QueryRows`/
+  `Exec` repassavam placeholders estilo SQLite sem traduzir para o
+  dialeto (`$N` Postgres, `:N` Oracle, `@pN` MSSQL). Postgres respondia
+  `syntax error at end of input` — achado no GEBAN/LXC106, onde
+  `resolveFilial` logava `SELECT NIVEL FROM X2_FILIAL_COMPART WHERE
+  TABELA = ?` a cada abertura de área (~1/min de ruído no pg log). Novo
+  `rebind()` traduz `?`→`dialect.Placeholder(pos)`, ignorando `?` dentro
+  de literais de string e passando intacta query sem args (operador JSON
+  `?` do Postgres não é afetado). Fecha a classe inteira do bug:
+  `FWAdapterBaseV2` e `FwApiManager` (`LIMIT ? OFFSET ?`) tinham o mesmo
+  padrão latente.
+- `resolveFilial` (`pkg/vm/filial.go`): passa a interpolar literal
+  escapado em vez de arg — funciona em todos os engines, inclusive o
+  `DbapiSQLEngine`, que rejeita args por design.
+
+### Added
+- Ponte `pagelogin` expõe `environment` e `languages` (props `p-environment`
+  e `p-languages` do `po-page-login`). `languages` vazio filtra a lista
+  ao idioma atual e esconde o seletor de idioma do rodapé; `undefined`
+  preserva o default para apps existentes.
+
 ## [4.11.0] - 2026-11-28
 
 ### Added
