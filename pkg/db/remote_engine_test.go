@@ -414,3 +414,39 @@ func TestRemoteSQLEngineQueryRowsNull(t *testing.T) {
 		t.Fatalf("NOME = %q, want Ana", got[0]["NOME"])
 	}
 }
+
+// rebind: "?" estilo SQLite vira $N no Postgres, sem tocar literal nem
+// query sem args (achado real: resolveFilial gerava WHERE TABELA = ? que
+// o Postgres respondia com "syntax error at end of input", LXC106/GEBAN).
+func TestRemoteRebindPlaceholders(t *testing.T) {
+	e := &RemoteSQLEngine{dialect: postgresDialect{}}
+	cases := []struct {
+		query string
+		nargs int
+		want  string
+	}{
+		{"SELECT NIVEL FROM X2_FILIAL_COMPART WHERE TABELA = ?", 1,
+			"SELECT NIVEL FROM X2_FILIAL_COMPART WHERE TABELA = $1"},
+		{"SELECT * FROM T WHERE A = ? AND B = ?", 2,
+			"SELECT * FROM T WHERE A = $1 AND B = $2"},
+		{"SELECT 'a?b' AS X, C FROM T WHERE D = ?", 1,
+			"SELECT 'a?b' AS X, C FROM T WHERE D = $1"},
+		{"SELECT 'it''s ? ' AS X, C FROM T WHERE D = ?", 1,
+			"SELECT 'it''s ? ' AS X, C FROM T WHERE D = $1"},
+		// sem args: query sai intacta ("?" pode ser operador JSON do pg)
+		{"SELECT dados ? 'chave' FROM T", 0,
+			"SELECT dados ? 'chave' FROM T"},
+		// args a mais que placeholders: excedente fica "?", erro de bind honesto
+		{"SELECT ? FROM T", 2, "SELECT $1 FROM T"},
+	}
+	for i, c := range cases {
+		if got := e.rebind(c.query, c.nargs); got != c.want {
+			t.Errorf("caso %d: rebind(%q) = %q, want %q", i, c.query, got, c.want)
+		}
+	}
+	// sem dialeto ou sem "?": passa direto
+	eNil := &RemoteSQLEngine{}
+	if got := eNil.rebind("SELECT ?", 1); got != "SELECT ?" {
+		t.Errorf("sem dialeto: rebind = %q, want query intacta", got)
+	}
+}

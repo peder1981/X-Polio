@@ -444,7 +444,7 @@ func (e *RemoteSQLEngine) QueryRows(query string, args ...any) ([]map[string]str
 	if m := pragmaTableInfoRe.FindStringSubmatch(query); m != nil {
 		return e.pragmaTableInfo(m[1])
 	}
-	rows, err := e.db.Query(query, args...)
+	rows, err := e.db.Query(e.rebind(query, len(args)), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -520,7 +520,54 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 }
 
 func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
-	return execDesfazendoEmErro(e.db, query, args...)
+	return execDesfazendoEmErro(e.db, e.rebind(query, len(args)), args...)
+}
+
+// rebind traduz placeholders "?" (estilo SQLite, que o código chamador
+// usa por convenção — FWAdapterBaseV2, FwApiManager, resolveFilial) para
+// a sintaxe do dialeto remoto ($N Postgres, :N Oracle, @pN MSSQL). Sem
+// ele, queries com "?" chegavam literalmente ao driver remoto — Postgres
+// respondia "syntax error at end of input" (achado no GEBAN/LXC106:
+// resolveFilial gerava SELECT ... WHERE TABELA = ? a cada consulta).
+// So' reescreve "?" fora de literais de string (aspas simples, '' como
+// escape); "?" dentro de literal ou o operador JSON do Postgres em
+// query sem args passam intactos. Com args a mais que placeholders o
+// excedente sobra como "?": o erro de bind seguinte e' honesto.
+func (e *RemoteSQLEngine) rebind(query string, nargs int) string {
+	if nargs == 0 || e.dialect == nil || !strings.ContainsRune(query, '?') {
+		return query
+	}
+	var b strings.Builder
+	b.Grow(len(query) + nargs*4)
+	inStr := false
+	pos := 0
+	for i := 0; i < len(query); i++ {
+		c := query[i]
+		if inStr {
+			b.WriteByte(c)
+			if c == '\'' {
+				if i+1 < len(query) && query[i+1] == '\'' {
+					b.WriteByte(query[i+1])
+					i++
+				} else {
+					inStr = false
+				}
+			}
+			continue
+		}
+		if c == '\'' {
+			inStr = true
+			b.WriteByte(c)
+			continue
+		}
+		if c == '?' && pos < nargs {
+			pos++
+			b.WriteString(e.dialect.Placeholder(pos))
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }
 
 // Close fecha a conexão real (*sql.DB) subjacente. Achado #5 da revisão
