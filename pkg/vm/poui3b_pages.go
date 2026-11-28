@@ -105,8 +105,10 @@ func (v *VM) po3bPageMethod(c *poComp, method string, args []advplrt.Value) (boo
 	return true, ret, nil
 }
 
-// poLoginHook: login/submit síncronos — {reqId, user, pass} do browser,
-// handler (oComp, cUsuario, cSenha) -> lOk, resposta beforeResult.
+// poLoginHook: login/submit síncronos — o browser posta via dynAntes
+// {reqId, data:{user,pass,new}}; aceita também o formato achatado
+// {reqId, user, pass} (payload de testes legado). Handler
+// (oComp, cUsuario, cSenha) -> lOk, resposta beforeResult.
 // A senha existe só na variável local: nunca em props/log/console.
 func (v *VM) poLoginHook(a *poAppState, c *poComp, ev string, val []byte) {
 	var body struct {
@@ -114,10 +116,24 @@ func (v *VM) poLoginHook(a *poAppState, c *poComp, ev string, val []byte) {
 		User    string `json:"user"`
 		Pass    string `json:"pass"`
 		NewPass string `json:"new"`
+		Data    struct {
+			User    string `json:"user"`
+			Pass    string `json:"pass"`
+			NewPass string `json:"new"`
+		} `json:"data"`
 	}
 	reqID := int64(0)
 	if err := json.Unmarshal(val, &body); err == nil {
 		reqID = body.ReqID
+	}
+	if body.User == "" {
+		body.User = body.Data.User
+	}
+	if body.Pass == "" {
+		body.Pass = body.Data.Pass
+	}
+	if body.NewPass == "" {
+		body.NewPass = body.Data.NewPass
 	}
 	h, ok := c.handlers[ev].(*advplrt.CodeBlockValue)
 	if !ok {

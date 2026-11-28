@@ -556,6 +556,7 @@ function listaTexto(x: unknown): string[] {
         @case ('pagelogin') {
           <po-page-login [p-product-name]="node.props['product'] || ''" [p-literals]="node.props['literals'] || {}"
                          [p-recovery]="loginRecuperacao(node)" [p-login-errors]="loginErrosLista(node.id)"
+                         [p-environment]="node.props['environment'] || ''" [p-languages]="node.props['languages']"
                          (p-login-submit)="loginSubmitTpl(node, $event)"></po-page-login>
         }
         @case ('pagechangepassword') {
