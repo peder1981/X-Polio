@@ -2,6 +2,8 @@ package vm
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"strconv"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -156,6 +158,7 @@ func (v *VM) poLoginHook(a *poAppState, c *poComp, ev string, val []byte) {
 	}
 	body.Pass, body.NewPass = "", "" // higiene: limpa as cópias locais
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "[poLoginHook] erro no handler %s: %v\n", ev, err)
 		v.stack = v.stack[:pilha]
 		a.addOp(map[string]any{"op": "beforeResult", "reqId": reqID, "ok": false})
 		return
