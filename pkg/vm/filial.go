@@ -14,7 +14,13 @@ import (
 func (v *VM) resolveFilial(eng SQLEngine, alias string) string {
 	nivel := 6
 	if eng != nil {
-		rows, err := eng.QueryRows("SELECT NIVEL FROM X2_FILIAL_COMPART WHERE TABELA = ?", strings.ToUpper(alias))
+		// Literal interpolado, nao placeholder: DbapiSQLEngine rejeita args
+		// por design e nem todo engine remoto fazia rebind de "?" (achado
+		// LXC106/GEBAN — Postgres logava syntax error a cada chamada).
+		// Alias e' identificador interno (nome de tabela); ainda assim
+		// escapado contra quote duplicado.
+		safe := strings.ReplaceAll(strings.ToUpper(alias), "'", "''")
+		rows, err := eng.QueryRows("SELECT NIVEL FROM X2_FILIAL_COMPART WHERE TABELA = '" + safe + "'")
 		if err == nil && len(rows) > 0 {
 			if n, convErr := strconv.Atoi(strings.TrimSpace(rows[0]["NIVEL"])); convErr == nil {
 				nivel = n
