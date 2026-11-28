@@ -213,6 +213,12 @@ func poToJSON(val advplrt.Value) any {
 			out[i] = poToJSON(e)
 		}
 		return out
+	case *advplrt.ObjectValue:
+		m := make(map[string]any, len(x.Keys))
+		for _, k := range x.Keys {
+			m[k] = poToJSON(x.Props[k])
+		}
+		return m
 	case nil, *advplrt.NilValue:
 		return nil
 	default:
