@@ -2,6 +2,35 @@
 
 Todas as mudanças relevantes no projeto AdvPP.
 
+## [4.12.0] - 2026-11-28
+
+### Added
+- **Idioma do cliente chega ao AdvPL**: o evento `p-language-change`
+  do `po-page-login` agora é despachado como `languagechange` — guarda
+  a escolha em `PoApp:Language()` (novo getter) e dispara
+  `OnLanguageChange(oLogin, jIdioma)` (novo método registrável).
+  `PoApp:SetLanguage()` também atualiza o valor lido por `Language()`.
+  O idioma escolhido no seletor viaja no payload do login (`lang`),
+  então a sessão inteira já nasce no idioma certo.
+- **`po-page-login`: props `environment` e `languages` expostas** na
+  ponte — `Set("environment", cTxt)` mostra o selo ao lado do produto e
+  `Set("languages", aLangs)` controla o seletor do rodapé (array de
+  `{language, description}`; vazio esconde o seletor).
+
+### Fixed
+- **`poToJSON` serializava `ObjectValue` como `"Object:JsonObject"`**:
+  JsonObjects dentro de arrays (ex.: a prop `languages`) chegavam ao
+  Angular como string — o `<select>` de idiomas renderizava opções
+  vazias. Novo `case *advplrt.ObjectValue` devolve `map[string]any`
+  preservando a ordem das chaves.
+- **Seletor de idioma não mudava o idioma efetivo**: `(p-language-change)`
+  postava o evento sem aplicar `PoLanguageService.setLanguage()` — o
+  `credSubmit` enviava o idioma do navegador, não o escolhido. Novo
+  `langTrocou()` aplica o service antes de postar.
+- **`poLoginHook` engolia erro do handler AdvPL**: qualquer exceção no
+  `OnLogin` virava `ok:false` silencioso — impossível diagnosticar
+  "Falha na autenticação". Erros agora vão para stderr.
+
 ## [4.11.1] - 2026-11-28
 
 ### Fixed
