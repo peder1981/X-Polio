@@ -1808,6 +1808,8 @@ var poClassNames = map[string]bool{
 	"POPAGESLIDE": true, "POPAGEJOBSCHEDULER": true,
 	// Complementos do catálogo do llms.txt
 	"PODYNAMICFORM": true, "POLOGIN": true, "POMODALPASSWORDRECOVERY": true,
+	// J-UI: HTML cru (jogos)
+	"POHTML": true,
 }
 
 func isPoClassName(name string) bool {
