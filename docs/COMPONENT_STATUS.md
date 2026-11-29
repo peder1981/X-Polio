@@ -173,7 +173,8 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 - ✅ **Onda 3b.5 — páginas especiais**: `PoPageLogin` (`SetLiterals`/
   `SetRecovery`, props `environment`/`languages` — `languages` vazio
   esconde o seletor de idioma —, `OnLogin(cUsuario,cSenha)→lOk` síncrono
-  via `beforeResult`), `PoPageChangePassword` (`SetRequirements`,
+  via `beforeResult`, `OnLanguageChange(oLogin,jIdioma)` disparado pelo
+  seletor de idioma do rodapé), `PoPageChangePassword` (`SetRequirements`,
   `OnSubmit(cAtual,cNova)→lOk`), `PoPageBlockedUser` (`SetContactEmail`),
   `PoPageSlide` (`Open`/`Close`, `OnClose`, aceita filhos) e
   `PoPageJobScheduler` (`SetParameters`, `cUrlServico` com RestPrefix).
@@ -184,7 +185,10 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   componentes de exibição (compila e passa no `advplc check`).
 - ✅ **Onda 3c — serviços e diretivas**: `PoApp:SetTheme` (`light`/`dark`
   ou JSON de tokens → `PoThemeService`), `PoApp:SetLanguage`
-  (`pt`/`en`/`es`/`ru` → `PoLanguageService`), `PoApp:OnMediaChange`
+  (`pt`/`en`/`es`/`ru` → `PoLanguageService`), `PoApp:Language()` (idioma
+  efetivo da sessão — o seletor do `po-page-login` atualiza via
+  `languagechange`, e o idioma escolhido viaja no payload do login),
+  `PoApp:OnMediaChange`
   (breakpoints do grid PO-UI: sm≤1024, md≤1366, lg≤1465, xl; estado
   inicial + mudanças), `PoApp:OnNetworkChange` (`navigator.onLine` +
   eventos online/offline), `PoApp:StorageSet/Get/Remove` (localStorage
