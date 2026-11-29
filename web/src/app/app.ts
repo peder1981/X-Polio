@@ -1,4 +1,4 @@
-import { Component, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ViewChild, computed, inject, signal, HostListener } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { take } from 'rxjs';
 import {
@@ -284,6 +284,34 @@ export class App {
     window.addEventListener('resize', () => this.avisaMidia());
     window.addEventListener('online', () => { if (this.uiAppId) this.postUI(this.uiAppId, 'networkchange', true); });
     window.addEventListener('offline', () => { if (this.uiAppId) this.postUI(this.uiAppId, 'networkchange', false); });
+  }
+
+  // J-UI: ponte de teclado para jogos — posta "keydown" no nó da página
+  // corrente (raiz do mount.tree), que chega ao AdvPL como
+  // PoPage:OnKeyDown({|oSelf, cTecla| ...}). Teclas digitadas dentro de
+  // campos (input/textarea/select/contenteditable) não viram evento —
+  // formulários e o po-page-login seguem normais. Sem handler registrado
+  // a VM ignora o evento.
+  //
+  // Contrato de cTecla:
+  //   - caractere imprimível -> maiúsculo ("a"->"A", "1"->"1", "+"->"+")
+  //   - espaço -> "SPACE"
+  //   - teclas nomeadas -> KeyboardEvent.key ("ArrowLeft", "Enter",
+  //     "Escape", "Tab", "Backspace", "Delete", "Home", "End",
+  //     "PageUp", "PageDown", "F1".."F12", "Shift", "Control"...)
+  //   - modificadores (Shift/Ctrl/Alt/Meta) NÃO entram na string.
+  @HostListener('window:keydown', ['$event'])
+  protected onKeydown(e: KeyboardEvent) {
+    const t = e.target;
+    if (t instanceof HTMLElement && (t.isContentEditable || !!t.closest('input, textarea, select'))) {
+      return;
+    }
+    const pg = this.uiTree();
+    if (!pg) { return; }
+    let k = e.key;
+    if (k === ' ') { k = 'SPACE'; }
+    else if (k.length === 1) { k = k.toUpperCase(); }
+    this.postUI(pg.id, 'keydown', k);
   }
 
   // Breakpoints do grid PO-UI: sm<=1024, md 1025-1366, lg 1367-1465, xl>=1466.

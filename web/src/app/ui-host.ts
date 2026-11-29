@@ -1,4 +1,5 @@
 import { Component, Directive, Input, inject, signal, forwardRef, AfterViewInit, OnChanges } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AdvCodeEditorComponent } from './adv-code-editor';
@@ -151,6 +152,7 @@ function listaTexto(x: unknown): string[] {
     .advpp-ui-grid > .advpp-ui-item { padding: 0 8px; box-sizing: border-box; }
     .advpp-ui-dropzone { height: 6px; }
     .advpp-ui-grid > .advpp-ui-dropzone { flex: 0 0 100%; padding: 0; }
+    .advpp-html { font-family: monospace; white-space: pre; }
   `],
   template: `
     <!-- Filhos de page/container/widget/tab: blocos empilhados, ou grade de
@@ -476,6 +478,11 @@ function listaTexto(x: unknown): string[] {
         @case ('tag') {
           <po-tag [p-value]="node.props['value']" [p-type]="node.props['type']"></po-tag>
         }
+        @case ('html') {
+          <!-- PoHtml: HTML cru vindo do AdvPL (jogos). innerHTML direto
+               seria sanitizado pelo Angular — o bypass é o caminho. -->
+          <div class="advpp-html" [innerHTML]="htmlSeguro(node)"></div>
+        }
         @case ('buttongroup') {
           <po-button-group [p-buttons]="poActions(node, 'buttons')" [p-toggle]="node.props['toggle'] || 'none'"></po-button-group>
         }
@@ -790,6 +797,15 @@ export class UiHostComponent {
     this.post(this.node.id, 'selected', row);
   }
 
+  // PoHtml: o valor é HTML cru gerado pelo próprio app AdvPL (local e
+  // confiável) — bypassSecurityTrustHtml, sem sanitização do Angular.
+  // Referência estável por prop (ver estavel): um SafeHtml novo a cada
+  // ciclo de change detection reescreveria o innerHTML à toa.
+  protected htmlSeguro(node: UiNode): any {
+    return this.estavel(`htm:${node.id}`, node.props['value'], () =>
+      this.sanitizer.bypassSecurityTrustHtml(String(node.props['value'] ?? '')));
+  }
+
   // ---- Onda 3a.6: templates reais do PO-UI (@po-ui/ng-templates) ----
   // po-page-dynamic-table/edit/detail/search falam direto com o REST do
   // AdvPP (contrato {items, hasNext} da onda 1). Os hooks "before" usam a
@@ -797,6 +813,7 @@ export class UiHostComponent {
 
   private http = inject(HttpClient);
   private langService = inject(PoLanguageService);
+  private sanitizer = inject(DomSanitizer);
 
   // Referências estáveis: o PO-UI reexecuta os setters a cada entrada nova,
   // então cada valor só é recriado quando a prop de origem muda.
