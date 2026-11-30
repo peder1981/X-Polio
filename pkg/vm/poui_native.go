@@ -109,6 +109,8 @@ var poClasses = map[string]struct{ class, typ string }{
 	"PODYNAMICFORM":           {"PoDynamicForm", "dynamicform"},
 	"POLOGIN":                 {"PoLogin", "login"},
 	"POMODALPASSWORDRECOVERY": {"PoModalPasswordRecovery", "passwordrecovery"},
+	// J-UI: superfície de HTML cru (jogos em tempo real no browser)
+	"POHTML": {"PoHtml", "html"},
 }
 
 // poLinguagens: linguagens de realce do AdvCodeEditor.
@@ -469,6 +471,9 @@ func (v *VM) poNew(obj *advplrt.ObjectValue, args []advplrt.Value) error {
 			c.props["items"] = po3bNavItems(p.app, c, getArg(args, 1))
 		case "contexttabs":
 			c.props["tabs"] = []map[string]any{}
+		case "html":
+			// PoHtml — New(oPai[, cHtml]): folha de HTML cru (jogos).
+			c.props["value"] = argTexto(args, 1, "")
 		case "button":
 			c.props["label"] = advplrt.ToString(getArg(args, 1))
 			if b, ok := getArg(args, 2).(*advplrt.CodeBlockValue); ok {
@@ -845,7 +850,14 @@ func (v *VM) callPoCompMethod(c *poComp, method string, args []advplrt.Value) er
 		c.handlers["change"] = getArg(args, 0)
 	case "ONSELECT":
 		c.handlers["select"] = getArg(args, 0)
+	case "ONKEYDOWN":
+		// PoPage:OnKeyDown({|oSelf, cTecla| ...}) — o browser posta
+		// "keydown" no nó da página corrente; ver app.ts (App.onKeydown).
+		c.handlers["keydown"] = getArg(args, 0)
 	case "SETTEXT":
+		a.setProp(c, "value", advplrt.ToString(getArg(args, 0)))
+	case "SETHTML":
+		// PoHtml:SetHtml(cHtml) — mesmo destino de SetValue/SetText.
 		a.setProp(c, "value", advplrt.ToString(getArg(args, 0)))
 	case "GETTEXT":
 		ret = poFromJSON(c.props["value"])

@@ -18,6 +18,7 @@ import (
 	"github.com/advpl/compiler/pkg/mvc"
 	"github.com/advpl/compiler/pkg/rest"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
+	"golang.org/x/term"
 )
 
 // debugVM gates the "[VM] ..." tracing scattered through this package —
@@ -149,6 +150,9 @@ type VM struct {
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
+	conKeyOld             *term.State                   // estado do terminal antes do raw mode do ConKey (nil = cooked/não usado)
+	conKeyPending         []byte                        // bytes de stdin já lidos aguardando formar uma tecla do ConKey
+	conKeyCh              chan byte                     // (só Windows) canal do gobbler de stdin do ConKey
 	dynEnv                map[string]advplrt.Value      // variáveis dinâmicas (Private/Public), escopo por pilha de chamadas
 	lastBoxLines          int                           // altura (linhas) do último UiStreamBox renderizado, p/ apagar e redesenhar no próximo delta
 	jobResults            sync.Map                      // map[string]*asyncJobResult — resultados de FWJOBSTART pendentes/prontos, indexados por job id (FWJOBPOLL)
@@ -635,6 +639,9 @@ func (v *VM) peek() advplrt.Value {
 }
 
 func (v *VM) Run() (advplrt.Value, error) {
+	// Se algum ConKey colocou o terminal em raw mode, restaura ao sair —
+	// sem isto um CLI interativo ficaria preso em raw mode após o programa.
+	defer v.restoreConKey()
 	// Create main frame
 	if debugVM {
 		fmt.Fprintf(os.Stderr, "[VM] Run() starting: MainOffset=%d, CodeLen=%d\n", v.bc.MainOffset, len(v.bc.Code))
@@ -693,6 +700,16 @@ func (v *VM) RunFunction(name string, args []advplrt.Value) (advplrt.Value, erro
 	}
 	v.frames = append(v.frames, frame)
 	v.current = frame
+
+	// RunFunction também é usada para blocos internos (codeblocks etc.):
+	// só restaura o raw mode do ConKey quando esta era a última frame —
+	// restaurar no meio da execução reverteria o terminal para canonical
+	// e quebraria o próximo ConKey.
+	defer func() {
+		if len(v.frames) == 0 {
+			v.restoreConKey()
+		}
+	}()
 
 	return v.runLoop()
 }
