@@ -1743,6 +1743,21 @@ func (v *VM) registerNatives() {
 			return v.readLine(getArgString(args, 0, ""))
 		},
 
+		// ConKey([nMs]): lê UMA tecla do stdin — base dos jogos/CLI em tempo
+		// real (AdvOS). Sem argumento bloqueia até tecla; ConKey(0) é poll
+		// ("" se nada); ConKey(n) espera até n ms. Devolve o caractere
+		// ("a", " ", "\r"), "UP"/"DOWN"/"LEFT"/"RIGHT"/"HOME"/"END"/"DELETE"
+		// para setas e editing keys, "ESC" para ESC sozinho, "CTRL+C" para
+		// Ctrl+C, e "" em timeout/EOF. Coloca o terminal em raw mode na
+		// primeira chamada (restaurado no fim da execução) e NÃO deve ser
+		// misturado com ConIn no mesmo programa — ver conkey.go.
+		"CONKEY": func(args []advplrt.Value) (advplrt.Value, error) {
+			return v.conKey(getArg(args, 0)), nil
+		},
+		"INKEY": func(args []advplrt.Value) (advplrt.Value, error) {
+			return v.conKey(getArg(args, 0)), nil
+		},
+
 		// --- BLAS ternária (multiply-free) ---
 		// MatVecTern(aMat, aVecTern): produto matriz-vetor onde o VETOR é ternário
 		// (-1/0/+1). result[i] = Σ_j sign(vec[j]) * mat[i][j] — só soma/subtração,
