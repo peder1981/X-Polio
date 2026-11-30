@@ -1130,9 +1130,25 @@ func (p *Parser) parseFor() (ast.Statement, error) {
 
 	// "End" genérico (sem "Next") e "EndFor" também fecham o For no
 	// Clipper/AdvPL clássico, igual ao If/While/Case.
-	for !p.isKeyword(p.peek(), "NEXT") && !p.isKeyword(p.peek(), "END") &&
-		!p.isWord(p.peek(), "ENDFOR") && p.peek().Type != lexer.TOKEN_EOF {
-		if p.isFunctionBoundary(p.peek()) {
+	for {
+		tok := p.peek()
+		if p.isKeyword(tok, "NEXT") || p.isWord(tok, "ENDFOR") ||
+			tok.Type == lexer.TOKEN_EOF || p.isFunctionBoundary(tok) {
+			break
+		}
+		// `EndDo`/`End While`/`End Do` fecham While, nunca For. Antes o
+		// EndDo era engolido como statement e o For capturava o resto do
+		// corpo da função — miscompile silencioso (bug real observado em
+		// jogo_gorila.prw: watchdog nunca alcançava FimDoLance).
+		if p.isKeyword(tok, "ENDDO") {
+			return nil, fmt.Errorf("EndDo fecha While, não For — use Next para fechar For (em %s:%d:%d)",
+				p.fileName, tok.Line, tok.Col)
+		}
+		if p.isKeyword(tok, "END") {
+			if p.endFechaWhile() {
+				return nil, fmt.Errorf("End While/End Do fecha While, não For — use Next para fechar For (em %s:%d:%d)",
+					p.fileName, tok.Line, tok.Col)
+			}
 			break
 		}
 		stmt, err := p.parseStatement()
@@ -1201,9 +1217,27 @@ func (p *Parser) parseWhile() (ast.Statement, error) {
 		Body: make([]ast.Statement, 0),
 	}
 
-	for !p.isKeyword(p.peek(), "ENDDO") && !p.isKeyword(p.peek(), "END") && p.peek().Type != lexer.TOKEN_EOF {
-		if p.isFunctionBoundary(p.peek()) {
+	for {
+		tok := p.peek()
+		if tok.Type == lexer.TOKEN_EOF || p.isFunctionBoundary(tok) {
 			break
+		}
+		if p.isKeyword(tok, "ENDDO") {
+			break
+		}
+		if p.isKeyword(tok, "END") {
+			if p.endComPalavra("FOR") {
+				return nil, fmt.Errorf("End For fecha For, não While — use EndDo ou End para fechar While (em %s:%d:%d)",
+					p.fileName, tok.Line, tok.Col)
+			}
+			break
+		}
+		// `Next`/`EndFor` fecham For, nunca While — simétrico ao
+		// EndDo-no-For: sem o erro, o terminador era engolido e o While
+		// capturava o resto do corpo da função.
+		if p.isKeyword(tok, "NEXT") || p.isWord(tok, "ENDFOR") {
+			return nil, fmt.Errorf("%s fecha For, não While — use EndDo ou End para fechar While (em %s:%d:%d)",
+				tok.Value, p.fileName, tok.Line, tok.Col)
 		}
 		stmt, err := p.parseStatement()
 		if err != nil {
@@ -1228,6 +1262,29 @@ func (p *Parser) parseWhile() (ast.Statement, error) {
 	}
 
 	return whileStmt, nil
+}
+
+// endComPalavra reporta se o token atual é `End` seguido de kw na mesma
+// linha física (`End While`, `End Do`, `End For`). NEWLINEs são filtrados
+// antes do parser, então a checagem de linha é o que distingue "End While"
+// de um `End` seguido de um `While ...` novo na linha seguinte.
+func (p *Parser) endComPalavra(kw string) bool {
+	nt := p.peekAt(1)
+	return p.isKeyword(p.peek(), "END") && p.isWord(nt, kw) && nt.Line == p.peek().Line
+}
+
+// endFechaWhile reporta se o `End` atual é fechador de While: `End While`,
+// ou `End Do` que não é `End` + `Do While`/`Do Case` (dois statements
+// legítimos na mesma linha, forma clássica do Clipper).
+func (p *Parser) endFechaWhile() bool {
+	if p.endComPalavra("WHILE") {
+		return true
+	}
+	if !p.endComPalavra("DO") {
+		return false
+	}
+	t2 := p.peekAt(2)
+	return !(p.isWord(t2, "WHILE") || p.isWord(t2, "CASE")) || t2.Line != p.peekAt(1).Line
 }
 
 // isEndCase reconhece "ENDCASE", "End Case" (forma clássica do Clipper),
