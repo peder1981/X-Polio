@@ -132,6 +132,14 @@ atenção. Hoje o caso é o terminador de bloco órfão (`EndIf`, `Next`, `End`,
 
 `--format` desconhecido falha alto. Modo humano inalterado.
 
+Terminadores de loop são estritamente pareados: `For` fecha com `Next`
+(também aceitos `End`, `EndFor`, `End For`, herança do Clipper) e `While`
+fecha com `EndDo` (também `End`, `End While`, `End Do`). Cruzar os
+terminadores — `EndDo`/`End While`/`End Do` dentro de `For`, ou
+`Next`/`EndFor`/`End For` dentro de `While` — é **erro de sintaxe** com
+posição, não aviso: antes esse erro era engolido como statement e o loop
+capturava o resto do corpo da função, gerando miscompile silencioso.
+
 ### Executável standalone
 
 ```bash

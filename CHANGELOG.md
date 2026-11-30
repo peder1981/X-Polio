@@ -2,6 +2,28 @@
 
 Todas as mudanças relevantes no projeto AdvPP.
 
+## [4.12.1] - 2026-11-30
+
+### Added
+- **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
+  game boards e telas ricas sem componente dedicado.
+- **`OnKeyDown`**: evento de teclado entregue ao AdvPL (teclas
+  normalizadas, ignorando campos de formulário) — input em tempo real
+  para jogos e telas de ação.
+- **`ConKey`/`INKEY`**: leitura de tecla única no terminal (fallback
+  não-UI para o mesmo caso de uso).
+
+### Fixed
+- **Parser rejeita terminador de loop cruzado**: `For...EndDo` e
+  `While...Next` compilavam silenciosamente errado — o terminador
+  estranho era engolido como statement e o loop capturava o resto do
+  corpo da função (miscompile real observado: watchdog de jogo nunca
+  alcançava o fim do lance). Agora é erro de sintaxe com posição:
+  `EndDo`/`End While`/`End Do` dentro de `For` exigem `Next`;
+  `Next`/`EndFor`/`End For` dentro de `While` exigem `EndDo`/`End`.
+  Pares corretos e a tolerância Clipper (`End`/`EndFor`/`End For`
+  fechando `For`; `End While`/`End Do` fechando `While`) preservados.
+
 ## [4.12.0] - 2026-11-28
 
 ### Added
