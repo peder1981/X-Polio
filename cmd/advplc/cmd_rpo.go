@@ -61,6 +61,8 @@ func cmdRpo(args []string) error {
 		return cmdRpoPull(args[1:])
 	case "auth":
 		return cmdRpoAuth(args[1:])
+	case "token":
+		return cmdRpoToken(args[1:])
 	default:
 		return rpoUsageError()
 	}
@@ -85,6 +87,8 @@ Subcomandos:
                                             baixa recursos/APOs via GetApoRes (sessão DAP ao vivo)
   auth <arquivo.aut> [--settings]           lê/valida a chave de compilação (.aut legado): campos,
                                             expiração e PERMISSION; --settings emite o bloco advpl.* do VS Code
+  token mint|verify ...                     emite/verifica JWT próprio do X-Polio a partir do .aut
+                                            (NÃO é compileToken Aquele-Que-Não-Deve-Ser-Nomeado; nenhum AppServer aceita)
 
 AVISO: o compilador lê/escreve a estrutura de CONTAINER do RPO (cabeçalho,
 ponteiro de auto-referência, footer) de forma segura e verificada. O conteúdo
@@ -393,4 +397,3 @@ func rpoExtractAuto(profile *rpo.RPOProfile, rpoPath string) error {
 	}
 	return nil
 }
-
