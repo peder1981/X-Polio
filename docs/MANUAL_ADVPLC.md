@@ -258,6 +258,27 @@ obtida rodando um appserver real sob `gdb` (subcomando `extract`).
 | `rpo build <dir> <rpo>` | Reconstrói um RPO a partir de uma decomposição |
 | `rpo extract <rpo>` | Mostra a lista de funções de um dump de extração já salvo |
 | `rpo extract <rpo> --auto` | Roda a extração via `gdb`/Docker automaticamente |
+| `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `advpl.*` |
+| `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` (não é `compileToken` TOTVS) |
+
+**Exemplo — autorização de compilação e token interno:**
+
+```bash
+advplc rpo auth autorizacao.aut --settings
+# lê o .aut legado e emite as chaves advpl.authorization_* da extensão oficial
+
+export ADVPP_TOKEN_SECRET='troque-por-um-segredo-longo'
+advplc rpo token mint autorizacao.aut --ttl 1h --out token.jwt
+advplc rpo token verify --file token.jwt
+```
+
+O segundo fluxo emite um JWT **do próprio X-Polio/AdvPP** (HS256, TTL default
+`1h`, issuer `xpolio-advpp`, audience `xpolio-tooling`). Ele serve para
+tooling/automação interna, com verificação de assinatura, validade e
+issuer/audience esperados, e nunca copia a `KEY` do `.aut` para o payload —
+somente o fingerprint SHA-256. Ele **não** é um `compileToken` da TOTVS e
+nenhum AppServer da TOTVS o aceita. Prefira variável de ambiente a `--secret`
+na linha de comando. Detalhes e evidências em `docs/chave-compilacao.md`.
 
 **Exemplo — inspecionar um RPO:**
 

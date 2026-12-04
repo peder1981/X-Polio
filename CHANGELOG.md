@@ -14,6 +14,15 @@ Todas as mudanças relevantes no projeto AdvPP.
   bytecode próprio e **não** verifica criptograficamente a `KEY` nem a
   aplica — isso exigiria o algoritmo do AppServer da TOTVS. Contexto e
   opções (viáveis e inviáveis) em `docs/chave-compilacao.md`.
+- **`advplc rpo token mint|verify`**: emite e verifica um JWT HS256 próprio
+  do X-Polio/AdvPP a partir dos metadados do `.aut` (`iss`, `sub`, `aud`,
+  `iat`, `nbf`, `exp`, `jti` + bloco `xpolio`). A `KEY` original nunca entra
+  no payload — só o fingerprint SHA-256. `--out` grava com permissão `0600`;
+  segredo via `ADVPP_TOKEN_SECRET` ou `--secret`. Limite explícito: é token
+  de tooling interno, **não** é `compileToken` TOTVS e nenhum AppServer o
+  aceita. A investigação do `totvs/advpl-vscode` confirmou que a extensão
+  apenas transporta o `compileToken` pronto ao `AdvplDebugBridge`; a emissão
+  real não está no código público.
 
 ### Added
 - **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
