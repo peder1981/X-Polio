@@ -135,7 +135,7 @@ real rodando, usando gdb para interceptar chamadas internas.
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
 │              Docker: protheus-compile                        │
-│  Appserver 7.00.210324P em execução                           │
+│  Servidor de Aplicação em execução                            │
 │  LD_LIBRARY_PATH=./ (libaplinux.so)                         │
 └─────────────────────────────────────────────────────────────┘
 ```
