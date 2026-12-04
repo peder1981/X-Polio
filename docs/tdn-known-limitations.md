@@ -1,7 +1,7 @@
-# Limitações arquiteturais conhecidas (VM AdvPP)
+# Limitações arquiteturais conhecidas (VM X-Polio)
 
 Descobertas durante a implementação da série de cobertura íntegra do TDN
-AdvPL (`docs/superpowers/plans/2026-08-09-advpp-tdn-integral-plan.md`).
+X-Polio (`docs/superpowers/plans/2026-08-09-advpp-tdn-integral-plan.md`).
 Funções cujo comportamento documentado no TDN depende de uma dessas
 limitações devem implementar o que for possível e documentar o gap
 explicitamente no código — não inventar workarounds ad-hoc por função.
@@ -30,7 +30,7 @@ de nomes de função que casam com a máscara, derivado de `v.bc.Functions` +
 não é populado quando o chamador segue o exemplo literal da TDN (variável escalar,
 ex.: `Local oVal := nil; HMGet(oHash,chave,oVal)`); o retorno `lRet` (achou/não achou)
 permanece correto e é a forma suportada de checar o resultado. Exceção parcial: como
-arrays já são tipo referência neste VM (sem precisar de `@`, igual ao AdvPL real), se o
+arrays já são tipo referência neste VM (sem precisar de `@`, igual ao X-Polio real), se o
 chamador passar um `*advplrt.ArrayValue` como terceiro argumento (a própria tabela de
 parâmetros da TDN documenta `aVal` como tipo "vetor"), a mutação in-place funciona e
 é aplicada. `HMList` (mesmo arquivo) não sofre a limitação: seu `@aElem` é
@@ -70,19 +70,19 @@ A função `ADUserValid(cDomainName, cUserName, cPassword)` do TDN realiza
 autenticação contra o Active Directory do Windows via APIs nativas
 (advapi32.dll — `LogonUserA`, netapi32.dll — `ConvertStringSidToSidA`).
 
-AdvPP, sendo um compilador Go headless, não possui:
+X-Polio, sendo um compilador Go headless, não possui:
 1. Acesso a APIs nativas Windows (advapi32/netapi32)
 2. Conectividade LDAP/AD em tempo de compilação/teste
 3. Contexto de usuário/domínio (é um processo standalone sem sessão Windows)
 
-**Comportamento em AdvPP:** `ADUserValid()` sempre retorna `.F.` (autenticação
+**Comportamento em X-Polio:** `ADUserValid()` sempre retorna `.F.` (autenticação
 falha). Esta é uma escolha conservadora: um código que verifica "if
 ADUserValid(...)" recebe "falso" (seguro, nega acesso por padrão) em vez
 de um falso-positivo "verdadeiro" (perigoso).
 
 **Função:** A validação de argumentos ocorre (não aceita todos vazios), mas
-nenhuma autenticação real é realizada. Em produção no Protheus (Windows),
-a função autentica contra AD. Em AdvPP (qualquer OS), sempre falha.
+nenhuma autenticação real é realizada. Em produção (Windows),
+a função autentica contra AD. Em X-Polio (qualquer OS), sempre falha.
 
 **Afetado:** `ADUserValid` (pkg/vm/controleacesso_native.go, Task 11).
 
@@ -95,14 +95,14 @@ apropriada para um compilador standalone.
 
 ## Ausência de índice físico de RPO (`ChkRpoChg`, `GetApoRes`, `GetDependency`, `GetRpoLog`, `GetSrcArray`)
 
-O Protheus real compila fontes AdvPL para um RPO binário próprio (formato
-proprietário Aquele-Que-Não-Deve-Ser-Nomeado, "Repositório de Programas Objeto"), que retém em disco
+O ERP de referência compila fontes X-Polio para um RPO binário próprio (formato
+proprietário, "Repositório de Programas Objeto"), que retém em disco
 um índice físico com: fonte de origem e linha de cada função, patches
 (.upd/.pak/.ptm) aplicados em sequência com data/build de cada um, e um
 `SourcePath` configurável em `totvsappserver.ini` que pode ser trocado em
-tempo de execução do Aquele-Que-Não-Deve-Ser-Nomeado Application Server.
+tempo de execução do Application Server.
 
-AdvPP compila para o seu próprio bytecode Go (`pkg/compiler.Bytecode`), que
+X-Polio compila para o seu próprio bytecode Go (`pkg/compiler.Bytecode`), que
 não é um arquivo/container persistente análogo ao RPO: `FunctionInfo`
 (`pkg/compiler/opcodes.go`) não guarda o nome do arquivo-fonte de origem
 nem a lista de chamadas de primeiro nível de cada função, não existe
@@ -111,7 +111,7 @@ bytecode carregado no início do processo é o único que existe durante toda
 a vida do processo (não há recarga a partir de um `SourcePath`
 configurável).
 
-**Comportamento em AdvPP** (Task 17, `pkg/vm/rpo_native.go`):
+**Comportamento em X-Polio** (Task 17, `pkg/vm/rpo_native.go`):
 - `ChkRpoChg()` sempre retorna `.T.` — como não existe mecanismo de recarga
   de config/SourcePath em tempo de execução, "nenhuma mudança detectada" é
   a resposta real e honesta, não uma simulação.
@@ -120,7 +120,7 @@ configurável).
   só "não existe container de resources": `cRes`, no fluxo real do TDN, é
   um identificador de resource INTERNO ao container do RPO, obtido
   previamente via `GetResArray("*.per")` — que enumera os nomes válidos e
-  que AdvPP também não implementa. Ou seja, nenhum chamador seguindo o
+  que X-Polio também não implementa. Ou seja, nenhum chamador seguindo o
   fluxo documentado pelo TDN conseguiria alcançar `GetApoRes` com um
   argumento válido. Por isso `cRes` NÃO é reinterpretado como um caminho
   de disco arbitrário (uma primeira versão desta função fazia
@@ -133,7 +133,7 @@ configurável).
 - `GetRpoLog([nRPO])` valida `nRPO` (aceita 1 = Padrão ou 3 = Custom,
   conforme TDN) e sempre devolve `{% raw %}{{"", <data vazia>}, 0}{% endraw %}` — versão/data de
   RPO vazias e contagem de patches 0, que é verdadeiro dentro da
-  arquitetura AdvPP (não existe sistema de patches, logo a contagem real é
+  arquitetura X-Polio (não existe sistema de patches, logo a contagem real é
   sempre zero).
 - `GetSrcArray(cNome, [nRPO])` valida os argumentos (`cNome` não pode ser
   vazio; `nRPO` quando informado deve ser 1/2/3 conforme TDN) e sempre
@@ -142,29 +142,29 @@ configurável).
 
 Nenhuma das quatro tenta simular o formato binário do RPO real ou inventar
 dados de patch/dependência/resource que não existem. `GetFuncArray`, em
-contraste, tem equivalente real em AdvPP porque não depende de um índice
+contraste, tem equivalente real em X-Polio porque não depende de um índice
 físico: o conjunto de funções conhecidas pelo VM em execução
 (`v.bc.Functions` + `v.natives`) é a fonte da verdade real do compilador
 para "funções compiladas no repositório em uso", então essa função foi
 implementada com lógica real (ver seção de parâmetros por referência acima
 para a limitação dos parâmetros `@`). **Divergência conhecida de
 `GetFuncArray`:** o casamento inclui também `v.natives` — as funções
-nativas do motor AdvPP (ex: `CONOUT`, `MSGALERT`). No Protheus real essas
-nativas ficam compiladas dentro do binário do Aquele-Que-Não-Deve-Ser-Nomeado Application Server, e
+nativas do motor X-Polio (ex: `CONOUT`, `MSGALERT`). No ERP de referência essas
+nativas ficam compiladas dentro do binário do Application Server, e
 nunca residem dentro do RPO — logo `GetFuncArray` real nunca as retornaria.
-AdvPP não tem uma fronteira engine/user-function equivalente à do
+X-Polio não tem uma fronteira engine/user-function equivalente à do
 AppServer, então essa divergência é uma escolha defensável (dado que
 "funções conhecidas pelo VM" é a melhor aproximação disponível), mas é
 comportamento diferente do TDN e fica registrado aqui.
 
 `GetAPOInfo` e `RetImgType` também não se enquadram nesta seção: operam
-sobre um único arquivo nomeado por parâmetro, e AdvPP lê esse arquivo real
+sobre um único arquivo nomeado por parâmetro, e X-Polio lê esse arquivo real
 do disco quando ele existe — comportamento real, não simulado. Nota sobre
 `GetAPOInfo(cFonte)`: `cFonte` é resolvido como caminho literal relativo
 ao diretório de trabalho (cwd) do processo, não via mecanismo `SourcePath`
-do Protheus — o próprio exemplo do TDN, `GetAPOInfo("ExemplosTDN.prw")`
+do ERP de referência — o próprio exemplo do TDN, `GetAPOInfo("ExemplosTDN.prw")`
 (nome de arquivo sem path), só encontra o arquivo se ele estiver no cwd do
-processo AdvPP; caso contrário, devolve array vazio em silêncio.
+processo X-Polio; caso contrário, devolve array vazio em silêncio.
 
 **Afetadas:** `ChkRpoChg`, `GetApoRes`, `GetDependency`, `GetRpoLog`,
 `GetSrcArray` (pkg/vm/rpo_native.go, Task 17).
@@ -205,7 +205,7 @@ arquivo XML contra um XSD e retorna `.T.`/`.F.` populando `@cError`/
 TDN, `invalid.xml` com `<Quantidade>ABC</Quantidade>` deveria falhar porque
 `ABC` não é um `xs:integer` válido).
 
-AdvPP não tem, em nenhum lugar, um validador de XML Schema completo: não há
+X-Polio não tem, em nenhum lugar, um validador de XML Schema completo: não há
 suporte no stdlib Go (`encoding/xml` só faz parsing, não validação de
 schema) e `go.mod` não lista nenhuma dependência de schema/XSD (checado
 antes de implementar). Escrever um validador XSD 1.1 completo (tipos
@@ -259,10 +259,10 @@ acima.
 ## Controle de processo: pool de threads de AppServer inexistente (`ManualJob`, `SmartJob`)
 
 As funções `ManualJob` e `SmartJob` (pkg/vm/controleprocessamento_native.go,
-Task 25) no Protheus real dependem da infraestrutura de Jobs/pool de threads
+Task 25) no ERP de referência dependem da infraestrutura de Jobs/pool de threads
 do AppServer (seções `[SMARTJOB]`/OnStart do ini, alocação de `nMin`/`nMax`/
 `nIncr` threads, fila FIFO com controle de recursos `memload`/`minjobs`/
-`maxjobs`). AdvPP é um runtime headless **sem AppServer** e sem essa
+`maxjobs`). X-Polio é um runtime headless **sem AppServer** e sem essa
 infraestrutura — portanto:
 
 - **`ManualJob`** executa a função-alvo do job num job isolado (via
@@ -279,7 +279,7 @@ infraestrutura — portanto:
   valida a existência do alvo (`VM.functionExists`) e dispara imediatamente,
   retornando `.T.`; o limite global de jobs concorrentes é o `MaxConcurrentJobs`
   já usado pelo `StartJob`.
-- **`ExUserException`** no Protheus exibe a janela de Error log antes de
+- **`ExUserException`** exibe a janela de Error log antes de
   abortar. No runtime headless não há janela; a semântica observável é a
   interrupção da execução com a mensagem (propagada como erro).
 
@@ -293,7 +293,7 @@ que o runtime embutido não mantém.
 
 ## Impressão: sem AppServer/SmartClient nem spooler (`GetPortActive`)
 
-`GetPortActive` (pkg/vm/controleimpressao_native.go, Task 26) no Protheus real
+`GetPortActive` (pkg/vm/controleimpressao_native.go, Task 26) no ERP de referência real
 distingue portas do Application Server (`lDirect=.T.`) das do Smart Client
 (`lDirect=.F.`). O runtime embutido é headless, sem AppServer nem SmartClient:
 a função aceita `lDirect` mas ambas as direções retornam a mesma enumeração —
@@ -313,12 +313,12 @@ de impressão/UI de relatório que não existe no runtime.
 ## Conversão de tipos: convenções fixadas a partir da fonte
 
 Decisões de conformidade da Task 27 (`pkg/vm/conversaotipos_native.go`),
-validadas contra a fonte (colors.ch real da Aquele-Que-Não-Deve-Ser-Nomeado) e contra os exemplos
+validadas contra a fonte (colors.ch real) e contra os exemplos
 numéricos do TDN — registradas aqui para revisão:
 
 - **Endianness**: todas as conversões binárias (`Bin2I/L/W/F/D`, `I2Bin`,
   `L2Bin`, `W2Bin`, `F2Bin`, `D2Bin`, `Bin2Str`) usam **little-endian**
-  (convenção Clipper/Harbour base do AdvPL). Os exemplos do TDN (`L2Bin
+  (convenção Clipper/Harbour base do X-Polio). Os exemplos do TDN (`L2Bin
   (1145258561)` = "ABCD", `Bin2L("ABCD")` = 1145258561, `Bin2I("AB")` =
   16961) só batem com LE.
 - **Formato de cor**: `ColorToRGB` interpreta `nColor` como **0x00BBGGRR**
@@ -395,11 +395,11 @@ documentado no TDN com as seguintes divergências conhecidas:
   `GzStrDecomp` retornam `Nil` em caso de erro (fonte/destino inválidos,
   dados corrompidos) — mesmo mapeamento de erro que as demais natives.
 - **Compress/UnCompress usam zlib (RFC 1950)**, não o algoritmo proprietário
-  Aquele-Que-Não-Deve-Ser-Nomeado (que não é reproduzível sem o binário original). O round-trip
-  `Compress`→`UnCompress` é fiel, mas buffers produzidos pelo Protheus real
+  (que não é reproduzível sem o binário original). O round-trip
+  `Compress`→`UnCompress` é fiel, mas buffers produzidos pelo ERP de referência real
   (e vice-versa) **não** são compatíveis — documentado, não tentado.
 - **GzStrComp/GzStrDecomp usam gzip real (`compress/gzip`, RFC 1952)**, com
-  round-trip fiel — estas sim são compatíveis com arquivos `.gz` do Protheus.
+  round-trip fiel — estas sim são compatíveis com arquivos `.gz`.
 - **ANSIToOEM/OEMToANSI usam CP850** (a tabela DOS do português/ibérica),
   não CP437: o CP437 não encoda `ã`/`õ`/`À`, e o exemplo da TDN não
   discrimina qual tabela usar. Para texto estritamente US-ASCII as duas
@@ -432,7 +432,7 @@ documentado no TDN com as seguintes divergências conhecidas:
   preservado literalmente na saída (igual à TDN, que documenta "o caractere
   escape é removido da string de resultado").
 - **`DecodeUTF16`/`EncodeUTF16`** usam UTF-16 little-endian com BOM
-  (`0xFEFF`), que é a variante do Windows usada pelo Protheus.
+  (`0xFEFF`), que é a variante do Windows usada pelo ERP de referência.
 - **`Descend`** ordena bytes em ordem decrescente (ordem reversa dos bytes,
   ex.: "AAAA" → "aaaa"; igual ao exemplo do TDN) — documentado pois
   funciona por reordenação de bytes, não por collation.
@@ -449,7 +449,7 @@ memória bruta de uma variável global exportada pela DLL via `Dlsym` +
 `unsafe.Pointer`; `NewPointer`/`NewObj`/`FreeObj`/`StrLen`/`StrCpy`/
 `MemCpy` operam sobre handles opacos (endereços C reais, incluindo
 alocação Go real e fixada com `runtime.Pinner` para o caso 2 de
-`NewObj(nBytes)` — "TLPP aloca e chama o construtor"). Testado
+`NewObj(nBytes)` — "X-Polio aloca e chama o construtor"). Testado
 end-to-end contra bibliotecas C e C++ reais compiladas por `gcc`/`g++`
 em tempo de teste (`pkg/vm/dyncall_native_test.go` +
 `pkg/vm/testdata/dyncall/`), não simulado — inclusive a chamada real ao
@@ -472,7 +472,7 @@ que o valor numérico/string retornado por uma função/método C só é
 observável através deste VM quando o tipo de retorno é `P` (ponteiro) —
 para `I`/`D`/outros escalares, o resultado é real internamente (a
 chamada FFI ocorre e o valor é computado corretamente, coberto pelos
-testes de `dynCallInvoke`) mas fica inacessível ao código AdvPL/TLPP
+testes de `dynCallInvoke`) mas fica inacessível ao código X-Polio
 chamador, exatamente como os demais casos de `@var` já documentados.
 - **Exceção deliberada: `StrCpy(oPointer, nMaxSize)` e
   `MemCpy(oPointer, nBytes)` desviam do contrato "lógico com cRet mudo"
@@ -480,7 +480,7 @@ chamador, exatamente como os demais casos de `@var` já documentados.
   C (até `\0`/`nMaxSize` no primeiro caso, `nBytes` brutos no segundo),
   em vez de um `Logical` inútil. Sem essa exceção os dois métodos eram
   funcionalmente inertes (não havia nenhuma forma de ler o conteúdo de
-  um buffer escrito por uma DLL de volta para AdvPL/TLPP). `StrLen`
+  um buffer escrito por uma DLL de volta para X-Polio). `StrLen`
   permanece com o contrato antigo (só sinaliza ponteiro válido via
   `.T./.F.`, o tamanho real não é observável) por ainda não ter sido
   necessário para nenhum caso de uso real.
@@ -539,10 +539,10 @@ chamador, exatamente como os demais casos de `@var` já documentados.
   ABI-incorreta.** A TDN reusa a MESMA letra de assinatura escalar
   (ex. `'I'`) tanto para `int x` (por valor) quanto para `int* x`/
   `int& x` (por referência) — a diferença é sinalizada só pelo `@` no
-  lado TLPP (`callFunction("sucessor", "II", nRet, @nValue)`), nunca na
+  lado X-Polio (`callFunction("sucessor", "II", nRet, @nValue)`), nunca na
   `cSignature`. Confirmado em `pkg/lexer/lexer.go` (`TOKEN_AT`) e
   `pkg/parser/expressions.go` (`case lexer.TOKEN_AT: p.advance(); return
-  p.parsePrimary()`): o compilador AdvPP **descarta** o `@` ao compilar
+  p.parsePrimary()`): o compilador X-Polio **descarta** o `@` ao compilar
   um argumento de chamada — `@nValue` compila exatamente igual a
   `nValue`, em qualquer posição de chamada, não só DynCall. Não há
   nenhum lugar no VM/compilador onde essa informação sobreviva até
@@ -564,7 +564,7 @@ chamador, exatamente como os demais casos de `@var` já documentados.
 
 A classe `tGrpc` (`pkg/vm/tgrpc_native.go`) fala, segundo a TDN, "um
 conjunto de mensagens preestabelecidas" sobre gRPC no "modelo Smartlink,
-predeterminado pela Aquele-Que-Não-Deve-Ser-Nomeado" — mas a especificação do arquivo `.proto`
+predeterminado pelo fornecedor" — mas a especificação do arquivo `.proto`
 correspondente (nomes reais de serviço/método/campo) não é pública.
 
 **Implementação real (não stub) desde 2026-08-23:** `tGrpc` usa a
@@ -602,7 +602,7 @@ chegando ao servidor.
 
 **Limitação genuína que permanece (documentada, não escondida):** sem o
 `.proto` real do Smartlink não há garantia de que os nomes de
-método/campo do servidor Aquele-Que-Não-Deve-Ser-Nomeado real batam com os candidatos usados aqui
+método/campo do servidor real batam com os candidatos usados aqui
 (`grpcMethodNameMatches`/`grpcFieldAliases`) — contra um servidor
 Smartlink real isso precisa ser validado e, se necessário, os candidatos
 ajustados. `ErrorCode()`/`ErrorDesc()` reportam a causa real da falha
@@ -616,7 +616,7 @@ uma limitação do protocolo gRPC em si, não uma simulação deste VM.
 
 ## Smart Link real (`FwTotvsLinkClient`) — HTTP configurável, sem registry/OAuth path públicos
 
-Descoberto ao auditar código-fonte real do Protheus 12.1.2510 (TechFin
+Descoberto ao auditar código-fonte real (TechFin
 `backoffice.techfin.util.smartlink.tlpp` e RH Insights
 `rh.sigagpe.insights.sendendcalc.tlpp`, cedido só para validação, não
 redistribuído neste repositório): aplicações reais **não chamam `tGrpc`
@@ -630,7 +630,7 @@ HTTP", autenticado via credenciais OAuth2 (ClientId/Secret) de um
 produto TotvsApps, resolvidas por um `FwTotvsAppsRegistry` cuja URL não
 é pública.
 
-**Implementação em AdvPP** (`pkg/vm/totvslinkclient_native.go`, real via
+**Implementação em X-Polio** (`pkg/vm/totvslinkclient_native.go`, real via
 `net/http`, não simulada): endpoint base, endpoint de token OAuth2 e
 tenant são lidos de variáveis de ambiente (mesmo padrão de
 `ADVPP_SFTP_KNOWN_HOSTS`/`ADVPP_HTTP_INSECURE`) — sem elas configuradas,
@@ -676,10 +676,10 @@ com campos acessíveis (`oMsg["type"]`/`oMsg["body"]`), `Success`/`Fail`
 
 **Afetada:** `FwTotvsLinkClient` (pkg/vm/totvslinkclient_native.go).
 
-## Classes TLPP/AdvPL novas (auditoria de cobertura TDN, 2026-08-23)
+## Classes X-Polio novas (auditoria de cobertura TDN, 2026-08-23)
 
 Cruzamento de 27 documentos de referência TDN (diretivas de
-preprocessador, criptografia, classes "Não Visual"/"TLPP - Classes
+preprocessador, criptografia, classes "Não Visual"/"X-Polio - Classes
 úteis", família RPO) contra o runtime. Implementadas nesta rodada:
 
 - **Argon2id** (`pkg/vm/argon2_native.go`): função pura via
@@ -741,7 +741,7 @@ preprocessador, criptografia, classes "Não Visual"/"TLPP - Classes
 - **Resource2File/GetPatchFile/SRCheckSourceSignature**
   (`pkg/vm/rpo_native.go`): mesma categoria arquitetural das demais
   funções de RPO já documentadas acima (container de resources/patches/
-  assinaturas que não existe no bytecode Go do AdvPP). `Resource2File`
+  assinaturas que não existe no bytecode Go do X-Polio). `Resource2File`
   segue exatamente o precedente já estabelecido por `GetApoRes` (não
   reinterpreta o identificador de resource como caminho de disco
   arbitrário — mesma lição do code review documentada acima) e sempre
@@ -796,12 +796,12 @@ Todos os 4 corrigidos sem regressão na suíte existente
 ## gRPC embarcado como servidor (`GRPCServer`)
 
 Complemento de `tGrpc` (cliente gRPC real, seção acima): `GRPCServer`
-(`pkg/vm/grpcserver_native.go`) expõe o AdvPP como **servidor** gRPC real
+(`pkg/vm/grpcserver_native.go`) expõe o X-Polio como **servidor** gRPC real
 — `google.golang.org/grpc` de verdade, HTTP/2 real, servido diretamente
 pelo runtime — simétrico ao `WSRestServer` já existente
 (`pkg/vm/rest_native.go`) que expõe User Functions como rotas HTTP REST.
 
-AdvPL/TLPP não tem um DSL para declarar tipos `.proto` estaticamente
+X-Polio não tem um DSL para declarar tipos `.proto` estaticamente
 (diferente de C#/Java/Go com `protoc`), então — mesmo espírito de
 `WSRestServer`/`MCPServer`, que serializam parâmetros/retorno como JSON —
 `GRPCServer` define em runtime um único tipo de mensagem genérico
@@ -826,9 +826,9 @@ Isso é HTTP/2 e protobuf reais de ponta a ponta: testado com um cliente
 gRPC Go genuíno que **descobre o serviço só via Server Reflection** (sem
 nenhum stub gerado em tempo de compilação, sem conhecer o schema de
 antemão) e invoca a RPC dinamicamente — o mesmo `tGrpc` deste compilador
-também conseguiria chamar um `GRPCServer` do AdvPP, e vice-versa, ambos
+também conseguiria chamar um `GRPCServer` do X-Polio, e vice-versa, ambos
 usando reflection. Round-trip verificado: parâmetros JSON chegam
-corretos na função AdvPL (`oParams["campo"]`, acesso por colchete —
+corretos na função X-Polio (`oParams["campo"]`, acesso por colchete —
 **não** `oParams:CAMPO`, ver nota abaixo) e o retorno chega correto de
 volta no cliente.
 

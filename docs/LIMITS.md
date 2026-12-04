@@ -1,14 +1,14 @@
-# Limites de Recursos do AdvPP
+# Limites de Recursos do X-Polio
 
 **Versão:** v2.0.3
 **Data:** 2026-07-29
-**Objetivo:** Documentar os limites duros de recursos impostos pelo AdvPP para prevenir ataques de negação de serviço (CWE-400, CWE-674)
+**Objetivo:** Documentar os limites duros de recursos impostos pelo X-Polio para prevenir ataques de negação de serviço (CWE-400, CWE-674)
 
 ---
 
 ## Visão Geral
 
-O AdvPP impõe limites duros sobre recursos críticos para prevenir exaustão de memória, estouro de pilha (stack overflow) e exaustão de goroutines. Todas as violações de limite retornam respostas `ErrorValue` de forma graciosa, capturáveis via blocos Try/Catch — sem crashes.
+O X-Polio impõe limites duros sobre recursos críticos para prevenir exaustão de memória, estouro de pilha (stack overflow) e exaustão de goroutines. Todas as violações de limite retornam respostas `ErrorValue` de forma graciosa, capturáveis via blocos Try/Catch — sem crashes.
 
 ---
 
@@ -26,7 +26,7 @@ O AdvPP impõe limites duros sobre recursos críticos para prevenir exaustão de
 | **Teste** | `TestArraySizeLimit()` em `tests/security_resource_limits_test.prw` |
 
 **Exemplo:**
-```advpl
+```xbase
 Local aArr := {}
 Local i := 0
 
@@ -56,7 +56,7 @@ ConOut("Tamanho final do array: " + cValToChar(Len(aArr)))  // 1.000.000
 | **Teste** | `TestObjectPropLimit()` em `tests/security_resource_limits_test.prw` |
 
 **Exemplo:**
-```advpl
+```xbase
 Local oObj := JsonObject():New()
 Local i := 0
 
@@ -85,7 +85,7 @@ ConOut("Propriedades do objeto: " + cValToChar(Len(oObj:GetNames())))  // 10.000
 | **Função** | `ValidateJSONDepth()` em `pkg/runtime/values.go` |
 
 **Exemplo:**
-```advpl
+```xbase
 Local cJSON := '{"a":{"b":{"c":...}}}'  // 150 níveis de profundidade
 
 // Isto falhará para aninhamento > 100
@@ -110,7 +110,7 @@ EndIf
 | **Rastreamento** | Contador atômico `activeJobsCount` em `pkg/vm/vm.go` |
 
 **Exemplo:**
-```advpl
+```xbase
 Local i := 0
 
 // Isto criará até 1.000 jobs em segundo plano
@@ -291,9 +291,9 @@ advplc run -f TestArraySizeLimit tests/security_resource_limits_test.prw
 
 ### Retornos Graciosos de Erro
 
-Todas as violações de limite retornam objetos `ErrorValue` capturáveis via Try/Catch do AdvPL:
+Todas as violações de limite retornam objetos `ErrorValue` capturáveis via Try/Catch do X-Polio:
 
-```advpl
+```xbase
 Try
     Local aArr := {}
     For i := 1 To 2_000_000

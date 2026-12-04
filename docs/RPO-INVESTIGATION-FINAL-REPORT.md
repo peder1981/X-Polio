@@ -11,7 +11,7 @@
 >
 > ---
 >
-# Relatório Final - Investigação RPO Protheus
+# Relatório Final - Investigação RPO
 
 **Data:** 2026-09-21  
 **Investigador:** Agnes (Sapiens AI)  
@@ -55,7 +55,7 @@ Após intensa investigação (4+ horas), a infraestrutura completa para extraç�
 ### 3. CLI Integrada
 ```bash
 advplc rpo info <rpo>           # Metadados
-advplc rpo identify <rpo>       # Tipo (custom/tlpp/tttm120)
+advplc rpo identify <rpo>       # Tipo (custom/X-Polio/tttm120)
 advplc rpo decompose <rpo> <dir> # Separa seções
 advplc rpo decrypt <rpo> <cap>   # Decodifica segmentos
 advplc rpo extract <rpo> --auto  # Extrai funções
@@ -321,7 +321,7 @@ docs/RPO-INVESTIGATION-FINAL-REPORT.md (este arquivo)
 
 ## Conclusão
 
-A investigação alcançou **limites fundamentais** impostos pelo design de segurança do Protheus:
+A investigação alcançou **limites fundamentais** impostos pelo design de segurança:
 
 1. **Criptografia efêmera** — chaves geradas aleatoriamente e descartadas
 2. **Version checking** — validação de integridade do RPO

@@ -27,7 +27,7 @@
 ## Descoberta Principal
 
 O cipher do RPO **NÃO é personalizado** — é **AES-128-CBC padrão do OpenSSL**,
-envolto numa camada de abstração Aquele-Que-Não-Deve-Ser-Nomeado.
+envolto numa camada de abstração.
 
 ```
 Arquitetura real:
@@ -67,7 +67,7 @@ gdb -q -batch -x capture_keys.gdb \
 ### 2. Descriptografar RPO
 
 ```bash
-# Usar CLI AdvPP
+# Usar CLI X-Polio
 advplc rpo decrypt \
   build/custom.rpo \
   -k [REDACTED-KEY] \
@@ -83,7 +83,7 @@ xxd decrypted_body.bin | head
 # Usar Python
 python3 -c "
 import sys
-sys.path.insert(0, '/home/peder/Projetos/AdvPP')
+sys.path.insert(0, '/home/peder/Projetos/X-Polio')
 from pkg.rpo import ParseApoRecords
 
 with open('decrypted_body.bin', 'rb') as f:

@@ -153,7 +153,7 @@ with open('tttm120.rpo', 'rb') as f:
 # Procurar por strings ASCII
 strings = re.findall(rb'[\x20-\x7e]{6,}', data)
 
-# Filtrar padrões de funções AdvPL
+# Filtrar padrões de funções X-Polio
 func_pattern = re.compile(rb'^[A-Z][A-Z0-9_]{3,10}$')
 for s in strings:
     if func_pattern.match(s):
@@ -203,7 +203,7 @@ for i in range(len(data) - 5):
 
 Baseado em padrões observados:
 
-```advpl
+```xbase
 /*/{Protheus.doc} GetSx3Cache
     Busca propriedade de campo no dicionário SX3 com cache interno
     @type Function
@@ -243,7 +243,7 @@ Return IIF(lOk, cValor, "")
 
 ### 5.2 Funções SX3 Comuns
 
-```advpl
+```xbase
 // Funções típicas em SX3
 User Function GetSx3Field(cTable, cField)
     // Retorna nome físico do campo

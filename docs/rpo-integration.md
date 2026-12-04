@@ -1,4 +1,4 @@
-# Integração RPO no Compilador AdvPP
+# Integração RPO no Compilador X-Polio
 
 **Data:** 2026-09-19  
 **Status:** ✅ Funcional  
@@ -42,7 +42,7 @@
 >   custom.rpo --auto` contra o `custom.rpo` real do container
 >   `protheus-compile`: ela é um resíduo real de trabalho de investigação
 >   anterior sobre este RPO (alguém compilou `User Function
->   U_RPOEXTRACT()`; o prefixo duplicado é o artefato AdvPL conhecido de
+>   U_RPOEXTRACT()`; o prefixo duplicado é o artefato X-Polio conhecido de
 >   declarar a função já com `U_` no nome — normalizado por
 >   `pkg/rpo.normalizeFuncName` a partir de 2026-09-19). A comparação com
 >   `U_RPOTST01` (Fase 6) não se sustenta — são extrações de sessões de
@@ -54,7 +54,7 @@
 > - 🟡 **Não verificado por mim, plausível mas sem confirmação**:
 >   Seção 10 (certificados SSL vs RPO) — narrativa coerente e os
 >   arquivos citados (`totvs_certificate.crt` etc.) são um padrão real
->   de instalação Protheus, mas não confirmei pessoalmente o teste de
+>   de instalação mas não confirmei pessoalmente o teste de
 >   decrypt nem o conteúdo exato do certificado neste container.
 >
 > **Não incorporar** as afirmações de mecanismo de criptografia da
@@ -93,12 +93,12 @@
 
 Esta documentação descreve a implementação completa de capacidades de inspeção,
 identificação e extração de funções de arquivos RPO (Repositório de Programas
-Objeto) do Aquele-Que-Não-Deve-Ser-Nomeado Protheus, integrada ao compilador `advplc`.
+Objeto) integrada ao compilador `advplc`.
 
 ### 1.1 O que é um RPO
 
 O RPO é o arquivo binário que contém todos os módulos compilados (P-Code) do
-Protheus. É estruturado como um container com:
+ERP de referência. É estruturado como um container com:
 
 - **Cabeçalho (38 bytes):** ponteiro de auto-referência + bloco nome/sentinela
 - **AdminSection:** índice criptografado com RSA contendo metadados dos recursos
@@ -106,7 +106,7 @@ Protheus. É estruturado como um container com:
 - **Footer (34 bytes):** magic ASCII (10 bytes) + trailer/opaco (24 bytes)
 
 A criptografia em camadas torna impossível a leitura offline direta do conteúdo.
-A única via para extrair a lista de funções é através de um appserver Protheus
+A única via para extrair a lista de funções é através de um appserver
 real rodando, usando gdb para interceptar chamadas internas.
 
 ### 1.2 Arquitetura
@@ -135,7 +135,7 @@ real rodando, usando gdb para interceptar chamadas internas.
                             ▼
 ┌─────────────────────────────────────────────────────────────┐
 │              Docker: protheus-compile                        │
-│  Appserver Protheus 7.00.210324P em execução                  │
+│  Appserver 7.00.210324P em execução                           │
 │  LD_LIBRARY_PATH=./ (libaplinux.so)                         │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -186,7 +186,7 @@ Valores ASCII de 10 bytes no final do arquivo, identificando a versão do format
 APNSRM0418  — versão mais antiga
 APNSRM0419  — custom.rpo (Conciliador BLU)
 APNSRM0420  — tlpp.rpo
-APNSRM0421  — tttm120.rpo (RPO padrão Aquele-Que-Não-Deve-Ser-Nomeado)
+APNSRM0421  — tttm120.rpo (RPO padrão)
 APNSRM0503  — versão futura (documentada, não observada)
 ```
 
@@ -220,7 +220,7 @@ Estrutura `File`:
 ```go
 type File struct {
     Header       []byte  // 38 bytes brutos (selfOffset + nameBlock)
-    Name         string  // "custom", "tlpp", etc.
+    Name         string  // "custom", "X-Polio", etc.
     SelfOffset   uint32  // offset de início do Body
     Sentinel     uint32  // valor da sentinela encontrada
     AdminSection []byte  // blob opaco (criptografado)
@@ -275,7 +275,7 @@ Métodos:
 - `IdentifyType(magic string, sentinel uint32) RPOType`: determina tipo por par
 - `FormatSummary() string`: output legível para terminal
 - `SuggestExtractCommand(rpoPath string) string`: gera comando gdb sugerido
-- `NeedsLiveExtraction() bool`: sempre true (todos os RPOs Protheus são criptografados)
+- `NeedsLiveExtraction() bool`: sempre true (todos os RPOs são criptografados)
 
 Logica de identificação:
 ```go
@@ -449,7 +449,7 @@ docker cp protheus-compile:/tmp/rpo_extract.log.json .
 
 ### 5.2 tlpp.rpo
 
-- **Tipo:** tlpp
+- **Tipo:** X-Polio
 - **Magic:** APNSRM0420
 - **Sentinela:** 0x0000FFFF
 - **Tamanho:** 9.5 MB
@@ -461,7 +461,7 @@ docker cp protheus-compile:/tmp/rpo_extract.log.json .
 - **Magic:** APNSRM0421
 - **Sentinela:** 0xFFFFFF00
 - **Tamanho:** 379 MB
-- Contém funções nativas da Aquele-Que-Não-Deve-Ser-Nomeado (~10.000+ esperado)
+- Contém funções nativas (~10.000+ esperado)
 - Extração não realizada nesta sessão
 
 ---
@@ -644,7 +644,7 @@ Funções ......: 33
 
 ### 9.3 Próximo Passo Recomendado
 
-Para obter o dump completo do tttm120.rpo (RPO padrão Aquele-Que-Não-Deve-Ser-Nomeado):
+Para obter o dump completo do tttm120.rpo (RPO padrão):
 
 ```bash
 # No host
@@ -721,7 +721,7 @@ Estas referências confirmam que o certificado em disco é usado para SSL, não 
 
 ## 11. 证书来源调查（2026-09-19 更新）
 
-**问题：** 是否能从 totvs/tds-vscode 或 appserver 文件中找到压缩/编码的 RSA 证书？
+**问题：** 是否能从 /tds-vscode 或 appserver 文件中找到压缩/编码的 RSA 证书？
 
 ### 11.1 调查结果
 
@@ -772,7 +772,7 @@ Estas referências confirmam que o certificado em disco é usado para SSL, não 
 |------|------|
 | 搜索二进制文件中的明文证书 | ❌ 未找到 |
 | 搜索压缩/编码的证书数据 | ❌ 未找到 |
-| 搜索 totvs/tds-vscode 仓库 | ❌ 无源代码 |
+| 搜索 /tds-vscode 仓库 | ❌ 无源代码 |
 | 使用 totvs_certificate.crt | ❌ 用途不同（SSL/TLS） |
 | gdb 动态提取 | ⚠️ 可行但复杂（ASLR 干扰） |
 
@@ -861,7 +861,7 @@ docker exec protheus-compile bash -c '
 
 ### 13.1 Pergunta Original
 
-> "Tentou utilizar a própria chave pública disponibilizada pela Aquele-Que-Não-Deve-Ser-Nomeado em arquivo dentro do appserver
+> "Tentou utilizar a própria chave pública disponibilizada em arquivo dentro do appserver
 > para quando a conexão via SSL é habilitada?"
 
 ### 13.2 Resposta
@@ -923,7 +923,7 @@ Variants testadas:
 
 Nenhuma produziu padding PKCS#1 válido.
 
-### 13.6 Busca em repositórios Aquele-Que-Não-Deve-Ser-Nomeado
+### 13.6 Busca em repositórios
 
 | Repositório | Status | Conteúdo |
 |-------------|--------|----------|

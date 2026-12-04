@@ -1,4 +1,4 @@
-# Mapeamento de Funções ADVPL — Lib 811R4
+# Mapeamento de Funções X-Polio — Lib 811R4
 
 > **Fonte:** 
 > **Data:** 2026-09-29

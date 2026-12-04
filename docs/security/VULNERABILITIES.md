@@ -1,4 +1,4 @@
-# Security Vulnerabilities — Priority List (AdvPP v2.0.3)
+# Security Vulnerabilities — Priority List (X-Polio v2.0.3)
 
 > **✅ RESOLVIDO.** Todos os 8 achados abaixo foram corrigidos na mesma
 > janela de auditoria (2026-07-29) — ver
@@ -206,7 +206,7 @@
 ## Test Cases (To Be Implemented in Tasks 3-6)
 
 ### SQLi Test Case
-```advpl
+```xbase
 User Function TestSQLInjectionDbSeek()
     Local cInjection := "1' OR '1'='1"
     DbSelectArea("SA1")
@@ -216,7 +216,7 @@ Return .T.
 ```
 
 ### RCE Test Case
-```advpl
+```xbase
 User Function TestCommandInjectionWaitRun()
     Local nRet := WaitRun("echo test; rm -rf /tmp/advpp-test")
     // Should NOT execute second command
@@ -224,7 +224,7 @@ Return nRet == 0
 ```
 
 ### Null Safety Test Case
-```advpl
+```xbase
 User Function TestNilComparison()
     Local oNil := Nil
     // Should NOT crash
@@ -235,7 +235,7 @@ Return .F.
 ```
 
 ### Resource Limit Test Case
-```advpl
+```xbase
 User Function TestArraySizeLimit()
     Local aArr := {}
     Local i := 0

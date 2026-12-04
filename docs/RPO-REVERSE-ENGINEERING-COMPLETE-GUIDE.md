@@ -11,7 +11,7 @@
 >
 > ---
 >
-# Guia Completo - Engenharia Reversa de RPOs Protheus
+# Guia Completo - Engenharia Reversa de RPOs
 
 **Versão:** 1.0  
 **Data:** 2026-09-21  
@@ -39,10 +39,10 @@
 ## 1. Resumo Executivo
 
 ### Objetivo
-Extrair código fonte (incluindo `GetSx3Cache`) dos RPOs Protheus 12.x (custom.rpo e tttm120.rpo).
+Extrair código fonte (incluindo `GetSx3Cache`) dos RPOs 12.x (custom.rpo e tttm120.rpo).
 
 ### Status Atual
-**🔴 BLOQUEADO** por design de segurança do Protheus:
+**🔴 BLOQUEADO** por design de segurança:
 - Chaves de criptografia efêmeras (geradas e descartadas)
 - Version mismatch entre RPO e binário
 - Wrapper criptográfico customizado
@@ -154,7 +154,7 @@ go test ./pkg/rpo/ -v
 | Magic | Tipo | Descrição |
 |-------|------|-----------|
 | `APNSRM0419` | custom.rpo | RPO customizado |
-| `APNSRM0420` | tlpp.rpo | RPO TLPP (métodos) |
+| `APNSRM0420` | tlpp.rpo | RPO X-Polio (métodos) |
 | `APNSRM0421` | tttm120.rpo | RPO padrão (funções) |
 
 ### 3.3 Fluxo de Carregamento
@@ -371,7 +371,7 @@ Quando não se pode entrar pela porta principal, tente:
 
 Se não consegue extrair, reimplante:
 
-```advpl
+```xbase
 User Function GetSx3Cache(cCampo, cProperty)
     // Busca propriedade do campo no dicionário SX3
     // Com cache interno para performance
@@ -634,7 +634,7 @@ Em vez de patchear o binário, tentar:
 
 ## Apêndice B: Lições Aprendidas
 
-### B.1 Sobre Criptografia Protheus
+### B.1 Sobre Criptografia
 
 1. **NÃO é AES fixo** - É uma tabela rotativa de cifras legadas
 2. **Chaves são efêmeras** - Geradas e descartadas imediatamente
@@ -770,7 +770,7 @@ O patch acumulado `expedicao_continua_12_1_2510_quality_tttm120_op.ptm` contém 
 
 ### E.3 Interpretação
 
-O RPO de 16MB é uma **versão "core" ou "minimal"** do Protheus, possivelmente usada para:
+O RPO de 16MB é uma **versão "core" ou "minimal"** possivelmente usada para:
 - Deployment leve
 - Runtime essencial
 - Sistema embarcado

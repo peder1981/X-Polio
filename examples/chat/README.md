@@ -1,6 +1,6 @@
-# AdvPP Freenet Distributed Chat PoC
+# X-Polio Freenet Distributed Chat PoC
 
-This is a working demonstration of AdvPP v2.0's P2P network capabilities.
+This is a working demonstration of X-Polio v2.0's P2P network capabilities.
 
 ## How to Run
 

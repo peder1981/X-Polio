@@ -26,7 +26,7 @@
 ## 1. Contexto e Objetivo
 
 ### 1.1 Problema
-O RPO (Repository Protheus Object) do Aquele-Que-Não-Deve-Ser-Nomeado Protheus utiliza criptografia AES-128-CBC para proteger o conteúdo das tables/rotinas. A chave de criptografia é gerada dinamicamente durante a compilação usando um seed para o RNG (Random Number Generator) do OpenSSL.
+O RPO (Repository Object) utiliza criptografia AES-128-CBC para proteger o conteúdo das tables/rotinas. A chave de criptografia é gerada dinamicamente durante a compilação usando um seed para o RNG (Random Number Generator) do OpenSSL.
 
 ### 1.2 Objetivo
 Recuperar o algoritmo de geração da seed para permitir:
@@ -36,7 +36,7 @@ Recuperar o algoritmo de geração da seed para permitir:
 
 ### 1.3 Restrições
 - Código-fonte original (lib/security.cpp) não acessível publicamente
-- Build realizado em servidor interno Aquele-Que-Não-Deve-Ser-Nomeado (Bamboo CI/CD)
+- Build realizado em servidor interno (Bamboo CI/CD)
 - Chaves são efêmeras (geradas por compilação)
 
 ---
@@ -327,8 +327,8 @@ grep -boa "bamboo" /protheus12/bin/appserver/libaplinux.so | head -5
 
 **Decodificação:**
 - `bamboo` = Atlassian Bamboo (CI/CD)
-- `TP11` = Projeto Aquele-Que-Não-Deve-Ser-Nomeado Protheus 11
-- `OF2431X` = Código interno da Aquele-Que-Não-Deve-Ser-Nomeado
+- `TP11` = Projeto ERP de referência 11
+- `OF2431X` = Código interno
 - `lib/security.cpp` = Módulo de segurança
 
 ---
@@ -625,7 +625,7 @@ Seed = Template + Timestamp
 
 ### 10.3 Limitações
 
-1. **Código-fonte inacessível:** Build interno Aquele-Que-Não-Deve-Ser-Nomeado (Bamboo CI/CD)
+1. **Código-fonte inacessível:** Build interno (Bamboo CI/CD)
 2. **Validação limitada:** Apenas uma seed conhecida disponível
 3. **Hipótese não 100% confirmada:** Fórmula `(year % 100) // 12` precisa de mais testes cross-year
 

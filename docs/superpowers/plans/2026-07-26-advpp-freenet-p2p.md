@@ -1,12 +1,12 @@
-# AdvPP v2.0: Freenet-style P2P Network Implementation Plan
+# X-Polio v2.0: Freenet-style P2P Network Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Extend AdvPP compiler & runtime to support Freenet-style P2P network primitives, enabling decentralized applications with WASM contracts, cryptographic trust, oblivious storage, and causal consistency.
+**Goal:** Extend X-Polio compiler & runtime to support Freenet-style P2P network primitives, enabling decentralized applications with WASM contracts, cryptographic trust, oblivious storage, and causal consistency.
 
-**Architecture:** Layered monolithic `advpp-peer` binary with 7 layers (Transport → Ring → Routing → Contracts → Sync → Storage → API). Single Go process, clear layer boundaries, no IPC. Compiler generates WASM from AdvPL/TLPP for contracts. Core implements small-world routing, summary/delta sync, idempotent merge algebra.
+**Architecture:** Layered monolithic `advpp-peer` binary with 7 layers (Transport → Ring → Routing → Contracts → Sync → Storage → API). Single Go process, clear layer boundaries, no IPC. Compiler generates WASM from X-Polio for contracts. Core implements small-world routing, summary/delta sync, idempotent merge algebra.
 
-**Tech Stack:** Go 1.24+, wasmtime-go (WASM runtime), crypto/sha256 (hashing), net/udp (transport), SQLite (local storage), AdvPL/TLPP source language.
+**Tech Stack:** Go 1.24+, wasmtime-go (WASM runtime), crypto/sha256 (hashing), net/udp (transport), SQLite (local storage), X-Polio source language.
 
 ## Global Constraints
 
@@ -22,7 +22,7 @@
 
 ## Phase 1: Foundation
 
-### Task 1: WASM Codegen (AdvPL → WebAssembly)
+### Task 1: WASM Codegen (X-Polio → WebAssembly)
 
 **Files:**
 - Create: `pkg/compiler/wasm_codegen.go`
@@ -83,7 +83,7 @@ Return Max(nOld, nNew)
 - [ ] **Step 2: Run test, verify it fails**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 go test ./pkg/compiler -run TestCompileSimpleToWasm -v
 ```
 
@@ -103,7 +103,7 @@ import (
 
 type WasmModule []byte
 
-// CompileToWasm takes AdvPL source and returns a minimal valid WASM module.
+// CompileToWasm takes X-Polio source and returns a minimal valid WASM module.
 // MVP: returns a WASM module with magic + version (no functions yet).
 func CompileToWasm(source string) (WasmModule, error) {
 	if source == "" {
@@ -216,7 +216,7 @@ func TestLoadAndRetrieveContract(t *testing.T) {
 - [ ] **Step 2: Run test, verify it fails**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 go test ./pkg/contract -run TestNewContractDeterministic -v
 ```
 
@@ -435,7 +435,7 @@ func TestFindClosestPeers(t *testing.T) {
 - [ ] **Step 2: Run test, verify it fails**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 go test ./pkg/p2p -run TestRingDistance -v
 ```
 
@@ -1109,7 +1109,7 @@ func TestSummarizeDelta(t *testing.T) {
 - [ ] **Step 2: Run test, verify it fails**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 go test ./pkg/sync -run TestSummarizeDelta -v
 ```
 
@@ -1445,7 +1445,7 @@ func TestStoreDelete(t *testing.T) {
 - [ ] **Step 2: Run test, verify it fails**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 go test ./pkg/storage -run TestStorePutGet -v
 ```
 
@@ -1958,7 +1958,7 @@ case "peer":
 - [ ] **Step 3: Build and test**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 make build
 ./advplc peer --help
 ```

@@ -11,7 +11,7 @@
 >
 > ---
 >
-# Relatório Final - Engenharia Reversa RPO Protheus
+# Relatório Final - Engenharia Reversa RPO
 
 **Data:** 2026-09-21  
 **Status:** Infraestrutura pronta | Bloqueio: chaves efêmeras + version mismatch
@@ -20,7 +20,7 @@
 
 ## Resumo Executivo
 
-A infraestrutura completa para extração de RPOs Protheus foi desenvolvida e testada com sucesso. Foram feitas descobertas importantes sobre a criptografia e protocolo de comunicação entre os RPOs.
+A infraestrutura completa para extração de RPOs foi desenvolvida e testada com sucesso. Foram feitas descobertas importantes sobre a criptografia e protocolo de comunicação entre os RPOs.
 
 ### Principais Conquistas
 1. ✅ Parser RPO 100% funcional (11 cifras OpenSSL)

@@ -1,4 +1,4 @@
-# Cryptographic Configuration — AdvPP v2.0.3
+# Cryptographic Configuration — X-Polio v2.0.3
 
 **Date:** 2026-07-29  
 **Task:** Security Audit Cycle, Task 6  
@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-AdvPP v2.0.3 uses secure cryptographic defaults:
+X-Polio v2.0.3 uses secure cryptographic defaults:
 - **HTTPS/TLS:** TLS 1.2+ minimum, certificate verification enabled
 - **Random Numbers:** crypto/rand for security operations, math/rand only for RANDOM() function
 - **Secrets Management:** No hardcoded credentials; configuration via environment/files
@@ -101,7 +101,7 @@ if certPath != "" && certPass != "" {
 
 ### Math/Rand Usage (Non-Security)
 
-**AdvPL RANDOM() Function:**
+**X-Polio RANDOM() Function:**
 ```go
 "RANDOM": func(args []advplrt.Value) (advplrt.Value, error) {
     max := int(advplrt.ToFloat(getArg(args, 0)))
@@ -395,7 +395,7 @@ openssl s_client -connect api.example.com:443 -tls1_2
 **Date:** 2026-07-29  
 **Status:** ✅ **SECURITY CYCLE — CRYPTOGRAPHY COMPONENT VERIFIED SAFE**
 
-All cryptographic configurations in AdvPP v2.0.3 meet or exceed industry standards for secure HTTPS communication, random number generation, and secrets management.
+All cryptographic configurations in X-Polio v2.0.3 meet or exceed industry standards for secure HTTPS communication, random number generation, and secrets management.
 
 **Approved for:** Stability Cycle (Task 8+)
 

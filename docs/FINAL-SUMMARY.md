@@ -122,7 +122,7 @@ docs/final-summary.md (este arquivo)
 
 ## 🚀 Como Usar
 
-### Extração de RPOs Custom/TLPP
+### Extração de RPOs Custom/X-Polio
 ```bash
 # 1. Capturar chaves
 docker exec protheus-compile-12.1.2510 bash -c '

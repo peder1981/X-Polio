@@ -1,8 +1,8 @@
-# Guia de Instalação - AdvPP
+# Guia de Instalação - X-Polio
 
 ## Introdução
 
-Este guia fornece instruções detalhadas para instalar o AdvPP em sistemas Linux. O AdvPP é uma suite completa de ferramentas para desenvolvimento AdvPL/TLPP, incluindo IDE, editor de banco de dados (dados + estrutura) e compilador.
+Este guia fornece instruções detalhadas para instalar o X-Polio em sistemas Linux. O X-Polio é uma suite completa de ferramentas para desenvolvimento X-Polio, incluindo IDE, editor de banco de dados (dados + estrutura) e compilador.
 
 ## Requisitos do Sistema
 
@@ -36,12 +36,12 @@ Este é o método mais simples e recomendado para usuários de Debian, Ubuntu e 
 
 #### Passo 1: Baixar o Pacote
 
-Acesse https://github.com/peder1981/AdvPP/releases e baixe o
+Acesse https://github.com/peder1981/X-Polio/releases e baixe o
 `advpp_<versão>_amd64.deb` mais recente, ou via linha de comando:
 
 ```bash
 # Baixa o .deb da última release automaticamente
-curl -sL https://api.github.com/repos/peder1981/AdvPP/releases/latest \
+curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
 ```
 
@@ -100,8 +100,8 @@ sudo dnf install -y golang git gcc make
 
 ```bash
 # Clonar o repositório
-git clone https://github.com/peder1981/AdvPP.git
-cd AdvPP
+git clone https://github.com/peder1981/X-Polio.git
+cd X-Polio
 ```
 
 #### Passo 3: Compilar as Ferramentas
@@ -149,7 +149,7 @@ mkdir -p ~/advpp/bin
 cd ~/advpp/bin
 
 # Baixar o pacote da sua plataforma em:
-#   https://github.com/peder1981/AdvPP/releases
+#   https://github.com/peder1981/X-Polio/releases
 # Linux:   advpp-<versão>-linux-amd64.tar.gz   (suite completa)
 # Windows: advpp-<versão>-windows-amd64.zip
 # macOS:   advpp-<versão>-darwin-arm64.tar.gz (Apple Silicon)
@@ -249,7 +249,7 @@ EOF
 
 #### Criar Arquivos .desktop
 
-**AdvPP IDE:**
+**X-Polio IDE:**
 ```bash
 cat > ~/.local/share/applications/advpp-ide.desktop << EOF
 [Desktop Entry]
@@ -288,7 +288,7 @@ update-desktop-database ~/.local/share/applications/
 ### Testar Todas as Ferramentas
 
 ```bash
-# Testar AdvPP IDE
+# Testar X-Polio IDE
 advpp-ide --version
 
 # Testar AdvEditor
@@ -372,8 +372,8 @@ update-desktop-database ~/.local/share/applications/
 
 ```bash
 # Baixar nova versão
-# Baixe o .deb mais recente em https://github.com/peder1981/AdvPP/releases
-curl -sL https://api.github.com/repos/peder1981/AdvPP/releases/latest \
+# Baixe o .deb mais recente em https://github.com/peder1981/X-Polio/releases
+curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
 
 # Instalar nova versão
@@ -387,7 +387,7 @@ sudo apt-get install -f
 
 ```bash
 # Clonar ou atualizar repositório
-cd AdvPP
+cd X-Polio
 git pull origin master
 
 # Recompilar
@@ -497,15 +497,15 @@ sudo dpkg -i advpp_*_amd64.deb
 
 ### Obter Ajuda
 
-- **Documentação**: https://github.com/peder1981/AdvPP/wiki
-- **Issues**: https://github.com/peder1981/AdvPP/issues
-- **Discussions**: https://github.com/peder1981/AdvPP/discussions
+- **Documentação**: https://github.com/peder1981/X-Polio/wiki
+- **Issues**: https://github.com/peder1981/X-Polio/issues
+- **Discussions**: https://github.com/peder1981/X-Polio/discussions
 
 ### Reportar Bugs
 
 Para reportar bugs, forneça:
 
-- Versão do AdvPP
+- Versão do X-Polio
 - Sistema operacional e versão
 - Descrição detalhada do problema
 - Passos para reproduzir
@@ -515,7 +515,7 @@ Para reportar bugs, forneça:
 
 Os logs estão localizados em:
 
-- **AdvPP IDE**: `~/.advpp/logs/advpp-ide.log`
+- **X-Polio IDE**: `~/.advpp/logs/advpp-ide.log`
 - **AdvEditor**: `~/.advpp/logs/adveditor.log`
 - **AdvPlc**: `~/.advpp/logs/advplc.log`
 
@@ -525,18 +525,18 @@ Após a instalação:
 
 1. Leia o **Manual do Usuário** da ferramenta que deseja usar
 2. Crie sua primeira tabela pelo **AdvEditor** (menu Tabela → Nova Tabela)
-3. Crie seu **Primeiro Projeto** no AdvPP IDE
+3. Crie seu **Primeiro Projeto** no X-Polio IDE
 4. Explore os **Exemplos** disponíveis
 
 ## Recursos Adicionais
 
 - **Guia do Desenvolvedor** (arquitetura, VM, opcodes): docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md
-- **Manual do AdvPP IDE**: docs/MANUAL_IDE.md
+- **Manual do X-Polio IDE**: docs/MANUAL_IDE.md
 - **Manual do AdvEditor**: docs/MANUAL_ADVEDITOR.md
 - **Manual do AdvPlc**: docs/MANUAL_ADVPLC.md
 
 ## Conclusão
 
-Com este guia, você deve ter o AdvPP instalado e configurado corretamente em seu sistema Linux. Se encontrar problemas, consulte a seção de solução de problemas ou entre em contato através dos canais de suporte.
+Com este guia, você deve ter o X-Polio instalado e configurado corretamente em seu sistema Linux. Se encontrar problemas, consulte a seção de solução de problemas ou entre em contato através dos canais de suporte.
 
-Para mais informações, visite a documentação oficial em https://github.com/peder1981/AdvPP.
+Para mais informações, visite a documentação oficial em https://github.com/peder1981/X-Polio.

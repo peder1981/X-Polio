@@ -175,13 +175,13 @@ Bytes únicos             256               256                 100%
 ## 7. CONCLUSÕES
 
 ### O que este RPO É:
-✅ Versão "core" ou "minimal" do Protheus  
+✅ Versão "core" ou "minimal"
 ✅ Criptografia forte (AES-128-CBC ou similar)  
 ✅ Estrutura válida (header/footer intactos)  
 ✅ Funcional para runtime  
 
 ### O que este RPO NÃO É:
-❌ RPO completo do Protheus  
+❌ RPO completo  
 ❌ Contém GetSx3Cache ou funções de negócio  
 ❌ Passível de extração estática  
 ❌ Diferente do original por acaso (é intencional)  
@@ -199,7 +199,7 @@ Bytes únicos             256               256                 100%
 ### Para Extração de Código:
 1. **Use o RPO original (362MB)** para capturar chaves
 2. **Use a reimplementação** `GetSx3Cache.prw` criada anteriormente
-3. **Aguarde próxima compilação** do Protheus para capturar chaves válidas
+3. **Aguarde próxima compilação** para capturar chaves válidas
 
 ### Para Análise Futura:
 1. Comparar com outros RPOs "core" identificados

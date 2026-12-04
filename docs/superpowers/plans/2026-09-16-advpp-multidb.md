@@ -1,10 +1,10 @@
-# AdvPP Multi-DB Connectivity Implementation Plan
+# X-Polio Multi-DB Connectivity Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make AdvPL programs compiled by AdvPP connect to real external PostgreSQL, Oracle, and SQL Server databases — both for direct SQL (TCSQLEXEC/TCGENQRY) and for table-based RDD access (DBUseArea under `DBSetDriver("TOPCONN")`) — while SQLite stays exactly as-is for the local/default case.
+**Goal:** Make X-Polio programs compiled by X-Polio connect to real external PostgreSQL, Oracle, and SQL Server databases — both for direct SQL (TCSQLEXEC/TCGENQRY) and for table-based RDD access (DBUseArea under `DBSetDriver("TOPCONN")`) — while SQLite stays exactly as-is for the local/default case.
 
-**Architecture:** A new `pkg/db` driver layer opens real `*sql.DB` connections via pure-Go drivers (pgx stdlib, go-ora, go-mssqldb — no CGO). A new `RemoteSQLEngine` implements the existing `DBEngine`/`SQLEngine` interfaces the same way `SQLiteEngine` does (load rows into memory, navigate in Go, write back on `MsUnlock`), so it plugs into all existing TC*/DB* natives with zero changes to ~50 call sites. A new `DbConnection` AdvPL class opens the real connection with explicit credentials; `DBSetDriver("TOPCONN")` swaps `v.dbEngine` to that connection's `RemoteSQLEngine` for the session, restoring the local engine when the RDD is set back to `DBFCDX`.
+**Architecture:** A new `pkg/db` driver layer opens real `*sql.DB` connections via pure-Go drivers (pgx stdlib, go-ora, go-mssqldb — no CGO). A new `RemoteSQLEngine` implements the existing `DBEngine`/`SQLEngine` interfaces the same way `SQLiteEngine` does (load rows into memory, navigate in Go, write back on `MsUnlock`), so it plugs into all existing TC*/DB* natives with zero changes to ~50 call sites. A new `DbConnection` X-Polio class opens the real connection with explicit credentials; `DBSetDriver("TOPCONN")` swaps `v.dbEngine` to that connection's `RemoteSQLEngine` for the session, restoring the local engine when the RDD is set back to `DBFCDX`.
 
 **Tech Stack:** Go 1.27, `database/sql`, `github.com/jackc/pgx/v5` (stdlib mode), `github.com/sijms/go-ora/v2`, `github.com/microsoft/go-mssqldb`, `github.com/DATA-DOG/go-sqlmock` (test-only).
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `go build`/`go vet`/`go test` must keep passing for `GOOS=linux`, `GOOS=windows`, `GOOS=darwin` — no CGO, no platform-specific dependency (project-wide absolute premise, restated in the spec).
-- No secret (password, connection string) is ever hardcoded — `DbConnection:New()` takes the password as a value the AdvPL caller supplies (e.g. from `GetEnv()`); AdvPP itself stores nothing beyond the live connection.
+- No secret (password, connection string) is ever hardcoded — `DbConnection:New()` takes the password as a value the X-Polio caller supplies (e.g. from `GetEnv()`); X-Polio itself stores nothing beyond the live connection.
 - Every SQL identifier (table/alias name) built into a query string must pass the existing `identRe` validation (`^[A-Za-z0-9_]+$`) before use — same rule `SQLiteEngine` already enforces, prevents SQL injection (CWE-89).
 - No behavior change to the existing SQLite/local path: `TCLINK` without a `DbConnection`, and any `DBUseArea` while the default RDD is `DBFCDX`, must produce identical results to today.
 
@@ -207,7 +207,7 @@ import (
 )
 
 // TestOpenPostgresIntegration só roda com `go test -tags=integration` contra
-// um Postgres real (ex.: `docker run -e POSTGRES_PASSWORD=advpp -p 5432:5432 postgres:16`).
+// um Postgres real (ex.: `docker run -e POSTGRES_PASSWORD=X-Polio -p 5432:5432 postgres:16`).
 // Configurar via env vars antes de rodar.
 func TestOpenPostgresIntegration(t *testing.T) {
 	cfg := ConnConfig{
@@ -560,7 +560,7 @@ git commit -m "feat(db): OpenRemote dispatcher; fix convertDBValue para []byte"
 - Consumes: `Dialect` (Task 1); `convertDBValue`, `valueToSQL`, `identRe`, `getTableLock` (existing, `pkg/db/sqlite.go`)
 - Produces: `type RemoteSQLEngine struct{...}`; `func NewRemoteSQLEngine(sqlDB *sql.DB, dialect Dialect) *RemoteSQLEngine` — implements `SelectArea`, `Seek`, `Skip`, `GoTop`, `GoBottom`, `EOF`, `BOF`, `FieldGet`, `FieldPut`, `RecLock`, `MsUnlock`, `RecCount`, `RecNo`, `Append`, `FieldPos`, `QueryRows`, `Exec` — the exact same method set `*SQLiteEngine` has, so it satisfies `vm.DBEngine` and `vm.SQLEngine` by duck typing.
 
-**Design note — recno without an auto-increment column:** unlike SQLite (owns the file, can rely on `rowid`/`R_E_C_N_O_` autoincrement), an external table wasn't necessarily created by AdvPP. `Append()` therefore computes the next `R_E_C_N_O_` **client-side** (`max(existing R_E_C_N_O_ values in memory) + 1`) and writes it as an explicit column value in the `INSERT`, instead of relying on any driver-specific `LastInsertId()`/`RETURNING` behavior. This requires the physical remote table to already have an `R_E_C_N_O_` and `D_E_L_E_T_` column (same convention `DBCREATE` uses for local tables) — `RemoteSQLEngine` targets AdvPP-managed remote tables, not arbitrary unmodified legacy schemas. This is a documented limitation, same spirit as the "Limitações honestas documentadas" already at the top of `pkg/vm/dbaccess_native.go`.
+**Design note — recno without an auto-increment column:** unlike SQLite (owns the file, can rely on `rowid`/`R_E_C_N_O_` autoincrement), an external table wasn't necessarily created by X-Polio. `Append()` therefore computes the next `R_E_C_N_O_` **client-side** (`max(existing R_E_C_N_O_ values in memory) + 1`) and writes it as an explicit column value in the `INSERT`, instead of relying on any driver-specific `LastInsertId()`/`RETURNING` behavior. This requires the physical remote table to already have an `R_E_C_N_O_` and `D_E_L_E_T_` column (same convention `DBCREATE` uses for local tables) — `RemoteSQLEngine` targets AdvPP-managed remote tables, not arbitrary unmodified legacy schemas. This is a documented limitation, same spirit as the "Limitações honestas documentadas" already at the top of `pkg/vm/dbaccess_native.go`.
 
 - [ ] **Step 1: Add the mock-DB test dependency**
 
@@ -1053,7 +1053,7 @@ git commit -m "feat(db): RemoteSQLEngine (DBEngine+SQLEngine sobre database/sql 
 
 ---
 
-### Task 7: `DbConnection` AdvPL class
+### Task 7: `DbConnection` X-Polio class
 
 **Files:**
 - Modify: `pkg/vm/dbaccess_native.go` (`dbstateConn` gets a `remote bool` field; small helper)
@@ -1164,7 +1164,7 @@ import (
 
 // dbConnState é o estado Go da classe DbConnection: credenciais de uma
 // conexão externa real (Postgres/Oracle/MSSQL), setadas em New() e usadas
-// em Connect(). A senha nunca é persistida em lugar hardcoded pelo AdvPP —
+// em Connect(). A senha nunca é persistida em lugar hardcoded pelo X-Polio —
 // quem chama New() decide de onde ela vem (GetEnv, cofre, etc).
 type dbConnState struct {
 	driver    string
@@ -1280,7 +1280,7 @@ git commit -m "feat(vm): classe DbConnection (New/Connect/Close/GetError) para b
 
 ---
 
-### Task 8: TC* natives against a real connection (integration check + AdvPL smoke source)
+### Task 8: TC* natives against a real connection (integration check + X-Polio smoke source)
 
 **Files:**
 - Test: `pkg/vm/dbaccess_native_test.go` (append)
@@ -1350,9 +1350,9 @@ func TestTCSQLToArrUsesRemoteConnection(t *testing.T) {
 Run: `go test ./pkg/vm/... -run TestTCSQLToArrUsesRemoteConnection -v`
 Expected: PASS (proves no code change was needed in the `dbaccess_native.go` TC* family)
 
-- [ ] **Step 3: Add an AdvPL smoke-test source showing the intended real usage**
+- [ ] **Step 3: Add an X-Polio smoke-test source showing the intended real usage**
 
-```advpl
+```xbase
 // examples/db/multidb_smoke.prw
 #include "totvs.ch"
 
@@ -1397,9 +1397,9 @@ is a single VM-wide field consumed directly by ~50 call sites across
 `vm.go`, `natives.go`, `dbgenericas_native.go`, `browse.go`, `grid.go` and
 others (every opcode and native that manipulates the "current" work area).
 Rewriting all of them to resolve a per-alias engine would be a much larger,
-riskier change for the same practical outcome: a whole AdvPL program
+riskier change for the same practical outcome: a whole X-Polio program
 targets one external RDD at a time via `DBSetDriver("TOPCONN")`, exactly
-like a `TOPCONN`-based Protheus job does. So this task swaps the single
+like a `TOPCONN`-based job does. So this task swaps the single
 `v.dbEngine` wholesale instead of introducing a map — same effect for the
 common case, none of the call-site churn. Mixing local SQLite tables and a
 remote TOPCONN table open at the same time in one VM session is not
@@ -1605,7 +1605,7 @@ Expected: PASS (integration-tagged tests are skipped automatically — no extern
 //   - DBSetDriver("TOPCONN") com uma DbConnection real ativa (Connect()
 //     bem-sucedido) troca v.dbEngine para RemoteSQLEngine (pkg/db) — leitura
 //     e escrita de tabela via SQL real, exigindo que a tabela física remota
-//     já tenha as colunas R_E_C_N_O_/D_E_L_E_T_ (convenção AdvPP, mesma do
+//     já tenha as colunas R_E_C_N_O_/D_E_L_E_T_ (convenção X-Polio, mesma do
 //     SQLiteEngine local). Não há roteamento por alias: um único RDD remoto
 //     "ativo" por vez na sessão (ver nota de design no plano multidb).
 ```

@@ -1,26 +1,26 @@
 # Relatório de Status dos Componentes
 
-## Compatibilidade PO-UI no padrão Aquele-Que-Não-Deve-Ser-Nomeado — cobertura do llms.txt (atualizado 2026-11-23)
+## Compatibilidade X-Polio no padrão — cobertura do llms.txt (atualizado 2026-11-23)
 
 ### Status Atual: verificado no navegador (Chromium headless) e no corpus 12.1.2510
 
-Fonte da lista: `https://po-ui.io/llms.txt` (PO-UI 21.23). Verificação ao vivo:
+Fonte da lista: `https://po-ui.io/llms.txt` (X-Polio 21.23). Verificação ao vivo:
 `tests/poui/ao-vivo.sh catalogo` monta as 80 classes `Po*` num projeto
 (`advplc serve <dir> --main U_Catalogo`, com o REST de armazéns da onda 1) e
-exige, para cada uma, o componente PO-UI real com conteúdo, mais clique,
-digitação (PoInput e PoDynamicForm) voltando ao AdvPL, dados do REST na
+exige, para cada uma, o componente X-Polio real com conteúdo, mais clique,
+digitação (PoInput e PoDynamicForm) voltando ao X-Polio, dados do REST na
 tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 `servicos-3c` e o padrão) também passam.
 
 **Componentes (`ng-components`)**
 
-| PO-UI | Classe AdvPP |
+| X-Polio | Classe X-Polio |
 |---|---|
 | po-accordion / po-accordion-item | `PoAccordion` / `PoAccordionItem` |
 | po-avatar, po-badge, po-image, po-skeleton, po-helper | `PoAvatar`, `PoBadge`, `PoImage`, `PoSkeleton`, `PoHelper` |
 | po-breadcrumb, po-link, po-context-tabs | `PoBreadcrumb`, `PoLink`, `PoContextTabs` |
 | po-button, po-button-group, po-dropdown, po-popup, po-popover, po-context-menu, po-toolbar | `PoButton`, `PoButtonGroup`, `PoDropdown`, `PoPopup`, `PoPopover`, `PoContextMenu`, `PoToolbar` |
-| po-calendar, po-chart, po-gauge | `PoCalendar`, `PoChart`, `PoGauge` (obsoleto no PO-UI; mantido, sem evolução) |
+| po-calendar, po-chart, po-gauge | `PoCalendar`, `PoChart`, `PoGauge` (obsoleto no X-Polio; mantido, sem evolução) |
 | po-checkbox, po-checkbox-group, po-radio-group, po-switch, po-select, po-combo, po-multiselect, po-lookup | `PoCheckbox`, `PoCheckboxGroup`, `PoRadioGroup`, `PoSwitch`, `PoSelect`, `PoCombo`, `PoMultiselect`, `PoLookup` |
 | po-input, po-login, po-password, po-number, po-decimal, po-email, po-url, po-textarea, po-rich-text, po-search | `PoInput`, `PoLogin`, `PoPassword`, `PoNumber`, `PoDecimal`, `PoEmail`, `PoUrl`, `PoTextarea`, `PoRichText`, `PoSearch` |
 | po-datepicker, po-datepicker-range, po-datetimepicker, po-timepicker | `PoDatepicker`, `PoDatepickerRange`, `PoDatetimepicker`, `PoTimepicker` |
@@ -33,13 +33,13 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 | po-upload | `PoUpload` |
 | po-loading-overlay, po-toaster | `PoApp:Loading`, `PoApp:Notify` |
 | po-code-editor | fora de escopo — `AdvCodeEditor` (CodeMirror) já cobre; decisão 3c.4 |
-| po-grid | fora de escopo — marcado "em desenvolvimento" pelo próprio PO-UI |
+| po-grid | fora de escopo — marcado "em desenvolvimento" pelo próprio X-Polio |
 | po-search-ai | fora de escopo — exige decisão de produto/infra de IA (3c.4) |
-| bases (`Po*BaseComponent`) | não se aplica — classes abstratas do PO-UI |
+| bases (`Po*BaseComponent`) | não se aplica — classes abstratas do X-Polio |
 
 **Templates (`ng-templates`, componentes oficiais desde 2026-11-23)**
 
-| PO-UI | Classe AdvPP |
+| X-Polio | Classe X-Polio |
 |---|---|
 | po-page-dynamic-table / -edit / -detail / -search | `PoPageDynamicTable` / `Edit` / `Detail` / `Search` (`SetId` em Detail/Edit) |
 | po-page-login, po-page-change-password, po-page-blocked-user, po-page-job-scheduler | `PoPageLogin`, `PoPageChangePassword`, `PoPageBlockedUser`, `PoPageJobScheduler` |
@@ -47,17 +47,17 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 
 **Serviços e diretivas**
 
-| PO-UI | AdvPP |
+| X-Polio | X-Polio |
 |---|---|
 | PoDialogService, PoNotificationService | `MsgInfo`/`MsgYesNo`/`PoApp:Confirm`, `PoApp:Notify` |
 | PoThemeService, PoI18nService, PoMediaQueryService, PoNetworkService, PoStorageService, PoUserGuideService | `PoApp:SetTheme`, `SetLanguage`, `OnMediaChange`, `OnNetworkChange`, `StorageSet/Get/Remove`, `StartGuide` |
 | p-tooltip, p-drag / p-drop-list | `SetTooltip`, `SetDraggable` / `OnDrop` |
 | PoSyncService | fora de escopo — sincronização offline exige backend próprio (3c.4) |
 | PoCodeEditorRegister | fora de escopo — acompanha o po-code-editor |
-| PoHttpInterceptorService / PoHttpRequestInterceptorService | fora de escopo como API AdvPL: são infraestrutura do app Angular; o AdvPP já usa um interceptador próprio para os hooks dos templates |
-| diretivas de template (`p-table-cell-template`, `p-list-view-content-template`, `p-combo-option-template` etc.) | fora de escopo — conteúdo Angular projetado; a tela é declarada em AdvPL, não em HTML |
+| PoHttpInterceptorService / PoHttpRequestInterceptorService | fora de escopo como API X-Polio: são infraestrutura do app Angular; o X-Polio já usa um interceptador próprio para os hooks dos templates |
+| diretivas de template (`p-table-cell-template`, `p-list-view-content-template`, `p-combo-option-template` etc.) | fora de escopo — conteúdo Angular projetado; a tela é declarada em X-Polio, não em HTML |
 
-**Padrão Aquele-Que-Não-Deve-Ser-Nomeado (apps PO-UI do Protheus)**
+**Padrão (apps X-Polio)**
 - `FwCallApp` + `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core` real
   (`ao-vivo.sh fixture-app`); `--poui-app` para apps externos.
 - `advplc serve <diretório> --main <Função>`: o programa (tela) e os fontes
@@ -65,10 +65,10 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 - REST: `WSRESTFUL`, `@Get`+`oRest` (`getPathParamsRequest`/`getQueryRequest`/
   `getHeaderRequest` com as chaves originais), `FWAdapterBaseV2`,
   `FwApiManager`, `TamSx3` devolvendo `{nTamanho, nDecimais, cTipo}`.
-- JSON literal do TLPP (`{"chave": v}`) mantém a caixa da chave na resposta
-  (antes saía em MAIÚSCULAS, que o PO-UI não lê).
+- JSON literal do X-Polio (`{"chave": v}`) mantém a caixa da chave na resposta
+  (antes saía em MAIÚSCULAS, que o X-Polio não lê).
 
-## Componentes PO-UI orientados a eventos — fase 1 (atualizado 2026-11-20)
+## Componentes X-Polio orientados a eventos — fase 1 (atualizado 2026-11-20)
 
 ### Status Atual: Funcional e testado ponta a ponta (HTTP real + captura no Chromium)
 
@@ -90,7 +90,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   e `AdvTerminal` (xterm.js + pty; Windows: erro claro nesta versão).
 - ✅ **Onda 3a.1 — seleção**: `PoCombo`/`PoMultiselect`/`PoRadioGroup`/
   `PoCheckboxGroup`/`PoLookup` (`pkg/vm/poui3a_select.go`). `aOpcoes` no formato
-  `{{cValor, cLabel}}`; URL de filtro prefixada com `RestPrefix`; o PO-UI chama o
+  `{{cValor, cLabel}}`; URL de filtro prefixada com `RestPrefix`; o X-Polio chama o
   REST direto do navegador (`p-filter-service` string + `p-field-label`/
   `p-field-value`, contrato `{items, hasNext}` da onda 1). Métodos: `SetOptions`,
   `SetFilterService`, `SetFilterParams` (pares → objeto plano), `SetColumns`
@@ -117,7 +117,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 - ✅ **Onda 3a.5 — páginas estáticas**: `PoPageList`/`PoPageEdit`/
   `PoPageDetail` como páginas do `PoApp` (Navigate incluso). Eventos:
   filtro/busca avançada (list), save/save-new/cancel (edit),
-  edit/remove/back (detail). Render via `po-page-list/edit/detail` PO-UI.
+  edit/remove/back (detail). Render via `po-page-list/edit/detail` X-Polio.
 - ✅ **Onda 3a.6 — templates dinâmicos**: `PoPageDynamicTable`/
   `PoPageDynamicEdit`/`PoPageDynamicDetail`/`PoPageDynamicSearch`
   (`pkg/vm/poui3a_dyn.go`, hooks em `poui3a_dyn_hook.go`). `New(oApp,
@@ -129,12 +129,12 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   imitações com `po-table`/`po-dynamic-form`). `OnBeforeSave`/
   `OnBeforeRemove`: ação "before" como URL reservada
   (`/__advpp/antes/<nó>/<evento>`), respondida no navegador por um
-  interceptador com o round-trip ao AdvPL (op `beforeResult` {reqId,ok};
+  interceptador com o round-trip ao X-Polio (op `beforeResult` {reqId,ok};
   timeout de 30 s = recusa). `SetId(cId)` (Detail/Edit): registro a
   carregar, entregue ao template como parâmetro de rota (`adv-rota`).
   Ações da tabela: `new`/`detail`/`edit`/`duplicate` →
   `OnCustomAction(oSelf, cAcao, oLinha)`; chaves desconhecidas viram
-  ações de linha; `remove`/`removeAll` ficam com o PO-UI. Fixture:
+  ações de linha; `remove`/`removeAll` ficam com o X-Polio. Fixture:
   `tests/poui/3a_crud.prw`; verificação ao vivo no `catalogo`.
 - ✅ **Onda 3b.1 — agrupamento**: `PoAccordion`/`PoAccordionItem`
   (`SetShowManager`, `Expand`/`Collapse`, `OnExpand`/`OnCollapse`),
@@ -167,7 +167,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `SetTitle`, `OnChange`/`OnRemoveAll`), `PoFilterChip` (`SetSelected`,
   `OnChange`). `PoToaster` = `PoNotificationService`: `PoApp:Notify`
   estendido `(cMsg, cTipo, nDuracao, cOrientacao, cAcaoLabel, bAcao)` —
-  ação volta ao AdvPL via evento `notifyact`. `GET /poui-asset?sid=&p=`
+  ação volta ao X-Polio via evento `notifyact`. `GET /poui-asset?sid=&p=`
   serve src relativa de imagem com a mesma checagem de caminho do upload
   (`DirUploadPermitido` + rejeição de traversal + limite 10 MB).
 - ✅ **Onda 3b.5 — páginas especiais**: `PoPageLogin` (`SetLiterals`/
@@ -189,7 +189,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   efetivo da sessão — o seletor do `po-page-login` atualiza via
   `languagechange`, e o idioma escolhido viaja no payload do login),
   `PoApp:OnMediaChange`
-  (breakpoints do grid PO-UI: sm≤1024, md≤1366, lg≤1465, xl; estado
+  (breakpoints do grid X-Polio: sm≤1024, md≤1366, lg≤1465, xl; estado
   inicial + mudanças), `PoApp:OnNetworkChange` (`navigator.onLine` +
   eventos online/offline), `PoApp:StorageSet/Get/Remove` (localStorage
   namespaced `advpp:poui:<sid>:<chave>`; `StorageGet` síncrono via
@@ -214,11 +214,11 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 
 Auditoria de conformidade contra 27 documentos TDN de referência
 (diretivas de preprocessador `#command`/`#xcommand`/`#translate`/
-`#xtranslate`, criptografia, classes "Não Visual"/"TLPP - Classes
+`#xtranslate`, criptografia, classes "Não Visual"/"X-Polio - Classes
 úteis", família RPO), seguida da implementação de todos os gaps reais
 encontrados e de duas rodadas de acompanhamento pedidas depois:
 "implemente o framework gRPC real (https://grpc.io/)" no lugar de um
-stub, e — ao descobrir via código-fonte real do Protheus 12.1.2510
+stub, e — ao descobrir via código-fonte real
 (TechFin `backoffice.techfin.util.smartlink.tlpp`, RH Insights
 `rh.sigagpe.insights.sendendcalc.tlpp`) que apps reais usam
 `FwTotvsLinkClient` (HTTP+fila) em vez de `tGrpc` diretamente —
@@ -283,8 +283,8 @@ implementar essa classe também.
 ### Status Atual: Funcional e coberto por teste de integração
 
 Além do `TerminalUIProvider` (diálogos prontos: `MSDIALOG`/`FWGetText`/
-`FWMenuSelect`), o AdvPP agora expõe primitivas visuais de baixo nível para
-um programa AdvPL compor a própria TUI — estilo opencode/Claude Code (caixas
+`FWMenuSelect`), o X-Polio agora expõe primitivas visuais de baixo nível para
+um programa X-Polio compor a própria TUI — estilo opencode/Claude Code (caixas
 com borda, markdown renderizado no terminal, tela alternativa, streaming de
 LLM token a token). Ver `pkg/vm/ui_render.go` e seção 4.4.1 do
 `GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`.
@@ -311,7 +311,7 @@ LLM token a token). Ver `pkg/vm/ui_render.go` e seção 4.4.1 do
   consegue sair do loop em vez de reimprimir o prompt pra sempre
 - ✅ **`ProcRun`**: executa um processo filho (sem shell) com callback
   síncrono por linha de stdout/stderr — consumo de NDJSON em streaming
-  (ex.: CLI de um LLM) direto de dentro do AdvPL
+  (ex.: CLI de um LLM) direto de dentro do X-Polio
 - ✅ **`JsonObject:FromJson` é um parser real** (era stub que sempre
   devolvia Nil sem parsear nada): objetos aninhados viram `JsonObject`,
   arrays viram `Array` 1-based, `null`→Nil; `.F.` (não erro) em JSON
@@ -363,7 +363,7 @@ descobertos ao tentar usar um app de verdade (e-Gov) interativamente:
 - ✅ **`ADVPP_FORCE_GUI=1`**: força a janela Fyne mesmo rodando de um
   terminal — para um app cujo autor prefere GUI como padrão (ex.: e-Gov,
   GesCon), sem mudar o comportamento padrão (console-se-tem-TTY) de
-  outros programas AdvPP
+  outros programas X-Polio
 - ✅ Correção de bug correlato em `FWMBrowse`: o fallback de colunas sem
   entrada no SX3 expunha `R_E_C_N_O_`/`R_E_C_D_E_L_` (chave interna) como
   campo editável — um Novo/Editar sobrescrevia o próprio rowid e o
@@ -397,7 +397,7 @@ não muda o subsistema. Obrigatório para programas com `MSDIALOG`.
 
 ### Status Atual: Renderização Visual Implementada
 
-O compilador AdvPP agora inclui renderização completa de widgets Fyne para todos os componentes UI.
+O compilador X-Polio agora inclui renderização completa de widgets Fyne para todos os componentes UI.
 
 ### O Que Funciona:
 - ✅ Estruturas de dados de componentes (TButton, TGet, TComboBox, TCheckBox, etc.)
@@ -429,16 +429,16 @@ O compilador AdvPP agora inclui renderização completa de widgets Fyne para tod
 
 ## Recursos REST 2.0
 
-### Status Atual: Funcional (anotações, DSL clássico WSRESTFUL e camada PO-UI)
+### Status Atual: Funcional (anotações, DSL clássico WSRESTFUL e camada X-Polio)
 
-O compilador AdvPP sobe um servidor HTTP REST **real** (`pkg/rest` + classe
+O compilador X-Polio sobe um servidor HTTP REST **real** (`pkg/rest` + classe
 nativa `WSRestServer`, mesmo padrão arquitetural do `MCPServer`) para o
-estilo moderno TLPP de anotações (`@Get`/`@Post`/`@Put`/`@Patch`/`@Delete`
+estilo moderno X-Polio de anotações (`@Get`/`@Post`/`@Put`/`@Patch`/`@Delete`
 sobre `User Function`) e para o DSL clássico `WSRESTFUL ... WSMETHOD ...
-ENDWSRESTFUL`. Desde a onda 1 PO-UI, o `advplc serve` também monta essas
+ENDWSRESTFUL`. Desde a onda 1 X-Polio, o `advplc serve` também monta essas
 rotas sob `/rest` na mesma origem do modo web (`webui.Server.MountREST`),
-e as rotas anotadas expõem o objeto `oRest` do Aquele-Que-Não-Deve-Ser-Nomeado. Ver "Camada de
-compatibilidade PO-UI" na seção de recursos executados.
+e as rotas anotadas expõem o objeto `oRest`. Ver "Camada de
+compatibilidade X-Polio" na seção de recursos executados.
 
 ### O Que Funciona:
 - ✅ **Servidor HTTP real** (`net/http` puro, sem CGO/dependências): classe
@@ -447,12 +447,12 @@ compatibilidade PO-UI" na seção de recursos executados.
   anotada com `@Get("/path")`/`@Post(...)`/`@Put(...)`/`@Patch(...)`/
   `@Delete(...)` vira rota automaticamente ao criar o `WSRestServer`
 - ✅ **Path params** (`/clientes/{id}`) via roteador nativo do Go 1.22+
-  (`http.ServeMux`), populados no objeto de argumento da função AdvPL
+  (`http.ServeMux`), populados no objeto de argumento da função X-Polio
 - ✅ **Query string e corpo JSON** decodificados e mesclados no objeto
   de argumento (`oParam:CAMPO`) — path params têm precedência sobre o
   corpo JSON, que tem precedência sobre a query string (o path vem do
   roteamento e não pode ser falsificado pelo corpo)
-- ✅ **Dispatch real para a função AdvPL** via VM isolada por requisição
+- ✅ **Dispatch real para a função X-Polio** via VM isolada por requisição
   (mesmo mecanismo do `MCPServer`/`StartJob`: `v.RunFunction`), banco e
   bytecode compartilhados
 - ✅ **Resposta JSON automática** do retorno da função (200), erro vira
@@ -517,7 +517,7 @@ compatibilidade PO-UI" na seção de recursos executados.
 - ✅ **FWGridProcess**: pool de threads com backpressure (SetThreadGrid,
   CallExecute, StopExecute, IsFinished, meters, SaveLog)
 - ✅ **advplc check paralelo**: N arquivos com 1 worker por CPU
-- ✅ **Renderer web (advplc serve)**: PO-UI embutido no binário; console,
+- ✅ **Renderer web (advplc serve)**: X-Polio embutido no binário; console,
   diálogos, FWMBrowse→po-table com dicionário SX3, po-dynamic-form,
   MSDIALOG legado por heurística de grade e hot reload (--watch)
 - ✅ **Motor de inferência LLM (classe `LLM`)**: modelos GGUF I2_S
@@ -537,7 +537,7 @@ compatibilidade PO-UI" na seção de recursos executados.
   inalterados. Validado com round-trip real de CRUD contra um
   PostgreSQL real
 - ✅ **Driver `DBACCESS` (desde v4.10.0, Linux; Windows desde v4.10.2, ⚠️ não verificado contra `dbapi.dll` real)**: `DbConnection("DBACCESS")`
-  conversa com o `dbaccess64` Aquele-Que-Não-Deve-Ser-Nomeado real via `advpp-dbapi-bridge` (C++ sobre
+  conversa com o `dbaccess64` real via `advpp-dbapi-bridge` (C++ sobre
   o `dbapi.so` proprietário, não distribuído; auto-spawn em loopback).
   Work-area remota com leitura/escrita, `DbSeek` por índice real (SIX),
   `RetSqlName` via SX2, `FLock`/`FUnLock`, `DBDelete`/`DBRecall`, `TCCommit`
@@ -545,22 +545,22 @@ compatibilidade PO-UI" na seção de recursos executados.
   (`tests/dbaccess_bridge_test.prw`, gated por `ADVPP_DBAPI_IT=1`)
 - ✅ **Servidor MCP nativo (classe `MCPServer`)**: JSON-RPC 2.0 real
   sobre stdio via `pkg/mcp` (initialize/tools.list/tools.call), expõe
-  funções AdvPL como tools — execução real; validado com o SDK oficial
+  funções X-Polio como tools — execução real; validado com o SDK oficial
   em Python do MCP
 - ✅ **Servidor REST nativo (classe `WSRestServer`)**: HTTP real via
   `pkg/rest` (`net/http` puro), auto-discovery de rotas por anotação
   (`@Get`/`@Post`/`@Put`/`@Patch`/`@Delete`) ou registro manual via
-  `AddRoute`, path params, dispatch para a função AdvPL via
+  `AddRoute`, path params, dispatch para a função X-Polio via
   `v.RunFunction` — mesmo padrão do `MCPServer`; o DSL clássico
   `WSRESTFUL`/`WSMETHOD` executa via `pkg/vm/wsrestful.go` (ver
   "Recursos REST 2.0")
-- ✅ **Camada de compatibilidade PO-UI (onda 1)**: `oRest` nas rotas
+- ✅ **Camada de compatibilidade X-Polio (onda 1)**: `oRest` nas rotas
   anotadas, DSL clássico `WSRESTFUL`/`WSMETHOD` executando de verdade,
   filtro OData parametrizado, `TamSx3`, `FWAdapterBaseV2` e
   `FwApiManager` (somente leitura) — detalhes no plano
   `docs/superpowers/plans/2026-11-22-poui-onda1-rest.md`
-- ✅ **Camada de compatibilidade PO-UI (onda 2)**: `FwCallApp` real com
-  ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), hosting de apps PO-UI
+- ✅ **Camada de compatibilidade X-Polio (onda 2)**: `FwCallApp` real com
+  ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), hosting de apps X-Polio
   externos (`advplc serve --poui-app <dir|.app> [fonte]`), endpoints de
   framework do `@totvs/protheus-lib-core` 21.1.4 (companies, branches,
   current-user, systemModules, session defaults, idiomas, marca,
@@ -582,13 +582,13 @@ compatibilidade PO-UI" na seção de recursos executados.
   `nPort`/`bJsToAdvpl` no canal; `New(ownd,nrow,ncol,w,h,curl,nport)`/
   `Navigate`/`RunJavaScript`/`GoBack`/`GoForward`/`SetAsMain`/`SetHtml`/
   `ClearCache`/`Reload` no engine — o "navegador" do modo web é a aba
-  PO-UI, então navegação é no-op com estado fiel (URL/lang em `Props`).
+  X-Polio, então navegação é no-op com estado fiel (URL/lang em `Props`).
   `FwCallApp` fora do modo web (`advplc serve`) retorna o erro exato
   `FwCallApp: requer o modo web (advplc serve)`.
 - ✅ **`FWOPENTAB(cUrl)`** (v4.11.0): abre caminho same-origin
   (`/...`, exceto `//...`) em aba nova via evento `open-tab` e retorna
   sem bloquear a sessão — alternativa ao `FwCallApp` para páginas que
-  não são apps PO-UI (ex.: PDV web do geban-erp). No-op fora do modo web.
+  não são apps X-Polio (ex.: PDV web do geban-erp). No-op fora do modo web.
 - ✅ **Sessão SSE resiliente** (v4.11.0): `/events` abre o stream com
   `{"type":"session","resumed":bool}` — `resumed=true` em reconexão com
   sessão viva, `false` quando o sid virou sessão nova; o cliente
@@ -610,7 +610,7 @@ compatibilidade PO-UI" na seção de recursos executados.
   ExecAuto).
   `SetApiRelation` implementado no formato real do corpus (pares
   `{colFilho, colPai}` + aninhamento pai→filho no JSON).
-- ✅ **Corpus Aquele-Que-Não-Deve-Ser-Nomeado 12.1.2510 validado** (`ADVPP_CORPUS_2510`, raiz do
+- ✅ **Corpus 12.1.2510 validado** (`ADVPP_CORPUS_2510`, raiz do
   corpus ou a pasta `fontes/`; medição de 2026-11-23): 0 falhas em 103
   fontes `FwCallApp`/`JsToAdvpl` e em 500 `WSRESTFUL` (amostra); 213 de
   214 `FWAdapterBaseV2` — o restante
@@ -625,7 +625,7 @@ compatibilidade PO-UI" na seção de recursos executados.
   de GUI, cláusulas WS arbitrárias, nomes `1xxx`, `json` como
   identificador, `#define` quote-aware). `TestCorpusCincoFontesHTTP`
   executa 5 fontes reais de estilos distintos (WSRESTFUL clássico,
-  oRest, controlador TLPP `@Get`, `FWAdapterBaseV2`+SQLite) — 5/5.
+  oRest, controlador X-Polio `@Get`, `FWAdapterBaseV2`+SQLite) — 5/5.
 - ⚠️ **Locks de registro (RecLock/MsUnlock) são no-ops** — sem controle de
   concorrência em escrita entre processos
 
@@ -636,7 +636,7 @@ compatibilidade PO-UI" na seção de recursos executados.
 | Componentes UI | ✅ Completo | Renderização Fyne completa implementada |
 | Diálogos UI | ✅ Completo | MsgInfo, MsgStop, MsgAlert, MsgYesNo funcionam |
 | Parsing REST | ✅ Completo | Sintaxe totalmente parseada |
-| Execução REST (anotações @Get/@Post) | ✅ Funcional | Servidor HTTP real (`WSRestServer`), dispatch para a função AdvPL |
+| Execução REST (anotações @Get/@Post) | ✅ Funcional | Servidor HTTP real (`WSRestServer`), dispatch para a função X-Polio |
 | Execução REST (DSL WSRESTFUL/WSMETHOD) | ✅ Funcional | Rotas por verbo+PATH, dispatch por classe em VM-filha |
 | Anotações @Get/@Post/@Put/@Patch/@Delete | ✅ Executadas | Viram rota HTTP automaticamente |
 | Suporte JSON | ✅ Completo | Sintaxe inline e JsonObject funcionam |
@@ -646,7 +646,7 @@ compatibilidade PO-UI" na seção de recursos executados.
 
 ### Status Atual: 100% Compatível
 
-O compilador AdvPP e todos os componentes UI são totalmente compatíveis com a IDE AdvPP.
+O compilador X-Polio e todos os componentes UI são totalmente compatíveis com a IDE X-Polio.
 
 ### Resultados de Testes
 - ✅ Todos os arquivos de teste em `tests/*.prw` passam (`make test`)
@@ -688,6 +688,6 @@ Isso exibirá uma janela com:
 ## Recomendações
 
 1. **Para Componentes UI**: Implementar sistema de renderização de widgets Fyne ou documentar como apenas dados
-2. **Para REST**: ~~DSL clássico `WSRESTFUL`/`WSMETHOD`~~ — implementado na onda 1 PO-UI (`pkg/vm/wsrestful.go`) e validado no corpus Aquele-Que-Não-Deve-Ser-Nomeado 12.1.2510 (0 falhas em 500 fontes da amostra)
+2. **Para REST**: ~~DSL clássico `WSRESTFUL`/`WSMETHOD`~~ — implementado na onda 1 X-Polio (`pkg/vm/wsrestful.go`) e validado no corpus 12.1.2510 (0 falhas em 500 fontes da amostra)
 3. **Para Serviços**: Adicionar geração de código ou integração de cliente HTTP
 4. **Documentação**: Atualizar README para separar claramente recursos "parseados" de "executados"

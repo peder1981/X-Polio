@@ -6,7 +6,7 @@
 
 ## Resumo Executivo
 
-Projeto de engenharia reversa do formato RPO do Protheus implementou infraestrutura
+Projeto de engenharia reversa do formato RPO implementou infraestrutura
 completa para injeção manual de bytecode, contornando limitações do appserver 24.3.1.1.
 
 ## Status Atual
@@ -50,7 +50,7 @@ write(2, "tAssertException*", 17) = 17
 ```
 
 ### Culprado provável
-Pré-processador ADVPL (appre) durante transformação de fonte → P-Code.
+Pré-processador X-Polio (appre) durante transformação de fonte → P-Code.
 
 ### Workarounds testados
 - ❌ Diferentes configurações de INI

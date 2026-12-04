@@ -8,7 +8,7 @@
 
 ## 1. Enunciado do Problema
 
-Dado um arquivo RPO Protheus (ex.: `custom.rpo`, `tlpp.rpo`) sem a captura
+Dado um arquivo RPO (ex.: `custom.rpo`, `tlpp.rpo`) sem a captura
 ao vivo da sessão de compilação que o gerou, é possível recuperar o código
 fonte contido em seu interior?
 
@@ -185,7 +185,7 @@ prolando que é um arquivo sintético criado para validação, não um RPO de pr
 4. ✅ Pipeline de captura→decodificação funciona 100% quando capturado ao vivo
 5. ✅ Nenhum RPO de produção foi (nem pode ser) decodificado offline
 
-### 7.2 Implicações para o Projeto AdvPP
+### 7.2 Implicações para o Projeto X-Polio
 
 - **NÃO** implementar "decodificador offline de RPO" — seria falso marketing
 - **SIM** manter ferramenta de captura ao vivo (LD_PRELOAD hook)

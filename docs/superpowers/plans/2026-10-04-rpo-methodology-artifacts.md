@@ -31,7 +31,7 @@ GetApoRes via wire, eval DAP ao vivo). A evidência e o método precisam viver n
 - Métricas recomputadas de `/tmp/opencode/apo-report/apo_report.json` (3.465 itens):
   - identificadores **977.618** · literais **496.903** · snippets **28.567** ·
     candidatos **124.944**
-  - arquivos com ≥1 snippet / total por extensão: **prw 779/2070 · tlpp 721/1345 ·
+  - arquivos com ≥1 snippet / total por extensão: **prw 779/2070 · X-Polio 721/1345 ·
     prx 22/35 · apw 3/5 · prg 1/4 · aph 0/5 · tres 0/1**
 - `apo_report.md` = 218.940 B; `apo_report.json` = 44.568.620 B (NÃO commitar integral).
 - `rpo-pull-smoke.log` = 106 B, verificado sem credenciais.

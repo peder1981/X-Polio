@@ -1,13 +1,13 @@
 # Changelog
 
-Todas as mudanças relevantes no projeto AdvPP.
+Todas as mudanças relevantes no projeto X-Polio.
 
 ## [4.12.1] - 2026-11-30
 
 ### Added
-- **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
+- **`PoHtml`**: renderiza HTML cru dentro de uma página X-Polio — base para
   game boards e telas ricas sem componente dedicado.
-- **`OnKeyDown`**: evento de teclado entregue ao AdvPL (teclas
+- **`OnKeyDown`**: evento de teclado entregue ao X-Polio (teclas
   normalizadas, ignorando campos de formulário) — input em tempo real
   para jogos e telas de ação.
 - **`ConKey`/`INKEY`**: leitura de tecla única no terminal (fallback
@@ -27,7 +27,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 ## [4.12.0] - 2026-11-28
 
 ### Added
-- **Idioma do cliente chega ao AdvPL**: o evento `p-language-change`
+- **Idioma do cliente chega ao X-Polio**: o evento `p-language-change`
   do `po-page-login` agora é despachado como `languagechange` — guarda
   a escolha em `PoApp:Language()` (novo getter) e dispara
   `OnLanguageChange(oLogin, jIdioma)` (novo método registrável).
@@ -49,7 +49,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   postava o evento sem aplicar `PoLanguageService.setLanguage()` — o
   `credSubmit` enviava o idioma do navegador, não o escolhido. Novo
   `langTrocou()` aplica o service antes de postar.
-- **`poLoginHook` engolia erro do handler AdvPL**: qualquer exceção no
+- **`poLoginHook` engolia erro do handler X-Polio**: qualquer exceção no
   `OnLogin` virava `ok:false` silencioso — impossível diagnosticar
   "Falha na autenticação". Erros agora vão para stderr.
 
@@ -59,7 +59,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 - **`po-page-login` nunca autenticava**: o frontend posta as credenciais
   como `{reqId, data:{user, pass}}` (payload genérico do `dynAntes`/
   `credSubmit`), mas `poLoginHook` lia `user`/`pass` no topo do objeto —
-  chegavam vazios e o `OnLogin` AdvPL sempre recebia strings nulas,
+  chegavam vazios e o `OnLogin` X-Polio sempre recebia strings nulas,
   retornando `.F.` ("Falha na autenticação"). O hook agora faz fallback
   para o objeto `data` aninhado. Qualquer app que use `PoPageLogin`
   passa a autenticar de verdade.
@@ -89,7 +89,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 ### Added
 - **`FWOPENTAB(cUrl)`** (builtin novo): abre `cUrl` — caminho same-origin
   (`/...`, exceto `//...`) — numa aba nova do navegador e retorna na hora,
-  sem canal PO-UI e sem prender a sessão no laço `PouiNext` como o
+  sem canal X-Polio e sem prender a sessão no laço `PouiNext` como o
   `FwCallApp`. Pensado para abrir páginas da mesma origem (ex.: PDV,
   relatórios) sem congelar a página principal. Fora do modo web
   (`advplc serve`) é no-op.
@@ -103,7 +103,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   sessão, em vez de ficar com a página renderizada porém permanentemente
   morta.
 - `open-tab` no cliente aceita qualquer caminho same-origin (antes só
-  `/poui/`), permitindo ao `FWOPENTAB` abrir rotas fora do app PO-UI.
+  `/poui/`), permitindo ao `FWOPENTAB` abrir rotas fora do app X-Polio.
 
 ## [4.10.3] - 2026-11-27
 
@@ -130,7 +130,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 
 ### Added
 - Driver `DBACCESS` no **Windows**: `advpp-dbapi-bridge.exe` carrega o
-  `dbapi.dll` da Aquele-Que-Não-Deve-Ser-Nomeado (proprietário, não distribuído) como o Linux carrega
+  `dbapi.dll` (proprietário, não distribuído) como o Linux carrega
   o `dbapi.so`. Os métodos `tTOPClient` são achados pelo nome C++
   desmanglado, casando os exports MSVC da DLL com as mesmas assinaturas do
   Linux. Vai no zip e no instalador Windows; o auto-spawn procura
@@ -152,7 +152,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 ## [4.10.0] - 2026-11-25
 
 ### Added
-- **Driver `DBACCESS`** para `DbConnection`: acesso ao dbAccess Aquele-Que-Não-Deve-Ser-Nomeado real
+- **Driver `DBACCESS`** para `DbConnection`: acesso real
   (`dbaccess64`) via `advpp-dbapi-bridge` (`tools/dbapi-bridge/bridge.cpp`,
   ponte C++ sobre o `dbapi.so` proprietário — não distribuído). Só Linux.
 - Auto-spawn do bridge em `127.0.0.1:17890` (`ADVPP_DBAPI_BRIDGE`,
@@ -186,7 +186,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 ## [4.9.0] - 2026-11-23
 
 ### Added
-- **Templates reais do PO-UI**: as 8 classes de template (dinâmicos, login,
+- **Templates reais do X-Polio**: as 8 classes de template (dinâmicos, login,
   troca de senha, usuário bloqueado, agendador) renderizam os componentes
   oficiais de `@po-ui/ng-templates` 21.23.0 (antes eram imitações).
   `PoPageDynamicDetail/Edit:SetId(cId)` define o registro.
@@ -198,13 +198,13 @@ Todas as mudanças relevantes no projeto AdvPP.
   80 classes no Chromium, com eventos e dados REST.
 
 ### Fixed
-- JSON literal do TLPP gravava as chaves em MAIÚSCULAS: a resposta REST saía
+- JSON literal do X-Polio gravava as chaves em MAIÚSCULAS: a resposta REST saía
   `ITEMS`/`HASNEXT`/`MESSAGE`. **Mudança de comportamento**: a chave agora
   sai como escrita; `o:chave` continua achando a chave sem diferenciar
   maiúsculas.
 - `oRest:getPathParamsRequest/getQueryRequest/getHeaderRequest`: chaves
   originais (`oP["codigo"]`).
-- `TamSx3` devolve o array `{nTamanho, nDecimais, cTipo}` do Protheus.
+- `TamSx3` devolve o array `{nTamanho, nDecimais, cTipo}`.
 - Laço infinito do `po-datepicker`/`po-datetimepicker` (CPU do navegador em
   100%): `Date` novo a cada ciclo.
 - `NG0201` com `po-navbar`, `po-slide` e `po-link` interno: faltava o Router.
@@ -214,15 +214,15 @@ Todas as mudanças relevantes no projeto AdvPP.
   `OnAdvancedSearch` do `PoPageDynamicSearch` sem filtros.
 - `PoPageDynamicEdit/Detail` guardavam o `NgForm` como valor (estrutura
   circular; Salvar/Excluir não enviavam o digitado).
-- Upload PO-UI não segue link simbólico nem sobrescreve arquivo; MFA
+- Upload X-Polio não segue link simbólico nem sobrescreve arquivo; MFA
   simulado removido; corrida no `StorageGet`; `-race` na CI.
-- Nove fontes PO-UI de teste/exemplo convertidos para CP-1252.
+- Nove fontes X-Polio de teste/exemplo convertidos para CP-1252.
 
-### Added (ondas 1 a 3 do PO-UI)
-- **Onda 3c do catálogo PO-UI — serviços e diretivas**: `PoApp:SetTheme`
+### Added (ondas 1 a 3 do X-Polio)
+- **Onda 3c do catálogo X-Polio — serviços e diretivas**: `PoApp:SetTheme`
   (`light`/`dark` ou tokens JSON via `PoThemeService`), `SetLanguage`
   (`pt`/`en`/`es`/`ru`), `OnMediaChange` (breakpoints sm/md/lg/xl do grid
-  PO-UI), `OnNetworkChange` (online/offline), `StorageSet`/`StorageGet`/
+  X-Polio), `OnNetworkChange` (online/offline), `StorageSet`/`StorageGet`/
   `StorageRemove` (localStorage por sessão; `StorageGet` síncrono com
   timeout de 5 s), `StartGuide`/`OnGuideEnd` (`PoUserGuideService`),
   `SetTooltip` em todo componente (`p-tooltip`) e `SetDraggable`/`OnDrop`
@@ -230,7 +230,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   decidida: PoSync e PoSearchAi fora de escopo, po-code-editor não
   substitui o `AdvCodeEditor` —
   `docs/superpowers/specs/2026-11-23-poui-3c-avaliacao.md`.
-- **Onda 1 da compatibilidade PO-UI/Aquele-Que-Não-Deve-Ser-Nomeado (REST)**: `advplc serve` agora
+- **Onda 1 da compatibilidade X-Polio (REST)**: `advplc serve` agora
   monta as rotas REST do projeto na mesma origem do modo web, sob `/rest`
   (configurável via `rest_prefix`/`ADVPL_REST_PREFIX`), com a mesma
   checagem de host/origem — `webui.Server.MountREST`.
@@ -254,8 +254,8 @@ Todas as mudanças relevantes no projeto AdvPP.
 - `advplc serve <diretório>`: compila todos os fontes do diretório num
   único bytecode (projeto/RPO) e serve; `--watch` recompila e troca as
   rotas REST atomicamente.
-- **Onda 2 da compatibilidade PO-UI/Aquele-Que-Não-Deve-Ser-Nomeado (FwCallApp + apps externos)**:
-  `FwCallApp` abre apps PO-UI do `@totvs/protheus-lib-core` em aba do
+- **Onda 2 da compatibilidade X-Polio (FwCallApp + apps externos)**:
+  `FwCallApp` abre apps X-Polio do `@totvs/protheus-lib-core` em aba do
   navegador com a ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), e
   `advplc serve --poui-app <dir|arquivo.app> [fonte]` hospeda um app
   externo (pasta ou `.app` em memória) com redirect da raiz, contexto de
@@ -265,7 +265,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   `@totvs/protheus-lib-core` 21.1.4 fixada) validado de ponta a ponta por
   `tests/poui/ao-vivo.sh fixture-app`: tabela REST, ping/pong via
   JsToAdvpl e fechamento de aba.
-- **Validação contra o corpus real Protheus 12.1.2510**
+- **Validação contra o corpus real de referência**
   (`ADVPP_CORPUS_2510`): parser, preprocessor e lexer estendidos até
   **0 falhas** em 110 fontes com `FwCallApp`/`JsToAdvpl`, 225 com
   `FWAdapterBaseV2` e 500 `WSRESTFUL` na amostra — macros `#define`
@@ -273,7 +273,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   de GUI sem vírgula (`20 MEMO`, `)HSCROLL`), cláusulas WS em ordem
   arbitrária (`WSRECEIVE`/`WSSEND`/`QUERYPARAM`/`PATHPARAM`/
   `HEADERPARAM`), nomes de método iniciando com dígito (`1customers`),
-  `json` como identificador AdvPL, `#define` sem expansão dentro de
+  `json` como identificador X-Polio, `#define` sem expansão dentro de
   strings e `\` solto tolerado.
 - `FwApiManager` no formato real do corpus: `aApiMap` aninhado
   (structs em `aApiMap[5]`, fields `{apiName, campo}`), `SetApiRelation`
@@ -284,7 +284,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 - `TWebChannel`/`TWebEngine` como classes nativas fiéis ao dump binário
   do corpus 12.1.2510 (`connect`/`disconnect`/`advpltojs`/`lconnected`/
   `nport`/`bjstoadvpl`; `navigate`/`runjavascript`/`sethtml`/etc.): no
-  modo web o "navegador" é a aba PO-UI e a navegação mantém o estado
+  modo web o "navegador" é a aba X-Polio e a navegação mantém o estado
   observável sem superfície própria.
 - `FwCallApp` com a assinatura completa do corpus: reutiliza o
   `TWebChannel`/`TWebEngine` passados pelo chamador (parâmetros 3 e 2) e
@@ -324,7 +324,7 @@ Todas as mudanças relevantes no projeto AdvPP.
   `ErrorBlock` + `Begin Sequence` capturavam. Agora o erro volta para o
   programa: `TCSqlExec` devolve `.F.`, `TCSqlQuery` devolve `{}`, e a mensagem
   fica em `TCSqlError()` (limpa a cada chamada bem-sucedida). O retorno segue
-  lógico, não o número negativo do Protheus, porque o código AdvPP existente
+  lógico, não o número negativo do ERP de referência, porque o código X-Polio existente
   testa `If !TCSqlExec(...)`. Achado no GesCon (as travas por gatilho da
   tabela de cobranças derrubavam a operação).
 - **`BEGIN; ...; COMMIT;` que falhava no meio deixava a transação aberta**:
@@ -348,7 +348,7 @@ Todas as mudanças relevantes no projeto AdvPP.
 
 ### Added
 - **Passagem por referência (`@var`)**: `Inc(@n)` agora altera a variável do
-  chamador, como no Protheus. Antes o `@` era descartado pelo parser e o flag
+  chamador, como no ERP de referência. Antes o `@` era descartado pelo parser e o flag
   `ByRef` nunca usado — toda chamada era por valor, em silêncio. Vale para local,
   `Private`/`Public`, `Static` de arquivo, variável capturada por codeblock,
   repasse em cadeia (`A(@x)` → `B(@x)`), métodos e codeblocks (`Eval`). Nativas
@@ -366,11 +366,11 @@ Todas as mudanças relevantes no projeto AdvPP.
 - **`Nil` convertido para texto virava a palavra `"Nil"`**: `cValToChar(Nil)`,
   `AllTrim(Nil)`, `Upper(Nil)`, `cValToChar(oJson["ausente"])`, JSON `null`, SQL
   `NULL` — um campo ausente passava por preenchido com "Nil". Nil é o nulo do
-  AdvPL: em texto vira `""`. O depurador continua mostrando `Nil`.
+  X-Polio: em texto vira `""`. O depurador continua mostrando `Nil`.
 
 ## [4.8.3] - 2026-11-21
 
-Correções de compatibilidade com o Protheus encontradas rodando o ERP GEBAN.
+Correções de compatibilidade com o ERP de referência, encontradas rodando o ERP GEBAN.
 Todas mudam comportamento — código que dependia do comportamento antigo
 (errado) pode precisar de ajuste.
 
@@ -384,7 +384,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   `dVenc < Date()` era sempre .F.). Agora `data ± n` = data, `data - data` = dias e
   `<`, `>`, `<=`, `>=` comparam as datas (data vazia é menor que qualquer outra).
 - **`U_Nome()` não achava a `User Function Nome`** ("unknown function"). Agora vale a
-  convenção do Protheus em chamadas, `RunFunction` (rotas REST, `StartJob`) e
+  convenção do ERP de referência em chamadas, `RunFunction` (rotas REST, `StartJob`) e
   `FindFunction`: `U_X` é a User Function X; uma `User Function U_X` só é alcançada
   por `U_U_X` (antes as duas colidiam e a rota REST caía na errada).
 - **`#include` aninhado**: resolvia só pelos caminhos de include e pelo diretório
@@ -397,7 +397,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - **`Transform` ignorava a picture**: `Transform(1234.5, "@E 999,999.99")` dava
   `1234.50`. Agora `@E`, `@R` (template de texto, ex. CNPJ), `@!`, separadores de
   milhar, alinhamento no tamanho do template e `*` quando o número não cabe.
-- **`JsonObject:FromJson`** devolvia `.T./.F.`; como no Protheus, agora devolve `Nil`
+- **`JsonObject:FromJson`** devolvia `.T./.F.`; como no ERP de referência, agora devolve `Nil`
   quando leu e o texto do erro quando não (código que testa `ValType(xErr) == "C"`
   não via o erro).
 
@@ -411,7 +411,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 
 ### Added
 - **`PoButton` com ícone e destaque**: `oBtn:Set("icon", "an an-code")` mostra um ícone
-  Animalia do PO-UI no botão e `oBtn:Set("kind", "primary"|"secondary"|"tertiary")` muda o
+  Animalia do X-Polio no botão e `oBtn:Set("kind", "primary"|"secondary"|"tertiary")` muda o
   destaque (padrão `secondary`, como antes). Exemplo em `examples/poui/fase1.prw`; teste de
   navegador em `tests/poui/ao-vivo.sh`.
 
@@ -419,13 +419,13 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 
 ### Added
 - **`advplc check` avisa terminador de bloco órfão**: `EndIf`/`Next`/`End`/`EndDo` (e
-  afins) sem bloco aberto continuam compilando, como no Protheus real, mas agora saem como
+  afins) sem bloco aberto continuam compilando, como no ERP de referência, mas agora saem como
   `Aviso: arquivo:linha:coluna: EndIf sem bloco aberto (ignorado)` no stderr e em
   `"warnings"` no `--format json` (`ok` segue `true`). Antes eram ignorados em silêncio,
   inclusive depois do `Return` de uma função. API Go: `parser.Aviso`, `(*Parser).Avisos()`.
 
 ### Fixed
-- **Texto digitado se perdia ao clicar logo em seguida** (componentes PO-UI): o valor de
+- **Texto digitado se perdia ao clicar logo em seguida** (componentes X-Polio): o valor de
   `PoInput`/`PoPassword`/`PoTextarea`/`PoNumber`/`AdvCodeEditor` só ia ao programa 300 ms
   (500 ms no editor) depois da última tecla, e um clique nesse intervalo chegava antes —
   o handler lia o valor antigo. Agora qualquer evento descarrega a digitação pendente
@@ -436,20 +436,20 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 
 ### Added
 - **`AdvCodeEditor` e `AdvTerminal`** (fase 4 dos componentes): editor CodeMirror 6 com
-  realce AdvPL/TLPP, marcações de erro, Ctrl+S (`OnSave`) e `OnChange`; terminal xterm.js
+  realce X-Polio, marcações de erro, Ctrl+S (`OnSave`) e `OnChange`; terminal xterm.js
   sobre pseudo-terminal real (`creack/pty`, sem shell implícito), entrada, redimensionamento
   e `OnExit` — no Windows, erro claro nesta versão. Exemplo `examples/poui/fase4.prw`
   (mini IDE). Dependências novas: `github.com/creack/pty`; npm `codemirror`,
   `@codemirror/*`, `@xterm/xterm`, `@xterm/addon-fit`.
 - **`advplc check --format json`** traz `line`, `col` e `message` quando o erro tem posição.
 - **`advplc serve --apps <dir> [--home <nome>]` — vários programas num servidor** (fase 3
-  dos componentes PO-UI): cada `<dir>/<nome>.prw|.tlpp` em `/app/<nome>`, uma VM por
+  dos componentes X-Polio): cada `<dir>/<nome>.prw|.tlpp` em `/app/<nome>`, uma VM por
   janela, compilação sob demanda com recompilação quando o fonte muda, erro de
   compilação isolado na janela do app, nome validado (sem path traversal).
   `PoApp:Open(cNome)` abre outro app numa janela nova; `ADVPP_APPS_DIR` disponível aos
   programas. API Go: `webui.NewApps`, `webui.AppResolver`. Exemplos em
   `examples/poui/apps/`.
-- **Componentes PO-UI — fase 2**: `PoMenu` (menu lateral) e várias páginas por
+- **Componentes X-Polio — fase 2**: `PoMenu` (menu lateral) e várias páginas por
   aplicação (`PoApp:Navigate`); `PoContainer`, `PoWidget`, `PoDivider`, `PoTabs`/`PoTab`;
   `PoTree`, `PoList`, `PoInfo`, `PoProgress`, `PoGauge`, `PoChart` (com `AddPoint` em
   janela deslizante); campos tipados `PoPassword`, `PoTextarea`, `PoNumber`, `PoSelect`,
@@ -459,7 +459,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   encerrado se a janela fechar. Exemplo: `examples/poui/fase2.prw`.
 - `tests/poui/ao-vivo.sh`: teste de navegador (Chromium + DevTools) que confere que
   uma atualização vinda do servidor aparece na tela sem interação.
-- **Componentes PO-UI orientados a eventos (fase 1)** no `advplc serve`: classes nativas
+- **Componentes X-Polio orientados a eventos (fase 1)** no `advplc serve`: classes nativas
   `PoApp`, `PoPage`, `PoButton`, `PoInput`, `PoTable` e `PoTag`. O programa monta a tela
   como objetos, `PoApp:Activate()` entra num laço de eventos não bloqueante (handlers em
   codeblocks, patches de propriedade enviados em lote) e `PoApp:SetTimer` atualiza a
@@ -473,29 +473,29 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - **Parser aceitava argumentos sem vírgula e parêntese sem fechar**: `ConOut("oi" + x`
   seguido de outras linhas virava uma única chamada, com as linhas seguintes como
   argumentos, e o programa rodava imprimindo lixo. Agora é erro de compilação com
-  posição, como no Protheus. Fixture `tests/stability_error_paths_test.prw` corrigido
-  (usava `1_000_000`, que não é número em AdvPL).
-- **GitHub Pages**: o build do site falhava porque o Liquid do Jekyll lia o código AdvPL
+  posição, como no ERP de referência. Fixture `tests/stability_error_paths_test.prw` corrigido
+  (usava `1_000_000`, que não é número em X-Polio).
+- **GitHub Pages**: o build do site falhava porque o Liquid do Jekyll lia o código X-Polio
   dos documentos internos em `docs/superpowers/` como tags `{{ }}`. `docs/_config.yml`
   exclui essa pasta; o restante do site sai idêntico.
 - **`Static` de arquivo**: qualquer `Static` declarado no nível do arquivo (comum no
-  Protheus) fazia o compilador tratar o programa como "corpo" e a função de entrada nunca
+  ERP de referência) fazia o compilador tratar o programa como "corpo" e a função de entrada nunca
   era chamada — o programa não fazia nada. E, mesmo chamada, uma função não enxergava o
   `Static` (lia uma variável dinâmica vazia). Agora o corpo inicializa os `Static` e a
   entrada é chamada; dentro das funções o `Static` é lido e gravado (inclusive em `For`).
   Em VM sem programa principal (ex.: função rodada isoladamente) ele vale NIL.
-- **Componentes PO-UI — pendências das fases 1 e 2**: `PoList` sem detalhe não mostra
-  mais linha vazia; `PoMenu:AddItem` com ícone inexistente no PO-UI embutido é erro claro
+- **Componentes X-Polio — pendências das fases 1 e 2**: `PoList` sem detalhe não mostra
+  mais linha vazia; `PoMenu:AddItem` com ícone inexistente no X-Polio embutido é erro claro
   (antes o item ficava sem ícone, em silêncio) e aceita `"an an-x"`, `"an-x"` ou `"x"`;
   `PoApp:Activate()` aninhado (de dentro de um evento) é recusado em vez de remontar a
   tela; `Get()` de propriedades estruturadas devolve arrays/`JsonObject` (antes NIL);
   `POST /ui` com a fila de eventos cheia responde 503 na hora (antes segurava a conexão
   até o cliente desistir); o alvo `make web`, citado no README, agora existe.
-- **Componentes PO-UI (fase 1): atualizações do servidor não apareciam na tela** até a
+- **Componentes X-Polio (fase 1): atualizações do servidor não apareciam na tela** até a
   próxima interação do usuário — os patches mudavam objetos que o Angular não observa.
   Cada lote agora incrementa um signal lido no template.
 - **`Val` lia o texto inteiro em vez do prefixo numérico**: `Val("2.88 3.11")` dava 0 e
-  `Val("12abc")` dava 0; no Protheus são 2.88 e 12. Também deixou de aceitar expoente,
+  `Val("12abc")` dava 0; no ERP de referência são 2.88 e 12. Também deixou de aceitar expoente,
   `NaN`, `Inf` e hexadecimal (`Val("1e5")` é 1).
 - **`#include` de fonte em CP-1252 chegava cru ao lexer.** Só o arquivo raiz era convertido
   para UTF-8; o conteúdo incluído não, então um `"ã"` vindo de um include nunca era igual ao
@@ -547,7 +547,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - Relatório `docs/security/SECURITY_AUDIT_2026_11_20.md`.
 
 ### Changed
-- `.gitattributes`: fontes AdvPL/TLPP (`*.prw`, `*.tlpp`, `*.ch`, `*.th`, `*.prx`,
+- `.gitattributes`: fontes X-Polio (`*.prw`, `*.tlpp`, `*.ch`, `*.th`, `*.prx`,
   `*.prg`) como `-text` — checkout no Windows não converte mais LF→CRLF (o fim de linha
   entra no bytecode via string `[colchetes]` multi-linha).
 - `ci.yml` removido: duplicava o `test.yml` e o lint tinha `continue-on-error` (nunca
@@ -728,4 +728,4 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 
 ---
 
-*Changelog do projeto AdvPP*
+*Changelog do projeto X-Polio*

@@ -1,15 +1,15 @@
-# Estrutura do Dicionário de Dados AdvPL
+# Estrutura do Dicionário de Dados X-Polio
 
 > **Nota (2026-07-11):** AdvCfg foi descontinuada, e com ela o schema
 > SX2/SX3/SIX/... "dicionário-de-dicionário" descrito aqui
 > (`pkg/tools/shared/dictionary.go`, removido). O AdvEditor cria tabelas
 > comuns diretamente (com colunas de sistema `R_E_C_N_O_`/`D_E_L_E_T_`/
-> `R_E_C_D_E_L_` no estilo Protheus — ver `TOOLS_README.md`), sem esse
+> `R_E_C_D_E_L_` no estilo do ERP de referência — ver `TOOLS_README.md`), sem esse
 > catálogo intermediário. Documento mantido como registro histórico.
 
 ## Visão Geral
 
-O AdvCfg utiliza um banco de dados SQLite para armazenar o dicionário de dados AdvPL, seguindo o padrão Aquele-Que-Não-Deve-Ser-Nomeado Protheus. O dicionário é criado automaticamente na primeira execução e contém tabelas e dados pré-configurados.
+O AdvCfg utiliza um banco de dados SQLite para armazenar o dicionário de dados X-Polio, seguindo o padrão. O dicionário é criado automaticamente na primeira execução e contém tabelas e dados pré-configurados.
 
 ## Localização
 
@@ -293,11 +293,11 @@ cp ~/.advpp/ADVPP.db ~/.advpp/ADVPP_backup.db
 cp ~/.advpp/ADVPP_backup.db ~/.advpp/ADVPP.db
 ```
 
-## Migrar Dicionário Protheus
+## Migrar Dicionário
 
-Para migrar um dicionário do Protheus:
+Para migrar um dicionário:
 
-1. Exportar tabelas SX2, SX3, SIX, SX7, SX5, SX6, SXB do Protheus
+1. Exportar tabelas SX2, SX3, SIX, SX7, SX5, SX6, SXB
 2. Converter para formato SQLite
 3. Importar no banco de dados do AdvCfg
 
@@ -328,8 +328,8 @@ O dicionário SQLite oferece:
 ## Próximos Passos
 
 1. Implementar validação completa do dicionário
-2. Implementar gerador de código AdvPL
+2. Implementar gerador de código X-Polio
 3. Implementar importação/exportação de dicionário
-4. Implementar sincronização com Protheus
+4. Implementar sincronização
 5. Implementar versionamento do dicionário
 6. Implementar controle de alterações (audit trail)
