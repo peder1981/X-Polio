@@ -12,7 +12,8 @@ Todas as mudanças relevantes no projeto AdvPP.
   `advpl.*` para o `settings.json` da extensão oficial. A `KEY` sai
   mascarada por padrão (é credencial). É informativo: o `advplc` compila
   bytecode próprio e **não** verifica criptograficamente a `KEY` nem a
-  aplica — isso exigiria o algoritmo do AppServer da TOTVS.
+  aplica — isso exigiria o algoritmo do AppServer da TOTVS. Contexto e
+  opções (viáveis e inviáveis) em `docs/chave-compilacao.md`.
 
 ### Added
 - **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
