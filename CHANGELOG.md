@@ -2,7 +2,17 @@
 
 Todas as mudanças relevantes no projeto AdvPP.
 
-## [4.12.1] - 2026-11-30
+## [Não lançado]
+
+### Added
+- **`advplc rpo auth <arquivo.aut>`**: lê e valida a chave de compilação do
+  Protheus no formato `.aut` legado (pré-Harpia) — confere campos, datas
+  (`GENERATION`/`VALIDATION`, dd/mm/aaaa), expiração e `PERMISSION`
+  (1 = pode sobrescrever fontes padrão Aquele-Que-Não-Deve-Ser-Nomeado). `--settings` emite o bloco
+  `advpl.*` para o `settings.json` da extensão oficial. A `KEY` sai
+  mascarada por padrão (é credencial). É informativo: o `advplc` compila
+  bytecode próprio e **não** verifica criptograficamente a `KEY` nem a
+  aplica — isso exigiria o algoritmo do AppServer da Aquele-Que-Não-Deve-Ser-Nomeado.
 
 ### Added
 - **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
