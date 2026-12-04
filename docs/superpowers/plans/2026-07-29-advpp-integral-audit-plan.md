@@ -1,8 +1,8 @@
-# AdvPP v2.0.3 Integral Audit — Implementation Plan
+# X-Polio v2.0.3 Integral Audit — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Complete 3-cycle audit (security, stability, documentation) of AdvPP compiler, achieving market-grade quality: zero vulnerabilities, zero crashes, 100% API documentation.
+**Goal:** Complete 3-cycle audit (security, stability, documentation) of X-Polio compiler, achieving market-grade quality: zero vulnerabilities, zero crashes, 100% API documentation.
 
 **Architecture:** Three independent discovery→correction→validation cycles running in parallel, with final integration check. Each cycle produces commits organized by topic. Evidence collected per cycle (fuzzing results, test matrices, API docs).
 
@@ -44,7 +44,7 @@ package main
 
 import (
 	"testing"
-	"github.com/peder1981/AdvPP/pkg/lexer"
+	"github.com/peder1981/X-Polio/pkg/lexer"
 )
 
 func FuzzLexer(f *testing.F) {
@@ -81,8 +81,8 @@ package main
 
 import (
 	"testing"
-	"github.com/peder1981/AdvPP/pkg/lexer"
-	"github.com/peder1981/AdvPP/pkg/parser"
+	"github.com/peder1981/X-Polio/pkg/lexer"
+	"github.com/peder1981/X-Polio/pkg/parser"
 )
 
 func FuzzParser(f *testing.F) {
@@ -305,7 +305,7 @@ Document:
 File: `docs/security/VULNERABILITIES.md`
 
 ```markdown
-# Security Findings — AdvPP v2.0.3
+# Security Findings — X-Polio v2.0.3
 
 ## Critical (CVSS 9.0+)
 - [ ] SQL Injection in DbSeek (CWE-89)
@@ -361,7 +361,7 @@ git commit -m "security(2): OWASP/CWE scan and vulnerability findings
 
 File: `tests/security_injection_test.prw`
 
-```advpl
+```xbase
 User Function TestSQLInjectionDbSeek()
     Local cInjection := "1' OR '1'='1"
     Local lOk := .F.
@@ -483,7 +483,7 @@ Fixes:
 
 File: `tests/security_null_safety_test.prw`
 
-```advpl
+```xbase
 User Function TestNilComparison()
     Local oNil := Nil
     Local lRet := .F.
@@ -595,7 +595,7 @@ git commit -m "security(4): add nil guards to prevent null pointer dereference
 
 File: `tests/security_resource_limits_test.prw`
 
-```advpl
+```xbase
 User Function TestArraySizeLimit()
     Local aArr := {}
     Local i := 0
@@ -790,7 +790,7 @@ make test
 File: `docs/LIMITS.md` (new)
 
 ```markdown
-# AdvPP Resource Limits
+# X-Polio Resource Limits
 
 | Resource | Limit | Rationale |
 |----------|-------|-----------|
@@ -890,7 +890,7 @@ If found, document as issue (don't add them; remove if present).
 
 File: `tests/security_crypto_test.prw`
 
-```advpl
+```xbase
 User Function TestHTTPSVerification()
     // This test verifies that HTTPS client validates certificates
     // (Actual HTTPS test requires test server; here we verify config)
@@ -1149,7 +1149,7 @@ Ready for Stability Cycle (Task 8)"
 
 ---
 
-**Plan saved to:** `/home/peder/Projetos/AdvPP/docs/superpowers/plans/2026-07-29-advpp-integral-audit-plan.md`
+**Plan saved to:** `/home/peder/Projetos/X-Polio/docs/superpowers/plans/2026-07-29-advpp-integral-audit-plan.md`
 
 This file contains the complete 27-task decomposition across all 3 cycles with full step-by-step instructions, actual code blocks, and test cases.
 

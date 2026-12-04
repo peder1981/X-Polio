@@ -1,4 +1,4 @@
-# Crash History & Root Cause Analysis — AdvPP v1.22.1 to v2.0.3
+# Crash History & Root Cause Analysis — X-Polio v1.22.1 to v2.0.3
 
 **Date:** 2026-07-29  
 **Scope:** All documented crashes and critical failures from CHANGELOG  
@@ -46,14 +46,14 @@ advplc build app.prw -o App
 **Date:** 2026-07-24  
 **Trigger:** Compare uninitialized variable to `Nil`
 
-```advpl
+```xbase
 Local x  // Uninitialized, no value assigned
 If x == Nil  // CRASH: SIGSEGV in opComparison
 ```
 
-**Root Cause:** Uninitialized `Local` slots contained Go's nil (zero-value of interface), not AdvPP's `Nil` value. When `x == Nil` ran, it called `.Equals(Nil)` on a nil pointer, crashing with SIGSEGV.
+**Root Cause:** Uninitialized `Local` slots contained Go's nil (zero-value of interface), not X-Polio's `Nil` value. When `x == Nil` ran, it called `.Equals(Nil)` on a nil pointer, crashing with SIGSEGV.
 
-**Impact:** Any unbound variable compared to `Nil` crashed VM. Pattern is very common in AdvPL for optional parameters: `If oParam == Nil`.
+**Impact:** Any unbound variable compared to `Nil` crashed VM. Pattern is very common in X-Polio for optional parameters: `If oParam == Nil`.
 
 **Fix Applied:** v1.22.1 — Frame allocation now pre-fills all `Locals` with `advplrt.Nil` via `newLocals()`. Every slot starts with a valid Value, never nil.
 
@@ -68,7 +68,7 @@ If x == Nil  // CRASH: SIGSEGV in opComparison
 **Date:** 2026-07-24  
 **Trigger:** Multi-file project with `#include` helper library
 
-```advpl
+```xbase
 // main.prw
 #include "db.prw"
 
@@ -99,7 +99,7 @@ EndFunc
 **Date:** 2026-07-24  
 **Trigger:** `Begin Sequence ... Recover ... End Sequence` without `Using oErr`
 
-```advpl
+```xbase
 Begin Sequence
     SomeFailingCode()
 Recover  // No "Using oErr" clause
@@ -261,7 +261,7 @@ REAL CODE HERE  // Parser is out of sync
 **Date:** Multiple versions  
 **Trigger:** Newlines removed before parsing, causing collapsing of unrelated statements
 
-```advpl
+```xbase
 var := f()    // Statement 1, line 1
 (alias)->fld := x  // Statement 2, line 2
 
@@ -300,7 +300,7 @@ var := f()(alias)->fld  // Looks like: f() called with (alias) as first argument
 ### CRITICAL (VM Crash / Data Loss)
 
 1. **v1.22.1 SIGSEGV**: Nil comparison → any uninitialized variable breaks  
-   → **Impact:** Very high (common idiom in AdvPL)  
+   → **Impact:** Very high (common idiom in X-Polio)  
    → **Fix Status:** ✅ FIXED (v1.22.1)
 
 2. **v1.8.7 NBSP corruption**: Encoding edge case → parser drift for rest of file  

@@ -10,7 +10,7 @@
 
 ## Visão Geral
 
-Baseado na análise do código TOTVS em `/home/peder/Downloads/811R4/`, vamos criar duas ferramentas modernas em Go com Fyne:
+Baseado na análise do código em `/home/peder/Downloads/811R4/`, vamos criar duas ferramentas modernas em Go com Fyne:
 
 1. **AdvEditor** - Editor de Banco de Dados (inspirado em APSDU)
 2. **AdvCfg** - Configurador de Tabelas (inspirado em SIGACFG)
@@ -206,7 +206,7 @@ type DatabaseDriver interface {
 
 **Field Editor:**
 - Editor de campos com validação
-- Suporte a todos os tipos AdvPL
+- Suporte a todos os tipos X-Polio
 - Picture editor
 
 **Index Editor:**
@@ -215,7 +215,7 @@ type DatabaseDriver interface {
 - Preview de chaves
 
 **Trigger Editor:**
-- Editor de código AdvPL
+- Editor de código X-Polio
 - Highlight de sintaxe
 - Validação
 

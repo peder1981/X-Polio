@@ -119,7 +119,7 @@ RESULTADO: ❌ FALLOUT — plaintext não contém padrões esperados
 Se a criptografia for muito difícil de quebrar:
 1. **Inject directly in plaintext** — modificar o RPO antes da criptografia
 2. **Patch appserver** — interceptar ReadApo e injetar diretamente
-3. **Usar API do Protheus** — adicionar função via mecanismo oficial
+3. **Usar API** — adicionar função via mecanismo oficial
 
 ---
 

@@ -8,9 +8,9 @@
 
 ## Executiva
 
-Foi capturada **uma seed de 4096 bytes** durante compilação de RPO no container Protheus. A seed contém metadata legível indicando ser de um **ambiente de debug/teste**, com timestamp exato de **19 de Setembro de 2024, 14:31:59.167ms**.
+Foi capturada **uma seed de 4096 bytes** durante compilação de RPO no container. A seed contém metadata legível indicando ser de um **ambiente de debug/teste**, com timestamp exato de **19 de Setembro de 2024, 14:31:59.167ms**.
 
-A análise demonstrou que a seed **NÃO é um arquivo CTREE** (formato de banco de dados legítimo do Protheus), mas sim um buffer de seed OpenSSL composto por:
+A análise demonstrou que a seed **NÃO é um arquivo CTREE** (formato de banco de dados legítimo), mas sim um buffer de seed OpenSSL composto por:
 - ~100 bytes de metadata legível
 - ~3996 bytes de padding nulo
 
@@ -133,7 +133,7 @@ Padding nulo (0x00)
 ### Avançados
 4. **Engenharia reversa do binário** - Usar Ghidra/IDA para encontrar função geradora
 5. **Análise dinâmica** - Debugging do processo para rastrear geração de seed
-6. **Comparação com builds** - Testar seeds de diferentes versões do Protheus
+6. **Comparação com builds** - Testar seeds de diferentes versões
 
 ---
 

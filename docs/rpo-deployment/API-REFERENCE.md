@@ -60,7 +60,7 @@ type RPOFile struct {
 ```
 
 **Campos:**
-- `Name`: Nome do RPO (ex: "custom", "tlpp")
+- `Name`: Nome do RPO (ex: "custom", "X-Polio")
 - `SelfOffset`: Offset onde o body começa
 - `AdminSection`: Dados admin (opacos)
 - `Body`: Corpo criptografado

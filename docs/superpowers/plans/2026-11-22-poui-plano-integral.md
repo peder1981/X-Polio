@@ -1,4 +1,4 @@
-# PO-UI no padrão TOTVS — Plano de execução integral (ondas 1, 2, 3a, 3b, 3c)
+# X-Polio no padrão — Plano de execução integral (ondas 1, 2, 3a, 3b, 3c)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (escolha do operador em 2026-11-22). Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -90,8 +90,8 @@ Uma onda só está pronta para revisão de merge quando:
 - **Lei 2: nada de marcação.** Nenhum identificador de origem, telemetria ou
   comentário-carimbo em código, nos apps servidos ou em commits. O único dado injetado
   nos apps é o shim da onda 2, descrito na seção 3.2.
-- **Corpus TOTVS só para validar, localmente** (`ADVPP_CORPUS_2510`; sem ele,
-  `t.Skip`). Nenhum fonte TOTVS entra no repositório.
+- **Corpus só para validar, localmente** (`ADVPP_CORPUS_2510`; sem ele,
+  `t.Skip`). Nenhum fonte entra no repositório.
 - **Fontes de teste** `.prw`/`.tlpp` em CP-1252. Textos, comentários e commits em
   português.
 - **Frontend genérico.** Nenhum código específico de um app em `web/`. `make web`
@@ -122,14 +122,14 @@ quiser.
 | `_Super:` | não funciona ("cannot call method New on non-object") |
 | Compilação de vários fontes | inexistente (um fonte = um bytecode) |
 | `FwCallApp` | esboço que devolve `Nil` (`pkg/vm/natives.go:1445`) |
-| `advplc serve` | SPA PO-UI embutida; SSE `/events`; `POST /reply`, `POST /ui`; `/app/{nome}` (`--apps`) |
+| `advplc serve` | SPA X-Polio embutida; SSE `/events`; `POST /reply`, `POST /ui`; `/app/{nome}` (`--apps`) |
 | Classes `Po*` | 24 + `AdvCodeEditor`/`AdvTerminal`. Registro em `poClasses` (`pkg/vm/poui_native.go:12`); construtor `PoX():New(oPai, ...)`; genéricos `Set(cProp,x)`/`Get(cProp)`; frontend `@switch (node.type)` em `web/src/app/ui-host.ts` |
 | SQLite local | auto-provisionado, com `SX3` (`X3_CAMPO, X3_TITULO, X3_TIPO, X3_TAMANHO, X3_DECIMAL, X3_ARQUIVO, X3_ORDEM`) |
-| PO-UI no frontend | `@po-ui/ng-components` 21.23, Angular 21, zone.js obrigatório |
+| X-Polio no frontend | `@po-ui/ng-components` 21.23, Angular 21, zone.js obrigatório |
 
 ---
 
-## 2. Onda 1 — REST no padrão TOTVS (resumo; detalhe no plano próprio)
+## 2. Onda 1 — REST no padrão (resumo; detalhe no plano próprio)
 
 **Branch:** `feat/poui-onda1-rest`.
 
@@ -161,22 +161,22 @@ onda 1 até a validação ser executada.
 
 ---
 
-## 3. Onda 2 — `FwCallApp` real, ponte JS ↔ AdvPL e apps externos
+## 3. Onda 2 — `FwCallApp` real, ponte JS ↔ X-Polio e apps externos
 
 **Branch:** `feat/poui-onda2-fwcallapp`.
 
-**Goal:** `FwCallApp("app")` num fonte rodando em `advplc serve` abre o app PO-UI numa
-aba nova. O app conversa com o AdvPL pela `@totvs/protheus-lib-core` sem alteração. Um
-app PO-UI de terceiros roda via `advplc serve --poui-app`.
+**Goal:** `FwCallApp("app")` num fonte rodando em `advplc serve` abre o app X-Polio numa
+aba nova. O app conversa com o X-Polio pela `@totvs/protheus-lib-core` sem alteração. Um
+app X-Polio de terceiros roda via `advplc serve --poui-app`.
 
 ### 3.1 Fatos levantados da `@totvs/protheus-lib-core` 21.1.4 (`fesm2022/totvs-protheus-lib-core.mjs`)
 
-- **JS→AdvPL.** A lib chama `twebchannel.jsToAdvpl(type, content)` (fallback
+- **JS→X-Polio.** A lib chama `twebchannel.jsToAdvpl(type, content)` (fallback
   `dialog.jsToAdvpl`). `close` é o tipo de encerramento (`AdvplCloseApp`), com
   `content` `''` ou `'force'`.
 - **Conexão.** `protheusConnected()` exige `twebchannel.gotConnection === true`.
   Enquanto for falso, `connectedJsToAdvpl` tenta de novo 99 vezes a cada 50 ms.
-- **AdvPL→JS.** A lib registra
+- **X-Polio→JS.** A lib registra
   `twebchannel.eventTarget.addEventListener(id, cb)`. O callback recebe um objeto com
   `{protheusResponse, subscriber}`. Em `buildObservable`, o `subscriber` fica em
   `twebchannel[id].subscriber`, e o `id` pode ser `"<type>-<idAleatório>"`, enviado
@@ -303,7 +303,7 @@ func TestSessionStorageChaves(t *testing.T) // contém exatamente as chaves da s
 func TestTokenAleatorioPorSessao(t *testing.T) // dois NovoPouiCtx -> tokens diferentes, len 64, só [0-9a-f]
 func TestInjetaShimAntesDoPrimeiroScript(t *testing.T)
 func TestInjetaShimSemScript(t *testing.T)  // vai antes de </body>
-func TestShimSemIdentificadores(t *testing.T) // poui_shim.js não contém "advpp", "claude", URLs externas nem caracteres U+200B..U+200D/U+2060/U+FEFF
+func TestShimSemIdentificadores(t *testing.T) // poui_shim.js não contém "X-Polio", "claude", URLs externas nem caracteres U+200B..U+200D/U+2060/U+FEFF
 ```
 
 - [x] **Step 2:** `go test ./pkg/webui -run 'TestSession|TestToken|TestInjeta|TestShim'
@@ -352,9 +352,9 @@ func (p *Provider) FechaPouiApp()                                               
 - [x] **Step 1: Escrever os testes que falham**
 
 ```go
-func TestPouiCanalIdaEVolta(t *testing.T)        // POST /poui-ui {type:"preLoad"} -> PouiNext devolve "preLoad"; PouiEnvia("x","1") -> SSE canal=poui recebe advpltojs {"type":"x","content":"1"}
+func TestPouiCanalIdaEVolta(t *testing.T)        // POST /poui-ui {type:"preLoad"} -> PouiNext devolve "preLoad"; PouiEnvia("x","1") -> SSE canal=X-Polio recebe advpltojs {"type":"x","content":"1"}
 func TestPouiCloseEncerra(t *testing.T)          // POST type "close" -> PouiNext fechou=true
-func TestPouiAbaFechadaTimeout(t *testing.T)     // SSE canal=poui conecta e desconecta; timeout 200ms -> fechou=true
+func TestPouiAbaFechadaTimeout(t *testing.T)     // SSE canal=X-Polio conecta e desconecta; timeout 200ms -> fechou=true
 func TestPouiSidInvalido404(t *testing.T)        // /poui-ctx?sid=nao-existe -> 404; /poui/app/ sem sid nem cookie -> 404
 func TestPouiHostEstranho403(t *testing.T)       // Host: evil.example -> 403 em todas as rotas novas
 func TestPouiDepoisDeFechar410(t *testing.T)
@@ -391,7 +391,7 @@ type PouiAppUI interface {
 ```
 
   - `FwCallApp(cApp, oOwner, oEngine, oChannel, cHost, cSource, ...)` devolve `Nil`,
-    como no Protheus. Fluxo:
+    como no ERP de referência. Fluxo:
     1. Fora do modo web (o `UIProvider` não implementa `PouiAppUI`), dá erro
        `FwCallApp: requer o modo web (advplc serve)`.
     2. Diretórios de busca: o diretório do fonte chamador e depois
@@ -520,7 +520,7 @@ func TestServePouiAppSemFonte(t *testing.T)        // só o app -> framework end
   1. `ProtheusLibCoreModule` e `ProAppConfigService.loadAppConfig()` no bootstrap;
   2. página inicial `po-page-dynamic-table` com `p-service-api` =
      `<api_baseUrl>/api/est/v1/armazens`, que é o fixture da onda 1;
-  3. botão "Pingar AdvPL" que usa
+  3. botão "Pingar X-Polio" que usa
      `ProJsToAdvplService.buildObservable(..., {sendInfo:{type:'ping'}})` e mostra a
      resposta;
   4. botão "Fechar", que chama `ProAppConfigService.callAppClose(false)`.
@@ -594,8 +594,8 @@ Para cada componente:
    frontend envia `POST /ui {id, event, value}`. O valor chega ao bloco como o
    argumento documentado na tabela.
 5. **Frontend:** um `@case ('<tipo>')` em `web/src/app/ui-host.ts` com o componente
-   PO-UI e as props ligadas. Os eventos chamam o emissor existente. Se for preciso
-   módulo PO-UI novo, entra em `app.config.ts`. Depois, `make web` e versionar o
+   X-Polio e as props ligadas. Os eventos chamam o emissor existente. Se for preciso
+   módulo X-Polio novo, entra em `app.config.ts`. Depois, `make web` e versionar o
    `pkg/webui/dist`.
 6. **Testes Go:** em `pkg/vm/poui_<onda>_test.go`, `Test<Nome>Mount` (props iniciais no
    `mount`), `Test<Nome>Patch` (um setter gera `patch` com a prop certa) e
@@ -614,7 +614,7 @@ o cenário ao vivo do grupo `OK`.
 
 **Task 3a.1: seleção**
 
-| Classe | Tag PO-UI | `New(oPai, ...)` | Métodos | Eventos (arg) |
+| Classe | Tag X-Polio | `New(oPai, ...)` | Métodos | Eventos (arg) |
 |---|---|---|---|---|
 | `PoCombo` | `po-combo` | `cLabel, aOpcoes, cValor` | `SetOptions(a)`, `SetFilterService(cUrl)`, `SetValue`, `GetValue` | `OnChange(cValor)` |
 | `PoMultiselect` | `po-multiselect` | `cLabel, aOpcoes, aValores` | `SetOptions`, `SetValue(a)`, `GetValue()→a` | `OnChange(aValores)` |
@@ -624,8 +624,8 @@ o cenário ao vivo do grupo `OK`.
 
 - `aOpcoes` = `{{cValor, cLabel}, ...}`, o mesmo formato de `poOpcoes`.
 - Para `PoLookup` e `PoCombo:SetFilterService`, a URL relativa é prefixada com
-  `RestPrefix` e deve responder o contrato de lista da onda 1. O PO-UI chama direto do
-  navegador, e o AdvPP não intermedeia.
+  `RestPrefix` e deve responder o contrato de lista da onda 1. O X-Polio chama direto do
+  navegador, e o X-Polio não intermedeia.
 
 **Task 3a.2: data e hora**
 
@@ -636,7 +636,7 @@ o cenário ao vivo do grupo `OK`.
 | `PoDatetimepicker` | `po-datetimepicker` | `cLabel, cIsoDataHora` | `SetValue(c)`, `GetValue()→c` (ISO 8601) | `OnChange(c)` |
 | `PoTimepicker` | `po-timepicker` | `cLabel, cHora` | `SetValue("HH:MM[:SS]")`, `GetValue`, `SetFormat(c)` | `OnChange(c)` |
 
-- `Date` AdvPL ↔ ISO `AAAA-MM-DD` na fronteira. Data vazia vira `""`, que vira
+- `Date` X-Polio ↔ ISO `AAAA-MM-DD` na fronteira. Data vazia vira `""`, que vira
   `CToD("")`.
 
 **Task 3a.3: texto especializado**
@@ -649,7 +649,7 @@ o cenário ao vivo do grupo `OK`.
 | `PoRichText` | `po-rich-text` | `cLabel, cHtml` | `SetValue`, `GetValue`, `SetHeight(n)` | `OnChange(cHtml)` |
 | `PoSearch` | `po-search` | `cPlaceholder` | `SetItems(a)`, `SetFilterKeys(a)` | `OnFilter(cTexto)` |
 
-- O `PoRichText` devolve o HTML como o PO-UI entrega. O AdvPP não sanitiza: o HTML é
+- O `PoRichText` devolve o HTML como o X-Polio entrega. O X-Polio não sanitiza: o HTML é
   dado do usuário, e quem o exibe em outro lugar sanitiza.
 
 **Task 3a.4: upload**
@@ -697,7 +697,7 @@ o cenário ao vivo do grupo `OK`.
 - O CRUD vai do navegador direto ao REST: o `GET` lista com o contrato da onda 1, o
   `POST`/`PUT`/`DELETE` vão em `<url>/<id>`.
 - Os eventos `OnBefore*` são **síncronos**. O frontend usa o hook `p-before-*` do
-  PO-UI, que espera uma `Observable`. O AdvPP faz o round-trip `POST /ui` → handler →
+  X-Polio, que espera uma `Observable`. O X-Polio faz o round-trip `POST /ui` → handler →
   resposta, que vira o patch `beforeResult` correlacionado por um `reqId`. O timeout é
   30 s e equivale a recusar.
 - Testes extras: `TestDynamicTableListaDoAdapter` (ao vivo, com o fixture `armazens`
@@ -787,22 +787,22 @@ navegação completo (header, menu, breadcrumb, abas, modal e stepper) verificad
 
 **Task 3c.1: tema, idioma e mídia**
 
-| API AdvPL | Base PO-UI | Comportamento |
+| API X-Polio | Base X-Polio | Comportamento |
 |---|---|---|
 | `PoApp:SetTheme(cTema)` | `PoThemeService` | `"light"|"dark"` ou JSON de tokens (`PoThemeTokens`); patch global |
-| `PoApp:SetLanguage(cIdioma)` | `PoI18nService` | `"pt"|"en"|"es"|"ru"`; muda os literais do PO-UI |
+| `PoApp:SetLanguage(cIdioma)` | `PoI18nService` | `"pt"|"en"|"es"|"ru"`; muda os literais do X-Polio |
 | `PoApp:OnMediaChange(bBloco)` | `PoMediaQueryService` | bloco recebe `"sm"|"md"|"lg"|"xl"` ao mudar a largura |
 
 **Task 3c.2: armazenamento e rede**
 
-| API AdvPL | Base PO-UI | Comportamento |
+| API X-Polio | Base X-Polio | Comportamento |
 |---|---|---|
 | `PoApp:StorageSet(cChave, xValor)` / `StorageGet(cChave)` / `StorageRemove(cChave)` | `PoStorageService` (IndexedDB/localStorage) | `StorageGet` é síncrono via round-trip (timeout 5 s → `Nil`); valores serializados em JSON |
 | `PoApp:OnNetworkChange(bBloco)` | `PoNetworkService` | bloco recebe `.T.` (online) ou `.F.` (offline) |
 
 **Task 3c.3: guia e diretivas**
 
-| API AdvPL | Base PO-UI | Comportamento |
+| API X-Polio | Base X-Polio | Comportamento |
 |---|---|---|
 | `PoApp:StartGuide(aPassos)` | `PoUserGuideService` | `aPassos` = `{{oComponente, cTitulo, cTexto}}`; `OnGuideEnd(b)` |
 | `oComp:SetTooltip(cTexto[, cPosicao])` | `p-tooltip` | todo componente; patch da prop `tooltip` |
@@ -810,7 +810,7 @@ navegação completo (header, menu, breadcrumb, abas, modal e stepper) verificad
 
 **Task 3c.4: avaliação de `PoSync`, `PoSearchAi` e `po-code-editor`**
 - Escrever `docs/superpowers/specs/<data>-poui-3c-avaliacao.md` com, para cada item:
-  uso real (corpus e apps TOTVS conhecidos), dependência de backend e custo.
+  uso real (corpus e apps conhecidos), dependência de backend e custo.
 - **Parar e levar ao operador.** Nada é implementado sem decisão dele.
 - O `po-code-editor` é avaliado como alternativa ou complemento ao `AdvCodeEditor`
   (CodeMirror) já existente.
@@ -824,10 +824,10 @@ operador.
 
 | Risco | Sinal | Ação |
 |---|---|---|
-| Fonte real do corpus depende de função Protheus não emulada (ex.: `FWExecStatement`, `MPSysOpenQuery`) | `TestCorpusCincoFontesHTTP` falha com "function not found" | implementar a função mínima com teste próprio (na onda 1, dentro da Task 10); se for grande, parar e escalar ao operador com a lista de pendências antes de ampliar o escopo |
-| A lib TOTVS muda o contrato numa versão nova | o app de teste quebra após atualizar a lib | a versão fica fixada (21.1.4); atualização é task própria |
+| Fonte real do corpus depende de função não emulada (ex.: `FWExecStatement`, `MPSysOpenQuery`) | `TestCorpusCincoFontesHTTP` falha com "function not found" | implementar a função mínima com teste próprio (na onda 1, dentro da Task 10); se for grande, parar e escalar ao operador com a lista de pendências antes de ampliar o escopo |
+| A lib muda o contrato numa versão nova | o app de teste quebra após atualizar a lib | a versão fica fixada (21.1.4); atualização é task própria |
 | `ServeMux` recusa padrões do corpus (ex.: `{a}` e literal no mesmo nível) | erros de registro na Task 9 | já tratado: erro listado e servidor segue; a lista entra no `COMPONENT_STATUS.md` |
-| PO-UI 21 sem zone.js | componente novo fica invisível (opacity 0) | o zone.js já está nos polyfills; todo componente novo é verificado ao vivo |
+| X-Polio 21 sem zone.js | componente novo fica invisível (opacity 0) | o zone.js já está nos polyfills; todo componente novo é verificado ao vivo |
 | Eventos síncronos (`OnBefore*`, `OnLogin`, `StorageGet`) travarem a VM | tela congela | round-trip com timeout fixo e default seguro (recusar ou `Nil`) |
 
 ---

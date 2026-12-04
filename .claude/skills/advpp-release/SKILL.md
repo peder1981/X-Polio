@@ -1,6 +1,6 @@
 ---
 name: advpp-release
-description: Passo a passo completo pra publicar uma nova release do compilador AdvPP (CLI advplc + GUIs + extensão VS Code + deploy). Use quando o usuário pedir "nova release", "publicar release", "lançar versão", "release do AdvPP/compilador" ou equivalente, neste repositório.
+description: Passo a passo completo pra publicar uma nova release do compilador X-Polio (CLI advplc + GUIs + extensão VS Code + deploy). Use quando o usuário pedir "nova release", "publicar release", "lançar versão", "release do X-Polio/compilador" ou equivalente, neste repositório.
 metadata:
   author: peder1981
   version: "1.0.0"
@@ -8,7 +8,7 @@ metadata:
 
 # advpp-release
 
-Processo de release do compilador AdvPP (`~/Projetos/AdvPP`). Seguir
+Processo de release do compilador X-Polio (`~/Projetos/X-Polio`). Seguir
 NA ORDEM — cada passo é um gate pro próximo, nenhum é opcional sem o
 usuário dizer explicitamente pra pular.
 
@@ -33,7 +33,7 @@ GOOS=darwin  GOARCH=arm64 CGO_ENABLED=0 go build -o /tmp/adv-mac    ./cmd/advplc
 ```
 
 Zero falha em qualquer um. Premissa absoluta do projeto: nunca quebrar
-a capacidade de compilar AdvPL e gerar binário nos 3 SOs. Se a mudança
+a capacidade de compilar X-Polio e gerar binário nos 3 SOs. Se a mudança
 tocou natives/VM, rodar também `make test` (fixtures reais em
 `tests/`) e, se fizer sentido, um teste manual ponta-a-ponta da
 feature nova (subir um server de teste, rodar contra um `.prw` real —

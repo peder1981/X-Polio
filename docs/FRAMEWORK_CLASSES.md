@@ -1,8 +1,8 @@
-# Classes Complexas do Framework TOTVS
+# Classes Complexas do Framework
 
 ## Visão Geral
 
-O AdvPP implementa estruturas de dados para classes complexas do framework TOTVS, permitindo que código Protheus utilize estas classes para definir interfaces de usuário e fluxos de trabalho.
+O X-Polio implementa estruturas de dados para classes complexas do framework, permitindo que código utilize estas classes para definir interfaces de usuário e fluxos de trabalho.
 
 ## Classes Implementadas
 
@@ -41,7 +41,7 @@ type FWWizardControl struct {
 - `ValidateCurrentStep() error` - Valida o passo atual
 
 **Exemplo de Uso:**
-```advpl
+```xbase
 oWizard := FWWizardControl()
 oWizard:NAME := "WizardCliente"
 oWizard:TITLE := "Cadastro de Cliente"
@@ -203,7 +203,7 @@ estado no campo `Native` do `ObjectValue`.
 - `SetMeters(n)`, `SetMaxMeter(nMax,nMeter,cMsg)`, `SetIncMeter(nMeter,cMsg)` — contadores de progresso (sem UI)
 - `SaveLog(cMsg)` / `GetLastLog()` — log em memória (eco no console com `lSaveLog=.T.`)
 
-**Limitação:** a interface gráfica de configuração do Protheus não é
+**Limitação:** a interface gráfica de configuração não é
 reproduzida (runtime headless). Teste: `tests/grid_process_test.prw`.
 
 ## Registro no VM

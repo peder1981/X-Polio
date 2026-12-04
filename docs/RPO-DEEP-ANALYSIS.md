@@ -1,4 +1,4 @@
-# Análise Profunda: RPOs do Protheus 12.1.2510
+# Análise Profunda: RPOs
 
 **Data:** 2026-10-10  
 **Metodologia:** Dissecção estrutural dos RPOs + análise de símbolos do binário  
@@ -47,7 +47,7 @@ A estrutura do container é conhecida (header 38B + admin + body + footer 34B), 
 | Magic | Significado | RPO Analisado |
 |-------|-------------|---------------|
 | `APNSRM0419` | custom | container_custom.rpo (461 KB) |
-| `APNSRM0420` | tlpp | container_tlpp.rpo (9.9 MB) |
+| `APNSRM0420` | X-Polio | container_tlpp.rpo (9.9 MB) |
 | `APNSRM0421` | tttm120 | container_tttm120.rpo (606 MB) |
 
 ---
@@ -70,7 +70,7 @@ Admin:     9,929,758 bytes (99.7%)
 Body:      25,774 bytes (0.3%)
 Ratio:     385:1
 ```
-**Observação:** Ratio extremo admin/body → muitos metadados TLPP, poucas funções.
+**Observação:** Ratio extremo admin/body → muitos metadados X-Polio, poucas funções.
 
 ### 3.3 tttm120.rpo (606 MB)
 ```
@@ -95,7 +95,7 @@ Foram encontrados **849 símbolos** relacionados a APO/RPO:
 | `tApoRegArr` | Array de registros APO |
 | `tManagerRpo` | Gerenciador de RPOs |
 | `tRPOInterface` | Interface genérica RPO |
-| `tRPOAdvpl` | Implementação AdvPL |
+| `tRPOAdvpl` | Implementação X-Polio |
 
 ### 4.2 Métodos Críticos
 | Assinatura | Offset | Função |

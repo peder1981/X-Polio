@@ -52,7 +52,7 @@ nm /protheus12/bin/appserver/libaplinux.so | grep -E "RAND|AES"
 **Ações:**
 1. Desenvolver hook LD_PRELOAD
 2. Compilar hook com flags adequadas
-3. Executar compilação Protheus com hook ativo
+3. Executar compilação com hook ativo
 4. Coletar e analisar dados capturados
 
 **Hook v14 (chaves AES):**
@@ -95,7 +95,7 @@ dd if=libaplinux.so bs=1 skip=58538728 count=128 | od -An -tx1 -c
 **Descobertas:**
 - Template encontrado em offset 0x37D3AE8
 - Código-fonte referenciado: `lib/security.cpp`
-- Build path: Bamboo CI/CD TOTVS
+- Build path: Bamboo CI/CD
 
 ### Fase 4: Decodificação do Timestamp (45 min)
 **Objetivo:** Entender o formato do timestamp
@@ -220,7 +220,7 @@ SHA-256: c3668278ad1ccd6a8b73f4ea642ec22abdec9f8807c8a3788a0a330309cf1794
 4. Identificar fórmula customizada
 
 ### 4.2 Desafio: Código-fonte Inacessível
-**Problema:** Build interno TOTVS, sem acesso ao repositório.
+**Problema:** Build interno sem acesso ao repositório.
 
 **Solução:**
 1. Reconstruir código a partir do binário

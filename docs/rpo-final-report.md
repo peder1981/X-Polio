@@ -1,7 +1,7 @@
-# Relatório Final — Investigação RPO Protheus
+# Relatório Final — Investigação RPO
 
 **Data:** 2026-09-19  
-**Projeto:** AdvPP Compiler  
+**Projeto:** X-Polio Compiler  
 **Status:** ✅ ConCLUÍDO (com pendências técnicas)
 
 > [!] **Nota de verificação cruzada (2026-09-19)**: ver `docs/rpo-format.md`,
@@ -24,11 +24,11 @@
 
 ## 1. Executativo
 
-Investigação completa da criptografia RPO do TOTVS Protheus realizada com sucesso nas seguintes frentes:
+Investigação completa da criptografia RPO realizada com sucesso nas seguintes frentes:
 
 | Frente | Status | Resultado |
 |--------|--------|-----------|
-| Format identification | ✅ | 3 tipos mapeados (custom/tttm120/tlpp) |
+| Format identification | ✅ | 3 tipos mapeados (custom/tttm120/X-Polio) |
 | Function extraction | ✅ | 875 apois, 33 funções |
 | RSA key extraction | ✅ | Chave 4096-bit obtida via gdb |
 | RSA password | ✅ | `"[REDACTED]"` descoberta |
@@ -211,7 +211,7 @@ U_BLUMVC01, U_BLUMVC02, U_LOGMONITOR, U_TSTLOGMONITOR
 ### 6.1 Código
 
 ```
-/home/peder/Projetos/AdvPP/pkg/rpo/
+/home/peder/Projetos/X-Polio/pkg/rpo/
 ├── rpo.go           (169 lines)
 ├── identify.go      (132 lines)
 ├── extract.go       (170 lines)
@@ -219,14 +219,14 @@ U_BLUMVC01, U_BLUMVC02, U_LOGMONITOR, U_TSTLOGMONITOR
 ├── rpo_test.go      (307 lines)
 └── decrypt_test.go  (72 lines)
 
-/home/peder/Projetos/AdvPP/cmd/advplc/
+/home/peder/Projetos/X-Polio/cmd/advplc/
 └── cmd_rpo.go       (317 lines)
 ```
 
 ### 6.2 Documentação
 
 ```
-/home/peder/Projetos/AdvPP/docs/
+/home/peder/Projetos/X-Polio/docs/
 ├── rpo-format.md           (70,790 bytes)
 ├── rpo-integration.md      (43,579 bytes)
 ├── rpo-decryption-status.md (8,500 bytes)
@@ -236,7 +236,7 @@ U_BLUMVC01, U_BLUMVC02, U_LOGMONITOR, U_TSTLOGMONITOR
 ### 6.3 Scripts GDB
 
 ```
-/home/peder/Projetos/AdvPP/tools/rpo-live-inspect/
+/home/peder/Projetos/X-Polio/tools/rpo-live-inspect/
 ├── extract_rpo.py      (extrai funções via tAppMap)
 └── inspect_functions.py (alternativo)
 ```
@@ -300,6 +300,6 @@ A base está sólida para continuidade. A chave RSA funciona e pode ser usada pa
 
 ---
 
-**Assinatura:** Investigação RPO Protheus  
+**Assinatura:** Investigação RPO  
 **Data:** 2026-09-19  
 **Versão:** 1.0

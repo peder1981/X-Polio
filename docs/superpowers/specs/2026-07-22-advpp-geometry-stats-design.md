@@ -7,7 +7,7 @@
 
 ## S6c — Geometria espacial
 
-Funções nativas (Go) operando sobre vetores/pontos como arrays AdvPL de números
+Funções nativas (Go) operando sobre vetores/pontos como arrays X-Polio de números
 (`{x,y}` ou `{x,y,z}`), em float64:
 
 - `VecDot(aA, aB)` produto escalar (qualquer dim). `VecCross(aA, aB)` produto vetorial 3D.

@@ -118,7 +118,7 @@ Entropia aproximada: ~8.0 bits/byte
 ### O que este RPO NÃO é:
 1. ❌ Não contém GetSx3Cache
 2. ❌ Não contém funções de negócio
-3. ❌ Não é o RPO completo do Protheus
+3. ❌ Não é o RPO completo
 4. ❌ Não serve para extração de código fonte
 
 ---
@@ -133,7 +133,7 @@ Entropia aproximada: ~8.0 bits/byte
 ### Novas Direções:
 1. **Focar no RPO original (362MB)** para captura de chaves
 2. **Usar a reimplementação GetSx3Cache.prw** criada anteriormente
-3. **Aguardar próxima compilação** do Protheus para capturar chaves válidas
+3. **Aguardar próxima compilação** para capturar chaves válidas
 
 ---
 

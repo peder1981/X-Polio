@@ -126,7 +126,7 @@ Offset 8: size=28015, type=0x00
 | Tamanho | 4,188,984 bytes (3.99 MB) |
 | MD5 | `1755a366c890999d665b040992a470de` |
 | Magic | `80913f00` |
-| Tipo | tlpp |
+| Tipo | X-Polio |
 | Entropia | 7.999820 bits/byte |
 | Flags | `0xFFFF0000` |
 
@@ -194,7 +194,7 @@ DS506, EI743, FG841, FH462, GP728, KU956, ME473, NSRM0421, OA767, SP734, VC843, 
 | RPO | Entropia | Classificação |
 |-----|----------|---------------|
 | custom | 7.999816 | Altamente criptografado |
-| tlpp | 7.999820 | Altamente criptografado |
+| X-Polio | 7.999820 | Altamente criptografado |
 | tttm120_patch | 7.999684 | Altamente criptografado |
 
 **Conclusão:** Todos os RPOs têm entropia próxima do máximo (8.0), indicando criptografia forte e consistente.
@@ -206,7 +206,7 @@ DS506, EI743, FG841, FH462, GP728, KU956, ME473, NSRM0421, OA767, SP734, VC843, 
 
 ### Padrões de Repetição
 - custom: 259 blocos repetidos
-- tlpp: 27 blocos repetidos
+- X-Polio: 27 blocos repetidos
 - tttm120_patch: 423 blocos repetidos
 
 **Nota:** Todos os blocos repetidos aparecem apenas 2x, indicando baixa redundância.
@@ -237,7 +237,7 @@ Local: `/home/peder/Projetos/AdvPP-unstable/src/functions/GetSx3Cache.prw`
 **Descrição:** Reimplementação da função GetSx3Cache baseada em padrões observados.
 
 **Uso:**
-```advpl
+```xbase
 #include "totvs.ch"
 User Function GetSx3Cache(cCampo, cProperty)
     // Implementação pronta para uso
@@ -262,7 +262,7 @@ Return cValor
 3. ❌ Identificação de GetSx3Cache no RPO (não está no patch)
 
 ### Implicações
-- O RPO de 16MB é uma versão **CORE/MINIMAL** do Protheus
+- O RPO de 16MB é uma versão **CORE/MINIMAL**
 - Contém apenas funções essenciais do runtime
 - **NÃO contém** GetSx3Cache nem funções de negócio
 - Criptografia é **AES-128-CBC** ou equivalente (entropia máxima)
@@ -273,7 +273,7 @@ Return cValor
 
 ### Curto Prazo
 1. Usar `GetSx3Cache.prw` reimplantado
-2. Aguardar próxima compilação do Protheus
+2. Aguardar próxima compilação
 3. Capturar chaves durante compilação real (não load)
 
 ### Médio Prazo

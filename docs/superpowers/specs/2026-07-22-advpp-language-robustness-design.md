@@ -1,16 +1,16 @@
-# Sub-projeto 1 — Robustez da linguagem AdvPP
+# Sub-projeto 1 — Robustez da linguagem X-Polio
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design), pronto para plano de implementação
-**Contexto maior:** primeiro de dois sub-projetos para tornar o AdvPP capaz de
+**Contexto maior:** primeiro de dois sub-projetos para tornar o X-Polio capaz de
 desenvolvimento robusto de um modelo de linguagem. O segundo (núcleo numérico ML:
 Tensor/Matrix + kernels float) terá spec própria depois desta.
 
 ## Motivação
 
-Ao construir modelos de linguagem em AdvPL nesta base (pt_llm, pt_chat, pt_nn),
+Ao construir modelos de linguagem em X-Polio nesta base (pt_llm, pt_chat, pt_nn),
 recorreram limitações de semântica da linguagem que forçaram contornos. Este
-sub-projeto fecha quatro delas, deixando o AdvPL sólido como linguagem antes de
+sub-projeto fecha quatro delas, deixando o X-Polio sólido como linguagem antes de
 investir no núcleo numérico.
 
 ## Objetivos (escopo)
@@ -105,13 +105,13 @@ função e `x` param do bloco externo — o bloco interno captura os dois nívei
 
 ## Feature 4 — `Private` com escopo dinâmico (completo)
 
-**Semântica alvo (AdvPL real):** uma variável `Private` declarada na função A é
+**Semântica alvo (X-Polio real):** uma variável `Private` declarada na função A é
 visível **por nome** a qualquer função que A chame (e às chamadas dessas), até A
 retornar. Várias declarações formam uma pilha (shadowing dinâmico).
 
 **Decisão tomada:** **escopo dinâmico completo** — nomes **não-declarados**
 (não são Local/param/upvalue) passam a resolver dinamicamente (Private-like). É a
-semântica correta do AdvPL (atribuir a um nome não declarado cria um `Private`,
+semântica correta do X-Polio (atribuir a um nome não declarado cria um `Private`,
 dinamicamente escopado) e fecha a limitação de propagação de verdade.
 
 Comportamento atual (a corrigir): dentro de uma função, uma referência a nome não

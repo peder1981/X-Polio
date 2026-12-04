@@ -1,4 +1,4 @@
-# AdvPP DBAccess Bridge — Design
+# X-Polio Bridge — Design
 
 **Data:** 2026-11-25
 **Status:** Em discussão / Fase 0 (prova de vida)
@@ -6,15 +6,15 @@
 
 ## Objetivo
 
-Permitir que a VM AdvPP execute AdvPL real contra um **servidor dbAccess TOTVS real**
-(`dbaccess64`), obtendo compatibilidade máxima com Protheus: o middleware oficial
+Permitir que a VM X-Polio execute código real contra um **servidor real**
+(`dbaccess64`), obtendo compatibilidade máxima: o middleware oficial
 faz a tradução de dialeto (PostgreSQL/Oracle/MSSQL), stored procedures, locks,
 numeração e views — tudo que o `RemoteSQLEngine` atual (database/sql nativo)
 não cobre.
 
 Visão de longo prazo (decidida pelo operador): o mesmo núcleo serve para
-ferramentas externas (ex.: migração Protheus → GEBAN-ERP) consumirem o banco
-via dbAccess.
+ferramentas externas (ex.: migração → GEBAN-ERP) consumirem o banco
+via a camada de acesso a banco.
 
 ## Contexto verificado (evidências)
 
@@ -26,7 +26,7 @@ via dbAccess.
   → `postgresql:5432` (dbs `protheus` e `p1212510`, user/pass `protheus`).
 - Server opera em **`TOP_NO_LICENSE` / STANDALONE** (sem license server;
   `ALLOWOUTDATED=1`, "SSL: Not using secure connections").
-- Log mostra tráfego real Protheus: `DBEnv [POSTGRES/P1212510]`,
+- Log mostra tráfego real: `DBEnv [POSTGRES/P1212510]`,
   `ROP_SQLEXEC`, `ROP_PING`, `TCVersion 24.1.1.3`, build `20260522`.
 
 ### Binários
@@ -42,7 +42,7 @@ via dbAccess.
 ### Superfície de API exportada (verificado via `nm -D` + `c++filt`)
 
 `dbapi.so` exporta a classe **`tTOPClient`** — API RPC completa sobre o
-protocolo dbAccess (≈90 métodos), mais famílias de clientes:
+protocolo (≈90 métodos), mais famílias de clientes:
 
 - **Conexão/meta**: `tBasicClient::tBasicClient(short, unsigned char)`,
   `ConnectToServer` (via tTOPClient), `Disconnect`, `Ping`, `Checkup`,
@@ -98,7 +98,7 @@ Strings relevantes: `dbapi.ini` (lido de `.` — cwd), seções `GENERAL`,
 ## Arquitetura proposta
 
 ```
-AdvPL (TCLink, TCSqlExec, DBUseArea, DbConnection, RDD)
+X-Polio (TCLink, TCSqlExec, DBUseArea, DbConnection, RDD)
    │  natives TC* existentes em pkg/vm/dbaccess_native.go
    ▼
 DbAccessEngine (novo backend em pkg/db)
@@ -109,10 +109,10 @@ advpp-dbapi-bridge (binário C++ host)
    │  dlopen("dbapi.so"); instancia tTOPClient por conexão lógica
    │  mapeia chamadas SQL/workarea → métodos tTOPClient
    ▼
-dbaccess64 (server TOTVS real, licenciado pelo cliente)
+dbaccess64 (server real, licenciado pelo cliente)
    │  dialeto nativo + ODBC/OCI
    ▼
-PostgreSQL / Oracle / MSSQL  ← banco do Protheus do cliente
+PostgreSQL / Oracle / MSSQL  ← banco do cliente
 ```
 
 **Decisões já tomadas (operador):**
@@ -121,7 +121,7 @@ PostgreSQL / Oracle / MSSQL  ← banco do Protheus do cliente
 - Primeira fatia funcional = **decidir após a prova de vida (Fase 0)**.
 
 **Por que não cgo in-process:** exceção C++/crash de ABI derruba a VM;
-licença e .so TOTVS acoplados ao processo; bridge separado também serve o
+licença e .so acoplados ao processo; bridge separado também serve o
 cenário GEBAN depois.
 
 ## Fases
@@ -145,31 +145,31 @@ cenário GEBAN depois.
    exigir licenciamento que nosso host C++ não replica. Fase 0 mede isso.
    Server em `TOP_NO_LICENSE` sugere que builds STANDALONE não exigem.
 2. **ABI C++**: chamamos métodos de classe via ponteiros para mangled
-   names — frágil entre builds TOTVS. Mitigação: pinar versão do dbapi.so
+   names — frágil entre builds. Mitigação: pinar versão do dbapi.so
    por bridge; alternativa futura = RE do protocolo TCP e cliente Go nativo
    (clean-room), se ABI se mostrar intratável.
-3. **Paridade ≠ regra de negócio**: dbAccess dá acesso a dados com
+3. **Paridade ≠ regra de negócio**: a camada de acesso a banco dá acesso a dados com
    dialeto traduzido, mas SX7 triggers, GETMV, campos criptografados,
    `D_E_L_E_T_` semântico e índice SIX continuam sendo responsabilidade
    do RPO/appserver — fora do escopo do bridge.
 4. **Segurança**: dbapi.ini pode conter credenciais; bridge deve manter
    segredos fora do código, seguindo as regras do projeto.
-5. **Escopo GEBAN**: migração Protheus→GEBAN provavelmente se beneficia
-   mais de SQL direto por provider do que do dbAccess — manter como
+5. **Escopo GEBAN**: migração → GEBAN provavelmente se beneficia
+mais de SQL direto por provider do que da camada de acesso a banco — manter como
    caso de uso separado a desenhar depois.
 
 ## Não-objetivos (YAGNI)
 
 - Reimplementar o protocolo TCP em Go (só se Fase 0 falhar por ABI).
-- Suportar dbAccess Windows (dbapi.dll) nesta fase.
+- Suportar Windows (dbapi.dll) nesta fase.
 - Substituir o `RemoteSQLEngine` atual — ele continua como fallback
-  sem licença/dbAccess.
+  sem licença.
 
 ## Fase 0 — resultados da prova de vida (2026-11-25) ✅
 
 **Veredito: dbapi.so funciona standalone, fora do appsrvlinux, sem
-ambiente Protheus.** Conectou no `dbaccess64` real (container
-`feliperaposo/protheus-dbaccess`, build TOTVS 24.1.1.3 de mai/2026) e
+ambiente de referência.** Conectou no `dbaccess64` real (container
+`feliperaposo/protheus-dbaccess`, build 24.1.1.3 de mai/2026) e
 leu dados reais do dicionário SX2 via query.
 
 ### Sequência de init validada (PoC C, dlopen)
@@ -238,7 +238,7 @@ Clientes auxiliares exportados: `tLockClient`, `tNumberClient`,
 
 Com a prova de vida confirmada, candidatas à primeira fatia:
 - **A. Read path**: bridge socket mínimo (connect/query/fetch) +
-  `DbAccessEngine` no AdvPP roteando `TCSqlExec`/`TCGenQry`.
+  `DbAccessEngine` no X-Polio roteando `TCSqlExec`/`TCGenQry`.
 - **B. Workarea path**: `OpenFile`/`Seek`/`GetField` → `DBUseArea` —
   maior compatibilidade, mas bem maior.
 - **C. Bridge genérico primeiro**: definir protocolo socket +
@@ -281,7 +281,7 @@ Campos NULL = len 0xFFFFFFFF. `GetFieldDesc` 0-based, `GetFieldN`
 (container) + Postgres `p1212510`:
 
 ```
-connect=true          DbConnection:New("DBACCESS","127.0.0.1",7890,"POSTGRES/p1212510")
+connect=true          DbConnection:New("","127.0.0.1",7890,"POSTGRES/p1212510")
 rows=3                TCSQLQUERY("SELECT X2_CHAVE,X2_NOME FROM SX2990 LIMIT 3")
 reccount=10436        DBSetDriver("TOPCONN") + DBUseArea(.T.,"TOPCONN","SX2990")
 recno=1 / nome=Itens de Venda da NF   navegação + leitura SX2990->X2_NOME
@@ -371,7 +371,7 @@ append+write+delete validados em SX2990 com commit.
   `DbapiSQLEngine.resolveSQLName` consulta `SX2.X2_ARQUIVO`
   (candidatos `sx2`/`sx2990`/`sx2x3199`, cacheado por alias) e guarda o
   resultado em `e.fileName`, usado por `openRemoteWA`, `waSeekIndex`
-  (workarea auxiliar do Seek2) e `RecCount` (`COUNT(*)`). O alias AdvPL
+  (workarea auxiliar do Seek2) e `RecCount` (`COUNT(*)`). O alias X-Polio
   (`e.alias`) permanece intacto para FieldGet/Navegação. `RetSqlName`
   nativo da VM delega ao engine via duck-typing
   (`interface{ RetSqlName(string) string }`) — `RetSqlName("SE1")` →
@@ -391,14 +391,14 @@ append+write+delete validados em SX2990 com commit.
 - **Licença**: `LicenseServer=license-server`, `LicensePort=5555` no
   dbaccess.ini — o container `license-server` (totvslicensevirtual)
   precisa estar de pé; se cair, connect retorna "No licenses
-  available" até o dbaccess reiniciar. **Cada CONNECT consome uma
+  available" até reiniciar. **Cada CONNECT consome uma
   seat de licença** — a licença de teste tem poucas seats; socket
   fechado sem DISCONNECT vazava a seat até timeout do server.
   Mitigado: o bridge agora libera automaticamente as conexões de um
   fd quando o socket morre (`g_fdConns` cleanup no clientThread).
 - **FLock/FUnLock/DBDelete/DBRecall — RESOLVIDO**: WACMD ganhou
   `flock`/`funlock` (`tTOPClient::FLock/FUnLock` — lock de arquivo
-  inteiro real no dbAccess). Engine expõe `FLockFile`/`FUnLockFile` e
+  inteiro real). Engine expõe `FLockFile`/`FUnLockFile` e
   `DeleteRecord`/`RecallRecord` (`DeleteR`/`RecallR` — marcação ISAM
   imediata de `D_E_L_E_T_`, **sem** RecLock prévio, verificado:
   delete→'*', recall→' '). Natives `FLOCK`/`FUNLOCK` (novo) e
@@ -425,13 +425,13 @@ append+write+delete validados em SX2990 com commit.
   quebra de C++ — antes só o release buildava); `release.yml` builda
   `advpp-dbapi-bridge` no leg Linux e o empacota no tar.gz e no .deb
   (ao lado do advplc — o auto-spawn o encontra). `dbapi.so` segue
-  proprietário/não distribuído: o usuário o obtém da instalação TOTVS.
+  proprietário/não distribuído: o usuário o obtém da instalação.
   Bridge é POSIX-only (dlopen/pthread) — Windows/macOS fora por ora.
 - **MultLock/SoftLock**: mapeados no dbapi (`MultLock(wa,const char*)`,
-  `SoftLock(wa,i64,int)`) mas **não expostos** — não há native AdvPL
+  `SoftLock(wa,i64,int)`) mas **não expostos** — não há native X-Polio
   correspondente; são locks internos do RDD/dbsrv. Documentado, sem
   consumidor.
-- **Versão TOTVS**: ABI validada no build 24.1.1.3 (mai/2026);
+- **Versão do produto**: ABI validada no build 24.1.1.3 (mai/2026);
   pinning de dbapi.so por release do bridge.
 
 ### Empacotamento (parcial — auto-spawn)
@@ -442,7 +442,7 @@ falha (só em endereço loopback): procura `advpp-dbapi-bridge` em
 `dbapi.so` em `ADVPP_DBAPI_SO` → mesmo dir do bridge/executável →
 `/usr/lib` → `/usr/local/lib` → `/opt/dbapi`. `make dbapi-bridge`
 compila o C++ e copia o binário para a raiz (ao lado do `advplc`).
-O `dbapi.so` é proprietário TOTVS — não pode ser redistribuído; o
+O `dbapi.so` é proprietário — não pode ser redistribuído; o
 usuário aponta via env ou copia para o mesmo diretório.
 
 Cenário zero-config validado: `advplc` + `advpp-dbapi-bridge` +

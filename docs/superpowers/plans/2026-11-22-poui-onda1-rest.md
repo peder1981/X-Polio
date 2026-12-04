@@ -1,9 +1,9 @@
-# PO-UI no padrão TOTVS — Onda 1 (REST) Implementation Plan
+# X-Polio no padrão — Onda 1 (REST) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Fontes REST reais do Protheus 12.1.2510 respondem via HTTP no AdvPP igual ao
-Protheus. O escopo é `WSRESTFUL` clássico, `@Get`+`oRest`, `FWAdapterBaseV2`,
+**Goal:** Fontes REST reais respondem via HTTP no X-Polio igual ao
+ERP de referência. O escopo é `WSRESTFUL` clássico, `@Get`+`oRest`, `FWAdapterBaseV2`,
 `FwApiManager` (leitura) e `TamSx3`, servidos pelo `advplc serve` na mesma origem.
 
 **Architecture:**
@@ -42,7 +42,7 @@ e 8, linha "Onda 1").
   `filter`/`order`/`fields` devolve 400.
 - **Configuração nova** em `shared.Config` (`pkg/tools/shared/config.go`):
   `RestPrefix string \`json:"rest_prefix,omitempty"\``, padrão `/rest`.
-- **Corpus TOTVS só para validar, localmente.** Nenhum fonte do corpus entra no repo.
+- **Corpus só para validar, localmente.** Nenhum fonte do corpus entra no repo.
   Testes que o usam leem `ADVPP_CORPUS_2510` e fazem `t.Skip` quando ela está ausente.
 - **Fontes de teste** `.prw`/`.tlpp` em CP-1252. Textos, comentários e commits em
   português, sem linhas de atribuição a ferramenta ou modelo.
@@ -54,7 +54,7 @@ e 8, linha "Onda 1").
    diferentes): o `ServeMux` entra em pânico no registro. Esperado: erro claro citando
    as duas rotas e os fontes; o servidor sobe com as demais. Teste:
    `TestAddRouteConflitoNaoEntraEmPanico` (Task 4).
-2. **Erro de runtime dentro do método REST** (exceção AdvPL, método inexistente):
+2. **Erro de runtime dentro do método REST** (exceção X-Polio, método inexistente):
    resposta 500 `{"code":500,"message":...}`; a VM filha é liberada e a requisição
    seguinte funciona. Teste: `TestWSRestErroRuntimeDevolve500EContinua` (Task 5).
 3. **`filter` hostil** (`nome eq 'x'' or 1=1 --'`, `;`, campo não mapeado, parêntese
@@ -83,7 +83,7 @@ e 8, linha "Onda 1").
 | `pkg/vm/adapterv2.go` (criar) | `FWAdapterBaseV2` + `TamSx3` |
 | `pkg/vm/apimanager.go` (criar) | `FwApiManager` (leitura) |
 | `cmd/advplc/main.go`, `cmd/advplc/serve_rest.go` (criar) | `serve <diretório>` e REST montado em `rest_prefix` |
-| `tests/rest_totvs/*.tlpp`/`*.prw` (criar) | fixtures próprios (não TOTVS) |
+| `tests/rest_totvs/*.tlpp`/`*.prw` (criar) | fixtures próprios (não do corpus) |
 | `tests/rest_totvs/corpus_test.go` (criar) | validação no corpus (só local) |
 
 ---
@@ -461,7 +461,7 @@ func TestAdapterCampoNaoMapeado400(t *testing.T)   // ?order=senha -> 400, messa
 - [X] **Step 3:** Implementar o filtro, depois o `TamSx3`, depois o adapter. Os
   fixtures `armazens_*.tlpp` são escritos do zero, imitando a forma do corpus
   (`Class ... FROM FWAdapterBaseV2`, `_Super:New`, `#QueryFields#`), sem copiar código
-  TOTVS.
+  do corpus.
 - [X] **Step 4:** `go test ./...`. Esperado: PASS.
 - [X] **Step 5: Commit** — `feat(vm): FWAdapterBaseV2, TamSx3 e filtro OData
   parametrizado`
@@ -486,7 +486,7 @@ func TestAdapterCampoNaoMapeado400(t *testing.T)   // ?order=senha -> 400, messa
   - O formato de `aMapa` e de `SetApiRelation` sai do corpus no Step 3. O de
     `SetApiRelation` cobre a relação mestre-detalhe por campos de junção.
   - `ToExecAuto()` devolve erro de runtime "FwApiManager:ToExecAuto não suportado no
-    AdvPP (requer ExecAuto/MVC)". É uma lacuna conhecida, registrada no
+    X-Polio (requer ExecAuto/MVC)". É uma lacuna conhecida, registrada no
     `COMPONENT_STATUS.md` (53 usos no corpus).
 
 - [X] **Step 1: Escrever os testes que falham**
@@ -551,7 +551,7 @@ func TestServeSemRestInalterado(t *testing.T)      // serve de tests/webui_test.
 
 **Files:**
 - Create: `tests/rest_totvs/corpus_test.go`, `tests/rest_totvs/corpus_fixtures/*.sql`
-  (só esquema e dados fictícios das tabelas usadas; nenhum fonte TOTVS)
+  (só esquema e dados fictícios das tabelas usadas; nenhum fonte)
 
 **Interfaces:**
 - Consumes: tudo acima.
@@ -574,8 +574,8 @@ func TestCorpusCincoFontesHTTP(t *testing.T) // 5 fontes reais escolhidos no Ste
   relativos ao corpus no teste) e escrever os fixtures SQL.
 - [ ] **Step 4:** Rodar `ADVPP_CORPUS_2510="<caminho>" go test ./tests/rest_totvs -run
   TestCorpus -v -timeout 30m`. Cada falha é um bug real: corrigir na task de origem
-  (com teste de regressão próprio, sem fonte TOTVS) até ficar verde. Se uma falha
-  exigir função Protheus grande demais para esta onda, parar e escalar ao operador
+  (com teste de regressão próprio, sem fonte do corpus) até ficar verde. Se uma falha
+  exigir função grande demais para esta onda, parar e escalar ao operador
   com a lista de pendências.
 - [ ] **Step 5:** Rodar `go test ./...` sem a variável. Esperado: PASS, com os testes
   de corpus em `SKIP` quando a variável estiver ausente.

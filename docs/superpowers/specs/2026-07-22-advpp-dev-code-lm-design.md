@@ -1,23 +1,23 @@
-# Sub-projeto 5 — Modelo de código AdvPL (dev-oriented), token-level, em AdvPP
+# Sub-projeto 5 — Modelo de código X-Polio (dev-oriented), token-level, em X-Polio
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design; 3 escolhas do usuário + diretriz "lógica/leetcode/script")
 **Contexto maior:** um LM neural **orientado a desenvolvimento** — treinado nos
-fontes AdvPL do próprio AdvPP + uma biblioteca de algoritmos/leetcode em AdvPL —
-que completa/gera código AdvPL. Reusa o stack neural (S2/S3 + Reshape do S4) e o
-NPLM do `pt_neural`, agora **token-level** sobre lexemas AdvPL.
+fontes X-Polio do próprio X-Polio + uma biblioteca de algoritmos/leetcode em X-Polio —
+que completa/gera código X-Polio. Reusa o stack neural (S2/S3 + Reshape do S4) e o
+NPLM do `pt_neural`, agora **token-level** sobre lexemas X-Polio.
 
 ## Decisões do usuário
 
-1. **Tokenização:** token-level de código (lexer AdvPL → tokens; vocab top-N + `<unk>`).
-2. **Corpus:** fontes AdvPL/TLPP do repo — **estendido** com uma biblioteca de
-   algoritmos/leetcode em AdvPL (para dar o viés de lógica pedido).
+1. **Tokenização:** token-level de código (lexer X-Polio → tokens; vocab top-N + `<unk>`).
+2. **Corpus:** fontes X-Polio do repo — **estendido** com uma biblioteca de
+   algoritmos/leetcode em X-Polio (para dar o viés de lógica pedido).
 3. **Uso:** REPL interativo de autocomplete (+ auto-teste determinístico não-interativo).
 
 ## Expectativa honesta (teto)
 
 Um NPLM pequeno treinado em ~300 KB num VM interpretado **não raciocina nem resolve
-problemas novos** de leetcode. Ele aprende a distribuição de tokens AdvPL e os
+problemas novos** de leetcode. Ele aprende a distribuição de tokens X-Polio e os
 idiomas algorítmicos do corpus, gerando código sintaticamente plausível e enviesado
 a lógica. "Altas habilidades em lógica/leetcode" é entregue via **corpus curado**
 (algoritmos corretos e idiomáticos) + token-level (gera lexemas válidos), não via
@@ -25,22 +25,22 @@ capacidade de raciocínio do modelo. Evolução: corpus maior, k/H maiores, 2ª 
 
 ## Objetivos (escopo)
 
-- **Biblioteca de algoritmos AdvPL** (`tests/llm/algos_advpl.prw`): ~25 implementações
+- **Biblioteca de algoritmos X-Polio** (`tests/llm/algos_advpl.prw`): ~25 implementações
   clássicas de lógica/leetcode/script (ordenação, busca, recursão, strings, matemática,
   DP, estruturas), cada uma `Static Function`, com um `User Function` de auto-teste
   (asserts). Entregável real + material de corpus.
-- **Modelo `tests/llm/dev_nn.prw`** (AdvPL puro, token-level):
-  - **Lexer AdvPL** em AdvPL: quebra fonte em tokens (keywords, identificadores,
+- **Modelo `tests/llm/dev_nn.prw`** (X-Polio puro, token-level):
+  - **Lexer X-Polio** em X-Polio: quebra fonte em tokens (keywords, identificadores,
     números, strings, operadores multi/mono-char, pontuação).
   - **Vocab** top-N por frequência + `<unk>` (+ `<eos>` por arquivo).
   - **NPLM token-level:** `Embedding(V,D) → Reshape → Linear(k*D,H) → Tanh →
     Linear(H,V) → SoftmaxCE`, treino Adam via `Fit`.
   - **Geração/autocomplete:** prefixo → tokeniza → últimos k ids → forward → amostra
     próximo token → remonta texto (join com espaços) → repete até `<eos>`/N.
-  - **REPL** `ConIn`: digita prefixo AdvPL, recebe completação. EOF/"sair" encerra.
+  - **REPL** `ConIn`: digita prefixo X-Polio, recebe completação. EOF/"sair" encerra.
   - **Auto-teste determinístico** (mini-corpus de código embutido): loss cai; geração
     de um prefixo fixo é não-vazia. Roda sem stdin (REPL sai no EOF).
-- **Corpus assembly:** `tests/llm/code_corpus.txt` = concatenação dos fontes AdvPL do
+- **Corpus assembly:** `tests/llm/code_corpus.txt` = concatenação dos fontes X-Polio do
   repo + `algos_advpl.prw`, gerado por um passo de build (script). `dev_nn` lê via
   `MemoRead` se existir; senão mini-corpus embutido.
 
@@ -53,10 +53,10 @@ capacidade de raciocínio do modelo. Evolução: corpus maior, k/H maiores, 2ª 
 ## Arquitetura
 
 Reusa 100% do stack de ML (nenhuma op de motor nova — o `Reshape` do S4 já basta). A
-diferença vs `pt_neural` é a **unidade**: tokens AdvPL em vez de bytes. O pipeline
+diferença vs `pt_neural` é a **unidade**: tokens X-Polio em vez de bytes. O pipeline
 NPLM é idêntico; muda o tokenizador (lexer) e a des-tokenização (join).
 
-### Lexer AdvPL (em AdvPL)
+### Lexer X-Polio (em X-Polio)
 
 `Static Function Lex(cSrc)` → array de strings (tokens), na ordem:
 - pula espaços/tabs/newlines (newline vira token `<nl>` opcional para o modelo
@@ -101,7 +101,7 @@ forward N=1, `Sample` (softmax+temperatura, top-k opcional), mapeia id→token, 
 3. **`dev_nn.prw` (auto-teste, mini-corpus)**: treina, `loss_final < loss_inicial*0.5`,
    geração de um prefixo fixo é não-vazia. Roda sem stdin (REPL sai no EOF). `OK: ...`.
 4. **Corpus real**: `build_corpus.sh` gera `code_corpus.txt`; `dev_nn` treina nele
-   (loss cai) e gera código AdvPL plausível a partir de prefixos como `User Function`.
+   (loss cai) e gera código X-Polio plausível a partir de prefixos como `User Function`.
 5. **REPL**: `printf 'Local nX\nsair\n' | advplc run dev_nn.prw` produz uma completação.
 6. **Regressão**: `go test ./...` verde; os modelos de `tests/llm/` sem regressão.
 

@@ -3,7 +3,7 @@
 ## Introdução
 
 O AdvEditor (`adveditor`) é um editor gráfico (Fyne) do banco SQLite local
-compartilhado pelo AdvPP (`~/.advpp/ADVPP.db`, ou outro `.db` que você
+compartilhado pelo X-Polio (`~/.advpp/ADVPP.db`, ou outro `.db` que você
 abrir): visualizar/editar dados, gerenciar estrutura de tabelas e índices.
 Só o driver **SQLite** lê/escreve dados de verdade hoje — DBF/TopConnect/
 Ctree/BTrieve aparecem na tela de seleção de driver, mas os drivers
@@ -23,7 +23,7 @@ dado real por trás.
 ### Via Pacote Debian/Ubuntu (Linux)
 
 ```bash
-curl -sL https://api.github.com/repos/peder1981/AdvPP/releases/latest \
+curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
 sudo dpkg -i advpp_*_amd64.deb
 sudo apt-get install -f
@@ -32,8 +32,8 @@ sudo apt-get install -f
 ### Via Compilação
 
 ```bash
-git clone https://github.com/peder1981/AdvPP.git
-cd AdvPP
+git clone https://github.com/peder1981/X-Polio.git
+cd X-Polio
 go build -o adveditor ./cmd/adveditor
 sudo cp adveditor /usr/local/bin/   # opcional
 ```
@@ -45,7 +45,7 @@ adveditor
 ```
 
 O AdvEditor abre automaticamente `~/.advpp/ADVPP.db` ao iniciar, se ele
-existir (criado sob demanda pelo `advplc`/outras ferramentas AdvPP).
+existir (criado sob demanda pelo `advplc`/outras ferramentas X-Polio).
 
 ## Interface
 
@@ -67,7 +67,7 @@ embaixo, barra de menu no topo.
   ou o `.db`/`.sqlite`/`.sqlite3` escolhido — dados reais, leitura e
   escrita.
 - **DBF / TopConnect / Ctree / BTrieve**: presentes na lista por
-  compatibilidade de interface com o legado Protheus, mas **não fazem
+  compatibilidade de interface com o legado, mas **não fazem
   I/O real** no estado atual do projeto — não leem o `.dbf` do disco nem
   se conectam a um servidor de verdade. Não use para trabalho real ainda.
 
@@ -120,5 +120,5 @@ permissão de leitura/escrita nele.
 
 ### Suporte
 
-- **GitHub Issues**: https://github.com/peder1981/AdvPP/issues
-- **Repositório**: https://github.com/peder1981/AdvPP
+- **GitHub Issues**: https://github.com/peder1981/X-Polio/issues
+- **Repositório**: https://github.com/peder1981/X-Polio

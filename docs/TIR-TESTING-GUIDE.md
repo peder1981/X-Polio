@@ -1,18 +1,18 @@
-# TIR Testing Guide — AdvPP
+# TIR Testing Guide — X-Polio
 
 ## Status Atual
 
 **NÃO É POSSÍVEL executar TIR tests no momento** devido à ausência de um ambiente
-Protheus Webapp/SmartClient rodando.
+com Webapp/SmartClient rodando.
 
 ### Problemas Identificados
 
-1. **Container Protheus não inicia aplicação**
+1. **Container não inicia aplicação**
    - A imagem `protheus:12.1.2510` tem CMD `sleep infinity`
    - Precisa de configuração adicional para iniciar o application server
 
 2. **Banco PostgreSQL vazio**
-   - O banco `p1212510` existe mas não contém tabelas do Protheus (SA1, SC5, etc.)
+   - O banco `p1212510` existe mas não contém tabelas (SA1, SC5, etc.)
    - Precisa ser populado com dados de teste
 
 3. **TIR instalado corretamente**
@@ -21,7 +21,7 @@ Protheus Webapp/SmartClient rodando.
 
 ## Pré-requisitos para TIR
 
-### 1. Ambiente Protheus Rodando
+### 1. Ambiente Rodando
 
 Opção A — Usar container com compose:
 ```bash
@@ -109,7 +109,7 @@ python3 SA1TESTSUITE.py -v
 
 ## Alternativas Imediatas
 
-### 1. Testes Unitários AdvPL (ProBat)
+### 1. Testes Unitários X-Polio (ProBat)
 Executar testes existentes:
 ```bash
 ./advplc check tests/dictionary_update_test.prw
@@ -122,11 +122,11 @@ docker exec postgresql psql -U protheus -d p1212510 -c "SELECT 1+1;"
 ```
 
 ### 3. Mock Tests
-Criar tests que não dependem de ambiente Protheus real.
+Criar tests que não dependem de ambiente real.
 
 ## Próximos Passos
 
-1. [ ] Configurar container Protheus com application server
+1. [ ] Configurar container com application server
 2. [ ] Poplar banco com dados de teste
 3. [ ] Validar conexão TIR
 4. [ ] Executar suite SA1
@@ -135,6 +135,6 @@ Criar tests que não dependem de ambiente Protheus real.
 
 ## Referências
 
-- [TIR Documentation](https://github.com/totvs/tir)
-- [TOTVS TIR Framework](https://github.com/totvs/tir)
+- TIR Documentation
+- TIR Framework
 - `tests/tir/SA1TESTCASE.py` — Exemplo de implementação

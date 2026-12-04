@@ -1,47 +1,47 @@
-# Compatibilidade PO-UI no padrão TOTVS — design
+# Compatibilidade X-Polio no padrão — design
 
-Data: 2026-11-22. Substitui o não-objetivo "cobrir todo o catálogo PO-UI" da seção 3 de
+Data: 2026-11-22. Substitui o não-objetivo "cobrir todo o catálogo X-Polio" da seção 3 de
 `2026-11-20-poui-componentes-design.md` (o restante daquela spec segue valendo).
 
 ## 1. Intenção e porquê
 
 O compilador e o interpretador chegaram a uma maturidade razoável, provada em três
-projetos reais (GEBAN, GesCon, AdvOS). O próximo passo é deixar o AdvPP compatível com
-o jeito como **os produtos TOTVS** usam PO-UI, para que fontes Protheus que dependem de
-PO-UI rodem no AdvPP **sem alteração**.
+projetos reais (GEBAN, GesCon, AdvOS). O próximo passo é deixar o X-Polio compatível com
+o jeito como **os produtos de referência** usam X-Polio, para que fontes que dependem de
+X-Polio rodem no X-Polio **sem alteração**.
 
-Medição no corpus Protheus 12.1.2510 (~22 mil arquivos):
+Medição no corpus (~22 mil arquivos):
 
-| Item | Arquivos | No AdvPP em 2026-11-22 |
+| Item | Arquivos | No X-Polio em 2026-11-22 |
 |---|---|---|
 | `WSRESTFUL` clássico / `@Get(` | 505 / 471 | clássico só é lido pelo parser, sem dispatch; `@Get` responde, mas sem `oRest` (`docs/COMPONENT_STATUS.md`, seção "Recursos REST 2.0") |
 | objeto `oRest` | 40 dos 214 adapters | não existe |
-| `hasNext` (contrato de lista PO-UI) | 562 | não existe |
+| `hasNext` (contrato de lista X-Polio) | 562 | não existe |
 | `FWAdapterBaseV2` | 214 | não existe |
 | `FwCallApp` | 91 | esboço que não faz nada (`pkg/vm/natives.go:1445`) |
-| `JsToAdvpl` (ponte JS ↔ AdvPL) | 58 | não existe |
+| `JsToAdvpl` (ponte JS ↔ X-Polio) | 58 | não existe |
 | `FwApiManager` | 45 | não existe |
-| classes `Po*` do AdvPP | 0 | 24 componentes |
+| classes `Po*` do X-Polio | 0 | 24 componentes |
 
-Nos produtos TOTVS, a tela é um app Angular/PO-UI. O fonte AdvPL fornece o REST (quase
-sempre com `FWAdapterBaseV2`) e abre o app com `FwCallApp`. As classes `Po*` do AdvPP
-foram criadas por nós: são úteis, mas não trazem compatibilidade com TOTVS.
+Nos produtos a tela é um app Angular/X-Polio. O fonte X-Polio fornece o REST (quase
+sempre com `FWAdapterBaseV2`) e abre o app com `FwCallApp`. As classes `Po*` do X-Polio
+foram criadas por nós: são úteis, mas não trazem compatibilidade.
 
 ## 2. Objetivos
 
-1. **Onda 1. REST no padrão TOTVS:**
+1. **Onda 1. REST no padrão:**
    - o `WSRESTFUL` clássico (`WSMETHOD <verbo> ... PATH`) funcionando de ponta a ponta;
    - o objeto `oRest`;
    - `FWAdapterBaseV2` e `FwApiManager`;
-   - o contrato de lista PO-UI (`items`, `hasNext`, `page`, `pageSize`, `filter`,
+   - o contrato de lista X-Polio (`items`, `hasNext`, `page`, `pageSize`, `filter`,
      `order`, `fields`).
 
-   Um fonte real do corpus responde via HTTP igual ao Protheus (decisão do operador,
+   Um fonte real do corpus responde via HTTP igual ao ERP de referência (decisão do operador,
    2026-11-22).
-2. **Onda 2. `FwCallApp` real:** abre um app PO-UI (`.app` ou pasta `dist/`) no
+2. **Onda 2. `FwCallApp` real:** abre um app X-Polio (`.app` ou pasta `dist/`) no
    navegador pelo `advplc serve`, com a ponte `JsToAdvpl` / `AdvPLToJS` e o contexto de
-   sessão que a `@totvs/protheus-lib-core` espera. Um app PO-UI de terceiros, sem fonte
-   AdvPL por trás, roda pelo mesmo mecanismo.
+   sessão que a `@totvs/protheus-lib-core` espera. Um app X-Polio de terceiros, sem fonte
+   X-Polio por trás, roda pelo mesmo mecanismo.
 3. **Onda 3. Catálogo `Po*` completo,** dividido em subondas:
    - 3a: campos e templates;
    - 3b: layout e navegação;
@@ -51,16 +51,16 @@ Cada onda sai como release própria e é utilizável sozinha.
 
 ## 3. Não-objetivos
 
-- Redistribuir apps `.app` TOTVS, ou fontes do corpus, no repositório ou no binário. O
+- Redistribuir apps `.app` ou fontes do corpus, no repositório ou no binário. O
   corpus serve só para validar, localmente. A única exceção, aprovada pelo operador em
   2026-11-22, é a `@totvs/protheus-lib-core` compilada dentro do `dist` do app de teste
   (seção 10).
 - Paridade em modo desktop (Fyne) ou console. Tudo isto é só do modo web, como na spec
   de 20/11.
-- Os componentes em desenvolvimento ou obsoletos no PO-UI: `po-grid` (em
+- Os componentes em desenvolvimento ou obsoletos no X-Polio: `po-grid` (em
   desenvolvimento) e `po-gauge` (obsoleto, sai na v22). O `PoGauge` atual continua, mas
   sem evolução.
-- Autenticação real de usuários Protheus (MFA, OAuth2 contra um AppServer). O AdvPP
+- Autenticação real de usuários (MFA, OAuth2 contra um AppServer). O X-Polio
   emula a sessão local.
 - Acesso remoto multiusuário além do que `ADVPP_WEBUI_ALLOWED_HOSTS` já permite.
 
@@ -70,7 +70,7 @@ Cada onda sai como release própria e é utilizável sozinha.
   continuam idênticos, e todos os testes atuais passam.
 - Injeção de SQL pelo `filter`/`order`/`fields` da URL: só campos mapeados em
   `AddMapFields` chegam ao SQL, e os valores vão sempre como parâmetro.
-- Lógica de um app específico em TypeScript no frontend do AdvPP.
+- Lógica de um app específico em TypeScript no frontend do X-Polio.
 - Qualquer marcação, identificador de origem ou telemetria nos apps servidos (Lei 2).
   O que o shim da onda 2 injeta é estritamente funcional. Está descrito por completo na
   seção 7.4.
@@ -94,7 +94,7 @@ Cada onda sai como release própria e é utilizável sozinha.
 - **B: janela desktop com webview.** Exige CGO, o que viola a restrição do projeto.
   Descartada.
 - **C: só o REST, com o app rodando por fora (`ng serve` + proxy).** É mais barata, mas
-  o `FwCallApp` continua sem fazer nada e não cumpre "rodar o fonte TOTVS sem mudar".
+  o `FwCallApp` continua sem fazer nada e não cumpre "rodar o fonte sem mudar".
   Descartada.
 
 ## 7. Design
@@ -116,13 +116,13 @@ Cada onda sai como release própria e é utilizável sozinha.
 
   Os nomes exatos, e quais são obrigatórios, vêm do levantamento no corpus pelo mesmo
   método usado para o adapter.
-- **`oRest`:** o objeto global do TLPP REST (`oRest:getQueryRequest()`,
+- **`oRest`:** o objeto global do X-Polio REST (`oRest:getQueryRequest()`,
   `oRest:setResponse()`, `oRest:getBodyRequest()`, `oRest:setStatusCode()` e o que mais
   o corpus usar) passa a existir nos métodos `@Get` etc. O formato atual (um objeto
   JSON de parâmetros) segue funcionando.
 
-**Que fontes viram rotas (decisão do autor).** No Protheus, todo fonte compilado no RPO
-expõe suas rotas. No AdvPP:
+**Que fontes viram rotas (decisão do autor).** No ERP de referência, todo fonte compilado no RPO
+expõe suas rotas. No X-Polio:
 
 - `advplc serve <diretório>` carrega todos os `.prw`/`.tlpp` do diretório numa VM, como
   um RPO.
@@ -134,7 +134,7 @@ expõe suas rotas. No AdvPP:
   nesse carregamento.
 
 **Dados (decisão do autor).**
-- Validação no SQLite local auto-provisionado. Os outros bancos do AdvPP ficam fora do
+- Validação no SQLite local auto-provisionado. Os outros bancos do X-Polio ficam fora do
   critério de pronto.
 - `TamSx3` passa a existir, lendo o SX3 do dicionário local.
 - Para o teste, cada fonte validado ganha um script de fixture com as tabelas e os
@@ -143,7 +143,7 @@ expõe suas rotas. No AdvPP:
 **`FWAdapterBaseV2`.**
 
 Classe nativa em Go, no padrão de `FWMBrowse`/`WSRestServer`. Pode ser herdada por
-classe AdvPL/TLPP (`Class X FROM FWAdapterBaseV2`, `_Super:New(cVerbo, lList)`).
+classe X-Polio (`Class X FROM FWAdapterBaseV2`, `_Super:New(cVerbo, lList)`).
 
 Métodos, na ordem de frequência no corpus (todos obrigatórios):
 
@@ -181,7 +181,7 @@ levantamento.
 
 **Contrato de lista também no `WSRESTFUL` atual:** os parâmetros `page`, `pageSize`,
 `filter`, `order` e `fields` precisam estar acessíveis ao método
-(`GetQueryRequest`/`aQueryString`), como no Protheus.
+(`GetQueryRequest`/`aQueryString`), como no ERP de referência.
 
 **Validação:**
 1. `advplc check` em todos os 214 arquivos do corpus que usam o adapter: 0 erros.
@@ -210,7 +210,7 @@ Fluxo:
 2. **Servir** em `/poui/<cApp>/` (o `/app/` já é do `--apps`) na mesma origem do REST (`/api/...` e as rotas
    `WSRESTFUL`), com a checagem de origem atual. O `index.html` recebe a injeção do
    shim (7.4).
-3. **Bloquear como no Protheus.** O app abre numa **aba nova** (`window.open` disparado
+3. **Bloquear como no ERP de referência.** O app abre numa **aba nova** (`window.open` disparado
    pela SPA da sessão), e a SPA continua viva na aba original. A URL leva o `sid` da
    sessão chamadora, e o shim o usa no `POST /ui` e no `EventSource`. `FwCallApp` só
    retorna quando:
@@ -232,7 +232,7 @@ app, sobe os fontes REST indicados e usa o mesmo shim, sem fonte chamador (os
 
 ### 7.3 Endpoints de framework que a `protheus-lib-core` chama
 
-Levantados da `@totvs/protheus-lib-core` 21.1.4. O AdvPP responde a partir do estado
+Levantados da `@totvs/protheus-lib-core` 21.1.4. O X-Polio responde a partir do estado
 local (`pkg/vm/filial.go`, usuário e idioma da sessão):
 
 - `/api/framework/environment/v1/companies` e `/branches`
@@ -242,7 +242,7 @@ local (`pkg/vm/filial.go`, usuário e idioma da sessão):
 - `/api/framework/v1/FwRestTranslate/`
 - `/api/language/v1/protheus-suported-languages`
 - `/api/brand/v1/erp-brand`
-- `/api/framework/v1/accessPrivilegesServices/{aliasAccess,functionAccess}/` (o AdvPP
+- `/api/framework/v1/accessPrivilegesServices/{aliasAccess,functionAccess}/` (o X-Polio
   responde sempre "permitido")
 - `/api/framework/v1/genericList` e `/genericQuery` (sobre o SQLite local, com a mesma
   regra de campos mapeados e parâmetros)
@@ -267,7 +267,7 @@ arquivo do app em disco ou no zip nunca é alterado. O shim:
    - `ERPTOKEN`.
 3. `ERPTOKEN` é um valor aleatório por sessão (`crypto/rand`, 32 bytes em hex), só
    porque a lib exige a chave preenchida e a envia como `Authorization: Bearer`.
-   - O REST do AdvPP **não valida** esse token. A proteção continua sendo a checagem de
+   - O REST do X-Polio **não valida** esse token. A proteção continua sendo a checagem de
      origem e de host que já existe, então nenhum programa `WSRestServer` atual muda
      (decisão do autor).
    - Nunca sai da máquina, não é gravado em disco e não identifica pessoa, modelo nem
@@ -315,12 +315,12 @@ Cada componente leva teste Go (operações mount/patch) e uma fixture
 
 ## 9. Decisões do autor do design (corrigíveis)
 
-- O `FWAdapterBaseV2` como classe nativa em Go, não em TLPP com include, pelo mesmo
+- O `FWAdapterBaseV2` como classe nativa em Go, não em X-Polio com include, pelo mesmo
   motivo da spec de 20/11.
 - O shim é injetado na resposta HTTP, não gravado no app, para nunca alterar o artefato
   do usuário.
 - Ordem 1 → 2 → 3: a onda 2 depende do contrato da 1, e a 3a (templates dynamic) também.
-- `po-grid` e `po-gauge` ficam fora, pelo estado deles no próprio PO-UI.
+- `po-grid` e `po-gauge` ficam fora, pelo estado deles no próprio X-Polio.
 - `advplc serve <diretório>` como "RPO", com REST na mesma porta, em `/rest/`.
 - O app do `FwCallApp` abre em aba nova, ligada pelo `sid`. A rota é `/poui/<cApp>/`.
 - `ERPTOKEN` não é validado: a checagem de origem atual é a proteção.
@@ -339,7 +339,7 @@ Cada componente leva teste Go (operações mount/patch) e uma fixture
 - Assinatura exata e semântica dos 3º e 4º argumentos de `AddMapFields` (provavelmente
   "filtrável" e "ordenável"): confirmar no TDN ou nos fontes do corpus.
 - API do `FwApiManager`.
-- Formato exato do evento AdvPL→JS que a lib escuta (linhas ~100-130 do
+- Formato exato do evento X-Polio→JS que a lib escuta (linhas ~100-130 do
   `fesm2022/totvs-protheus-lib-core.mjs`).
 - Mapeamento interno `type` → componente e nomes dos métodos de cada `Po*` novo,
-  seguindo os `@Input`/`@Output` do PO-UI.
+  seguindo os `@Input`/`@Output` do X-Polio.

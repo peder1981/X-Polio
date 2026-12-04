@@ -11,7 +11,7 @@
 >
 > ---
 >
-# Integração Extração RPO no Compilador AdvPP
+# Integração Extração RPO no Compilador X-Polio
 
 **Data:** 2026-09-20  
 **Status:** 🟡 Pronto para integração
@@ -20,7 +20,7 @@
 
 ## 1. Visão Geral
 
-O compilador AdvPP agora possui capacidade de **extração de fontes** de RPOs Protheus através de:
+O compilador X-Polio agora possui capacidade de **extração de fontes** de RPOs através de:
 
 1. **Parser RPO** (`pkg/rpo/`) — lê estrutura do container
 2. **Decryptor** (`pkg/rpo/cipher_dispatch.go`) — 11 cifras implementadas
