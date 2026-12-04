@@ -5,6 +5,18 @@ Todas as mudanças relevantes no projeto AdvPP.
 ## [Não lançado]
 
 ### Added
+- **DESTAQUE — camada criptográfica PQ/T `advplc crypto`**: nova superfície
+  criptográfica versionada do compilador para autenticação/assinatura,
+  certificação operacional e cifragem de transações/artefatos. Inclui
+  Ed25519/Ed448, ML-DSA (FIPS 204), SLH-DSA (FIPS 205), assinaturas composite
+  `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`, ML-KEM (FIPS 203), KEMs ECDH,
+  X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`. Envelopes usam
+  KEM + SHA3-256 + AES-256-GCM com AAD vinculado ao algoritmo e ao
+  ciphertext KEM; chaves e artefatos carregam `version`/`algorithm` sem
+  negociação implícita. A construção segue a terminologia PQ/T do RFC 9794,
+  as recomendações de engenharia do RFC 9958 e os pares/combinadores do RFC
+  9980, mas serializa em formato próprio do X-Polio — não é `compileToken`
+  Aquele-Que-Não-Deve-Ser-Nomeado, OpenPGP ou X.509. Documentação completa em `docs/pqcrypto.md`.
 - **`advplc rpo auth <arquivo.aut>`**: lê e valida a chave de compilação do
   Protheus no formato `.aut` legado (pré-Harpia) — confere campos, datas
   (`GENERATION`/`VALIDATION`, dd/mm/aaaa), expiração e `PERMISSION`
@@ -23,8 +35,6 @@ Todas as mudanças relevantes no projeto AdvPP.
   aceita. A investigação do `totvs/advpl-vscode` confirmou que a extensão
   apenas transporta o `compileToken` pronto ao `AdvplDebugBridge`; a emissão
   real não está no código público.
-
-### Added
 - **`PoHtml`**: renderiza HTML cru dentro de uma página PO-UI — base para
   game boards e telas ricas sem componente dedicado.
 - **`OnKeyDown`**: evento de teclado entregue ao AdvPL (teclas

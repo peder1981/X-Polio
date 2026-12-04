@@ -215,6 +215,12 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "crypto":
+		if err := cmdCrypto(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
 	case "inject":
 		if err := cmdRpoInject(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\\n", err)
@@ -1087,6 +1093,8 @@ Commands:
             editor "Run and Debug" integration (breakpoints, step, locals)
   ast       Print the AST structure
   bytecode  Print the compiled bytecode
+  crypto    Versioned PQ/T cryptographic toolkit: keygen, sign/verify,
+            certify/cert-verify and KEM+AES-256-GCM seal/open
 
 Options:
   --include <path>, -I <path>   Add include path (repeatable)

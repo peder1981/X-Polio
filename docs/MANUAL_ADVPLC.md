@@ -280,6 +280,45 @@ somente o fingerprint SHA-256. Ele **não** é um `compileToken` da Aquele-Que-N
 nenhum AppServer da Aquele-Que-Não-Deve-Ser-Nomeado o aceita. Prefira variável de ambiente a `--secret`
 na linha de comando. Detalhes e evidências em `docs/chave-compilacao.md`.
 
+### Criptografia PQ/T (`advplc crypto`)
+
+O `advplc crypto` é a camada criptográfica versionada do X-Polio para
+assinatura/autenticação, certificação operacional e cifragem de artefatos ou
+transações. Ele expõe algoritmos tradicionais, pós-quânticos e híbridos PQ/T
+sem negociação implícita: todo artefato declara `version` e `algorithm`.
+
+- assinaturas: Ed25519/Ed448, ML-DSA-44/65/87, variantes SLH-DSA SHA2/SHAKE
+- assinaturas composite: `ML-DSA-65+Ed25519`, `ML-DSA-87+Ed448`
+- KEMs: ML-KEM-512/768/1024, X-Wing, X25519/X448/P-256/P-384/P-521
+- KEMs composite: `ML-KEM-768+X25519`, `ML-KEM-1024+X448`
+- envelope: KEM + SHA3-256 + AES-256-GCM
+
+```bash
+advplc crypto list
+
+advplc crypto keygen --sig ML-DSA-65+Ed25519 \
+  --private-out sig.private.json --public-out sig.public.json
+advplc crypto sign --key sig.private.json --in transacao.bin --out transacao.sig
+advplc crypto verify --key sig.public.json --in transacao.bin --sig transacao.sig
+
+advplc crypto keygen --kem X-Wing \
+  --private-out kem.private.json --public-out kem.public.json
+advplc crypto seal --key kem.public.json --in segredo.bin --out segredo.envelope.json
+advplc crypto open --key kem.private.json --in segredo.envelope.json --out segredo.bin
+
+advplc crypto certify --key sig.private.json \
+  --subject 'CN=automacao-xpolio' --subject-key sig.public.json \
+  --ttl 720h --out cert.json
+advplc crypto cert-verify --key sig.public.json --cert cert.json
+```
+
+Chaves privadas são gravadas com permissão `0600`. Os formatos são próprios
+do X-Polio e **não** são `compileToken` Aquele-Que-Não-Deve-Ser-Nomeado, OpenPGP ou X.509. A seleção de
+pares híbridos e o combinador seguem os RFCs 9794/9958/9980 como referência,
+com serialização explícita e versionada. Chaves composite devem ser usadas
+somente como composite completo, nunca separadas em componentes individuais.
+Detalhes, ameaças cobertas e limites em `docs/pqcrypto.md`.
+
 **Exemplo — inspecionar um RPO:**
 
 ```bash
