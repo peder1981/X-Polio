@@ -1,12 +1,12 @@
-# AdvPP Freenet Distributed Chat PoC — Implementation Plan
+# X-Polio Freenet Distributed Chat PoC — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a working distributed chat application in AdvPL that demonstrates AdvPP v2.0's P2P network, WASM contracts, state sync, and replication across 3 local peers.
+**Goal:** Build a working distributed chat application in X-Polio that demonstrates X-Polio v2.0's P2P network, WASM contracts, state sync, and replication across 3 local peers.
 
-**Architecture:** Single AdvPL source file (`chat.prw`) compiled 3 times with different peer IDs. Each peer runs standalone, joins a ring topology, deploys/subscribes to a shared chat contract, and syncs messages via summary/delta protocol. Contract logic handles append-only message merge.
+**Architecture:** Single X-Polio source file (`chat.prw`) compiled 3 times with different peer IDs. Each peer runs standalone, joins a ring topology, deploys/subscribes to a shared chat contract, and syncs messages via summary/delta protocol. Contract logic handles append-only message merge.
 
-**Tech Stack:** AdvPL/TLPP, AdvPP v2.0 (compiler + VM + P2P stack), SQLite (per-peer store), JSON (contract state), UDP (transport).
+**Tech Stack:** X-Polio v2.0 (compiler + VM + P2P stack), SQLite (per-peer store), JSON (contract state), UDP (transport).
 
 ## Global Constraints
 
@@ -16,7 +16,7 @@
 - **Append-only merge:** Messages are immutable; duplicates ignored (idempotent + commutative)
 - **Decentralized:** No central bootstrap server; peers discover via ring topology
 - **Persisted state:** SQLite per peer; restart recovery tested
-- **AdvPL/TLPP only:** All source in AdvPL (no Go, no C, no shell scripts beyond compilation)
+- **X-Polio only:** All source in X-Polio (no Go, no C, no shell scripts beyond compilation)
 - **Merge semantics:** Last-write-wins on timestamp; same message (from + ts) never duplicated
 
 ---
@@ -25,7 +25,7 @@
 
 ```
 examples/chat/
-├── chat.prw                  # Main AdvPL app (compiled 3 times for 3 peers)
+├── chat.prw                  # Main X-Polio app (compiled 3 times for 3 peers)
 ├── chat-contract.prw         # Chat contract logic (deployed to network)
 ├── BUILD.sh                  # Compilation script (builds 3 binaries)
 ├── README.md                 # How to run the PoC
@@ -51,7 +51,7 @@ examples/chat/
 
 File: `examples/chat/chat-contract-test.prw`
 
-```advpl
+```xbase
 User Function TestChatContract()
     Local oChat := ChatContract():New()
     Local aMessages := {}
@@ -104,7 +104,7 @@ Expected: Test functions not defined.
 
 File: `examples/chat/chat-contract.prw`
 
-```advpl
+```xbase
 class ChatContract
     private data aMessages as Array
     
@@ -166,7 +166,7 @@ git commit -m "feat: chat contract (append-only message log with idempotent merg
 
 ---
 
-### Task 2: AdvPL Chat App (Skeleton)
+### Task 2: X-Polio Chat App (Skeleton)
 
 **Files:**
 - Create: `examples/chat/chat.prw`
@@ -181,7 +181,7 @@ git commit -m "feat: chat contract (append-only message log with idempotent merg
 
 File: `examples/chat/chat.prw`
 
-```advpl
+```xbase
 User Function ChatMain()
     Local cPeerId := "peer-default"
     Local cListen := "127.0.0.1:9000"
@@ -274,14 +274,14 @@ git commit -m "feat: chat app skeleton (UI loop, P2P init stub)"
 - Modify: `examples/chat/chat.prw` (implement ChatInit)
 
 **Interfaces:**
-- Consumes: AdvPP v2.0 P2P API (Peer, Transport, Router, PeerAPI)
+- Consumes: X-Polio v2.0 P2P API (Peer, Transport, Router, PeerAPI)
 - Produces: Initialized peer + subscribed to chat contract
 
 **Why this task:** Wire the app to the P2P network. Peers must join the ring, establish neighbors, and subscribe to the chat contract.
 
 - [ ] **Step 1: Implement ChatInit**
 
-```advpl
+```xbase
 Static Function ChatInit(cPeerId, cListen)
     Local oPeer
     Local oTransport
@@ -308,7 +308,7 @@ return oPeer
 
 Add before ChatMain():
 
-```advpl
+```xbase
 User Function ChatMain()
     Local aPars := {}
     Local cPeerId := "peer-1"
@@ -354,7 +354,7 @@ git commit -m "feat: P2P peer integration (transport, routing, subscription)"
 
 - [ ] **Step 1: Implement ChatSend**
 
-```advpl
+```xbase
 Static Function ChatSend(oAPI, cPeerId)
     Local cText
     Local lResult
@@ -377,7 +377,7 @@ return
 
 - [ ] **Step 2: Implement ChatRead**
 
-```advpl
+```xbase
 Static Function ChatRead(oAPI)
     Local aMessages
     Local i
@@ -472,9 +472,9 @@ Expected: All peers see all messages within ~1 second.
 - [ ] **Step 3: Create README.md**
 
 ```markdown
-# AdvPP Freenet Distributed Chat PoC
+# X-Polio Freenet Distributed Chat PoC
 
-This is a working demonstration of AdvPP v2.0's P2P network capabilities.
+This is a working demonstration of X-Polio v2.0's P2P network capabilities.
 
 ## How to Run
 
@@ -514,7 +514,7 @@ git commit -m "feat: multi-peer chat demo (3 peers, end-to-end sync)"
 - Modify: `examples/chat/chat.prw` (add restart recovery)
 
 **Interfaces:**
-- Consumes: SQLite local store (via AdvPP storage layer)
+- Consumes: SQLite local store (via X-Polio storage layer)
 - Produces: Chat history persists across peer restarts
 
 **Why this task:** Final validation. Proves that data survives peer failure and is recovered on restart.
@@ -523,7 +523,7 @@ git commit -m "feat: multi-peer chat demo (3 peers, end-to-end sync)"
 
 In ChatInit:
 
-```advpl
+```xbase
 Static Function ChatInit(cPeerId, cListen, cBootstrap)
     // ... existing init code ...
     

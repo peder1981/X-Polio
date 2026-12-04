@@ -1,7 +1,7 @@
 # Padrão de testes cross-platform (Linux/Windows/macOS)
 
 Metodologia extraída da implementação do DynCall (`pkg/vm/dyncall_native.go`,
-v3.0.1) — a primeira feature do AdvPP a exigir código realmente
+v3.0.1) — a primeira feature do X-Polio a exigir código realmente
 plataforma-específico (FFI: `dlopen`/`LoadLibrary`, símbolos C++ mangled,
 `unsafe.Pointer`). Três rodadas de bugs reais só apareceram na matriz de CI
 (`ubuntu-latest`/`windows-latest`/`macos-latest`, `.github/workflows/test.yml`)
@@ -20,7 +20,7 @@ qualquer coisa que toque API de plataforma).
 | Job `determinism` | Cada runner grava o sha256 do bytecode de todo `.prw`/`.tlpp` em `examples/` e `tests/` (`TestBytecodeDeterminism`, `cmd/advplc/bytecode_determinism_test.go`, com `ADVPP_BYTECODE_HASHES=<arquivo>`); o job falha se qualquer SO divergir |
 | Proteção do `master` | Push/merge só com todos os jobs acima verdes |
 
-`.gitattributes` marca os fontes AdvPL/TLPP (`*.prw`, `*.tlpp`, `*.ch`,
+`.gitattributes` marca os fontes X-Polio (`*.prw`, `*.tlpp`, `*.ch`,
 `*.th`, `*.prx`, `*.prg`) como `-text`: o checkout no Windows não converte
 LF→CRLF. Isso importa porque o fim de linha entra no bytecode — uma string
 `[colchetes]` que continua na linha seguinte guarda a quebra crua (ver

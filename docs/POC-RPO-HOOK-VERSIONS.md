@@ -7,7 +7,7 @@
 
 ## Resumo Executivo
 
-Proof of Concept prática documentando o desenvolvimento e teste de 4 versões do hook LD_PRELOAD para captura de chaves criptográficas de RPOs Protheus.
+Proof of Concept prática documentando o desenvolvimento e teste de 4 versões do hook LD_PRELOAD para captura de chaves criptográficas de RPOs.
 
 ### Resultado Principal
 - ✅ **10/15 segmentos decodificados** no fixture

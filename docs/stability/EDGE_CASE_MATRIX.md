@@ -1,4 +1,4 @@
-# Edge Case Comprehensive Matrix — AdvPP v2.0.3
+# Edge Case Comprehensive Matrix — X-Polio v2.0.3
 
 **Date:** 2026-07-29  
 **Purpose:** Catalog all edge cases by data type and operation to guide test coverage (Tasks 13–15)  

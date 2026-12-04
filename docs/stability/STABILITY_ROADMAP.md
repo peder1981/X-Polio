@@ -372,7 +372,7 @@ advplc check tests/okf-corpus/*.prw
 ```
 tests/
   stability/
-    edge_cases_test.prw      (AdvPL fixture file)
+    edge_cases_test.prw      (X-Polio fixture file)
     op_*.prw                 (individual opcode tests)
 cmd/advplc/
   edge_cases_matrix_test.go  (test harness in Go)
@@ -397,7 +397,7 @@ cmd/advplc/
 - Opcodes: arithmetic (10), array (10), string (10), object (10), recursion (6), concurrency (6), misc (8)
 
 ### 14.3: Test Template
-```advpl
+```xbase
 User Function TestNilComparison_Number()
     Local x  // Uninitialized
     Local lOk := .F.
@@ -481,7 +481,7 @@ User Function TestNilComparison_Number()
 ### 16.2: Test Each Error
 
 **Template:**
-```advpl
+```xbase
 User Function TestErrorArrayOOB()
     Local a := {1, 2, 3}
     Local oErr := Nil

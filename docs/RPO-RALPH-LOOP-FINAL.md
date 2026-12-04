@@ -9,7 +9,7 @@
 ## 1. Resumo Executivo
 
 O **Ralph Loop** foi implementado como uma estratégia de recuperação persistente
-de chaves criptográficas de RPOs Protheus, com até **150 milhões de tentativas
+de chaves criptográficas de RPOs com até **150 milhões de tentativas
 auto-corretivas**.
 
 ### Conquistas

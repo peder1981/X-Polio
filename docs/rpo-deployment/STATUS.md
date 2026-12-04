@@ -7,7 +7,7 @@
 ## Resumo Executivo
 
 Implementação completa da infraestrutura para injeção manual de bytecode
-em RPOs do Protheus, contornando o bug do appserver 24.3.1.1.
+em RPOs contornando o bug do appserver 24.3.1.1.
 
 ## Ambiente Docker
 

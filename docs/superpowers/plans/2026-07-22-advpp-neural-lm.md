@@ -2,17 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: subagent-driven-development ou executing-plans.
 
-**Goal:** Montar e treinar um LM neural char-level 100% em AdvPP (`tests/llm/pt_neural.prw`), sobre o stack S2+S3, adicionando a única op de motor que falta: `Reshape` diferenciável.
+**Goal:** Montar e treinar um LM neural char-level 100% em X-Polio (`tests/llm/pt_neural.prw`), sobre o stack S2+S3, adicionando a única op de motor que falta: `Reshape` diferenciável.
 
-**Architecture:** Parte 1 = `Variable.Reshape` no autograd + método VM. Parte 2 = NPLM char-level em AdvPL: Embedding→Reshape→Linear→Tanh→Linear→SoftmaxCE, treino Adam+Fit, geração por amostragem.
+**Architecture:** Parte 1 = `Variable.Reshape` no autograd + método VM. Parte 2 = NPLM char-level em X-Polio: Embedding→Reshape→Linear→Tanh→Linear→SoftmaxCE, treino Adam+Fit, geração por amostragem.
 
-**Tech Stack:** Go (`pkg/autograd`), a VM, AdvPL puro.
+**Tech Stack:** Go (`pkg/autograd`), a VM, X-Polio puro.
 
 ## Global Constraints
 
 - `go test ./...` verde ao fim de cada task; S2/S3 e `pt_llm`/`pt_chat`/`pt_nn` sem regressão (`advplc check`).
 - Não modificar `pkg/tensor`. Reusar `pkg/nn` (Linear/Embedding), `pkg/autograd`, `Fit`.
-- Índices AdvPL 1-based → 0-based interno (já tratado em Embedding/SoftmaxCE).
+- Índices X-Polio 1-based → 0-based interno (já tratado em Embedding/SoftmaxCE).
 - Erros na VM → `verr`/`advplrt.NewError` (capturável).
 - Rebuild: `go build -o advplc ./cmd/advplc`.
 
@@ -92,7 +92,7 @@ func (a *Variable) Reshape(shape []int) (*Variable, error) {
 
 - [ ] **Step 1: treino** — `Static Function Treina(oEmb,oL1,oL2,aX,aAlvo,nN,nK,nD,nLR,nEpocas)`: params = concat(`oEmb:Params()`,`oL1:Params()`,`oL2:Params()`); `oOpt := Adam():New(aParams, nLR)`; `nInicial := LossOnly(...)`; `nFinal := Fit({|| Passo(...) }, nEpocas)`; devolve `{nInicial, nFinal}`. `Passo` faz ZeroGrad+forward+SoftmaxCE+Backward+Step, devolve loss escalar.
 
-- [ ] **Step 2: geração** — `Static Function Gera(oEmb,oL1,oL2,aId2Ch,oCh2Id,cSeed,nK,nD,nGerar,nTemp)`: mantém janela de k ids (padding no início), a cada passo forward N=1 → `aLogits := oLog:Value():ToArray()`, aplica temperatura, softmax + amostragem cumulativa (`Random(1000000)/1000000`) em AdvPL, anexa char, desliza a janela. Devolve string.
+- [ ] **Step 2: geração** — `Static Function Gera(oEmb,oL1,oL2,aId2Ch,oCh2Id,cSeed,nK,nD,nGerar,nTemp)`: mantém janela de k ids (padding no início), a cada passo forward N=1 → `aLogits := oLog:Value():ToArray()`, aplica temperatura, softmax + amostragem cumulativa (`Random(1000000)/1000000`) em X-Polio, anexa char, desliza a janela. Devolve string.
 
 - [ ] **Step 3: auto-teste determinístico** — `PtNeural()`: mini-corpus embutido repetitivo (ex.: `"o gato subiu no telhado. "` repetido), k=3, D=8, H=16, ~80 épocas, lr 0.05. Verifica `nFinal < nInicial*0.5` e `Len(cGerado) > 0`. Imprime `loss X -> Y` e `OK: pt_neural treinou e gerou.`
 

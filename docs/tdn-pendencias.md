@@ -1,4 +1,4 @@
-# Pendências reais (functions TDN sem native no AdvPP) — 2026-08-11
+# Pendências reais (functions TDN sem native no X-Polio) — 2026-08-11
 
 Método: cruzamento das folhas Functions/ do mirror (H1 real) contra as natives
 registradas via NewVM (dump runtime). Excluídos stubs confirmados
@@ -40,7 +40,7 @@ conteúdo). Resultado:
 - **As 163 restantes têm página TDN confirmada vazia** ("Tempo aproximado
   para leitura" / "Sem rótulos", sem corpo) — sem sintaxe, sem parâmetros,
   sem retorno documentado. Implementar qualquer uma delas exigiria
-  inventar comportamento a partir de memória genérica de Clipper/AdvPL, o
+  inventar comportamento a partir de memória genérica de Clipper/X-Polio, o
   que este projeto não faz (ver `docs/tdn-gap-stubs.md` e o precedente já
   registrado em `pkg/vm/controleprocessamento_native.go`: "Stubs
   confirmados ... NÃO são registrados"). As 20 páginas de
@@ -52,8 +52,8 @@ Ou seja: **não há mais nenhuma função nesta lista implementável sem
 fabricar spec.** Path a seguir, se/quando aparecer necessidade real:
 1. Um brief explícito do usuário descrevendo o comportamento esperado
    (equivalente a uma spec), ou
-2. Aquele-Que-Não-Deve-Ser-Nomeado publicar/atualizar a página TDN, ou
-3. Encontrar a função em uso real num fonte AdvPL do corpus (`consultar_base_direta`)
+2. o fornecedor publicar/atualizar a página TDN, ou
+3. Encontrar a função em uso real num fonte X-Polio do corpus (`consultar_base_direta`)
    com contexto suficiente pra inferir o contrato com confiança.
 
 ### ✅ Implementadas nesta rodada (2026-09-19)
@@ -67,7 +67,7 @@ fabricar spec.** Path a seguir, se/quando aparecer necessidade real:
 - **Verificacao-dos-tipos (5)**: ClearVarSetGet, ContType, VarRef, VarSetGet,
   VarUnref — estas TÊM spec real na TDN (ao contrário do resto da lista),
   mas exigem semântica de referência a variável (getter/setter ligado a
-  uma variável por ponteiro) que o compilador AdvPP não tem para
+  uma variável por ponteiro) que o compilador X-Polio não tem para
   escalares — `@param` é descartado no parser (só array/objeto propagam
   por referência, ver `pkg/vm/vm.go`). Requer mudança arquitetural no
   compilador/VM, não é um native isolado.
@@ -127,14 +127,14 @@ em uma destas categorias, nenhuma é gap real:
   `Classe-TFTPCLIENT.md`, `Classe-TJSONPARSER.md`) — a classe já está
   implementada sob o nome sem prefixo.
 - Componentes visuais de verdade (TBUTTON, TDIALOG, TGET, TPANEL, TSBROWSE,
-  MsCalend, TCBrowse, ~40 no total) — fora de escopo: AdvPP é um runtime
+  MsCalend, TCBrowse, ~40 no total) — fora de escopo: X-Polio é um runtime
   headless/servidor, sem sistema de janelas; mesma decisão já tomada para as
   8 classes MVC complexas (ver memória do projeto) e para todo o backlog de
   Componentes-de-interface-visual em `Functions/`.
 - Protocolos que exigiriam implementar um wire format inteiro sem spec
   pública suficiente ou sem dependência já presente: **TRpc** (protocolo
-  proprietário Aquele-Que-Não-Deve-Ser-Nomeado de RPC entre Application Servers — a página documenta
-  só a API AdvPL, não o protocolo de rede) e **WDClient** (idem). **TAMQP**
+  proprietário de RPC entre Application Servers — a página documenta
+  só a API X-Polio, não o protocolo de rede) e **WDClient** (idem). **TAMQP**
   (663 linhas, spec real e completa, mas implementar AMQP 0-9-1 do zero
   exigiria ou uma dependência nova ou reimplementar um protocolo binário
   inteiro — não decidi sozinho, ver pergunta abaixo).

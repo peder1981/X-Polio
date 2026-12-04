@@ -1,9 +1,9 @@
-# Manual do Usuário — AdvPP IDE
+# Manual do Usuário — X-Polio IDE
 
 ## Introdução
 
-O AdvPP IDE (`advpp-ide`) é um editor gráfico leve (Fyne) para arquivos
-AdvPL/TLPP, com highlight de sintaxe e comandos de compilar/rodar
+O X-Polio IDE (`advpp-ide`) é um editor gráfico leve (Fyne) para arquivos
+X-Polio, com highlight de sintaxe e comandos de compilar/rodar
 integrados ao compilador `advplc`. Não é um IDE completo no sentido
 VS Code/IntelliJ — para debugger real, autocompletar, "ir para definição"
 e integração Git, use a [extensão VS Code](../tools/vscode-advpl/README.md)
@@ -20,7 +20,7 @@ e integração Git, use a [extensão VS Code](../tools/vscode-advpl/README.md)
 ### Via Pacote Debian/Ubuntu (Linux)
 
 ```bash
-curl -sL https://api.github.com/repos/peder1981/AdvPP/releases/latest \
+curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
 sudo dpkg -i advpp_*_amd64.deb
 sudo apt-get install -f
@@ -29,8 +29,8 @@ sudo apt-get install -f
 ### Via Compilação
 
 ```bash
-git clone https://github.com/peder1981/AdvPP.git
-cd AdvPP
+git clone https://github.com/peder1981/X-Polio.git
+cd X-Polio
 go build -o advpp-ide ./cmd/advpp-ide
 sudo cp advpp-ide /usr/local/bin/   # opcional
 ```
@@ -99,7 +99,7 @@ usuário. Requer o binário `pig` instalado; sem ele, erro claro no console.
 
 ## Syntax Highlighting
 
-O editor colore a sintaxe AdvPL/TLPP (palavras-chave, strings,
+O editor colore a sintaxe X-Polio (palavras-chave, strings,
 comentários, etc.) via análise por expressão regular, atualizada quando o
 campo perde o foco (não em tempo real a cada tecla).
 
@@ -124,5 +124,5 @@ está ao lado do `advpp-ide` (mesmo diretório de instalação) ou no `PATH`.
 
 ### Suporte
 
-- **GitHub Issues**: https://github.com/peder1981/AdvPP/issues
-- **Repositório**: https://github.com/peder1981/AdvPP
+- **GitHub Issues**: https://github.com/peder1981/X-Polio/issues
+- **Repositório**: https://github.com/peder1981/X-Polio

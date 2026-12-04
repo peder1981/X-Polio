@@ -1,12 +1,12 @@
-# Investigação do formato RPO — Protheus 12.1.2510
+# Investigação do formato RPO — 12.1.2510
 
 **Data:** 2026-09-19
 **Relação com o documento principal:** este documento é o mapeamento
-equivalente ao feito em [`docs/rpo-format.md`](./rpo-format.md) (Protheus
+equivalente ao feito em [`docs/rpo-format.md`](./rpo-format.md) (
 12.1.2310), mas para a versão 12.1.2510, instalada em
 `~/.shared/protheus/protheus-12.1.2510/` (imagem matriz `protheus:12.1.2510`)
 e testada via `~/.shared/protheus/protheus-compile-12.1.2510/` (imagem
-`protheus-compile:12.1.2510`, com includes AdvPL completos).
+`protheus-compile:12.1.2510`, com includes X-Polio completos).
 
 **Não repete o que já foi cross-validado entre as duas versões** — só
 documenta o que é específico da 12.1.2510 e reafirma, com evidência própria
@@ -27,7 +27,7 @@ Escala de confiança igual à do documento principal:
   não-interativo (`install.exp`).
 - **Imagem de compilação:** `protheus-compile:12.1.2510`
   (`~/.shared/protheus/protheus-compile-12.1.2510/Dockerfile`) — `FROM`
-  a matriz, com os 16.604 arquivos de includes AdvPL/TLPP de
+  a matriz, com os 16.604 arquivos de includes X-Polio de
   `~/Documentos/ApostilasP12/include/` copiados para `/protheus12/apo`
   (via symlink de compatibilidade `/protheus12 -> /totvs/protheus1212510/protheus`).
 - **Binário do appserver:** `/totvs/protheus1212510/protheus/bin/appserver/appsrvlinux`
@@ -126,7 +126,7 @@ endereço via `gdb`), mas com o ponto de interceptação corrigido — ver
 "Bug da extração multi-função" abaixo. Reproduzido nesta versão com
 fixture real de 3 funções:
 
-```advpl
+```xbase
 User Function RPOMUL1()
 Return .T.
 

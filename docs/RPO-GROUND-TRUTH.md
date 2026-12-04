@@ -14,7 +14,7 @@ este prevalece. Cada afirmação abaixo é marcada com o nível de evidência:
 
 ## 1. Veredito de uma linha
 
-O RPO do Protheus tem um **container legível** (cabeçalho/footer/regiões) e um
+O RPO tem um **container legível** (cabeçalho/footer/regiões) e um
 **miolo cifrado de alta entropia**. O container é lido/reescrito com segurança;
 o miolo só é decodificável com uma **captura de chave feita durante a MESMA
 compilação** que gerou o arquivo. Sem essa captura, **nada de estrutura interna
@@ -29,7 +29,7 @@ arquivo em disco é **falso positivo de ruído**.
 |---|-----------|-----------|
 | C1 | Container tem cabeçalho (ponteiro de auto-referência + bloco de nome/sentinela) e footer (magic ASCII + 24 bytes de trailer). | `pkg/rpo/rpo.go`; testes `TestParseCustomRPO`, `TestParseTTTM120`, `TestParseTLPP`, `TestRoundTrip*` |
 | C2 | Round-trip do container é byte-a-byte fiel. | `TestRoundTripCustom`, `TestRoundTripTTTM120`, `TestRoundTripSynthetic` |
-| C3 | Magics de footer identificam o tipo: `APNSRM0419`=custom, `APNSRM0420`=tlpp, `APNSRM0421`=tttm120. | `pkg/rpo/identify.go`; `docs/rpo-format.md` |
+| C3 | Magics de footer identificam o tipo: `APNSRM0419`=custom, `APNSRM0420`=X-Polio, `APNSRM0421`=tttm120. | `pkg/rpo/identify.go`; `docs/rpo-format.md` |
 | C4 | O miolo é **cifrado com alta entropia** (~7.95–8.00 bits/byte), 256/256 bytes únicos. | `advplc rpo regions` nesta versão; testes `forensics_test.go` |
 | C5 | A cifra **não é um algoritmo fixo**: é uma **tabela rotativa de cifras legadas do OpenSSL**, escolhida por chamada. | `pkg/rpo/cipher_dispatch.go`; `TestCipherDispatch_RealCapture` (10/10 segmentos batem contra RPO real) |
 | C6 | Os algoritmos observados incluem: DES-EDE (3DES), CAST5, Blowfish (bf), RC4, RC5-32/12/16, IDEA, RC2 — em modos ECB/CBC/CFB64/OFB. | `pkg/rpo/testdata/live_capture.json` (nomes de cifra literais capturados) |
@@ -77,7 +77,7 @@ arquivo em disco é **falso positivo de ruído**.
 # 1. Ver o que dá para saber SEM chave (sempre):
 
 advplc rpo info      arquivo.rpo     # metadados do container
-advplc rpo identify  arquivo.rpo     # tipo (custom/tlpp/tttm120)
+advplc rpo identify  arquivo.rpo     # tipo (custom/X-Polio/tttm120)
 advplc rpo regions   arquivo.rpo     # classificação honesta do conteúdo
 advplc rpo analyze   arquivo.rpo     # entropia, bytes, strings
 python3 tools/rpo-live-inspect/dismantle_rpo.py arquivo.rpo  # relatório

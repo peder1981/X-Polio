@@ -1,4 +1,4 @@
-# Relatório Final: Decodificação de RPOs Protheus
+# Relatório Final: Decodificação de RPOs
 
 **Data:** 2026-09-20  
 **Investigador:** Agnes (Sapiens AI)  
@@ -8,7 +8,7 @@
 
 ## 1. Resumo Executivo
 
-A extração do código fonte `GetSx3Cache` dos RPOs Protheus (`tttm120.rpo`) **não pode ser realizada offline** com os recursos disponíveis. As chaves de criptografia são geradas por OpenSSL `RAND_bytes()` usando entropy do sistema operacional no momento da compilação original, e **não persistem** após o processo.
+A extração do código fonte `GetSx3Cache` dos RPOs (`tttm120.rpo`) **não pode ser realizada offline** com os recursos disponíveis. As chaves de criptografia são geradas por OpenSSL `RAND_bytes()` usando entropy do sistema operacional no momento da compilação original, e **não persistem** após o processo.
 
 ---
 
@@ -126,17 +126,17 @@ call RAND_bytes    ; Segunda chamada para IV
 
 ### 5.1 Localização
 - **Não está em:** `libaplinux.so` (nenhum símbolo exportado)
-- **Está em:** `tttm120.rpo` (RPO padrão do Protheus)
+- **Está em:** `tttm120.rpo` (RPO padrão)
 - **Uso observado:** `ORTP156.prw` (linhas 3478, 3487, 3488, 3496, 3507)
 
 ### 5.2 Assinatura
-```advpl
+```xbase
 User Function GetSx3Cache(cCampo, cProperty) as Character
 ```
 
 ### 5.3 Comportamento Inferido
 Baseado no uso observado:
-```advpl
+```xbase
 // Exemplos de uso:
 GetSx3Cache("A1_COD", "X3_PICTURE")    // -> "99"
 GetSx3Cache("F2_DOC", "X3_TAMANHO")    // -> "6"
@@ -151,7 +151,7 @@ GetSx3Cache("A1_CGC", "X3_PICTURE")    // -> "99"
 
 ### 6.1 Problema Fundamental
 ```
-[Compilação Original Protheus — meses/anos atrás]
+[Compilação Original — meses/anos atrás]
          ↓
 gettimeofday() → entropy do sistema
          ↓
@@ -192,7 +192,7 @@ chaves são dealocadas
 
 ### 7.1 Curto Prazo
 **Reimplementar `GetSx3Cache`:**
-```advpl
+```xbase
 /*/{Protheus.doc} GetSx3Cache
     Funcao: Retorna propriedade de campo do dicionario SX3
     @author Peder Munksgaard
@@ -261,8 +261,8 @@ Return cValor
 | `/tmp/tttm120-12.1.2310.rpo` | RPO padrão v12.1.2310 |
 | `/tmp/tttm120-12.1.2510.rpo` | RPO padrão v12.1.2510 |
 | `/tmp/custom-12.1.2510.rpo` | RPO custom v12.1.2510 |
-| `/tmp/tlpp-12.1.2310.rpo` | RPO TLPP v12.1.2310 |
-| `/tmp/tlpp-12.1.2510.rpo` | RPO TLPP v12.1.2510 |
+| `/tmp/tlpp-12.1.2310.rpo` | RPO X-Polio v12.1.2310 |
+| `/tmp/tlpp-12.1.2510.rpo` | RPO X-Polio v12.1.2510 |
 | `/tmp/libaplinux.so` | Binário do appserver |
 | `/tmp/rpo_keys_*.json` | Capturas de chaves (diversas) |
 
@@ -276,7 +276,7 @@ A engenharia reversa da criptografia RPO foi **bem-sucedida** em termos de:
 - ✅ Funcionalidade de captura em runtime
 - ✅ Testes validados contra RPO custom
 
-Porém, a extração de `GetSx3Cache` do `tttm120.rpo` **requer acesso às chaves originais**, que foram geradas de forma criptograficamente segura e descartadas após a compilação original do Protheus.
+Porém, a extração de `GetSx3Cache` do `tttm120.rpo` **requer acesso às chaves originais**, que foram geradas de forma criptograficamente segura e descartadas após a compilação original.
 
 **Próximo passo recomendado:** Reimplementar `GetSx3Cache` baseado em padrões observados, usando a infraestrutura de parser desenvolvida para validar a abordagem.
 

@@ -9,7 +9,7 @@ interface de CLI que nunca existiu e um mecanismo de cifra errado)
 
 Este módulo automatiza, via `LD_PRELOAD`, a captura ao vivo de
 chave/IV/cifra usados por `tCryptoEVP::Encrypt` durante uma compilação
-Protheus real — a mesma técnica manual documentada em
+real — a mesma técnica manual documentada em
 `docs/rpo-format-sonnet.md` (via `gdb`), mas sem precisar de `gdb`.
 
 **Importante**: o RPO não usa um único algoritmo fixo. `tCryptoEVP::Encrypt`

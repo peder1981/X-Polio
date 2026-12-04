@@ -8,7 +8,7 @@
 
 ## Resumo Executivo
 
-A seed de criptografia RPO do Aquele-Que-Não-Deve-Ser-Nomeado Protheus foi **totalmente recuperada** através de engenharia reversa agressiva do binário `libaplinux.so`. O algoritmo consiste em:
+A seed de criptografia RPO foi **totalmente recuperada** através de engenharia reversa agressiva do binário `libaplinux.so`. O algoritmo consiste em:
 
 1. Um **template fixo** embutido no binário
 2. Um **timestamp customizado** com formato específico
@@ -67,8 +67,8 @@ int mystery = (year % 100) / 12;
 
 **Arquivo:** `lib/security.cpp`  
 **Build:** `TP11-OF2431X-APPSRVLIN64`  
-**CI/CD:** Atlassian Bamboo (interno Aquele-Que-Não-Deve-Ser-Nomeado)  
-**Projeto:** Aquele-Que-Não-Deve-Ser-Nomeado Protheus 11
+**CI/CD:** Atlassian Bamboo (interno)  
+**Projeto:** ERP de referência 11
 
 ---
 
@@ -150,7 +150,7 @@ print(f"SHA-256: {hashlib.sha256(seed).hexdigest()}")
 | Template fixo | 🟢 Confirmado | Encontrado no binário |
 | Fórmula do timestamp | 🟡 Hipótese | Validada para 2024, precisa de mais testes |
 | Valor misterioso | 🟡 Hipótese | `(year % 100) // 12` - faz sentido mas não confirmado |
-| Código-fonte original | 🔴 Inacessível | Build interno Aquele-Que-Não-Deve-Ser-Nomeado |
+| Código-fonte original | 🔴 Inacessível | Build interno |
 | Validação cross-build | 🔴 Não feito | Precisa de seeds de diferentes datas |
 
 ---
@@ -176,4 +176,4 @@ print(f"SHA-256: {hashlib.sha256(seed).hexdigest()}")
 
 ---
 
-**Nota:** Esta investigação foi realizada com fins educacionais e de segurança. O acesso ao código-fonte original da Aquele-Que-Não-Deve-Ser-Nomeado seria necessário para validação completa.
+**Nota:** Esta investigação foi realizada com fins educacionais e de segurança. O acesso ao código-fonte original seria necessário para validação completa.

@@ -26,7 +26,7 @@ No blocking security issues remain. All residual items are low-severity (post-la
 
 ### A01:2021 — Broken Access Control
 - **Status:** ✅ NOT APPLICABLE
-- **Rationale:** AdvPP is a stateless CLI compiler with no authentication/authorization layer. No access control to break.
+- **Rationale:** X-Polio is a stateless CLI compiler with no authentication/authorization layer. No access control to break.
 - **Mitigation:** N/A
 
 ### A02:2021 — Cryptographic Failures
@@ -200,7 +200,7 @@ No blocking security issues remain. All residual items are low-severity (post-la
 - [x] Object property count exceeded → ErrorValue
 - [x] JSON nesting exceeded → ErrorValue (during unmarshal)
 - [x] Job concurrency limit exceeded → ErrorValue
-- **All errors capturable via Try/Catch in AdvPL**
+- **All errors capturable via Try/Catch in X-Polio**
 
 ### No Stack Traces to HTTP Clients
 - [x] REST server error responses generic ("Error 500")

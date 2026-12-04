@@ -1,15 +1,15 @@
-# Recursos TLPP - Orientação a Objeto e REST
+# Recursos X-Polio - Orientação a Objeto e REST
 
 ## Visão Geral
 
-O AdvPP suporta recursos avançados de TLPP (Aquele-Que-Não-Deve-Ser-Nomeado Language Plus Plus) incluindo orientação a objetos completa e definição de serviços REST com annotations.
+O X-Polio suporta recursos avançados da linguagem (Language Plus Plus) incluindo orientação a objetos completa e definição de serviços REST com annotations.
 
 ## Recursos de Orientação a Objeto
 
 ### Classes e Herança
 
 **Sintaxe Básica:**
-```advpl
+```xbase
 Class NomeClasse from ClasseBase
     Data propriedade1
     Data propriedade2
@@ -20,7 +20,7 @@ EndClass
 ```
 
 **Exemplo com Herança:**
-```advpl
+```xbase
 Class Pessoa from BaseObject
     Data cNome
     Data nIdade
@@ -47,7 +47,7 @@ EndClass
 - Chamados automaticamente ao instanciar a classe
 - Podem chamar o construtor da classe base com `Super:New()`
 
-```advpl
+```xbase
 Method New(cNome, nIdade, cEmail) Class Pessoa
     ::cNome := cNome
     ::nIdade := nIdade
@@ -61,7 +61,7 @@ Return Self
 - Acesso a propriedades com `::propriedade`
 - Retorno com `Return`
 
-```advpl
+```xbase
 Method GetNome() Class Pessoa
 Return ::cNome
 
@@ -74,7 +74,7 @@ Return .T.
 
 ### Instanciação
 
-```advpl
+```xbase
 Local oPessoa
 oPessoa := Pessoa("João Silva", 35, "joao@email.com")
 ConOut(oPessoa:ToString())
@@ -83,15 +83,15 @@ ConOut(oPessoa:GetNome())
 
 ## Recursos REST
 
-Há dois caminhos para REST no AdvPP, com status bem diferentes — **não confunda um com o outro**:
+Há dois caminhos para REST no X-Polio, com status bem diferentes — **não confunda um com o outro**:
 
 ### Anotações `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` — funcional, servidor HTTP real
 
 Este é o caminho **executável**. Uma `User Function` anotada é registrada como rota
 real num `WSRestServer` (`net/http` puro, sem framework externo), com path params,
-corpo JSON parseado/serializado de verdade e dispatch real para a função AdvPL:
+corpo JSON parseado/serializado de verdade e dispatch real para a função X-Polio:
 
-```advpl
+```xbase
 @Get("/clientes/{id}")
 User Function GetCliente(id)
     Local jResp := { "codigo" : id, "nome" : "Cliente Teste" }
@@ -112,11 +112,11 @@ o exemplo completo.
 ### WSRESTFUL (DSL clássico) — apenas parsing, não executa
 
 Define a *sintaxe* de um serviço REST completo com metadata e endpoints — mas
-o AdvPP **reconhece a sintaxe e descarta verbo/PATH no parser**; não há
+o X-Polio **reconhece a sintaxe e descarta verbo/PATH no parser**; não há
 dispatch nem servidor HTTP por trás deste DSL. Para expor os mesmos endpoints
 de verdade, reescreva como `User Function` com anotações (acima).
 
-```advpl
+```xbase
 WSRESTFUL ClienteService
     DESCRIPTION "Serviço REST para gerenciamento de clientes"
     NAMESPACE "http://localhost:8080/api"
@@ -137,7 +137,7 @@ EndWSRESTFUL
 Define campos de dados para o serviço REST (DSL clássico). Parseado, mas —
 como o `WSRESTFUL` que o contém — sem efeito em runtime.
 
-```advpl
+```xbase
 WSDATA cCodigo as String
 WSDATA cNome as String
 WSDATA nIdade as Integer
@@ -149,7 +149,7 @@ WSDATA nLimiteCredito as Decimal
 Define métodos/endpoints do serviço REST com verbos HTTP (DSL clássico —
 mesma ressalva de execução acima).
 
-```advpl
+```xbase
 WSMETHOD GET ListarClientes Description "Lista todos os clientes"
 WSMETHOD GET ObterCliente Description "Obtém cliente por código"
 WSMETHOD POST CriarCliente Description "Cria novo cliente"
@@ -164,13 +164,13 @@ WSMETHOD DELETE ExcluirCliente Description "Exclui cliente por código"
 - DELETE
 - PATCH
 
-## Recursos Adicionais TLPP
+## Recursos Adicionais X-Polio
 
 ### JSON Inline
 
 Sintaxe compacta para criação de objetos JSON.
 
-```advpl
+```xbase
 Local jDados
 jDados := { "codigo" : "CLI002", "nome" : "Pedro Costa", "idade" : 42, "ativo" : .T. }
 ConOut(jDados:codigo)
@@ -182,7 +182,7 @@ ConOut(Str(jDados:idade))
 
 Tratamento de exceções estruturado.
 
-```advpl
+```xbase
 Try
     Local nDiv := 10
     Local nResult := nDiv / 0
@@ -194,9 +194,9 @@ EndTry
 
 ### Tipagem Estática
 
-TLPP suporta declaração de tipos (embora opcional no AdvPP).
+X-Polio suporta declaração de tipos (embora opcional no X-Polio).
 
-```advpl
+```xbase
 Data cNome as Character
 Data nIdade as Integer
 Data nValor as Decimal

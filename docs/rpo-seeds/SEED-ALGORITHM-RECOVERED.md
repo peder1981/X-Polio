@@ -52,7 +52,7 @@ void GenerateRPOSeed(unsigned char* seed, int seedSize) {
     snprintf(timestamp, sizeof(timestamp), 
              "%d%b  %d %Y%H:%M:%S%d",
              tv.tv_sec,           // timestamp em segundos
-             // ... formato específico Aquele-Que-Não-Deve-Ser-Nomeado
+             // ... formato específico
              tv.tv_usec / 1000);  // milissegundos
     
     // Preencher seed

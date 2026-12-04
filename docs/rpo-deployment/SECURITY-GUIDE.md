@@ -30,7 +30,7 @@ rm -f /tmp/*.rpo
 **Risco:** Média  
 **Classificação:** Integridade
 
-Bytecodes maliciosos podem comprometer o sistema Protheus.
+Bytecodes maliciosos podem comprometer o sistema.
 
 #### Mitigação
 
@@ -68,7 +68,7 @@ Arquivos de captura contêm:
 
 ### Códigos Fonte
 
-Fontes AdvPL podem conter:
+Fontes X-Polio podem conter:
 - Lógica de negócio sensível
 - Dados de integração
 - Credenciais embutidas

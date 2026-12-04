@@ -39,7 +39,7 @@ $ md5sum tlpp-12.1.2510.rpo tlpp-protheus.rpo
 1755a366c890999d665b040992a470de  tlpp-protheus.rpo
 ```
 
-**Implicação:** O RPO TLPP contém código padrão do Protheus que é **compartilhado**
+**Implicação:** O RPO X-Polio contém código padrão que é **compartilhado**
 entre versões. Extrair deste RPO fornece funções válidas para BOTH 12.1.2310 e 12.1.2510.
 
 ### 🔧 Ferramentas Desenvolvidas
@@ -108,7 +108,7 @@ python3 tools/rpo-live-inspect/extract_rpo_sources.py \
 │     ├─ Valida trailer SHA-1                                │
 │     └─ Sobrepõe funções custom (U_*)                        │
 │                                                             │
-│  3. Carrega tlpp.rpo (TLPP)                                 │
+│  3. Carrega tlpp.rpo (X-Polio)                              │
 │     ├─ Verifica magic: APNSRM0420                          │
 │     └─ Register methods/classes                             │
 └─────────────────────────────────────────────────────────────┘
@@ -119,8 +119,8 @@ python3 tools/rpo-live-inspect/extract_rpo_sources.py \
 | Magic | RPO | Propósito |
 |-------|-----|-----------|
 | `APNSRM0419` | custom | RPO customizado (cliente) |
-| `APNSRM0420` | tlpp | RPO TLPP (linguagem moderna) |
-| `APNSRM0421` | tttm120 | RPO padrão (núcleo Protheus) |
+| `APNSRM0420` | X-Polio | RPO X-Polio (linguagem moderna) |
+| `APNSRM0421` | tttm120 | RPO padrão (núcleo) |
 
 ### Mecanismo de Validação
 
@@ -208,5 +208,5 @@ gcc -o rpo_embedded_decrypt rpo_embedded_decrypt.c -lcrypto -lssl -lz
 - `scripts/extract_rpo_sources.sh` — Script bash automatizado
 - `tmp/rpo_embedded_decrypt.c` — Decodificador C embarcado
 - `pkg/rpo/` — Parser Go completo
-- `/tmp/tlpp-protheus.rpo` — RPO TLPP para extração
+- `/tmp/tlpp-protheus.rpo` — RPO X-Polio para extração
 - `/tmp/custom-protheus.rpo` — RPO Custom para extração

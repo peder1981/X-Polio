@@ -1,11 +1,11 @@
-# Bytecode Injector para RPO Protheus
+# Bytecode Injector para RPO
 
 **Data:** 2026-09-30
 **Status:** Infraestrutura básica criada, funcionalidade completa pendente
 
 ## Visão Geral
 
-Este documento descreve a implementação de um injetor de bytecode para RPOs do Protheus,
+Este documento descreve a implementação de um injetor de bytecode para RPOs,
 capaz de decodificar, modificar e recodificar o conteúdo do RPO sem depender do
 comando `-compile` do appserver (que apresenta bug de RootPath na versão 24.3.1.1).
 

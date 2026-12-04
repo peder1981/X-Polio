@@ -18,7 +18,7 @@ ADVPP_PEER_ID=peer-1 ADVPP_LISTEN=127.0.0.1:9000 ./examples/chat/chat-peer-1
 ```
 Expected output:
 ```
-=== AdvPP Freenet Distributed Chat ===
+=== X-Polio Freenet Distributed Chat ===
 Peer: peer-1
 Listening: 127.0.0.1:9000
 Initializing peer: peer-1

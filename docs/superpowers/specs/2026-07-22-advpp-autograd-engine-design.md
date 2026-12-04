@@ -12,7 +12,7 @@ O `pkg/tensor` (S2) roda o **forward** de modelos float, mas treinar exige
 **gradientes**. Este ciclo entrega um motor de diferenciação reversa (reverse-mode
 autodiff, define-by-run) — uma classe `Variable` que grava um tape de operações e,
 via `Backward()`, propaga gradientes de trás pra frente — mais um otimizador SGD.
-Isso torna possível **treinar** um modelo float de verdade, com o AdvPL orquestrando
+Isso torna possível **treinar** um modelo float de verdade, com o X-Polio orquestrando
 o laço de treino e o Go fazendo forward e backward.
 
 ## Objetivos (escopo)
@@ -21,9 +21,9 @@ o laço de treino e o Go fazendo forward e backward.
 - Ops diferenciáveis: MatMul, Add (com broadcast), Mul, Relu, Sum, Mean, e a loss
   **MSE** (fundida).
 - Otimizador **SGD** (`Step`/`ZeroGrad`).
-- Classes AdvPL `Variable` e `SGD` na VM.
+- Classes X-Polio `Variable` e `SGD` na VM.
 - Testes: verificação numérica de gradiente (diferenças finitas) em `go test`;
-  fixture AdvPL; e demo de aceite que **treina um MLP** com a loss caindo.
+  fixture X-Polio; e demo de aceite que **treina um MLP** com a loss caindo.
 
 ## Não-objetivos (ciclos futuros)
 
@@ -98,7 +98,7 @@ type SGD struct { params []*Variable; lr float32 }
   (atualização **in-place** no tensor de valor).
 - `ZeroGrad()`: zera `p.Grad` de cada parâmetro (`p.Grad = nil` ou tensor de zeros).
 
-## API AdvPL + ligação na VM
+## API X-Polio + ligação na VM
 
 Classes `Variable` e `SGD` registradas no padrão do `Tensor` (`builtinClasses` no
 codegen; `case` em `OP_NEW_INSTANCE`; `case` em `callNativeMethod`), com estado Go
@@ -148,7 +148,7 @@ capturável (padrão do S2).
 não-linear (ex.: XOR, 4 exemplos, 1 camada oculta com Relu, loss MSE) por N épocas
 com SGD. Imprime a loss a cada algumas épocas e **verifica que a loss final é
 bem menor que a inicial** (ex.: cai abaixo de 10% da inicial) — prova que o
-autodiff + SGD treinam de verdade, com o AdvPL orquestrando.
+autodiff + SGD treinam de verdade, com o X-Polio orquestrando.
 
 ### Critérios de aceite
 

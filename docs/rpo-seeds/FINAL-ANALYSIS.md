@@ -77,7 +77,7 @@ Os blocos **não correspondem a hashes simples** das variáveis do sistema colet
 **Hipóteses:**
 1. **Seed fixa de desenvolvimento** - Mais provável (build debug)
 2. **Hardware fingerprint** - CPU ID, motherboard serial
-3. **Certificado embutido** - Key pair do Protheus
+3. **Certificado embutido** - Key pair do ERP de referência
 4. **Algoritmo proprietário** - Código fonte necessário
 
 ---

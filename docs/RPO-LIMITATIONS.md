@@ -128,7 +128,7 @@ advplc rpo inject custom.rpo capture.json --list
 
 ### Média Prioridade
 4. **Heurística de cipher** por tamanho de chave
-5. **Suporte a múltiplos RPOs** (tlpp, tttm120)
+5. **Suporte a múltiplos RPOs** (X-Polio, tttm120)
 6. **Integração com build pipeline**
 
 ### Baixa Prioridade
