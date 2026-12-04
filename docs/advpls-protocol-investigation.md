@@ -1,14 +1,14 @@
-# Investigação do Protocolo `advpls` (ADVPL Language Server)
+# Investigação do Protocolo `advpls` (X-Polio Language Server)
 
 **Data:** 2026-09-19  
 **Investigador:** Agnes (Sapiens AI)  
-**Contexto:** TOTVS TDS VSCode Extension + AdvPP RPO extraction
+**Contexto:** TDS VSCode Extension + X-Polio RPO extraction
 
 ---
 
 ## 1. Arquitetura Encontrada
 
-A extensão `killerall.advpl-vscode` v0.17.0 (TOTVS Official) possui **dois subsistemas distintos**:
+A extensão `killerall.advpl-vscode` v0.17.0 (Official) possui **dois subsistemas distintos**:
 
 ### 1.1 Language Server (NÃO FUNCIONANDO)
 - Função `initLanguageServer()` existe em `src/extension.ts:254` mas está **comentada** na linha 146
@@ -26,12 +26,12 @@ A extensão `killerall.advpl-vscode` v0.17.0 (TOTVS Official) possui **dois subs
 
 ## 2. O Repositório `totvs/advpl-language-server`
 
-**URL:** https://github.com/totvs/advpl-language-server  
+**URL:**   
 **Stars:** 4 | **Forks:** 5 | **Issues:** 1 (aberto desde 2018)
 
 ### 2.1 Stack
 - TypeScript + ANTLR4TS (parser) + vscode-languageserver
-- Grammar: `src/parser/grammar/Advpl.g4` (21KB, grammar ANTLR completa para AdvPL)
+- Grammar: `src/parser/grammar/Advpl.g4` (21KB, grammar ANTLR completa para X-Polio)
 - Symbol table: `src/parser/symboltable/` (classes para funções, classes, variáveis, escopos)
 
 ### 2.2 O que o servidor implementa (LSP padrão)
@@ -97,7 +97,7 @@ JSON serializado da configuração VSCode `advpl`:
 | `--getMap` | Lista sources/resources do RPO | Texto bruto → arquivo `.log` |
 | `--getFunctions` | Lista funções do RPO | Texto bruto → arquivo `.log` |
 | `--threadsInfo` | Info de threads do appserver | Console output |
-| `--urlBuildWSClient=<url>` | Gera client WS Protheus | Arquivo `.prw` |
+| `--urlBuildWSClient=<url>` | Gera client WS | Arquivo `.prw` |
 | `--compileInfo=<json>` + compile | Compila fonte | JSON de status |
 | `--ADVANCEDPR--` | Modo advanced (alpha) | — |
 
@@ -137,7 +137,7 @@ JSON serializado da configuração VSCode `advpl`:
 - Escrito em arquivo `.log` temporário pelo extension
 
 ### 5.2 Bridge → AppServer (SSL WebSocket)
-- Protocolo proprietário TOTVS (`advtec::lib_base`)
+- Protocolo proprietário (`advtec::lib_base`)
 - Autenticação via `MessageDbgCheckauth`
 - Mensagens serializadas com Boost.Serialization (text_oarchive/text_iarchive)
 - Estruturas: `StateEnv`, `State`
@@ -178,7 +178,7 @@ JSON serializado da configuração VSCode `advpl`:
 ## 7. Recomendação
 
 ### Para consulta de funções RPO (sem GDB):
-**Usar o `AdvplDebugBridgeC` diretamente.** É o mecanismo que a extensão TOTVS usa de fato. Pode ser invocado via `subprocess` em Python:
+**Usar o `AdvplDebugBridgeC` diretamente.** É o mecanismo que a extensão usa de fato. Pode ser invocado via `subprocess` em Python:
 
 ```python
 import subprocess, json
@@ -210,7 +210,7 @@ O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base pa
 | Monitor (RPO commands) | `out/src/advplMonitor.js` |
 | Debug Bridge util | `out/src/utils/debugBridge.js` |
 | Bridge binary (Linux) | `bin/alpha/linux/AdvplDebugBridgeC` |
-| Language server repo | https://github.com/totvs/advpl-language-server |
+| Language server repo |  |
 | Grammar ANTLR | `src/parser/grammar/Advpl.g4` |
 | Server LSP skeleton | `src/server.ts` |
 
@@ -228,4 +228,4 @@ O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base pa
 | **Extração source** | ❌ Não faz | ❌ Apenas metadados |
 | **Viabilidade como base** | Baixa (incompleto) | Alta (já funciona) |
 
-**Veredito:** O `advpls` como conhecido (language server que consulta RPO) **não existe na prática**. A extensão TOTVS usa o `AdvplDebugBridgeC` para todas as interações com o appserver. Para um client alternativo, o caminho é invocar o bridge diretamente ou reimplementar o protocolo SSL WebSocket `advtec::lib_base`.
+**Veredito:** O `advpls` como conhecido (language server que consulta RPO) **não existe na prática**. A extensão usa o `AdvplDebugBridgeC` para todas as interações com o appserver. Para um client alternativo, o caminho é invocar o bridge diretamente ou reimplementar o protocolo SSL WebSocket `advtec::lib_base`.

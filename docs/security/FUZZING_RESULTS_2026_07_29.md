@@ -27,7 +27,7 @@
 
 **Test Method:**
 - Random byte sequences (0–255 range)
-- Seeded inputs: valid AdvPL code, SQL injection patterns, shell operators
+- Seeded inputs: valid X-Polio code, SQL injection patterns, shell operators
 - 8 concurrent workers over 10 minutes
 
 **Results:**

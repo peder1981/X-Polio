@@ -1,4 +1,4 @@
-# OWASP Top 10 & CWE Critical Vulnerabilities Scan — AdvPP v2.0.3
+# OWASP Top 10 & CWE Critical Vulnerabilities Scan — X-Polio v2.0.3
 
 **Date:** 2026-07-29  
 **Scope:** Security Discovery Phase (Task 2 of Integral Audit)  
@@ -245,7 +245,7 @@ While the parser enforces `MaxRecursionDepth = 1000` (line 1000 in parser.go), t
 3. **Nested closures:** Codeblock capturing another codeblock's closure, N-deep nesting
 
 **Example Vulnerable Pattern:**
-```advpl
+```xbase
 Local bA := {|x| Eval(b, x+1) }   // Codeblock A calls codeblock B
 Local bB := {|x| Eval(a, x+1) }   // Codeblock B calls codeblock A
 Eval(bA, 1)                        // Infinite mutual recursion
@@ -478,7 +478,7 @@ Numeric values are represented as `float64`. Large number arithmetic can overflo
 4. **Comparison:** `Infinity == Infinity` is true, but `Infinity + 1 == Infinity`
 
 **Example:**
-```advpl
+```xbase
 Local nBig := 1.7976931348623157e+308  // Close to max
 Local nResult := nBig + nBig            // Result: Infinity (overflow)
 ```

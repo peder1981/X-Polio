@@ -1,4 +1,4 @@
-# Mapeamento de Funcoes Protheus 12.1.2510 -> AdvPP
+# Mapeamento de Funcoes da versão de referência -> X-Polio
 
 > **Fonte:** /home/peder/juice/Downloads/Protheus 12.1.2510 - 2026 07/
 > **Data:** 2026-09-29
@@ -13,13 +13,13 @@
 | Arquivos .prw/.prg | 9651 |
 | Declaracoes de funcao | 42654 |
 | Nomes unicos | 29114 |
-| Builtins AdvPP | 1361 |
+| Builtins X-Polio | 1361 |
 | Em comum | 3 |
-| **Ausentes no AdvPP** | **29111** |
+| **Ausentes no X-Polio** | **29111** |
 
-## Funcoes Ausentes no AdvPP
+## Funcoes Ausentes no X-Polio
 
-**Total: 29111 funcoes unicas** que nao existem nos builtins do AdvPP.
+**Total: 29111 funcoes unicas** que nao existem nos builtins do X-Polio.
 
 ### Por Modulo
 
@@ -29281,4 +29281,4 @@
 
 ---
 
-**Nota:** Funcoes marcadas como 'Ausentes' sao funcoes customizadas do Protheus 12.1.2510 que precisam ser implementadas no AdvPP.
+**Nota:** Funcoes marcadas como 'Ausentes' sao funcoes customizadas que precisam ser implementadas no X-Polio.

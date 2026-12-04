@@ -1,15 +1,15 @@
-# AdvPL/TLPP for VS Code
+# X-Polio for VS Code
 
-Syntax highlighting for AdvPL and TLPP (TOTVS Protheus) source files
+Syntax highlighting for X-Polio source files
 (`.prw`, `.prg`, `.prx`, `.tlpp`, `.ch`, `.th`, `.aph`), plus compiler task
-integration for [AdvPP](https://github.com/peder1981/AdvPP).
+integration for [X-Polio](https://github.com/peder1981/X-Polio).
 
 Works in standard VS Code and in any VS Code-compatible fork (e.g.
 NeuralInverse).
 
 ## Install
 
-Download the `.vsix` from [Releases](https://github.com/peder1981/AdvPP/releases)
+Download the `.vsix` from [Releases](https://github.com/peder1981/X-Polio/releases)
 and install it:
 
 ```bash
@@ -19,7 +19,7 @@ code --install-extension advpl-tlpp-*.vsix
 The package **bundles the `advplc` compiler** for linux-x64, linux-arm64,
 win32-x64 and darwin-arm64 (`bin/<platform>-<arch>/`) — nothing else to
 install. On an unsupported platform (e.g. Intel Mac), install `advplc`
-separately (`curl -fsSL https://raw.githubusercontent.com/peder1981/AdvPP/master/install.sh | sh`)
+separately (`curl -fsSL https://raw.githubusercontent.com/peder1981/X-Polio/master/install.sh | sh`)
 and point `advpl.compilerPath` at it.
 
 To rebuild the `.vsix` yourself (cross-compiles the compiler for all 4
@@ -39,17 +39,17 @@ platforms first): `./build-vsix.sh <version>`.
 ## Compiler commands & keybindings
 
 The extension spawns `advplc` directly against the active file and streams
-its output into an **"AdvPL" Output Channel**. It resolves the compiler in
+its output into an **"X-Polio" Output Channel**. It resolves the compiler in
 this order: `advpl.compilerPath` setting → search upward from the open file
 for an `advplc` binary (project-local build) → the compiler bundled with
 this extension → `PATH`.
 
 | Shortcut | Command | Runs |
 |----------|---------|------|
-| `Ctrl+F9` | AdvPL: Build standalone executable | `advplc build <file> -o <file-without-ext> --gui` |
-| `F9` / `F5` | AdvPL: Run current file | `advplc run <file>` |
-| `Ctrl+Shift+F9` | AdvPL: Compile current file (bytecode) | `advplc compile <file>` |
-| `Ctrl+Alt+F9` | AdvPL: Serve current file (web / PO-UI) | `advplc serve <file> --debug-port <port>` |
+| `Ctrl+F9` | X-Polio: Build standalone executable | `advplc build <file> -o <file-without-ext> --gui` |
+| `F9` / `F5` | X-Polio: Run current file | `advplc run <file>` |
+| `Ctrl+Shift+F9` | X-Polio: Compile current file (bytecode) | `advplc compile <file>` |
+| `Ctrl+Alt+F9` | X-Polio: Serve current file (web / X-Polio) | `advplc serve <file> --debug-port <port>` |
 
 Note: `Ctrl+F9` passes `--gui` by default (`advpl.buildGui` setting) so the built binary always opens the Fyne window and, on Windows, links into the GUI subsystem — no console window flashing behind it, and `MSDIALOG` renders correctly. This has no effect on programs with no UI at all (they run as console regardless). Set `advpl.buildGui` to `false` if you want the binary to fall back to the interactive terminal UI when launched from a real terminal instead.
 
@@ -65,7 +65,7 @@ The active file is saved automatically before each run.
 
 ## Compiler tasks (alternative)
 
-If you open the [AdvPP](https://github.com/peder1981/AdvPP) repository
+If you open the [X-Polio](https://github.com/peder1981/X-Polio) repository
 itself (which ships its own `.vscode/tasks.json`), the same operations are
 also available via **Terminal → Run Task** — useful for chaining with other
 tasks, but the commands above are faster for everyday use.
@@ -88,16 +88,16 @@ server over stdio (`pkg/dap` + hooks in `pkg/vm/debug.go`) — the extension
 just spawns it and forwards VS Code's debug UI to it, so this also works in
 any DAP-compatible editor, not just this extension.
 
-### Debugging a web / PO-UI session (`advplc serve`)
+### Debugging a web / X-Polio session (`advplc serve`)
 
 `Ctrl+Alt+F9` (or the `AdvPL: Serve current file` command) always starts
 `advplc serve` with `--debug-port` open (default `4711`, override with the
 `advpl.debugPort` setting) — the server accepts a debugger *attach*
 connection at any time, no restart needed.
 
-To attach: run **AdvPL: Attach debugger to running serve session** (Command
+To attach: run **X-Polio: Attach debugger to running serve session** (Command
 Palette), or add an `attach` configuration to `launch.json` (Run and Debug
-→ create a launch.json → pick "AdvPL: Attach to serve session"). Set your
+→ create a launch.json → pick "X-Polio: Attach to serve session"). Set your
 breakpoints, then (re)load the page in the browser — each browser
 tab/reload creates a fresh VM session server-side, and the debugger attaches
 to the *next* one that starts after `configurationDone`.

@@ -1,4 +1,4 @@
-# Sub-projeto 6a — Tensor float64 (dtype selecionável) no kernel AdvPP
+# Sub-projeto 6a — Tensor float64 (dtype selecionável) no kernel X-Polio
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design; decisões do usuário: dtype selecionável, objetivo ML+científico geral)
@@ -33,7 +33,7 @@ ciclo adiciona **precisão dupla selecionável por tensor** — mantendo o defau
 - **VM**: `Tensor():New(aShape [, cDType])` (`"float32"` default, `"float64"`);
   `oT:DType()` → string; as ops existentes passam a respeitar o dtype; conversão
   `oT:ToFloat64()`/`oT:ToFloat32()`.
-- Testes Go (precisão f64 vs f32 num cálculo sensível) + fixture AdvPL.
+- Testes Go (precisão f64 vs f32 num cálculo sensível) + fixture X-Polio.
 
 ## Não-objetivos (YAGNI / ciclos seguintes)
 
@@ -87,7 +87,7 @@ kernels f64 espelham a lógica f32 sobre `Data64`.
 - `oT:DType()` → `"float32"`/`"float64"`. `oT:ToFloat64()` / `oT:ToFloat32()` → novo Tensor.
 - `oT:FromArray(aData, aShape [, cDType])` idem. Métodos existentes inalterados na assinatura.
 - `wrapTensor`/`floatsFromArg` continuam f32; a leitura de dados de f64 via `ToArray()`
-  converte para número AdvPL (float64) naturalmente.
+  converte para número X-Polio (float64) naturalmente.
 
 ## Testes e critérios de aceite
 

@@ -1,12 +1,12 @@
-# AdvPP Autograd Engine (S3a) Implementation Plan
+# X-Polio Autograd Engine (S3a) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Um motor de diferenciação reversa (`pkg/autograd`) com `Variable`/tape/`Backward`, 7 ops diferenciáveis e um otimizador SGD, exposto ao AdvPL como as classes `Variable` e `SGD`, permitindo TREINAR um modelo float com a loss caindo.
+**Goal:** Um motor de diferenciação reversa (`pkg/autograd`) com `Variable`/tape/`Backward`, 7 ops diferenciáveis e um otimizador SGD, exposto ao X-Polio como as classes `Variable` e `SGD`, permitindo TREINAR um modelo float com a loss caindo.
 
 **Architecture:** Reverse-mode define-by-run: cada op cria uma `Variable` que grava um closure de backward e seus pais; `Backward()` percorre o grafo em ordem topológica reversa acumulando gradientes. Reusa 100% os kernels do `pkg/tensor` (S2, intocado) para forward e backward. Ligado à VM no mesmo padrão da classe `Tensor`.
 
-**Tech Stack:** Go puro (sem CGO), `pkg/tensor` (S2), a VM/compilador AdvPP, fixtures AdvPL.
+**Tech Stack:** Go puro (sem CGO), `pkg/tensor` (S2), a VM/compilador X-Polio, fixtures X-Polio.
 
 ## Global Constraints
 
@@ -622,13 +622,13 @@ git commit -m "autograd: SGD optimizer (Step, ZeroGrad)"
 
 **Interfaces:**
 - Consumes: `pkg/autograd` (Tasks 1-3); `pkg/tensor`; helpers `wrapTensor`/`floatsFromArg`/`shapeFromArg`/`terr`/`getArg` (já em `pkg/vm/tensor_native.go`/`natives.go`).
-- Produces: classes AdvPL `Variable` (`New`/`FromArray`/`MatMul`/`Add`/`Mul`/`Relu`/`Sum`/`Mean`/`MSE`/`Backward`/`Value`/`Grad`) e `SGD` (`New`/`Step`/`ZeroGrad`).
+- Produces: classes X-Polio `Variable` (`New`/`FromArray`/`MatMul`/`Add`/`Mul`/`Relu`/`Sum`/`Mean`/`MSE`/`Backward`/`Value`/`Grad`) e `SGD` (`New`/`Step`/`ZeroGrad`).
 
 - [ ] **Step 1: Write the failing test**
 
 Criar `tests/autograd_test.prw`:
 
-```advpl
+```xbase
 User Function AutogradTst()
     Local oX  := Variable():FromArray({1,2,3,4,5,6}, {2,3})   // [2,3]
     Local oW  := Variable():FromArray({0.1,0.2,0.1,0.2,0.1,0.2}, {3,2})  // [3,2]
@@ -893,7 +893,7 @@ git commit -m "vm: Variable and SGD classes bound to pkg/autograd"
 
 Criar `tests/train_demo.prw`:
 
-```advpl
+```xbase
 // Treina um MLP 2-4-1 (Relu) para ajustar y = x1 + 2*x2, com pesos fixos, SGD e MSE.
 // A loss deve cair bem abaixo da inicial — prova autodiff + treino ponta a ponta.
 User Function TrainDemo()
@@ -951,7 +951,7 @@ Se a loss NÃO cair abaixo de 20% da inicial, PARE e reporte (indica bug de back
 Em `README.md`, na lista de "## Recursos", adicionar a linha:
 
 ```markdown
-- **Autodiff + treino (float32)**: motor de diferenciação reversa (`pkg/autograd`) com a classe `Variable` (tape + `Backward`), ops diferenciáveis (MatMul, Add, Mul, Relu, Sum, Mean, MSE) e otimizador `SGD` — treina modelos float com o AdvPL orquestrando; ver [Autodiff e treino](#autodiff-e-treino)
+- **Autodiff + treino (float32)**: motor de diferenciação reversa (`pkg/autograd`) com a classe `Variable` (tape + `Backward`), ops diferenciáveis (MatMul, Add, Mul, Relu, Sum, Mean, MSE) e otimizador `SGD` — treina modelos float com o X-Polio orquestrando; ver [Autodiff e treino](#autodiff-e-treino)
 ```
 
 E adicionar, logo após a seção "## Núcleo de Tensor", uma seção nova:
@@ -961,10 +961,10 @@ E adicionar, logo após a seção "## Núcleo de Tensor", uma seção nova:
 
 Sobre o núcleo de Tensor, a classe `Variable` grava um tape de operações e
 `Backward()` propaga gradientes (reverse-mode autodiff). Com o otimizador `SGD`
-dá pra TREINAR um modelo float — o AdvPL orquestra o laço; o Go faz forward e
+dá pra TREINAR um modelo float — o X-Polio orquestra o laço; o Go faz forward e
 backward.
 
-```advpl
+```X-Polio
 Local oW  := Variable():FromArray(aPesos, {nIn, nOut})
 Local oB  := Variable():FromArray(aBias, {nOut})
 Local oOpt := SGD():New({oW, oB}, 0.05)
@@ -995,7 +995,7 @@ Em `CHANGELOG.md`, na seção `## [Não lançado]` (criada no S2), adicionar ao 
   grad + tape de ops) e `Backward()` em ordem topológica reversa; ops
   diferenciáveis MatMul, Add (broadcast), Mul, Relu, Sum, Mean e a loss MSE, todas
   reusando os kernels do `pkg/tensor` (S2, intocado). Otimizador **SGD**
-  (`Step`/`ZeroGrad`). Classes AdvPL `Variable` e `SGD`. Corretude por verificação
+  (`Step`/`ZeroGrad`). Classes X-Polio `Variable` e `SGD`. Corretude por verificação
   numérica de gradiente (diferenças finitas) no `go test`; aceite `tests/train_demo.prw`
   treina um MLP e a loss cai bem abaixo da inicial. Softmax-CE, Adam, embedding e
   módulos ficam para os próximos ciclos.

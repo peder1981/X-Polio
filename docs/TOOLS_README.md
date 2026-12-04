@@ -1,9 +1,9 @@
-# AdvEditor - Ferramenta de Banco de Dados AdvPL
+# AdvEditor - Ferramenta de Banco de Dados X-Polio
 
 ## Visão Geral
 
-O AdvPP inclui uma ferramenta gráfica única para gerenciamento de banco de
-dados AdvPL, inspirada na ferramenta TOTVS APSDU: o **AdvEditor**. Ele
+O X-Polio inclui uma ferramenta gráfica única para gerenciamento de banco de
+dados X-Polio, inspirada na ferramenta APSDU: o **AdvEditor**. Ele
 substitui as antigas duas ferramentas separadas (AdvEditor + AdvCfg,
 descontinuada) — a mesma janela agora conecta ao banco SQLite local, cria/
 edita/exclui tabelas e campos, e edita os dados linha a linha.
@@ -11,7 +11,7 @@ edita/exclui tabelas e campos, e edita os dados linha a linha.
 ## Compatibilidade SQLite
 
 **IMPORTANTE:** O AdvEditor é **100% compatível com SQLite**, o banco
-padrão de todas as ferramentas AdvPP.
+padrão de todas as ferramentas X-Polio.
 
 **Funcionalidades SQLite:**
 - Abertura automática do banco local (`./advpp.db` no diretório de
@@ -23,7 +23,7 @@ padrão de todas as ferramentas AdvPP.
 - Leitura de estrutura via `PRAGMA table_info`, índices via
   `PRAGMA index_list`/`PRAGMA index_info`
 - CRUD completo de registros (Incluir/Alterar/Excluir no menu Editar)
-- **Exclusão lógica no estilo Protheus**: toda tabela criada pelo
+- **Exclusão lógica no estilo de referência**: toda tabela criada pelo
   AdvEditor ganha as colunas de sistema `R_E_C_N_O_` (recno estável,
   auto-incrementado), `D_E_L_E_T_` (marcador `' '`/`'*'`) e
   `R_E_C_D_E_L_` (gêmeo booleano) — Excluir marca a linha como deletada
@@ -33,10 +33,10 @@ padrão de todas as ferramentas AdvPP.
 - Navegação por paginação (LIMIT/OFFSET)
 
 **Conversão de Tipos:**
-- SQLite INTEGER → AdvPL Numérico (N, 10)
-- SQLite REAL/FLOAT/DOUBLE → AdvPL Numérico (N, 14, 4)
-- SQLite TEXT/VARCHAR/CHAR → AdvPL Caracter (C, 50)
-- SQLite BLOB → AdvPL Memo (M)
+- SQLite INTEGER → X-Polio Numérico (N, 10)
+- SQLite REAL/FLOAT/DOUBLE → X-Polio Numérico (N, 14, 4)
+- SQLite TEXT/VARCHAR/CHAR → X-Polio Caracter (C, 50)
+- SQLite BLOB → X-Polio Memo (M)
 
 **Uso:**
 ```bash
@@ -87,7 +87,7 @@ ADVPP_DB=/caminho/banco.db ./adveditor
 
 - **SQLite** — **100% compatível**, todas as funcionalidades acima
 - **DBF**, **TopConnect**, **Ctree**, **BTrieve** — presentes na interface
-  de seleção de driver por compatibilidade com o legado Protheus, mas
+  de seleção de driver por compatibilidade com o legado, mas
   ainda **não fazem I/O real** (`pkg/tools/shared/database.go`: `Open()`
   só copia strings para campos, `GetStructure()`/`GetData()`/`Seek()`/
   `Count()` retornam vazio/zero sem ler nenhum arquivo/servidor). Não use
@@ -132,11 +132,11 @@ ADVPP_DB=/caminho/banco.db ./adveditor
 
 ## Referências
 
-- **APSDU** — Protheus Database Utility (TOTVS), referência de UX para o
+- **APSDU** — Database Utility, referência de UX para o
   fluxo de estrutura de tabela (campos como lista editável) e navegação
 - **Fyne** — Cross-platform GUI toolkit for Go
-- **AdvPP** — Compilador e IDE AdvPL
+- **X-Polio** — Compilador e IDE X-Polio
 
 ## Licença
 
-Segue a mesma licença do projeto AdvPP.
+Segue a mesma licença do projeto X-Polio.

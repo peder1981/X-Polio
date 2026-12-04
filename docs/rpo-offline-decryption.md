@@ -17,7 +17,7 @@
 ## 1. DESCobERTA FUNDAMENTAL
 
 O cipher do RPO **NÃO é personalizado** — é **AES-128-CBC padrão do OpenSSL 1.1.1t**,
-envolto numa camada de abstração TOTVS (`tCryptoEVP` → `tCryptoAES` → `tAESModeCBC`).
+envolto numa camada de abstração (`tCryptoEVP` → `tCryptoAES` → `tAESModeCBC`).
 
 ### Arquitetura Real
 
@@ -262,7 +262,7 @@ cat /tmp/rpo_keys_export.json
 
 1. [ ] Implementar parser completo do RPO body (estrutura de blocos)
 2. [ ] Testar com múltiplos RPOs (tlpp.rpo, tttm120.rpo)
-3. [ ] Integrar com `pkg/rpo/` do AdvPP
+3. [ ] Integrar com `pkg/rpo/` do X-Polio
 4. [ ] Criar CLI `advplc rpo decrypt`
 5. [ ] Automatizar captura de chaves com hook
 

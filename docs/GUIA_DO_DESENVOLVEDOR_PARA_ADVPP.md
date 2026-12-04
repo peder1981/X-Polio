@@ -1,6 +1,6 @@
-# Guia do Desenvolvedor — AdvPP Compiler
+# Guia do Desenvolvedor — X-Polio Compiler
 
-**Compilador AdvPL/TLPP em Go** · `github.com/advpl/compiler` · **137 arquivos .go** (não-teste) · ~48.490 linhas
+**Compilador X-Polio em Go** · `github.com/advpl/compiler` · **137 arquivos .go** (não-teste) · ~48.490 linhas
 
 ---
 
@@ -33,7 +33,7 @@
     - 4.15 [WSRestServer (REST API)](#415-wsrestserver-rest-api)
 5. [Framework MVC](#5-framework-mvc)
 6. [UI Desktop (Fyne)](#6-ui-desktop-fyne)
-7. [UI Web (PO-UI)](#7-ui-web-po-ui)
+7. [UI Web (X-Polio)](#7-ui-web-x-polio)
 8. [Banco de Dados SQLite](#8-banco-de-dados-sqlite)
 9. [Protocolos (DAP, MCP, REST)](#9-protocolos-dap-mcp-rest)
 10. [Build Standalone](#10-build-standalone)
@@ -88,7 +88,7 @@
 | `cmd/advpp-ide` | main.go | IDE desktop completo com editor Fyne |
 | `cmd/adveditor` | main.go | Editor de código com banco SQLite |
 | `pkg/compiler` | 6 arquivos | Bytecode compiler, opcodes, standalone builder |
-| `pkg/lexer` | 2 arquivos | Tokenizer do idioma AdvPL/TLPP |
+| `pkg/lexer` | 2 arquivos | Tokenizer do idioma X-Polio |
 | `pkg/parser` | 2 arquivos | Parser recursivo descendente, expressions |
 | `pkg/ast` | 1 arquivo | ~200 tipos de nós AST |
 | `pkg/preprocessor` | 2 arquivos | #include, #define, #ifdef, #xcommand, SQL blocks |
@@ -96,8 +96,8 @@
 | `pkg/vm` | 15 arquivos | VM execution engine + todas as nativas |
 | `pkg/mvc` | 4 arquivos | FWFormModel, FWFormView, FWFormBrowse |
 | `pkg/ui` | 11 arquivos | Widgets Fyne: editor, console, file tree, renderer MVC |
-| `pkg/webui` | 1 arquivo | Servidor HTTP com SSE para modo web PO-UI |
-| `pkg/db` | 6 arquivos | Motor SQLite (workarea Protheus) + drivers reais Postgres/Oracle/SQL Server (`RemoteSQLEngine`, desde v4.0.0) |
+| `pkg/webui` | 1 arquivo | Servidor HTTP com SSE para modo web X-Polio |
+| `pkg/db` | 6 arquivos | Motor SQLite (workarea) + drivers reais Postgres/Oracle/SQL Server (`RemoteSQLEngine`, desde v4.0.0) |
 | `pkg/dap` | 3 arquivos | Debug Adapter Protocol |
 | `pkg/mcp` | 2 arquivos | Model Context Protocol JSON-RPC |
 | `pkg/rest` | 1 arquivo | Servidor REST HTTP |
@@ -115,11 +115,11 @@
 
 | Comando | Descrição | Exemplo |
 |---------|-----------|---------|
-| `run` | Compila e executa um fonte AdvPL | `advplc run programa.prw` |
+| `run` | Compila e executa um fonte X-Polio | `advplc run programa.prw` |
 | `compile` | Compila para bytecode (.abf JSON) | `advplc compile programa.prw -o out.abf` |
 | `exec` | Executa bytecode já compilado | `advplc exec out.abf` |
 | `check` | Verifica sintaxe sem executar (multi-arquivo) | `advplc check a.prw b.prw c.prw` |
-| `serve` | Modo web — UI no browser via PO-UI/Angular | `advplc serve programa.prw --port 9000` |
+| `serve` | Modo web — UI no browser via X-Polio/Angular | `advplc serve programa.prw --port 9000` |
 | `debug` | DAP server para IDE debugging | `advplc debug` (pipe stdin/stdout do editor) |
 | `build` | Build executável standalone | `advplc build programa.prw -o Programa` |
 | `ast` | Imprime a estrutura AST | `advplc ast programa.prw` |
@@ -185,7 +185,7 @@ Detecta se o source é UTF-8 válido. Se não, assume CP-1252 e converte usando 
 | `#else` / `#endif` | Controle de ramos condicionais |
 | `#xcommand ... => ...` / `#command` | Macro DSL: pattern → result template (recompilação automática de código) |
 | `#xtranslate ... => ...` / `#translate` | Similar a #command para tradução de tokens |
-| `BEGINSQL [ALIAS nome]` | Coleta SQL até ENDSQL; converte em string-building AdvPL |
+| `BEGINSQL [ALIAS nome]` | Coleta SQL até ENDSQL; converte em string-building X-Polio |
 | Continuação de linha (`;` no final) | Junta próxima linha física |
 
 #### Command Rules Engine (#xcommand)
@@ -265,7 +265,7 @@ parseExpression
 
 #### DSL Commands Desugaring
 
-Todos os commands legacy AdvPL (DEFINE/REDEFINE, @SCREEN SAY/GET, CLIPPER DB commands) são parsados e convertidos em `CallExpr` — preservam a estrutura syntax sem requerer runtime engine dedicado. São "degenerated" em chamadas de função nomeadas como `DESLUGGED_DEFINE_MS_DIALOG`, etc.
+Todos os commands legacy X-Polio (DEFINE/REDEFINE, @SCREEN SAY/GET, CLIPPER DB commands) são parsados e convertidos em `CallExpr` — preservam a estrutura syntax sem requerer runtime engine dedicado. São "degenerated" em chamadas de função nomeadas como `DESLUGGED_DEFINE_MS_DIALOG`, etc.
 
 ### 3.5 Code Generation / Bytecode (`pkg/compiler/`)
 
@@ -320,7 +320,7 @@ Interface base: `Value`
 
 | Tipo | Struct | Field | Description |
 |------|--------|-------|-------------|
-| Undefined/Nil | `NilValue` | (singleton) | AdvPL `NIL` — `Type()` = "U" |
+| Undefined/Nil | `NilValue` | (singleton) | X-Polio `NIL` — `Type()` = "U" |
 | Number | `NumberValue` | `Val float64` | Caching de inteiros -256..4096 |
 | String | `StringValue` | `Val string` | Strings UTF-8 |
 | Logical | `BoolValue` | `Val bool` | Singleton True/False |
@@ -364,7 +364,7 @@ Implementa variáveis Private/Public com scoped chaining.
 
 #### Tipos Principais
 
-**`DBEngine` interface** — abstração de workarea Protheus
+**`DBEngine` interface** — abstração de workarea
 
 | Método | Retorno | Descrição |
 |--------|---------|-----------|
@@ -495,9 +495,9 @@ sem raw mode. Sem mudança de API: mesma assinatura, mesmo retorno.
 #### 4.4.1 TUI / Terminal (`pkg/vm/ui_render.go`)
 
 Primitivas visuais de baixo nível (lipgloss + glamour) para TUIs de terminal
-escritas em AdvPL/TLPP e compiladas com `advplc build` — estilo
+escritas em X-Polio e compiladas com `advplc build` — estilo
 opencode/Claude Code (caixas com borda, markdown renderizado, tela
-alternativa). O programa AdvPL compõe a interface com essas primitivas, em vez
+alternativa). O programa X-Polio compõe a interface com essas primitivas, em vez
 de usar widgets prontos (`MSDIALOG`/`FWGETTEXT`/`FWMENUSELECT`, que continuam
 existindo para diálogos tradicionais).
 
@@ -599,8 +599,8 @@ existindo para diálogos tradicionais).
 | `ELAPTIME(t1, t2)` | 2 times | number | Diferença em segundos |
 | `CTOT(str)` | "HH:MM:SS" | date | Time → date |
 | `TTOC(d/t)` | date/time | string | → "HH:MM:SS" |
-| `FW8601TODATE(str)` | RFC3339 | date | ISO → Protheus date |
-| `FWDATETO8601(d)` | date | string | Protheus → RFC3339 |
+| `FW8601TODATE(str)` | RFC3339 | date | ISO → date |
+| `FWDATETO8601(d)` | date | string | date → RFC3339 |
 | `SETDATE(fmt)` | string | — | Formato data (stub) |
 | `SETCENT(n)` | number | — | Configurar século (stub) |
 | `ARRAY(dims...)` | variadic | array | Array multidimensional de Nils |
@@ -609,7 +609,7 @@ existindo para diálogos tradicionais).
 
 | Função | Args | Retorno | Descrição |
 |--------|------|---------|-----------|
-| `TRANSFORM(val, mask)` | any, string | string | Picture do Protheus: `@E` (formato brasileiro), `@R` (template de texto), `@!` (maiúsculas), separadores de milhar, alinhamento no tamanho do template e `*` quando o número não cabe |
+| `TRANSFORM(val, mask)` | any, string | string | Picture: `@E` (formato brasileiro), `@R` (template de texto), `@!` (maiúsculas), separadores de milhar, alinhamento no tamanho do template e `*` quando o número não cabe |
 
 #### Checks de Caractere
 
@@ -685,7 +685,7 @@ existindo para diálogos tradicionais).
 | `FWLOADSM0()` | — | bool | .T. stub |
 | `FWJOINFILIAL(field, alias)` | 2 strings | string | Concat filial |
 | `FWRESTAREA/FWGETAREA/FWAPPSTACK` | — | Nil/string | Stubs |
-| `FWCALLAPP(cApp, oOwner, oEngine, oChannel, cHost, cSource, ...)` | app + canal | Nil | Real no `advplc serve`: abre o app PO-UI (pasta ou `.app`) em aba nova, ponte `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core`; fora do modo web, erro claro |
+| `FWCALLAPP(cApp, oOwner, oEngine, oChannel, cHost, cSource, ...)` | app + canal | Nil | Real no `advplc serve`: abre o app X-Polio (pasta ou `.app`) em aba nova, ponte `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core`; fora do modo web, erro claro |
 | `FWLIBVERSION()` | — | string | "1.0.0" |
 | `FWLISTBRANCHES()` | — | array | Empty array |
 | `FWCLEARHLP()` | — | Nil | Clear help (stub) |
@@ -734,7 +734,7 @@ existindo para diálogos tradicionais).
 | `USRRETNAME()` | — | string | Username stub |
 | `MSRETPATH()` | — | string | "./" stub |
 | `WAITRUN(cmd)` | string | number | Executa o comando sem shell (aspas agrupam argumentos; redirecionamentos `>` `>>` `<` `2>` `2>>` `2>&1`), retorna exit code |
-| `PROCRUN(cPath, aArgs, bOnStdoutLine, [bOnStderrLine])` | string, array, codeblock×2 | number | Executa `cPath` com `aArgs` (sem shell, stdin fechado). Para cada linha de stdout chama `bOnStdoutLine(cLinha)` **sincronamente** — o AdvPL pode desenhar direto na tela, ideal pra TUIs consumindo NDJSON de um processo filho em streaming (ex.: CLI de um LLM). `bOnStderrLine` opcional (stderr descartado se omitido). Bloqueia até o processo terminar; retorna o exit code, ou -1 se não iniciou |
+| `PROCRUN(cPath, aArgs, bOnStdoutLine, [bOnStderrLine])` | string, array, codeblock×2 | number | Executa `cPath` com `aArgs` (sem shell, stdin fechado). Para cada linha de stdout chama `bOnStdoutLine(cLinha)` **sincronamente** — o X-Polio pode desenhar direto na tela, ideal pra TUIs consumindo NDJSON de um processo filho em streaming (ex.: CLI de um LLM). `bOnStderrLine` opcional (stderr descartado se omitido). Bloqueia até o processo terminar; retorna o exit code, ou -1 se não iniciou |
 
 #### Funções Database (Workarea)
 
@@ -797,7 +797,7 @@ Acesso a chave é por colchete (`oJ["chave"]`, `oJ["a"]["b"]`), não por dois-po
 
 | Método | Args | Retorno | Descrição |
 |--------|------|---------|-----------|
-| `oJ:FromJson(cJson)` | string | Nil ou texto | Parser real (`encoding/json` da stdlib). Como no Protheus, devolve `Nil` quando leu e o texto do erro quando não (JSON inválido, ou top-level array/escalar) — nunca lança erro. Objetos aninhados viram `JsonObject`, arrays viram `Array` 1-based, `null`→Nil |
+| `oJ:FromJson(cJson)` | string | Nil ou texto | Parser real (`encoding/json` da stdlib). Como no ERP de referência, devolve `Nil` quando leu e o texto do erro quando não (JSON inválido, ou top-level array/escalar) — nunca lança erro. Objetos aninhados viram `JsonObject`, arrays viram `Array` 1-based, `null`→Nil |
 | `oJ:ToString()` / `oJ:ToJson()` | — | string | Serializa de volta para JSON |
 | `GetNames(oJ)` | JsonObject | array | Lista as propriedades, na ordem de inserção |
 
@@ -901,7 +901,7 @@ Arquivo: `pkg/vm/macro.go`
 
 | Função | Descrição |
 |--------|-----------|
-| `evalMacroString(src string)` | Pipeline completo: lex → parse → compile → executa string como expressão AdvPL em frame isolado. Variáveis dynEnv (Private/Public) são compartilhadas com caller. Retornar valor da expressão após restore do frame. |
+| `evalMacroString(src string)` | Pipeline completo: lex → parse → compile → executa string como expressão X-Polio em frame isolado. Variáveis dynEnv (Private/Public) são compartilhadas com caller. Retornar valor da expressão após restore do frame. |
 
 Suporte: `&ident`, `&(expression)`, `K2&cSuf` (macro-computed variable names).
 
@@ -1179,7 +1179,7 @@ Arquivo: `pkg/vm/mcp_native.go`
 |---------------|------|---------|-----------|
 | `MCPSERVER()` | — | Object | Create MCP server class |
 | `NEW(name, [version])` | 2 strings | self | Constructor |
-| `ADDTOOL(toolName, description, schemaJSON, funcName)` | 4 args | Nil | Register AdvPL function as MCP tool |
+| `ADDTOOL(toolName, description, schemaJSON, funcName)` | 4 args | Nil | Register X-Polio function as MCP tool |
 | `SERVE()` | — | Nil | Start stdio JSON-RPC server |
 
 ### 4.15 WSRestServer (REST API)
@@ -1434,11 +1434,11 @@ type CodeEditor struct {
 
 | Função | Args | Retorno | Descrição |
 |--------|------|---------|-----------|
-| `NewTheme()` | — | fyne.Theme | Custom AdvPP teal theme (#0f6e68) |
+| `NewTheme()` | — | fyne.Theme | Custom X-Polio teal theme (#0f6e68) |
 
 ---
 
-## 7. UI Web (PO-UI)
+## 7. UI Web (X-Polio)
 
 Arquivo: `pkg/webui/server.go`
 
@@ -1488,7 +1488,7 @@ type Server struct {
 
 Arquivo: `pkg/db/sqlite.go`
 
-**Motor de bancos de dados SQLite com emulation de workarea Protheus.**
+**Motor de bancos de dados SQLite com emulation de workarea.**
 
 | Função/Método | Args | Retorno | Descrição |
 |---------------|------|---------|-----------|
@@ -1500,7 +1500,7 @@ Arquivo: `pkg/db/sqlite.go`
 | `GoBottom()` | — | error | Posiciona no último |
 | `EOF()` | — | bool | Fim do arquivo? |
 | `BOF()` | — | bool | Antes do início? |
-| `FieldGet(field)` | string | (Value, error) | Leitura de campo (AdvPL value) |
+| `FieldGet(field)` | string | (Value, error) | Leitura de campo (X-Polio value) |
 | `FieldPut(field, val)` | string, Value | error | Escrita de campo (only in-memory) |
 | `RecLock()` | — | error | Placeholder (no-op) |
 | `MsUnlock()` | — | error | COMMIT: UPDATE row by R_C_N_O_ |
@@ -1516,13 +1516,13 @@ Arquivo: `pkg/db/sqlite.go`
 
 | Função | Descrição |
 |--------|-----------|
-| `convertDBValue(interface{}) Value` | SQL row → AdvPL value |
-| `valueToSQL(Value) any` | AdvPL value → SQL parameter |
+| `convertDBValue(interface{}) Value` | SQL row → X-Polio value |
+| `valueToSQL(Value) any` | X-Polio value → SQL parameter |
 
 ### 8.1 Conectividade real multi-provider (desde v4.0.0)
 
 Arquivos: `pkg/db/remote_conn.go` + `postgres.go` + `oracle.go` + `mssql.go` +
-`remote_engine.go`; classe AdvPL em `pkg/vm/dbconnection_native.go`.
+`remote_engine.go`; classe X-Polio em `pkg/vm/dbconnection_native.go`.
 
 Drivers 100% Go, sem CGO: `github.com/jackc/pgx/v5` (stdlib),
 `github.com/sijms/go-ora/v2`, `github.com/microsoft/go-mssqldb`.
@@ -1535,7 +1535,7 @@ funcionam sem qualquer mudança nos pontos de chamada existentes.
 | `OpenRemote(driver, cfg)` | string, ConnConfig | (*sql.DB, Dialect, error) | Dispatcher: POSTGRES/ORACLE/MSSQL |
 | `NewRemoteSQLEngine(db, dialect)` | *sql.DB, Dialect | *RemoteSQLEngine | Engine sobre conexão já aberta |
 | `RemoteSQLEngine.SelectArea/Skip/RecLock/MsUnlock/Append/...` | — | — | Mesmo contrato do `SQLiteEngine`; `Append()` calcula `R_E_C_N_O_` no cliente (sem depender de `LastInsertId`/`RETURNING`) |
-| `DbConnection():New(cDriver, cHost, nPort, cService, cUser, cPassword)` | AdvPL | self | Credenciais explícitas, nunca hardcoded |
+| `DbConnection():New(cDriver, cHost, nPort, cService, cUser, cPassword)` | X-Polio | self | Credenciais explícitas, nunca hardcoded |
 | `:Connect()` | — | lógico | Abre a conexão real; `.F.` + `GetError()` em falha |
 | `DBSetDriver("TOPCONN")` | — | — | Troca `v.dbEngine` pra conexão remota ativa (swap único por VM, não por alias) |
 
@@ -1608,7 +1608,7 @@ servidor:
 | `:clientSetup/tenantSetup/tenantUndo/sendMessage/sendMessages/waitForMessages/ackMessage()` | Descoberta via Server Reflection + invocação dinâmica (`dynamicpb`) |
 | `:ErrorCode()/ErrorDesc()` | Diagnóstico da última falha |
 
-Como AdvPL/TLPP não tem DSL para declarar `.proto` estaticamente,
+Como X-Polio não tem DSL para declarar `.proto` estaticamente,
 `GRPCServer` define em runtime um único tipo de mensagem genérico
 (`message JsonEnvelope { string json = 1; }`) reaproveitado por toda
 RPC registrada — o campo `json` carrega os parâmetros/retorno
@@ -1622,7 +1622,7 @@ Testado ponta a ponta: cliente Go genuíno (via Server Reflection, sem
 stub gerado em tempo de compilação) ↔ `GRPCServer`, e `tGrpc` ↔ um
 servidor gRPC real com reflection. Detalhe completo (incluindo a
 limitação real que resta — sem o `.proto` proprietário do Smart Link
-TOTVS, os nomes de método usados por `tGrpc` para esse serviço
+, os nomes de método usados por `tGrpc` para esse serviço
 específico não são garantidamente os certos) em
 `docs/tdn-known-limitations.md`.
 
@@ -1641,7 +1641,7 @@ Arquivo: `pkg/compiler/standalone.go`
 O template Go (`pkg/compiler/stub_template.go`) é embutido no build via string
 replace de placeholders (`__ADVPP_APP_TITLE__`, `__ADVPP_BUILT_AS_GUI__`) e
 compilado de verdade (`go build`) contra um `go.mod` gerado que faz
-`replace` do módulo AdvPP apontando pro checkout (`ADVPP_SRC` ou raiz do
+`replace` do módulo X-Polio apontando pro checkout (`ADVPP_SRC` ou raiz do
 repo). Em runtime, o binário resultante escolhe um de dois caminhos:
 
 1. Unmarshal bytecode.json embutido → `*Bytecode`
@@ -1651,7 +1651,7 @@ repo). Em runtime, o binário resultante escolhe um de dois caminhos:
      `--gui`/`ADVPP_FORCE_GUI`), ou `ADVPP_HEADLESS_STANDALONE` setado —
      anexa `TerminalUIProvider` se for TTY de fato, roda `v.Run()`
      diretamente e sai (sem Fyne, sem `app.New()`)
-   - **Fyne** nos demais casos: cria app Fyne com tema custom AdvPP, window
+   - **Fyne** nos demais casos: cria app Fyne com tema custom X-Polio, window
      com título especificado, console output widget, `VM(bc, traceMode=true)`
      com console writer + `FyneUIProvider`, DB factory (SQLite via
      `shared.ResolveStandaloneDatabasePath`), `v.Run()` em goroutine,
@@ -1786,10 +1786,10 @@ batch/CI que não podem depender de um display disponível.
 | **Native Fns (MCPServer)** | ✅ Full | AddTool + Serve sobre stdio |
 | **Native Fns (WSRestServer)** | ✅ Full | Routes + Serve com annotation scanning |
 | **Native Fns (GRPCServer / tGrpc)** | ✅ Full | Servidor+cliente gRPC reais, Server Reflection, invocação dinâmica via `dynamicpb` |
-| **Native Fns (FwTotvsLinkClient)** | ✅ Full | Cliente HTTP real + OAuth2 client_credentials para o Smart Link TOTVS |
+| **Native Fns (FwTotvsLinkClient)** | ✅ Full | Cliente HTTP real + OAuth2 client_credentials para o Smart Link |
 | **Native Fns (TFtpClient)** | ✅ Full | Cliente FTP real (RFC 959, PASV) |
 | **Native Fns (Argon2id / tPBKDF2)** | ✅ Full | RFC9106 e SHA1–SHA3-512 |
-| **Native Fns (tHashMap OOP / tJsonParser / tUnicode)** | ✅ Full | Formas OOP das classes TDN "Não Visual"/"TLPP - Classes úteis" |
+| **Native Fns (tHashMap OOP / tJsonParser / tUnicode)** | ✅ Full | Formas OOP das classes TDN "Não Visual"/"X-Polio - Classes úteis" |
 | **SQLite Engine** | ✅ Full | Workarea emulation, field get/put, append, unlock (msunlock commit) |
 | **MsDialog renderer** | ✅ Full (web + desktop) | SAY/GET/BUTTON/BOX layout grid heuristic |
 | **FWMBrowse renderer** | ✅ Full (web + desktop) | Auto-CRUD from SX3 + PRAGMA |
@@ -1826,7 +1826,7 @@ batch/CI que não podem depender de um display disponível.
 | Todas funções `MP*` | Nil/Bool/String stub | Módulos MultiPrint não carregados |
 | `FWRESTAREA/FWGETAREA/etc.` | Nil/String/Array | Framework apps stubs |
 | `ChangeQuery/TcSqlExec/TcSqlQuery` | Nil/Bool | Via SQLEngine interface em browse.go, não no workarea DBEngine |
-| Variadas funções FW* de framework Protheus | Valores placeholder | Funções de UI complexa (FWTreeView, FWTabs, etc.) |
+| Variadas funções FW* de framework | Valores placeholder | Funções de UI complexa (FWTreeView, FWTabs, etc.) |
 | `FWTreeview` | Nil (stub) | Não mapeado na VM (classe não registrada) |
 
 ### Observações Importantes

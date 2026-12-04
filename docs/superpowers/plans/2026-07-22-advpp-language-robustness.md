@@ -1,19 +1,19 @@
-# AdvPP Language Robustness Implementation Plan
+# X-Polio Language Robustness Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Fechar quatro limitações de semântica da linguagem AdvPP — `If`/`IIF` sem curto-circuito, falta de iteração de chaves de hash, closures só de nível único, e `Private` sem escopo dinâmico.
+**Goal:** Fechar quatro limitações de semântica da linguagem X-Polio — `If`/`IIF` sem curto-circuito, falta de iteração de chaves de hash, closures só de nível único, e `Private` sem escopo dinâmico.
 
 **Architecture:** Mudanças no compilador (`pkg/compiler`) e na VM (`pkg/vm`), com apoio no runtime (`pkg/runtime`). Cada feature é isolada: uma forma especial no compilador (If/IIF), um native (GetNames), um modelo de upvalue tipado estilo Lua (closures aninhadas) e um ambiente dinâmico com pilha de restauração (Private). Verificação por fixtures `.prw` executados com `./advplc run`.
 
-**Tech Stack:** Go (puro, `CGO_ENABLED=0`), bytecode VM própria, fixtures em AdvPL (`.prw`).
+**Tech Stack:** Go (puro, `CGO_ENABLED=0`), bytecode VM própria, fixtures em X-Polio (`.prw`).
 
 ## Global Constraints
 
 - Go puro, sem CGO. Rebuild após qualquer mudança Go: `go build -o advplc ./cmd/advplc`.
 - Novos opcodes: adicionar ao **final** do enum `Opcode` em `pkg/compiler/opcodes.go` (preserva o `iota`) e registrar o nome no mapa `opcodeNames`.
 - Fixtures são `.prw` na pasta `tests/`; comportamento verificado com `./advplc run tests/<nome>.prw` e inspeção da saída `ConOut`.
-- Fontes `.prw` deste projeto são UTF-8 (o AdvPP aceita UTF-8, ao contrário do Protheus real que exige CP1252).
+- Fontes `.prw` deste projeto são UTF-8 (o X-Polio aceita UTF-8, ao contrário do ERP de referência, que exige CP1252).
 - Regressão obrigatória verde ao fim de cada task: `go test ./...` e os fixtures existentes + exemplos `pt_llm.prw`/`pt_chat.prw`/`pt_nn.prw` continuam compilando (`./advplc check`) e rodando.
 - Ordem de resolução de nomes após a Task 4: Local/param (slot estático) → Upvalue (closure) → Dinâmico (Private/não-declarado dentro de função) → global (só escopo de arquivo).
 - Não commitar em branch fora do fluxo do repositório: o projeto trabalha direto em `master` (convenção existente).
@@ -78,7 +78,7 @@ separadamente ou junto da Task 5, conforme preferir.
 
 Criar `tests/getnames_test.prw`:
 
-```advpl
+```xbase
 User Function GetNamesTst()
     Local j := JsonObject():New()
     Local aK := {}
@@ -209,7 +209,7 @@ git commit -m "Add GetNames native + insertion-ordered hash keys"
 
 Criar `tests/ifshort_test.prw`:
 
-```advpl
+```xbase
 User Function IfShortTst()
     Local aPos := {}
     Local aNeg := {}
@@ -305,7 +305,7 @@ git commit -m "If/IIF short-circuit: eval only the chosen branch"
 
 Criar `tests/nestclosure_test.prw`:
 
-```advpl
+```xbase
 User Function NestClosTst()
     Local nSoma := 0
     Local aX := {10, 20}
@@ -475,7 +475,7 @@ git commit -m "Nested closures: typed upvalues (LOCAL/UPVAL) with recursive capt
 
 Criar `tests/dynprivate_test.prw`:
 
-```advpl
+```xbase
 User Function DynPrivTst()
     Private cCtx := "A"
     ModB()
@@ -715,7 +715,7 @@ Em `README.md`, na seção "Funções de array de ordem superior (com bloco de c
 | `GetNames(oJson)` | Array com as chaves de um JsonObject, na ordem de inserção |
 ```
 
-Na seção "Recursos AdvPL", adicionar as linhas:
+Na seção "Recursos X-Polio", adicionar as linhas:
 
 ```markdown
 - `If()`/`IIF()` com 3 argumentos fazem curto-circuito (avaliam só o ramo escolhido)
@@ -741,7 +741,7 @@ Em `CHANGELOG.md`, logo após a linha `Todas as mudanças notáveis deste projet
 - **`Private`/`Public` com escopo dinâmico** — variáveis dinâmicas visíveis às
   funções chamadas até o declarante retornar (ambiente dinâmico na VM +
   `OP_LOAD_DYN`/`OP_STORE_DYN`/`OP_DECL_DYN`). Nome não declarado dentro de função
-  passa a resolver dinamicamente (semântica AdvPL correta).
+  passa a resolver dinamicamente (semântica X-Polio correta).
 ```
 
 - [ ] **Step 3: Commit**

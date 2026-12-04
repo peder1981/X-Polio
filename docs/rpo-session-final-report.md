@@ -1,8 +1,8 @@
-# Relatório Final — Engenharia Reversa do RPO Protheus
+# Relatório Final — Engenharia Reversa do RPO
 ## Sessão de Investigação Criptográfica — 2026-09-19
 
 **Operador:** Peder Munksgaard
-**Ambiente:** Container `protheus-compile` (TOTVS Protheus Build 7.00.210324P)
+**Ambiente:** Container `protheus-compile` (Build 7.00.210324P)
 **RPO Analisado:** `~/Conciliador BLU/build/custom.rpo` (289.214 bytes)
 **Binário:** `/protheus12/bin/appserver/appsrvlinux` + `libaplinux.so`
 
@@ -26,7 +26,7 @@
 ## 1. GOAL DA SESSÃO
 
 Implementar RPO (Repositório de Programas Objeto) disassembly, function extraction,
-e cryptographic key recovery no compilador AdvPP, incluindo capacidades de
+e cryptographic key recovery no compilador X-Polio, incluindo capacidades de
 descriptografia RSA/AES.
 
 ---
@@ -97,7 +97,7 @@ gdb breakpoint: tCryptoRSA::SetKey(char const*, char const*, char const*)
 ### 3.3 Camada 2: AES-128 Custom (Body) — A GRANDE DESCOBERTA
 
 **Método identitado:**
-- ** Classe**: `tCryptoEVP` ( TOTVS crypto abstraction layer)
+- ** Classe**: `tCryptoEVP` (crypto abstraction layer)
 - ** Tamanho da chave**: 128 bits (16 bytes) ← NÃO 256!
 - ** Modo**: Cipher personalizado (NÃO é AES padrão do OpenSSL)
 - ** IV**: Null (0x0) — o cipher customizado não usa IV
@@ -375,7 +375,7 @@ Para alcançar descriptografia offline, seria necessário:
 4. **Estimativa**: 1-2 dias
 
 ### Opção C: Protocolo advpls
-1. Documentar protocolo do language server TOTVS
+1. Documentar protocolo do language server
 2. Implementar client que consulta funções via rede
 3. **Estimativa**: 3-7 dias (depende de acesso ao protocolo)
 

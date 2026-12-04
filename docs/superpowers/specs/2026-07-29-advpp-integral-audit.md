@@ -1,7 +1,7 @@
-# AdvPP v2.0.3 Integral Audit Design — Security, Stability, Documentation
+# X-Polio v2.0.3 Integral Audit Design — Security, Stability, Documentation
 
 **Date:** 2026-07-29  
-**Scope:** Complete audit and correction of 32k-line AdvPL/TLPP compiler in Go  
+**Scope:** Complete audit and correction of 32k-line X-Polio compiler in Go  
 **Goal:** Market-grade stability with 100% quality across 3 independent pillars  
 **Authorization:** Full rewrite/refactor/correction as needed; zero time pressure
 
@@ -9,7 +9,7 @@
 
 ## Executive Summary
 
-AdvPP v2.0.3 is a functional AdvPL/TLPP compiler with known gaps: security boundaries undefined, stability edge cases untested, documentation diverges from implementation. This specification outlines a **3-cycle integral audit** (Security, Stability, Documentation), each with discovery → correction → validation, running in parallel but integrated.
+X-Polio v2.0.3 is a functional X-Polio compiler with known gaps: security boundaries undefined, stability edge cases untested, documentation diverges from implementation. This specification outlines a **3-cycle integral audit** (Security, Stability, Documentation), each with discovery → correction → validation, running in parallel but integrated.
 
 **Success Criteria:**
 - **Security:** Zero OWASP Top 10 + CWE critical vulnerabilities; fuzzing 1M+ iterations crash-free; code review sign-off
@@ -473,6 +473,6 @@ AdvPP v2.0.3 is a functional AdvPL/TLPP compiler with known gaps: security bound
 
 ## Conclusion
 
-This specification defines a **rigorous, integrated 3-cycle audit** of AdvPP v2.0.3, targeting market-grade stability. Each cycle is independent (allowing parallel investigation) but synchronized (preventing corrections from conflicting). Success is measured by concrete metrics: zero vulnerabilities, zero crashes, 100% documentation sync.
+This specification defines a **rigorous, integrated 3-cycle audit** of X-Polio v2.0.3, targeting market-grade stability. Each cycle is independent (allowing parallel investigation) but synchronized (preventing corrections from conflicting). Success is measured by concrete metrics: zero vulnerabilities, zero crashes, 100% documentation sync.
 
 **Next Step:** User reviews this spec. Upon approval, we invoke writing-plans to decompose into actionable implementation tasks.

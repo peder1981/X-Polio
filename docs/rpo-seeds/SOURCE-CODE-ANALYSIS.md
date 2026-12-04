@@ -1,7 +1,7 @@
 # Análise do Código-Fonte Identificado
 
 **Data:** 2026-10-11  
-**Status:** 🟡 CÓDIGO NÃO DISPONÍVEL (interno TOTVS)
+**Status:** 🟡 CÓDIGO NÃO DISPONÍVEL (interno)
 
 ---
 
@@ -17,14 +17,14 @@
 |------------|-------|-------------|
 | `/usr/local/bamboo/` | Path | Instalação do Atlassian Bamboo |
 | `xml-data/build-dir/` | Path | Diretório de builds do Bamboo |
-| `TP11` | Projeto | TOTVS Protheus 11 |
-| `OF2431X` | Código | Identificador interno TOTVS |
+| `TP11` | Projeto | ERP de referência 11 |
+| `OF2431X` | Código | Identificador interno |
 | `APPSRVLIN64` | Target | AppServer Linux 64-bit |
 | `lib/security.cpp` | Arquivo | Módulo de segurança |
 
 ### 1.3 Implicações
-- Build realizado em servidor interno TOTVS
-- Código-fonte é propriedade intelectual da TOTVS
+- Build realizado em servidor interno
+- Código-fonte é propriedade intelectual
 - Não há acesso público ao repositório
 - A análise foi feita exclusivamente por engenharia reversa do binário
 
@@ -219,4 +219,4 @@ for pat in patterns:
 
 ---
 
-**Nota:** Esta análise é baseada exclusivamente em engenharia reversa do binário. O código-fonte original permanece proprietÁRIO da TOTVS.
+**Nota:** Esta análise é baseada exclusivamente em engenharia reversa do binário. O código-fonte original permanece proprietário do fornecedor.

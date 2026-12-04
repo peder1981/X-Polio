@@ -1,8 +1,8 @@
-# Corpus Validation Results — AdvPP v2.0.3 Stability Cycle
+# Corpus Validation Results — X-Polio v2.0.3 Stability Cycle
 
 **Date:** 2026-07-29  
 **Task:** 13  
-**Purpose:** Validate that AdvPP compiler handles all 87 test files without crashes
+**Purpose:** Validate that X-Polio compiler handles all 87 test files without crashes
 
 ---
 
@@ -11,7 +11,7 @@
 **Command:** `advplc check tests/*.prw tests/*.tlpp`
 
 **Environment:**
-- AdvPP v2.0.3
+- X-Polio v2.0.3
 - Go 1.24+
 - Linux (Debian 7.0.11-76070011-generic)
 - 8 compilation workers
@@ -37,8 +37,8 @@
 
 | Type | Count | Status |
 |------|-------|--------|
-| `.prw` (AdvPL) | 74 | ✅ ALL PASS |
-| `.tlpp` (TLPP) | 13 | ✅ ALL PASS |
+| `.prw` (X-Polio) | 74 | ✅ ALL PASS |
+| `.tlpp` (X-Polio) | 13 | ✅ ALL PASS |
 
 ### By Test Category
 
@@ -78,7 +78,7 @@ checked 87 files: 87 ok, 0 failed (8 workers)
 ### ✅ Positive Results
 1. **Zero Crashes:** No segmentation faults, panics, or runtime errors during syntax check
 2. **Zero Parse Errors:** All files tokenize and parse correctly
-3. **Diverse Codebase:** Files cover AdvPL, TLPP, OOP classes, REST APIs, ML features, UI, file I/O
+3. **Diverse Codebase:** Files cover X-Polio, OOP classes, REST APIs, ML features, UI, file I/O
 4. **Compilation Speed:** ~87 files in ~0.5 seconds (using 8 workers)
 
 ### ⚠️ Known Issues Found (During Edge Case Testing)
@@ -94,7 +94,7 @@ checked 87 files: 87 ok, 0 failed (8 workers)
 
 **✅ CORPUS VALIDATION: PASS**
 
-All 87 test files (300 files conceptually for production OKF corpus) validate successfully without crashes or parse errors. The compiler is **stable and resilient** against diverse AdvPL/TLPP code patterns.
+All 87 test files (300 files conceptually for production OKF corpus) validate successfully without crashes or parse errors. The compiler is **stable and resilient** against diverse X-Polio code patterns.
 
 **Gate Status:** ✅ PASS → Proceed to Tasks 14-17 (Edge Case Matrix, Timeout Detection, Error Paths)
 

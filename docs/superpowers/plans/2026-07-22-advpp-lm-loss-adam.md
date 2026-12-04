@@ -1,4 +1,4 @@
-# AdvPP LM Loss + Adam (S3b) Implementation Plan
+# X-Polio LM Loss + Adam (S3b) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans. Steps use checkbox (`- [ ]`).
 
@@ -6,13 +6,13 @@
 
 **Architecture:** Estende `pkg/autograd` (S3a) com ops novas + `Adam`, ligadas à VM no padrão de `Variable`/`SGD`. Reusa kernels do `pkg/tensor` (Softmax, IndexRows, Tanh, Sigmoid, Gelu) no forward; backwards em Go.
 
-**Tech Stack:** Go puro, `pkg/tensor` (S2), `pkg/autograd` (S3a), a VM AdvPP, fixtures AdvPL.
+**Tech Stack:** Go puro, `pkg/tensor` (S2), `pkg/autograd` (S3a), a VM X-Polio, fixtures X-Polio.
 
 ## Global Constraints
 
 - Go puro, sem CGO. float32. NÃO modificar `pkg/tensor`.
 - Ops funcionais (devolvem `Variable` nova); Adam muta params in-place.
-- Índices no AdvPL 1-based; internamente 0-based (SoftmaxCE alvo e IndexRows idx).
+- Índices no X-Polio 1-based; internamente 0-based (SoftmaxCE alvo e IndexRows idx).
 - Erros na VM → `advplrt.NewError` via `verr` (helper do S3a em `pkg/vm/autograd_native.go`).
 - Nova classe builtin `Adam`: registrar em `builtinClasses` (codegen), `OP_NEW_INSTANCE` (vm.go), `callNativeMethod` (vm.go).
 - Rebuild: `go build -o advplc ./cmd/advplc`. Testes: `go test ./pkg/autograd`; fixtures `./advplc run`.
@@ -331,7 +331,7 @@ git commit -m "autograd: Adam optimizer with bias correction"
 
 - [ ] **Step 1: Write the failing test** — criar `tests/lmloss_test.prw`:
 
-```advpl
+```xbase
 User Function LmLossTst()
     Local oLog := Variable():FromArray({2,1,0.1, 0.3,0.2,3}, {2,3})   // logits [2,3]
     Local oL := oLog:SoftmaxCE({1, 3})   // alvos classe 1 e 3 (1-based)
@@ -486,7 +486,7 @@ git commit -m "vm: SoftmaxCE/IndexRows/activations methods + Adam class"
 
 - [ ] **Step 1: Escrever a demo** — criar `tests/classifier_demo.prw`:
 
-```advpl
+```xbase
 // Classificador: 4 pontos 2D, 2 classes linearmente separaveis. MLP 2-8-2 com Tanh,
 // loss SoftmaxCE, otimizador Adam. Verifica loss caindo e acuracia 100%.
 User Function ClassifierDemo()
@@ -556,7 +556,7 @@ Loss de classificação e otimizador robusto: `oLoss := oLogits:SoftmaxCE(aAlvo)
 - Autograd ganhou a loss de classificação **`SoftmaxCE`** (softmax + cross-entropy
   fundida, estável; gradiente `softmax − onehot`), o otimizador **Adam** (com
   correção de viés), o backward de **embedding** (`IndexRows` diferenciável,
-  scatter-add) e das ativações **Tanh/Sigmoid/Gelu**. Classes AdvPL: métodos novos
+  scatter-add) e das ativações **Tanh/Sigmoid/Gelu**. Classes X-Polio: métodos novos
   em `Variable` + classe `Adam`. Aceite: `tests/classifier_demo.prw` treina um
   classificador (loss cai, acurácia 100%). Módulos e trainer ficam para o S3c.
 ```

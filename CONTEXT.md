@@ -1,4 +1,4 @@
-# Contexto do Projeto AdvPP — Branch Unstable
+# Contexto do Projeto X-Polio — Branch Unstable
 
 **Data de criação:** 2026-09-19  
 **Última atualização:** 2026-09-20  
@@ -28,7 +28,7 @@
 
 | Diretório | Branch | Commit |
 |-----------|--------|--------|
-| `/home/peder/Projetos/AdvPP` | `master` | `e75cdbc` |
+| `/home/peder/Projetos/X-Polio` | `master` | `e75cdbc` |
 | `/home/peder/Projetos/AdvPP-unstable` | `unstable` | `e75cdbc` |
 | `.claude/worktrees/advpp-multidb` | `worktree-advpp-multidb` | `3179801` |
 
@@ -91,7 +91,7 @@ Cipher IDs:   f88d9c41572007db (index), 7d41cf2390a14506 (body)
 
 ```bash
 # Navegar entre diretórios
-cd /home/peder/Projetos/AdvPP              # Stable (master)
+cd /home/peder/Projetos/X-Polio              # Stable (master)
 cd /home/peder/Projetos/AdvPP-unstable     # Unstable (unstable) ⬅ você está aqui
 
 # Verificar status
@@ -165,7 +165,7 @@ rpo-live-inspect/
 | RPO | Tamanho | Magic | Entropia | Unique Bytes |
 |-----|---------|-------|----------|--------------|
 | custom | 11.44 MB | APNSRM0419 | 8.00 | 256/256 |
-| tlpp | 3.99 MB | APNSRM0420 | 8.00 | 256/256 |
+| X-Polio | 3.99 MB | APNSRM0420 | 8.00 | 256/256 |
 | tttm120 | 15.07 MB | APNSRM0421 | 8.00 | 256/256 |
 
 **Conclusão:** Todos os RPOs têm entropia ~8.0 bits/byte → criptografia forte confirmada.

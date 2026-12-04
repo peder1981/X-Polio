@@ -1,13 +1,13 @@
-# Componentes PO-UI no AdvPP (base gráfica do AdvOS) — Design
+# Componentes X-Polio no X-Polio (base gráfica do AdvOS) — Design
 
 Data: 2026-11-20 · Status: **aprovado pelo operador** (2026-11-20), com a condição da seção 5
 
 ## 1. Intenção
 
 O AdvOS (sistema para o Chromebook Lenovo 100e Gen 3, em `~/Projetos/AdvOS`) deve
-mostrar o máximo do que o compilador AdvPP consegue. É o computador do próprio autor do
-AdvPP: um ambiente de **conectividade, multitarefa e desenvolvimento**, em que a
-interface é escrita em AdvPL/TLPP e renderizada em PO-UI.
+mostrar o máximo do que o compilador X-Polio consegue. É o computador do próprio autor do
+X-Polio: um ambiente de **conectividade, multitarefa e desenvolvimento**, em que a
+interface é escrita em X-Polio e renderizada em X-Polio.
 
 Hoje isso esbarra no renderer web (`advplc serve`). O frontend (`web/src/app/app.ts`,
 373 linhas) só conhece 8 eventos e 8 componentes (`po-page-default`, `po-modal`,
@@ -15,38 +15,38 @@ Hoje isso esbarra no renderer web (`advplc serve`). O frontend (`web/src/app/app
 modelo é **bloqueante**: o programa para em cada `MsgYesNo`/`FWMenuSelect`. Por isso o
 painel do AdvOS é uma sequência de menus.
 
-Este projeto cria no AdvPP uma **camada de componentes PO-UI orientada a eventos**,
-que serve a qualquer programa AdvPP e não só ao AdvOS. É o primeiro de três projetos:
+Este projeto cria no X-Polio uma **camada de componentes X-Polio orientada a eventos**,
+que serve a qualquer programa X-Polio e não só ao AdvOS. É o primeiro de três projetos:
 
 1. **Este:** componentes + laço de eventos + vários programas por servidor.
 2. AdvOS: área de trabalho (shell gráfico) sobre esta camada.
-3. AdvOS: aplicativos (IDE AdvPL, terminal, arquivos, rede, monitor do sistema).
+3. AdvOS: aplicativos (IDE X-Polio, terminal, arquivos, rede, monitor do sistema).
 
 Os projetos 2 e 3 terão designs próprios. Aqui eles aparecem só como **primeiro cliente**:
 os componentes da v1 são escolhidos pelo que eles vão precisar.
 
 ## 2. Objetivos
 
-- **API em AdvPL/TLPP** para montar telas como objetos (`PoPage`, `PoMenu`,
+- **API em X-Polio** para montar telas como objetos (`PoPage`, `PoMenu`,
   `PoTable`…), com eventos tratados por *codeblocks* (`:OnClick({|o| ...})`).
 - **Não bloqueante:** depois de montar a tela, o programa entra num laço de eventos
   (`oApp:Activate()`). Clique, digitação, timer e linha de processo filho viram eventos
   tratados um de cada vez, na VM da janela.
-- **Telas vivas:** alterar uma propriedade no AdvPL (`oBat:SetValue(87)`) atualiza o
+- **Telas vivas:** alterar uma propriedade no X-Polio (`oBat:SetValue(87)`) atualiza o
   navegador na hora, sem recarregar.
 - **Trabalho assíncrono:** timers (`oApp:SetTimer`) e processos filhos com saída em
   streaming (`oApp:Spawn`) não travam a tela (compilação, `nmcli`, `git`).
 - **Vários programas por servidor:** um `advplc serve` atende a área de trabalho e
   cada aplicativo numa rota própria. Cada janela é uma sessão com VM própria
   (multitarefa real).
-- **Editor de código e terminal** como componentes próprios do AdvPP (decisão do
-  operador): `AdvCodeEditor` (CodeMirror 6, realce AdvPL/TLPP, marcação de erros) e
+- **Editor de código e terminal** como componentes próprios do X-Polio (decisão do
+  operador): `AdvCodeEditor` (CodeMirror 6, realce X-Polio, marcação de erros) e
   `AdvTerminal` (xterm.js sobre um pseudo-terminal real).
 - O frontend continua **genérico**: nenhum código Angular específico de aplicativo.
 
 ## 3. Não-objetivos
 
-- Cobrir todo o catálogo PO-UI (~70 componentes). A v1 tem o conjunto da seção 6.2, e
+- Cobrir todo o catálogo X-Polio (~70 componentes). A v1 tem o conjunto da seção 6.2, e
   o resto entra sob demanda.
 - Paridade no modo desktop Fyne (`advplc build`) ou no console. Os componentes novos
   são só do modo web. Fora dele, a classe instancia mas `Activate()` devolve erro claro.
@@ -67,14 +67,14 @@ os componentes da v1 são escolhidos pelo que eles vão precisar.
 
 ## 5. Restrições
 
-- Go sem CGO. O frontend é Angular + PO-UI compilado por `make web` (Node 20) e
+- Go sem CGO. O frontend é Angular + X-Polio compilado por `make web` (Node 20) e
   versionado em `pkg/webui/dist` (embed).
 - A VM é single-thread por sessão: handlers rodam no goroutine da VM. Goroutines
   auxiliares (timers, processos, pty) **só postam eventos**, nunca tocam a VM.
 - Regras do repositório: testes cross-platform (`docs/testing-cross-platform.md`) e
   CHANGELOG.
 - Dependências novas exigem aprovação do operador. As três da seção 10 foram aprovadas.
-- **Condição do operador para aprovar:** o AdvPP segue **100% compatível** (todo programa
+- **Condição do operador para aprovar:** o X-Polio segue **100% compatível** (todo programa
   e teste existente se comporta igual) e continua **gerando executáveis para macOS,
   Linux e Windows**. Critério de aceite de **toda fase**: `go test ./...` verde; a matriz
   da CI (Linux amd64/arm64, Windows, macOS) verde; o `cli-cross` gerando os 6 alvos; e o
@@ -89,21 +89,21 @@ os componentes da v1 são escolhidos pelo que eles vão precisar.
 
 | | Abordagem | Troca | Decisão |
 |---|---|---|---|
-| A | Componentes PO-UI dentro do AdvPP: classes AdvPL → árvore de componentes enviada ao navegador; eventos voltam como codeblocks | Maior esforço (VM, `pkg/webui`, frontend), mas tudo fica no compilador e serve a qualquer programa | **Escolhida pelo operador** |
-| B | Backend AdvPL via REST (`WSRestServer`) + frontend Angular/PO-UI escrito à mão | Interface rica mais rápido, mas a interface fica em TypeScript, contra o propósito | descartada |
+| A | Componentes X-Polio dentro do X-Polio: classes X-Polio → árvore de componentes enviada ao navegador; eventos voltam como codeblocks | Maior esforço (VM, `pkg/webui`, frontend), mas tudo fica no compilador e serve a qualquer programa | **Escolhida pelo operador** |
+| B | Backend X-Polio via REST (`WSRestServer`) + frontend Angular/X-Polio escrito à mão | Interface rica mais rápido, mas a interface fica em TypeScript, contra o propósito | descartada |
 | C | Ampliar o MSDIALOG bloqueante (combo, checkbox, multiget) | Barato, mas sequencial: sem multitarefa nem tela viva | descartada |
-| — | Janela nativa Fyne (sem Chromium) | Mais leve, mas o operador quer PO-UI | descartada |
+| — | Janela nativa Fyne (sem Chromium) | Mais leve, mas o operador quer X-Polio | descartada |
 
-Editor e terminal: **componentes próprios fora do PO-UI** (CodeMirror 6 / xterm.js),
-escolha do operador. As alternativas (só `po-textarea`; só PO-UI agora e próprios
+Editor e terminal: **componentes próprios fora do X-Polio** (CodeMirror 6 / xterm.js),
+escolha do operador. As alternativas (só `po-textarea`; só X-Polio agora e próprios
 depois) foram descartadas por enfraquecer o foco em desenvolvimento.
 
-### 6.2 API AdvPL/TLPP
+### 6.2 API X-Polio
 
 Classes nativas em Go, registradas como as atuais (`FWMBROWSE`, `WSRESTSERVER`) em
 `pkg/vm/vm.go`. Não precisam de `#include`.
 
-```advpl
+```xbase
 User Function Main()
 	Local oApp  := PoApp():New("Rede")
 	Local oPage := PoPage():New(oApp, "Wi-Fi")
@@ -131,13 +131,13 @@ Convenções (valem para todas as classes):
 
 `PoApp`: `New(cTitulo)`, `Activate()`, `Close()`, `SetTimer(nMs, bBloco) -> nId`,
 `KillTimer(nId)`, `Spawn(cProg, aArgs, bLinha, bFim) -> nPid` (sem shell; stdout e
-stderr linha a linha como eventos), `Notify(cTexto, cTipo)` (toast PO-UI),
+stderr linha a linha como eventos), `Notify(cTexto, cTipo)` (toast X-Polio),
 `Confirm(cTexto, bSim)` (diálogo não bloqueante), `Open(cRota)` (pede ao shell do AdvOS
 outra janela), `Navigate(oPage)`.
 
-Componentes da v1 (classe AdvPL → PO-UI):
+Componentes da v1 (classe X-Polio → X-Polio):
 
-| Grupo | Classes | PO-UI |
+| Grupo | Classes | X-Polio |
 |---|---|---|
 | Estrutura | `PoPage`, `PoMenu`, `PoTabs`/`PoTab`, `PoContainer`, `PoDivider`, `PoWidget` | `po-page-default`, `po-menu`, `po-tabs`, `po-container`, `po-divider`, `po-widget` |
 | Dados | `PoTable`, `PoTree`, `PoList`, `PoInfo`, `PoTag`, `PoProgress`, `PoGauge`, `PoChart` | `po-table`, `po-tree-view`, `po-list-view`, `po-info`, `po-tag`, `po-progress`, `po-gauge`, `po-chart` |
@@ -199,10 +199,10 @@ por mtime (reaproveita o `--watch`).
 ### 6.6 Frontend
 
 `app.ts` ganha um `UiHostComponent` recursivo que mapeia `type` para o componente
-PO-UI correspondente, com `@switch` sobre os tipos da tabela da seção 6.2. Os eventos
+X-Polio correspondente, com `@switch` sobre os tipos da tabela da seção 6.2. Os eventos
 dos componentes viram `POST /ui`. Os componentes próprios ficam em
 `web/src/app/adv-code-editor` e `web/src/app/adv-terminal`. O tema e as cores seguem o
-PO-UI.
+X-Polio.
 
 ## 7. Testes
 
@@ -222,7 +222,7 @@ PO-UI.
 
 1. Protocolo + laço de eventos + `PoApp`/`PoPage`/`PoButton`/`PoInput`/`PoTable`/
    `PoTag` + timers.
-2. Os demais componentes PO-UI da v1 + `Spawn` + `Notify`/`Confirm`.
+2. Os demais componentes X-Polio da v1 + `Spawn` + `Notify`/`Confirm`.
 3. `advplc serve --apps` (vários programas).
 4. `AdvCodeEditor` + `AdvTerminal`.
 
@@ -231,13 +231,13 @@ designs próprios.
 
 ## 9. Decisões tomadas pelo autor do design (corrigíveis)
 
-- Classes nativas em Go, e não biblioteca TLPP com `#include`: segue o padrão de
+- Classes nativas em Go, e não biblioteca X-Polio com `#include`: segue o padrão de
   `FWMBrowse`/`WSRestServer`, não exige include e as classes ficam disponíveis a
   qualquer programa.
 - Operações explícitas (mount/patch) em vez de diff de árvore no cliente: menos código
   e depuração mais fácil.
-- Prefixo `Po*` para PO-UI e `Adv*` para os componentes próprios, deixando visível o
-  que é TOTVS e o que é do AdvPP.
+- Prefixo `Po*` para X-Polio e `Adv*` para os componentes próprios, deixando visível o
+  que é do fornecedor e o que é do X-Polio.
 - Modo web apenas, com erro claro fora dele.
 
 ## 10. Dependências novas (aprovadas pelo operador em 2026-11-20)
@@ -248,6 +248,6 @@ designs próprios.
 
 ## 11. Deixado para quem implementa
 
-Nomes internos, a gramática de realce AdvPL para o CodeMirror (partindo do lexer do
-AdvPP), o debounce exato, o layout dos exemplos e a organização dos arquivos Go
+Nomes internos, a gramática de realce X-Polio para o CodeMirror (partindo do lexer do
+X-Polio), o debounce exato, o layout dos exemplos e a organização dos arquivos Go
 (sugestão: `pkg/webui/ui.go`, `pkg/vm/poui_native.go`).

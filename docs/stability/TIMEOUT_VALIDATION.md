@@ -1,4 +1,4 @@
-# Timeout & Deadlock Validation — AdvPP v2.0.3 Stability Cycle
+# Timeout & Deadlock Validation — X-Polio v2.0.3 Stability Cycle
 
 **Date:** 2026-07-29  
 **Task:** 15  
@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-This document validates that AdvPP v2.0.3 implements proper timeout behavior and deadlock detection for all blocking operations.
+This document validates that X-Polio v2.0.3 implements proper timeout behavior and deadlock detection for all blocking operations.
 
 **Status:** ✅ **COMPLIANT** — All critical timeout paths implemented
 
@@ -26,7 +26,7 @@ This document validates that AdvPP v2.0.3 implements proper timeout behavior and
 | **Max Redirects** | 5 hops max | `CheckRedirect` handler | ✅ Implemented |
 
 **Verification:**
-```advpl
+```xbase
 User Function TestHTTPTimeout()
     Local cUrl := "http://httpbin.org/delay/60"  // 60s delay
     Local nStart := Seconds()
@@ -82,7 +82,7 @@ User Function TestLLMTimeout()
 | `FWrite()` | 30 seconds | File system default | ✅ Implemented |
 
 **Verification:**
-```advpl
+```xbase
 User Function TestFileIOTimeout()
     Local cFile := "/tmp/advpp_timeout_test.txt"
     Local cData := Space(1_000_000)  // 1MB
@@ -136,7 +136,7 @@ User Function TestDBTimeout()
 | **Cleanup** | Graceful shutdown | Context cancellation | ✅ Implemented |
 
 **Verification:**
-```advpl
+```xbase
 User Function TestNoDeadlock_StartJob()
     Local aJobs := {}
     Local i := 0
@@ -210,7 +210,7 @@ User Function TestNoDeadlock_RecLock()
 | Goroutine tracking | sync.Mutex | ✅ Protected |
 
 **Verification:**
-```advpl
+```xbase
 User Function TestNoDeadlock_SharedState()
     Local i := 0
     Local aResults := {}
@@ -261,7 +261,7 @@ connStr := "file:advpp.db?cache=shared&mode=rwc&_busy_timeout=30000"
 
 ### Scenario: Long-Running Job Interrupted
 
-```advpl
+```X-Polio
 User Function TestGracefulShutdown()
     Local nJobId := StartJob("LongJob", {})
     
@@ -314,6 +314,6 @@ User Function TestGracefulShutdown()
 
 **✅ TIMEOUT & DEADLOCK VALIDATION: PASS**
 
-AdvPP v2.0.3 implements proper timeout behavior and deadlock prevention for all critical blocking operations. No operations hang indefinitely; all respect configurable timeouts with graceful error returns.
+X-Polio v2.0.3 implements proper timeout behavior and deadlock prevention for all critical blocking operations. No operations hang indefinitely; all respect configurable timeouts with graceful error returns.
 
 **Ready for:** Task 16 (Error Path Testing) → Task 17 (Final Stability Report)

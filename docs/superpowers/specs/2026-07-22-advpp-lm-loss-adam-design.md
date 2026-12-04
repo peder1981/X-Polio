@@ -19,7 +19,7 @@ das ativações restantes (Tanh/Sigmoid/Gelu). Este ciclo entrega essas peças.
   **`IndexRows(aIdx)`** (embedding, com backward scatter-add); e a loss fundida
   **`SoftmaxCE(aAlvo)`** (softmax + cross-entropy, estável).
 - Otimizador **Adam** (`Step`/`ZeroGrad`), com `m`/`v` por parâmetro e correção de viés.
-- Classes AdvPL: métodos novos em `Variable`; classe **`Adam`**.
+- Classes X-Polio: métodos novos em `Variable`; classe **`Adam`**.
 - Testes: grad-check por diferenças finitas das ops novas; aceite treinando um
   **classificador** com softmax-CE + Adam (loss cai, acurácia alta).
 
@@ -67,7 +67,7 @@ type Adam struct {
   `p.Value -= lr·mhat/(√vhat + eps)` (in-place).
 - `ZeroGrad()`: zera os grads.
 
-## API AdvPL + ligação na VM
+## API X-Polio + ligação na VM
 
 - `Variable` ganha os métodos: `Tanh()`, `Sigmoid()`, `Gelu()`, `IndexRows(aIdx)`
   (`aIdx` = array de índices 1-based), `SoftmaxCE(aAlvo)` (`aAlvo` = array de N

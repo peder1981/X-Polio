@@ -4,7 +4,7 @@
 
 # RPO Extraction Tools
 
-Ferramentas genéricas para análise e extração de metadata de RPOs Protheus sem necessidade de chaves de criptografia.
+Ferramentas genéricas para análise e extração de metadata de RPOs sem necessidade de chaves de criptografia.
 
 ## Visão Geral
 
@@ -14,7 +14,7 @@ Estas ferramentas permitem analisar a estrutura interna dos RPOs, extrair string
 
 ### 1. CLI: `advplc rpo analyze`
 
-Análise estrutural integrada ao compilador AdvPP.
+Análise estrutural integrada ao compilador X-Polio.
 
 ```bash
 # Análise básica
@@ -182,4 +182,4 @@ docs/RPO-EXTRACTION-TOOLS.md       # Esta documentação
 
 ---
 
-*Criado em 2026-09-20 como parte do projeto AdvPP - Compilador AdvPL/TLPP*
+*Criado em 2026-09-20 como parte do projeto X-Polio - Compilador X-Polio*

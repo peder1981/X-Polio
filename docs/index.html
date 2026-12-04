@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AdvPP — Compilador AdvPL/TLPP em Go</title>
-<meta name="description" content="Compilador, VM e ferramentas open-source para AdvPL/TLPP (TOTVS Protheus), 100% Go, sem dependências.">
+<title>X-Polio — Compilador X-Polio em Go</title>
+<meta name="description" content="Compilador, VM e ferramentas open-source para X-Polio, 100% Go, sem dependências.">
 <style>
   :root {
     --bg: #ffffff;
@@ -142,10 +142,10 @@
 
 <header class="hero">
   <div class="wrap">
-    <h1>AdvPP</h1>
-    <p class="tagline">Compilador, VM e ferramentas open-source para AdvPL/TLPP — a linguagem do TOTVS Protheus. 100% Go, sem CGO, sem dependências externas.</p>
+    <h1>X-Polio</h1>
+    <p class="tagline">Compilador, VM e ferramentas open-source para X-Polio — a linguagem. 100% Go, sem CGO, sem dependências externas.</p>
     <div class="install-box">
-      <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/peder1981/AdvPP/master/install.sh | sh</code>
+      <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/peder1981/X-Polio/master/install.sh | sh</code>
       <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('install-cmd').textContent); this.textContent='copiado!'; setTimeout(()=>this.textContent='copiar', 1500)">copiar</button>
     </div>
     <div class="cta-row">
@@ -159,7 +159,7 @@
 <section>
   <div class="wrap">
     <h2>Renderer web ao vivo</h2>
-    <p class="section-lead"><code>advplc serve programa.prw</code> compila e roda um programa AdvPL direto no navegador — <code>FWMBrowse</code> vira uma tabela de verdade lendo o dicionário SX3, com console e diálogos em tempo real. Sem appserver Protheus, sem instalação de banco.</p>
+    <p class="section-lead"><code>advplc serve programa.prw</code> compila e roda um programa X-Polio direto no navegador — <code>FWMBrowse</code> vira uma tabela de verdade lendo o dicionário SX3, com console e diálogos em tempo real. Sem appserver, sem instalação de banco.</p>
     <img class="demo-shot" src="assets/advplc-serve-demo.png" alt="Captura de tela do advplc serve renderizando um FWMBrowse (cadastro de clientes) no navegador, com console de execução abaixo">
   </div>
 </section>
@@ -178,16 +178,16 @@
         <p>DBSelectArea/DBSeek/RecLock etc. sobre SQLite compartilhado (WAL, 100% Go), auto-provisionado — sem servidor externo pra configurar.</p>
       </div>
       <div class="card">
-        <h3>Renderer web (PO-UI)</h3>
+        <h3>Renderer web (X-Polio)</h3>
         <p><code>advplc serve</code> — FWMBrowse, MSDIALOG legado, console e diálogos em tempo real no navegador, com hot reload via <code>--watch</code>.</p>
       </div>
       <div class="card">
         <h3>Servidor REST real</h3>
-        <p>Anotações <code>@Get</code>/<code>@Post</code>/<code>@Put</code>/<code>@Patch</code>/<code>@Delete</code> sobem um <code>net/http.Server</code> de verdade, com dispatch real para a função AdvPL.</p>
+        <p>Anotações <code>@Get</code>/<code>@Post</code>/<code>@Put</code>/<code>@Patch</code>/<code>@Delete</code> sobem um <code>net/http.Server</code> de verdade, com dispatch real para a função X-Polio.</p>
       </div>
       <div class="card">
         <h3>Servidor MCP nativo</h3>
-        <p>Exponha funções AdvPL como tools de um servidor MCP real (JSON-RPC 2.0), validado com o SDK oficial do protocolo.</p>
+        <p>Exponha funções X-Polio como tools de um servidor MCP real (JSON-RPC 2.0), validado com o SDK oficial do protocolo.</p>
       </div>
       <div class="card">
         <h3>Multi-thread</h3>
@@ -195,15 +195,15 @@
       </div>
       <div class="card">
         <h3>Motor de inferência LLM</h3>
-        <p>Modelos GGUF quantizados I2_S (BitNet), 100% Go com kernel SIMD AVX2 — gera texto direto do AdvPL/TLPP, sem <code>llama.cpp</code>.</p>
+        <p>Modelos GGUF quantizados I2_S (BitNet), 100% Go com kernel SIMD AVX2 — gera texto direto do X-Polio, sem <code>llama.cpp</code>.</p>
       </div>
       <div class="card">
         <h3>Kernel matemático</h3>
-        <p>Tensor float32/float64, álgebra linear (LU, QR, SVD, autovalores), autodiff + treino — pra construir modelos de ML com o AdvPL orquestrando.</p>
+        <p>Tensor float32/float64, álgebra linear (LU, QR, SVD, autovalores), autodiff + treino — pra construir modelos de ML com o X-Polio orquestrando.</p>
       </div>
       <div class="card">
         <h3>IDE gráfica + extensão VS Code</h3>
-        <p><code>advpp-ide</code> (Fyne, syntax highlight real) e a extensão <code>AdvPL/TLPP</code> com debugger DAP completo (breakpoints, step, variáveis).</p>
+        <p><code>advpp-ide</code> (Fyne, syntax highlight real) e a extensão <code>X-Polio</code> com debugger DAP completo (breakpoints, step, variáveis).</p>
       </div>
     </div>
   </div>
@@ -211,8 +211,8 @@
 
 <section>
   <div class="wrap">
-    <h2>Compatível com Protheus real</h2>
-    <p class="section-lead">Validado continuamente contra corpora reais de código Protheus — não só fixtures sintéticas.</p>
+    <h2>Compatível com o ERP de referência</h2>
+    <p class="section-lead">Validado continuamente contra corpora reais de código — não só fixtures sintéticas.</p>
     <div class="code-sample">$ advplc check meu_fonte_protheus.prw
 OK: syntax check passed
 
@@ -226,7 +226,7 @@ Servindo em http://localhost:8080</div>
 
 <footer>
   <div class="wrap">
-    MIT License · <a href="https://github.com/peder1981/AdvPP">github.com/peder1981/AdvPP</a>
+    MIT License · <a href="https://github.com/peder1981/AdvPP">github.com/peder1981/X-Polio</a>
   </div>
 </footer>
 

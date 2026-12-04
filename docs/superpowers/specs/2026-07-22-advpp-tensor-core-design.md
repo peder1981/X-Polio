@@ -2,7 +2,7 @@
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design), pronto para plano de implementação
-**Contexto maior:** segundo sub-projeto para tornar o AdvPP capaz de desenvolvimento
+**Contexto maior:** segundo sub-projeto para tornar o X-Polio capaz de desenvolvimento
 robusto de um modelo de linguagem. O Sub-projeto 1 (robustez da linguagem) foi
 concluído e lançado (v1.15.0). Este ciclo entrega o núcleo numérico de **forward**
 (inferência); autodiff/treino fica para um ciclo futuro.
@@ -13,17 +13,17 @@ A representação de valores da VM é *boxed* (`advplrt.Value` como interface; c
 número é um `*NumberValue` no heap) — a raiz do custo em cargas numéricas, como
 documenta o próprio `pkg/runtime/values.go`. Um modelo float "de verdade" precisa
 de matemática densa rápida. A solução: uma classe **`Tensor`** cujo estado vive em
-Go como `[]float32` plano e contíguo, com kernels em Go puro, deixando o AdvPL só
+Go como `[]float32` plano e contíguo, com kernels em Go puro, deixando o X-Polio só
 orquestrar (criar tensores, chamar `MatMul`/`Softmax`/etc.). O mecanismo de classe
 com estado Go nativo (`ObjectValue.Native`) já existe e é usado pelo `FWGridProcess`.
 
 ## Objetivos (escopo)
 
-- Classe `Tensor` (dtype **float32**) com armazenamento Go plano, orquestrada do AdvPL.
+- Classe `Tensor` (dtype **float32**) com armazenamento Go plano, orquestrada do X-Polio.
 - Kernels de forward: construção, elementwise (+ broadcast), matmul, transpose,
   reshape, reduções, ativações, softmax, argmax, embedding/gather.
-- Ponte AdvPL↔Tensor (de/para array plano).
-- Testes de kernel em `go test` + fixture AdvPL auto-verificável + demo de aceite
+- Ponte X-Polio↔Tensor (de/para array plano).
+- Testes de kernel em `go test` + fixture X-Polio auto-verificável + demo de aceite
   (MLP float forward).
 
 ## Não-objetivos (ciclos futuros)
@@ -58,7 +58,7 @@ type Tensor struct {
 }
 ```
 
-Convenções: armazenamento **row-major**; índices expostos ao AdvPL são **1-based**
+Convenções: armazenamento **row-major**; índices expostos ao X-Polio são **1-based**
 (internamente 0-based); `nAxis` é 1-based sobre as dims. Operações são **funcionais**
 (cada uma devolve um `Tensor` novo), exceto `Set` (muta e devolve self).
 
@@ -69,25 +69,25 @@ Convenções: armazenamento **row-major**; índices expostos ao AdvPL são **1-b
 | Chamada | Semântica |
 |---|---|
 | `Tensor():New(aShape)` | Tensor de zeros com a forma dada (`aShape` = array de inteiros). |
-| `Tensor():FromArray(aData, aShape)` | De um array AdvPL plano row-major (`aData`, números) + forma. Erro se `Len(aData) != produto(aShape)`. |
+| `Tensor():FromArray(aData, aShape)` | De um array X-Polio plano row-major (`aData`, números) + forma. Erro se `Len(aData) != produto(aShape)`. |
 | `Tensor():Rand(aShape, nEscala)` | Uniforme em `[-nEscala, nEscala]` (init). `nEscala` default 1. |
 
 ### Métodos de instância (`oT`)
 
 | Método | Retorno / semântica |
 |---|---|
-| `Shape()` | Array AdvPL de inteiros (dims). |
+| `Shape()` | Array X-Polio de inteiros (dims). |
 | `Size()` | Nº total de elementos. |
 | `Get(aIdx)` | Escalar no índice multi-dim (`aIdx` 1-based). |
 | `Set(aIdx, n)` | Grava o valor; devolve self. |
-| `ToArray()` | Array AdvPL plano row-major (números float64). |
+| `ToArray()` | Array X-Polio plano row-major (números float64). |
 | `Add(oU)` / `Sub(oU)` / `Mul(oU)` / `Div(oU)` | Elementwise (Hadamard em `Mul`); Tensor novo. Broadcast: mesma forma; ou `oU` escalar (`Size()==1`); ou `[M,N]` com `[N]`/`[1,N]` (por linha) ou `[M,1]` (por coluna). |
 | `AddScalar(n)` / `MulScalar(n)` | Elementwise com escalar; Tensor novo. |
 | `MatMul(oU)` | `[M,K] x [K,N] -> [M,N]`; matvec `[M,K] x [K] -> [M]`. Erro se dims não casam. |
 | `Transpose()` | Transposta 2D. Erro se não for 2D. |
 | `Reshape(aShape)` | Mesma `Data`, nova forma (produto deve casar `Size()`). |
-| `Sum([nAxis])` / `Mean([nAxis])` / `Max([nAxis])` | Sem eixo: reduz tudo → **número AdvPL** (escalar). Com `nAxis`: reduz ao longo do eixo, removendo-o → **Tensor**. |
-| `Argmax([nAxis])` | Índice 1-based do máximo. Sem eixo: índice plano global → **número AdvPL**. Com eixo: **Tensor** de índices (o eixo removido). |
+| `Sum([nAxis])` / `Mean([nAxis])` / `Max([nAxis])` | Sem eixo: reduz tudo → **número X-Polio** (escalar). Com `nAxis`: reduz ao longo do eixo, removendo-o → **Tensor**. |
+| `Argmax([nAxis])` | Índice 1-based do máximo. Sem eixo: índice plano global → **número X-Polio**. Com eixo: **Tensor** de índices (o eixo removido). |
 | `Exp()` / `Log()` / `Sqrt()` / `Relu()` / `Tanh()` / `Sigmoid()` / `Gelu()` | Elementwise; Tensor novo. |
 | `Softmax([nAxis])` | Softmax estável (subtrai o max) ao longo do eixo; default: última dim. |
 | `IndexRows(aIdx)` | Colhe linhas: `self [R,C]`, `aIdx` array de índices 1-based → `[Len(aIdx), C]` (lookup de embedding). |
@@ -101,7 +101,7 @@ Convenções: armazenamento **row-major**; índices expostos ao AdvPL são **1-b
 
 Qualquer outra combinação → erro. Broadcasting geral N-D é não-objetivo.
 
-## Ponte AdvPL↔Tensor e tratamento de erros
+## Ponte X-Polio↔Tensor e tratamento de erros
 
 - `FromArray`: lê cada elemento com `advplrt.ToFloat` e converte para `float32`.
 - `ToArray`/`Get`: devolve `advplrt.NewNumber(float64(v))`.
@@ -133,11 +133,11 @@ Qualquer outra combinação → erro. Broadcasting geral N-D é não-objetivo.
 **`tests/tensor_test.prw`** (auto-verificável, `OK: N/N`): exercita a API da classe
 ponta a ponta (New/FromArray/MatMul/Add-broadcast/Softmax/Argmax/ToArray).
 
-**Aceite — `tests/mlp_demo.prw`:** um MLP float pequeno em AdvPL com pesos fixos
+**Aceite — `tests/mlp_demo.prw`:** um MLP float pequeno em X-Polio com pesos fixos
 conhecidos: `h := X:MatMul(W1):Add(b1):Relu()`; `y := h:MatMul(W2):Add(b2):Softmax()`;
 `pred := y:Argmax()`. Resultado numérico conferido contra um cálculo de referência
 (no próprio fixture ou no `go test`), provando o forward de um modelo float real com
-o AdvPL orquestrando e o Go fazendo a conta.
+o X-Polio orquestrando e o Go fazendo a conta.
 
 ### Critérios de aceite
 

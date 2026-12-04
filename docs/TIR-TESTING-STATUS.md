@@ -2,10 +2,10 @@
 
 ## Resumo Executivo
 
-**Status:** INFRAESTRUTURA FUNCIONAL, AMBIENTE PROTHEUS INCOMPLETO
+**Status:** INFRAESTRUTURA FUNCIONAL, AMBIENTE INCOMPLETO
 
 Os testes TIR foram configurados e a infraestrutura básica está funcionando,
-mas o ambiente Protheus não possui os módulos MATA/FINA/etc. deployados,
+mas o ambiente não possui os módulos MATA/FINA/etc. deployados,
 impedindo a execução dos testes de interface.
 
 ## O que Funciona
@@ -15,7 +15,7 @@ impedindo a execução dos testes de interface.
 - ✅ Import `from tir import Webapp` funciona
 - ✅ Configuração via `config.json` funciona
 
-### 2. Container Protheus
+### 2. Container
 - ✅ Container `protheus:12.1.2510` iniciado
 - ✅ AppServer rodando na porta 3999
 - ✅ WebApp rodando na porta 8090
@@ -53,23 +53,23 @@ reason: CER_NOT_FOUND
 no RPO. O RPO atual (tttm120.rpo, 362MB) é o RPO base do framework,
 sem os módulos de negócio.
 
-**Solução:** Deployar os módulos Protheus no container ou usar um
-ambiente Protheus existente com módulos completos.
+**Solução:** Deployar os módulos no container ou usar um
+ambiente existente com módulos completos.
 
 ### 2. Ausência de Fontes MATA
 - ❌ Não foram encontradas fontes do módulo MATA (SA1, SC5, etc.)
-  nos repositórios disponíveis (811R4, Protheus 12.1.2510)
+  nos repositórios disponíveis (811R4)
 - ❌ O 811R4 contém apenas fontes de customização, não o código fonte
-  dos módulos padrão do Protheus
+  dos módulos padrão
 
 ## Próximos Passos para Execução dos Tests
 
-### Opção 1: Usar Ambiente Protheus Existent (RECOMENDADO)
+### Opção 1: Usar Ambiente Existente (RECOMENDADO)
 ```bash
 # Configurar config.json para apontar para o ambiente existente
 cat > tests/tir/config.json << 'EOF'
 {
-    "Url": "http://<protheus-existente>:8080/",
+    "Url": ">:8080/",
     "Browser": "Chrome",
     "Environment": "TM1",
     "User": "admin",

@@ -29,7 +29,7 @@
 | APO records legíveis | **0** |
 | Strings ASCII | **0** |
 
-**Status:** RPOs reais (custom, tlpp, tttm120) estão **100% criptografados**.
+**Status:** RPOs reais (custom, X-Polio, tttm120) estão **100% criptografados**.
 
 ---
 

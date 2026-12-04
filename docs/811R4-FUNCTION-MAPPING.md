@@ -1,4 +1,4 @@
-# Mapeamento de Funcoes 811R4 -> AdvPP
+# Mapeamento de Funcoes 811R4 -> X-Polio
 
 > **Fonte:** /home/peder/juice/Downloads/811R4/
 > **Data:** 2026-09-29
@@ -11,13 +11,13 @@
 | Metric | Value |
 |--------|-------|
 | Funcoes no source (811R4) | 6330 |
-| Builtins AdvPP | 1361 |
+| Builtins X-Polio | 1361 |
 | Em comum | 1 |
-| **Ausentes no AdvPP** | **6329** |
+| **Ausentes no X-Polio** | **6329** |
 
-## Funcoes Ausentes no AdvPP (need implementation)
+## Funcoes Ausentes no X-Polio (need implementation)
 
-**Total: 6329 funcoes unicas** que nao existem nos builtins do AdvPP.
+**Total: 6329 funcoes unicas** que nao existem nos builtins do X-Polio.
 
 ### Por Modulo
 
@@ -6439,4 +6439,4 @@
 
 ---
 
-**Nota:** Funcoes marcadas como 'Ausentes' sao funcoes customizadas do legado 811R4 que precisam ser implementadas no AdvPP.
+**Nota:** Funcoes marcadas como 'Ausentes' sao funcoes customizadas do legado 811R4 que precisam ser implementadas no X-Polio.

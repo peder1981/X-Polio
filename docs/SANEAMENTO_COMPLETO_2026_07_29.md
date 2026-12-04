@@ -1,4 +1,4 @@
-# ✅ Saneamento Completo — AdvPP v2.0.4/v2.0.5
+# ✅ Saneamento Completo — X-Polio v2.0.4/v2.0.5
 
 **Data:** 2026-07-29  
 **Status:** 🎉 **COMPLETO E APROVADO PARA PUBLICAÇÃO**  
@@ -97,7 +97,7 @@ fixtures: 90 pass, 0 fail
    - ✅ Depois: Removido (arquivo não existe)
    - Linha: 373
 
-3. **Seção "Exemplos de IA em AdvPL Puro"**
+3. **Seção "Exemplos de IA em X-Polio Puro"**
    - ❌ Antes: 30+ linhas prometendo tests/llm/ exemplos
    - ✅ Depois: "Planejado para v2.1"
    - Linhas: 609–616
@@ -195,7 +195,7 @@ fixtures: 90 pass, 0 fail ✅
 
 ### ✅ STATUS: APROVADO PARA PUBLICAÇÃO
 
-AdvPP v2.0.5 (ou próxima release) pode ser publicado com confiança:
+X-Polio v2.0.5 (ou próxima release) pode ser publicado com confiança:
 
 - ✅ README é honesto (sem false promises)
 - ✅ Todas as inconsistências saneadas
@@ -216,7 +216,7 @@ AdvPP v2.0.5 (ou próxima release) pode ser publicado com confiança:
 
 1. **v2.0.5:** Publicar quando pronto (sem bloqueadores)
 2. **v2.1:** Implementar features planejadas:
-   - tests/llm/ exemplos AdvPL
+   - tests/llm/ exemplos X-Polio
    - corpus.txt incluído
    - TDN_FUNCTIONS.md documentação
    - LM exemplos char/token-level
@@ -224,7 +224,7 @@ AdvPP v2.0.5 (ou próxima release) pode ser publicado com confiança:
 
 ---
 
-**Conclusão:** AdvPP é agora **production-ready com documentação honesta e confiável.**
+**Conclusão:** X-Polio é agora **production-ready com documentação honesta e confiável.**
 
 ---
 

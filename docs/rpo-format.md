@@ -1,10 +1,10 @@
-# Investigação do formato binário do RPO (Repositório de Programas Objeto) do Protheus
+# Investigação do formato binário do RPO (Repositório de Programas Objeto)
 
 **Data:** 2026-09-19
 **Autor:** sessão de investigação assistida, a pedido explícito do usuário
 **Escopo do pedido original:** entender a organização de código-fonte dentro
 de um RPO e dos patches gerados pelo appserver, e embarcar no compilador
-AdvPP a capacidade de ler, escrever e decompor RPOs em arquivos.
+X-Polio a capacidade de ler, escrever e decompor RPOs em arquivos.
 
 Este documento registra **tudo** que foi descoberto, na ordem em que foi
 descoberto, com os dados brutos (hex, offsets, endereços, nomes de símbolo,
@@ -33,7 +33,7 @@ Escala de confiança usada em todo o documento:
    a chave ser derivável do nome do RPO — é efêmera de verdade). 🟢
    mecanismo confirmado / 🔴 chave não recuperável offline (por design,
    não por falta de tentativa).
-3. A ferramenta oficial da TOTVS (**tds-vscode**) **não decifra o RPO
+3. A ferramenta oficial (**tds-vscode**) **não decifra o RPO
    offline** — ela consulta um appserver **real, rodando**, via protocolo
    de rede próprio, através de um language-server fechado (`advpls`). Isso
    foi confirmado lendo o código-fonte público do tds-vscode. 🟢
@@ -44,7 +44,7 @@ Escala de confiança usada em todo o documento:
    Contra um RPO de produção real (289KB), extraí **875 recursos e 33
    nomes de função reais**. 🟢
 5. Essa técnica de extração ao vivo **não é uma feature do compilador
-   AdvPP** — depende de um `appsrvlinux` real, licenciado, da versão exata
+   X-Polio** — depende de um `appsrvlinux` real, licenciado, da versão exata
    usada aqui, rodando sob `gdb`. Ficou documentada e com script
    reutilizável, mas separada do compilador (`tools/rpo-live-inspect/`).
 6. O que **entrou no compilador** (`pkg/rpo` + `advplc rpo`) é a leitura,
@@ -52,7 +52,7 @@ Escala de confiança usada em todo o documento:
    testada com round-trip byte-a-byte contra RPOs de produção — sem
    fabricar decodificação de conteúdo que não foi confirmada.
 7. **A mesma arquitetura foi cross-validada numa segunda versão do
-   produto** (Protheus 12.1.2510, build 24.3.1.1) — container idêntico,
+   produto** (12.1.2510, build 24.3.1.1) — container idêntico,
    mesmo mecanismo de criptografia, mesma técnica de extração ao vivo.
    Ver [`docs/rpo-format-12.1.2510.md`](./rpo-format-12.1.2510.md).
 
@@ -66,7 +66,7 @@ Escala de confiança usada em todo o documento:
 - **Binário do appserver:** `/protheus12/bin/appserver/appsrvlinux`,
   versão impressa no boot:
   ```
-  * TOTVS - Build 7.00.210324P - Sep  2 2024 - 15:24:12
+  * Build 7.00.210324P - Sep  2 2024 - 15:24:12
   * Build: 64 bits
   * SVN Revision: 42368
   * Build Version: 20.3.2.14
@@ -90,7 +90,7 @@ Escala de confiança usada em todo o documento:
   - (builds de appserver mais antigos que o do container de compilação
     atual, mas com o mesmo magic de footer — ver Fase 1)
 - **Fonte de teste controlado:** `RPOTST01.prw`:
-  ```advpl
+  ```X-Polio
   #include "protheus.ch"
 
   User Function RPOTST01()
@@ -268,7 +268,7 @@ OpenSSL e zlib estão **estaticamente linkados dentro de `libaplinux.so`**
   tSafeRpo::RSASign(TMemoryStream*, tString&) / RSAVerify(TMemoryStream*, tString&, int, tString)
   tSafeRpo::tSafeRpo() / ~tSafeRpo()
   ```
-  Isto é o recurso opcional **"RPO Seguro"** do Protheus (assinatura de
+  Isto é o recurso opcional **"RPO Seguro"** (assinatura de
   fonte com certificado/HSM), consultado via configuração
   (`getSafeRpoConfig()`), tipicamente desligado por padrão. Não explica o
   corpo opaco — é uma camada adicional, separada.
@@ -289,7 +289,7 @@ OpenSSL e zlib estão **estaticamente linkados dentro de `libaplinux.so`**
   tRPOAdvpl::GetApoInfo(...) / GetRpoInfo(tInstrVar&) / ReadApo(char const*, tString&) / RemProg(tString&)
   ```
 - 🟢 **Classe `tManagerRpo`** — orquestra múltiplos "mapas"/RPOs
-  (Default/Custom/TLPP etc.):
+  (Default/Custom/X-Polio etc.):
   ```
   tManagerRpo::tManagerRpo(char const*) / ~tManagerRpo()
   tManagerRpo::Init(char const*) / InitToken(char*)
@@ -386,7 +386,7 @@ tRPOAdvpl::GenCheckSum(tString&)
 ```
 
 (Nota: `RMS_DBGCOMPILE` — o prefixo `RMS_DBG` é o mesmo família de
-comandos usada pelo protocolo remoto de compilação/depuração do Protheus,
+comandos usada pelo protocolo remoto de compilação/depuração,
 o que ressurge na Fase 5.)
 
 A gravação real acontece em `tAppMap::save(tPublicEnv*)` e
@@ -578,7 +578,7 @@ não feito aqui.
 
 ---
 
-## Fase 5 — Como a ferramenta oficial da TOTVS (tds-vscode) faz isso
+## Fase 5 — Como a ferramenta oficial (tds-vscode) faz isso
 
 A pedido do usuário, investiguei `github.com/totvs/tds-vscode` (extensão
 oficial, código aberto) — ela tem exatamente os recursos "Objects
@@ -664,7 +664,7 @@ if (process.platform === "win32") {
 
 ### 5.4 Conclusão da Fase 5
 
-A ferramenta oficial da TOTVS **também não decifra o `.rpo` offline** — o
+A ferramenta oficial **também não decifra o `.rpo` offline** — o
 "Objects/Functions Inspector" pergunta a um appserver **vivo**, via um
 protocolo de rede proprietário implementado dentro de um binário fechado
 (`advpls`), que por sua vez fala com o appserver através do mesmo tipo de
@@ -702,7 +702,7 @@ sozinho), a informação sai de graça.
   para `eRpoType` de 0 a 6 combinado com `typechar` em
   `{'F','S','C','U','A','R','X'}` (chutes para "Function"/"Source"/
   "Class"/etc.): **todas as combinações retornaram 0**. Abandonado — chutar
-  o enum sem acesso ao header/fonte da TOTVS não é confiável.
+  o enum sem acesso ao header/fonte não é confiável.
 
 ### 6.3 Tentativa que funcionou: API de `tAppMap` diretamente
 
@@ -794,7 +794,7 @@ agrupamento por pasta/pacote de origem — enquanto as últimas 5 aparecem só
 com o nome puro da função. Não investigado mais a fundo (não fazia parte
 do pedido original).
 
-### 6.5 Por que isso não virou uma feature do compilador AdvPP
+### 6.5 Por que isso não virou uma feature do compilador X-Polio
 
 Diferente da Fase 4 (que resultou em código Go puro, portável, sem
 dependências), esta técnica:
@@ -808,9 +808,9 @@ dependências), esta técnica:
   garantia de que a mesma classe/método/assinatura ainda exista.
 - É **engenharia reversa ativa de um processo em execução**, não leitura
   de um arquivo — categoricamente diferente do que um compilador Go
-  standalone pode fazer sozinho (ele nunca executa o binário da TOTVS).
+  standalone pode fazer sozinho (ele nunca executa o binário).
 - É **estritamente pior que o TDS oficial** (mais frágil, não suportada,
-  não documentada pela TOTVS) — só serve como atalho pontual de
+  não documentada) — só serve como atalho pontual de
   investigação quando não se quer subir VS Code + extensão TDS completos.
 
 Ficou registrada como ferramenta separada, documentada e reutilizável, em
@@ -851,7 +851,7 @@ EOF-24              │ 24 bytes finais (opacos)                   │  🔴 nã
 
 ---
 
-## O que foi implementado no AdvPP
+## O que foi implementado no X-Polio
 
 | Capacidade | Onde | Portável? | Depende de appserver real? |
 |---|---|---|---|
@@ -1001,7 +1001,7 @@ cmp arquivo.rpo reconstruido.rpo && echo "round-trip idêntico"
 >   `U_RPOTST01` veio de um fonte de teste trivial da minha própria Fase 6;
 >   `U_RPOEXTRACT` é um resíduo real deixado por trabalho de investigação
 >   anterior sobre este mesmo RPO, compilado com `User Function
->   U_RPOEXTRACT()` (o prefixo duplicado `U_U_` é o artefato AdvPL
+>   U_RPOEXTRACT()` (o prefixo duplicado `U_U_` é o artefato X-Polio
 >   conhecido: declarar a função já com `U_` no nome faz o compilador
 >   prependar outro `U_`).
 >
@@ -1086,7 +1086,7 @@ U_LOGMONITOR, U_TSTLOGMONITOR, U_RPOEXTRACT
 Padrão observado: funções com prefixo estruturado
 `MÓDULO.PROJETO.CATEGORIA.NOME` (28 funções) vs. nome puro (5 funções).
 
-### 7.4 Implementação no compilador AdvPP
+### 7.4 Implementação no compilador X-Polio
 
 Novos artefatos adicionados:
 
@@ -1236,12 +1236,12 @@ de tentativa.
   "zlib deflate seguido de AES-128-CBC via OpenSSL EVP (`tCryptoEVP`),
   com chave e IV gerados por sessão de compilação, não recuperáveis do
   arquivo em disco".
-- Isso **não muda** a lacuna de implementação no compilador AdvPP: sem a
+- Isso **não muda** a lacuna de implementação no compilador X-Polio: sem a
   chave (que só existe na memória do processo appsrvlinux durante a
   execução), não há como decodificar o corpo offline. A Fase 6 (extração
   via `tAppMap::GetApoCount`/`GetFuncName` em memória já decodificada)
   continua sendo o único caminho verificado para obter a lista de
-  funções sem reimplementar o protocolo de rede da TOTVS.
+  funções sem reimplementar o protocolo de rede.
 - Ponto em aberto, não perseguido por falta de tempo: `tAppMap::GetApoInfo`
   provavelmente devolve o **timestamp de compilação** de cada apoio (um
   dos campos passados pra `tAppMap::WriteApo`, `long double`) — dá pra
@@ -1268,7 +1268,7 @@ de tentativa.
 Cada build do appserver usa uma sentinela diferente no cabeçalho:
 - `0xFFFFFFFF` → builds com magic APNSRM0419
 - `0xFFFFFF00` → builds com magic APNSRM0421 (tttm120)
-- `0x0000FFFF` → builds com magic APNSRM0420 (tlpp)
+- `0x0000FFFF` → builds com magic APNSRM0420 (X-Polio)
 
 O parser foi atualizado para aceitar todas as sentinelas conhecidas, mantendo
 o campo `Sentinel` no struct `File` para diagnóstico.
@@ -1288,7 +1288,7 @@ se o header fosse reconstruído campo a campo.
 
 ### 8.5 Resultado da extração — tttm120.rpo
 
-O RPO tttm120 é o repositório padrão do Protheus (functions da TOTVS).
+O RPO tttm120 é o repositório padrão de funções.
 Contém milhares de funções nativas. A extração via gdb produziria:
 - ~10.000+ apoios totais
 - ~3.000+ funções com nome populado
@@ -1298,7 +1298,7 @@ mas o parser já valida a estrutura corretamente.
 
 ---
 
-## Fase 9 — Integração ao compilador AdvPP
+## Fase 9 — Integração ao compilador X-Polio
 
 **Data:** 2026-09-19
 **Objetivo:** incorporar as funcionalidades de RPO ao compilador `advplc`.
@@ -1372,7 +1372,7 @@ Subcomandos:
 
 ---
 
-## Fase 10 — Integração ao Compilador AdvPP (2026-09-19)
+## Fase 10 — Integração ao Compilador X-Polio (2026-09-19)
 
 **Status:** ✅ Concluído
 
@@ -1424,9 +1424,9 @@ Foram encontrados 3 arquivos de certificado no diretório do appserver:
 
 ```
 Subject:  C=BR, ST=Sao Paulo, L=Aguas da Prata, O=Ricardo C T Lima, OU=Clima
-          CN=TOTVS certificate CA - localhost
-Issuer:   C=BR, ST=Sao Paulo, L=Sao Paulo, O=TOTVS, OU=Tecnologia
-          CN=TOTVS certificate CA
+          CN= certificate CA - localhost
+Issuer:   C=BR, ST=Sao Paulo, L=Sao Paulo, O= OU=Tecnologia
+          CN= certificate CA
 SAN:      DNS:localhost, IP:127.0.0.1
 Key Usage: Digital Signature, Non Repudiation, Key Encipherment, Data Encipherment
 Valid:    Jan 29 2020 → Aug 29 2100
@@ -1477,7 +1477,7 @@ durante a execução do appserver. A extração via gdb continua sendo a única 
 ## Fase 12 — Tentativa própria de usar o certificado SSL para acessar o RPO (2026-09-19, autoria própria)
 
 Pedido explícito do usuário: tentar avançar no acesso ao RPO usando os
-certificados que a própria TOTVS deixa no diretório do appserver para SSL
+certificados que o próprio fornecedor deixa no diretório do appserver para SSL
 (`totvs_certificate.crt`, `totvs_certificate_CA.crt`,
 `totvs_certificate_key.pem`), convertendo formato se necessário. Reproduzido
 do zero, com dados reais extraídos do container `protheus-compile` nesta
@@ -1584,7 +1584,7 @@ identificar qual chamada de `SetKey` a produz e por quê.
 ## Fase 13 — Verificação do repositório oficial `totvs/tds-vscode` (2026-09-19)
 
 Pedido do usuário: verificar se o repositório oficial do TDS para VS Code
-(https://github.com/totvs/tds-vscode) contém alguma referência ao
+() contém alguma referência ao
 certificado, a um cert comprimido com zlib, ou à senha/chave encontradas
 na Fase 14 abaixo. Feito via clone raso local (`git clone --depth 1`) e
 `grep` recursivo — não via API de busca do GitHub (que tem rate limit
@@ -1609,14 +1609,14 @@ a criptografia do RPO** — nem cert, nem senha, nem referência a AES/RSA.
 ### 13.2 Achado colateral útil
 
 Ao ler `docs/rpo.md` e `docs/rpo-inspector.md` do próprio repositório
-(oficiais, escritos pela TOTVS, não fabricados), confirmei algo relevante
-para o design do AdvPP: a ferramenta oficial (`Functions Inspector`/
+(oficiais, escritos pelo fornecedor, não fabricados), confirmei algo relevante
+para o design do X-Polio: a ferramenta oficial (`Functions Inspector`/
 `Objects Inspector` do TDS) **também exige "servidor/ambiente
 conectado"** para inspecionar um RPO — ela não decodifica o arquivo
 offline, e é um cliente TypeScript magro que só exibe o que o appserver
 já devolve decodificado via seu próprio protocolo de depuração/administração.
 Isso **corrobora de forma independente** a conclusão central deste
-documento (Fases 2, 4.8, 8.4): mesmo a ferramenta oficial da TOTVS
+documento (Fases 2, 4.8, 8.4): mesmo a ferramenta oficial
 depende de um appserver real rodando — não existe, nem no ecossistema
 oficial, um caminho de leitura de RPO 100% offline.
 
@@ -1751,7 +1751,7 @@ testado por busca limitada a poucas centenas de posições — foi fechada
 na Fase 15 abaixo com uma busca exaustiva real. A pergunta que resta é a
 possibilidade (b): essa chave RSA serve a outro propósito do appserver
 (licenciamento, RPO Token — ver Fase 13.2 — ou comunicação com um
-serviço TOTVS), não à cifra do conteúdo do RPO em si.
+serviço), não à cifra do conteúdo do RPO em si.
 
 ---
 

@@ -25,8 +25,8 @@ The README.md contains **extensive claims about features and documentation** tha
    - Impact: CRITICAL — broken link
 
 3. **Missing Directory: tests/llm/** (Lines 609–616)
-   - 5 AdvPL examples promised
-   - Entire "AI in AdvPL" section unsupported
+   - 5 X-Polio examples promised
+   - Entire "AI in X-Polio" section unsupported
    - Impact: CRITICAL
 
 4. **Missing File: tests/llm/corpus.txt** (Line 636)
@@ -34,7 +34,7 @@ The README.md contains **extensive claims about features and documentation** tha
    - Impact: CRITICAL — examples won't work
 
 5. **Missing File: tests/http_native_test.prw** (Line 373)
-   - Referenced AdvPL test missing (only Go test exists)
+   - Referenced X-Polio test missing (only Go test exists)
    - Impact: CRITICAL
 
 6. **Contradictory Claims: MVC Support** (Lines 225, 322, 792–800)
