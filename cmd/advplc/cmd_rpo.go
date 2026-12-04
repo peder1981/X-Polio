@@ -59,6 +59,8 @@ func cmdRpo(args []string) error {
 		return cmdRpoApo(args[1:])
 	case "pull":
 		return cmdRpoPull(args[1:])
+	case "auth":
+		return cmdRpoAuth(args[1:])
 	default:
 		return rpoUsageError()
 	}
@@ -81,6 +83,8 @@ Subcomandos:
   pull --out dir [--manifest f|--res padrao] [--host h] [--port n] [--user u]
        [--env e] [--da bin] [--ls bin] [--workspace dir] [--smartclient bin]
                                             baixa recursos/APOs via GetApoRes (sessão DAP ao vivo)
+  auth <arquivo.aut> [--settings]           lê/valida a chave de compilação (.aut legado): campos,
+                                            expiração e PERMISSION; --settings emite o bloco advpl.* do VS Code
 
 AVISO: o compilador lê/escreve a estrutura de CONTAINER do RPO (cabeçalho,
 ponteiro de auto-referência, footer) de forma segura e verificada. O conteúdo
