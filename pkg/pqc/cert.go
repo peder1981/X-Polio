@@ -154,13 +154,21 @@ func issueCertificate(issuer CertIssuer, subjectAlg, subject string, subjectPubl
 	if issuer == nil || issuer.Algorithm() == "" || len(issuer.Public()) == 0 {
 		return nil, errors.New("chave do emissor ausente")
 	}
+	// O nome do algoritmo do emissor vai para cert.Issuer (fingerprint) e
+	// cert.SignatureAlgorithm — canonicalizar garante que trust stores e
+	// CRLs (que registram fingerprints computados do nome canônico)
+	// batam mesmo com um Signer que reporte nome fora do padrão.
+	issuerAlg, err := canonicalSignatureAlgorithm(issuer.Algorithm())
+	if err != nil {
+		return nil, fmt.Errorf("algoritmo do emissor: %w", err)
+	}
 	if subject == "" {
 		return nil, errors.New("subject ausente")
 	}
 	if ttl <= 0 {
 		return nil, errors.New("ttl deve ser positivo")
 	}
-	subjectAlg, err := canonicalSignatureAlgorithm(subjectAlg)
+	subjectAlg, err = canonicalSignatureAlgorithm(subjectAlg)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +190,7 @@ func issueCertificate(issuer CertIssuer, subjectAlg, subject string, subjectPubl
 	cert := &Certificate{
 		Version:          certificateVersion,
 		ID:               hex.EncodeToString(idBytes),
-		Issuer:           publicKeyFingerprint(issuer.Algorithm(), issuer.Public()),
+		Issuer:           publicKeyFingerprint(issuerAlg, issuer.Public()),
 		Subject:          subject,
 		SubjectAlgorithm: subjectAlg,
 		SubjectPublicKey: base64.StdEncoding.EncodeToString(subjectPublicKey),
@@ -200,7 +208,7 @@ func issueCertificate(issuer CertIssuer, subjectAlg, subject string, subjectPubl
 	if err != nil {
 		return nil, err
 	}
-	cert.SignatureAlgorithm = issuer.Algorithm()
+	cert.SignatureAlgorithm = issuerAlg
 	cert.Signature = base64.StdEncoding.EncodeToString(sig)
 	return cert, nil
 }

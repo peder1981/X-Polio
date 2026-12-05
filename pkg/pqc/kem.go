@@ -70,7 +70,7 @@ func SupportedKEMAlgorithms() []string {
 
 func lookupKEMScheme(name string) (circlkem.Scheme, error) {
 	scheme := kemschemes.ByName(name)
-	if scheme == nil || !containsExact(pureKEMSchemes, scheme.Name()) {
+	if scheme == nil || !containsCanonical(pureKEMSchemes, scheme.Name()) {
 		return nil, fmt.Errorf("KEM não suportado: %s", name)
 	}
 	return scheme, nil

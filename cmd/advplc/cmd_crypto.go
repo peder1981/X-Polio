@@ -126,19 +126,34 @@ func writeCryptoKey(path, kind, algorithm string, publicKey, privateKey []byte) 
 		return err
 	}
 	body = append(body, '\n')
-	out, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
+	// Escrita atômica: tmp no mesmo diretório + rename. O tmp nasce já em
+	// 0600 — sem janela em que a chave privada existe com 0644 (TOCTOU do
+	// open+chmod anterior).
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".cryptokey-*")
 	if err != nil {
 		return err
 	}
-	if _, err := out.Write(body); err != nil {
-		out.Close()
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
 		return err
 	}
-	if err := out.Chmod(perm); err != nil {
-		out.Close()
+	if _, err := tmp.Write(body); err != nil {
+		tmp.Close()
 		return err
 	}
-	return out.Close()
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmpName, perm); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
 }
 
 // readCryptoKey delega para keystore.ReadV1: o parsing do formato v1 mora

@@ -100,7 +100,7 @@ func canonicalSignatureAlgorithm(name string) (string, error) {
 
 func lookupSignatureScheme(name string) (circlsign.Scheme, error) {
 	scheme := signschemes.ByName(name)
-	if scheme == nil || !containsExact(pureSignatureSchemes, scheme.Name()) {
+	if scheme == nil || !containsCanonical(pureSignatureSchemes, scheme.Name()) {
 		return nil, fmt.Errorf("esquema de assinatura não suportado: %s", name)
 	}
 	return scheme, nil
@@ -298,7 +298,7 @@ func Verify(algorithm string, publicKey, message, signature []byte) error {
 	return nil
 }
 
-func containsExact(xs []string, want string) bool {
+func containsCanonical(xs []string, want string) bool {
 	for _, x := range xs {
 		if strings.EqualFold(x, want) {
 			return true
