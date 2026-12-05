@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# extract_rpo_sources.sh - Extrai fontes de RPOs Protheus
+# extract_rpo_sources.sh - Extrai fontes de RPOs
 #
 # Uso:
 #   ./scripts/extract_rpo_sources.sh <container> <rpo_type> [source_file]
