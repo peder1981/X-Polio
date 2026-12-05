@@ -38,6 +38,9 @@ func publicKeyFingerprint(algorithm string, publicKey []byte) string {
 
 func canonicalCertificate(cert *Certificate) ([]byte, error) {
 	copyCert := *cert
+	// signature_algorithm é unsigned-by-design: verify o pina a
+	// issuer.Algorithm antes de qualquer uso, e incluí-lo no corpo mudaria a
+	// canonicalização de artefatos v1 existentes.
 	copyCert.SignatureAlgorithm = ""
 	copyCert.Signature = ""
 	return json.Marshal(copyCert)
@@ -71,12 +74,20 @@ func issueCertificate(issuer *KeyPair, subjectAlg, subject string, subjectPublic
 	if ttl <= 0 {
 		return nil, errors.New("ttl deve ser positivo")
 	}
+	subjectAlg, err := canonicalSignatureAlgorithm(subjectAlg)
+	if err != nil {
+		return nil, err
+	}
 	wantPK, err := signaturePublicKeySize(subjectAlg)
 	if err != nil {
 		return nil, err
 	}
 	if len(subjectPublicKey) != wantPK {
 		return nil, fmt.Errorf("subject_public_key com tamanho %d, esperado %d", len(subjectPublicKey), wantPK)
+	}
+	notAfter := notBefore.Add(ttl)
+	if notAfter.Year() > 9999 {
+		return nil, errors.New("not_after excede o ano 9999 e não é representável em RFC3339")
 	}
 	idBytes := make([]byte, 16)
 	if _, err := rand.Read(idBytes); err != nil {
@@ -90,7 +101,7 @@ func issueCertificate(issuer *KeyPair, subjectAlg, subject string, subjectPublic
 		SubjectAlgorithm: subjectAlg,
 		SubjectPublicKey: base64.StdEncoding.EncodeToString(subjectPublicKey),
 		NotBefore:        notBefore.UTC().Format(time.RFC3339),
-		NotAfter:         notBefore.Add(ttl).UTC().Format(time.RFC3339),
+		NotAfter:         notAfter.UTC().Format(time.RFC3339),
 	}
 	body, err := canonicalCertificate(cert)
 	if err != nil {
@@ -116,8 +127,14 @@ func VerifyCertificate(cert *Certificate, issuer *KeyPair, at time.Time) error {
 	if issuer == nil || issuer.Algorithm == "" || len(issuer.Public) == 0 {
 		return errors.New("chave pública do emissor ausente")
 	}
-	if cert.Version != 1 && cert.Version != certificateVersion {
+	if cert.Version < 1 || cert.Version > certificateVersion {
 		return fmt.Errorf("versão de certificado %d não suportada", cert.Version)
+	}
+	if cert.ID == "" {
+		return errors.New("certificado sem id")
+	}
+	if cert.Subject == "" {
+		return errors.New("certificado sem subject")
 	}
 	if cert.SignatureAlgorithm == "" || cert.Signature == "" {
 		return errors.New("certificado sem assinatura")
