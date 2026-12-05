@@ -1017,6 +1017,14 @@ func checkFilesParallel(files []string, opts *Options) int {
 }
 
 func compileFile(sourceFile, outputFile string, opts *Options) error {
+	// --sign: resolve signer e cadeia ANTES de compilar/gravar — chave,
+	// URI, cadeia ou passphrase erradas falham cedo em vez de deixar um
+	// .bytecode não-assinado no disco (o prompt TTY também acontece aqui).
+	signer, chain, err := resolveSignOpts(opts)
+	if err != nil {
+		return err
+	}
+
 	bc, err := loadAndCompile(sourceFile, opts)
 	if err != nil {
 		return err
@@ -1029,14 +1037,7 @@ func compileFile(sourceFile, outputFile string, opts *Options) error {
 	// .bytecode recém-gravado — migração sem rebuild). --require-sig marca
 	// o artefato como exigindo assinatura válida no loader.
 	if opts.sign {
-		if opts.signKey == "" {
-			return fmt.Errorf("--sign exige --key <uri> (ex.: file:build.key.json)")
-		}
-		popts, err := resolveKeyPassphrase(opts.passEnv, opts.passFile)
-		if err != nil {
-			return err
-		}
-		return assinaArtefatoCLI(outputFile, opts.signKey, opts.signChain, popts,
+		return carimbaArtefato(outputFile, signer, chain,
 			artifact.SignOptions{RequireSig: opts.requireSig})
 	}
 	return nil

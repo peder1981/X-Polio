@@ -238,20 +238,55 @@ func verifyExitCode(err error) int {
 }
 
 // assinaArtefatoCLI é o fluxo único de assinatura de `advplc sign` e de
-// `advplc compile --sign`: abre o signer, carrega a cadeia (se houver),
-// confere que a folha corresponde à chave e carimba o trailer.
+// `advplc compile --sign`: resolve signer+cadeia e carimba o trailer.
 func assinaArtefatoCLI(path, keyURI, chainPath string, popts *keystore.OpenOptions, so artifact.SignOptions) error {
-	signer, err := abreSignerCLI(keyURI, popts)
+	signer, chain, err := resolveAssinaturaCLI(keyURI, chainPath, popts)
 	if err != nil {
 		return err
+	}
+	return carimbaArtefato(path, signer, chain, so)
+}
+
+// resolveAssinaturaCLI é a parte "falha cedo" do fluxo de assinatura:
+// abre o signer (com prompt TTY quando necessário), carrega a cadeia e
+// confere que a folha corresponde à chave. compile --sign a chama ANTES
+// de compilar/gravar para não deixar .bytecode não-assinado no disco.
+func resolveAssinaturaCLI(keyURI, chainPath string, popts *keystore.OpenOptions) (keystore.Signer, []*pqc.Certificate, error) {
+	signer, err := abreSignerCLI(keyURI, popts)
+	if err != nil {
+		return nil, nil, err
 	}
 	chain, err := loadChainFile(chainPath)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if err := confereFolhaSigner(signer, chain); err != nil {
-		return err
+		return nil, nil, err
 	}
+	return signer, chain, nil
+}
+
+// resolveSignOpts resolve signer e cadeia a partir de Options — nil,nil
+// quando opts.sign está desligado. compile --sign a usa antes de
+// compilar para falhar cedo (chave/URI/cadeia/passphrase erradas não
+// geram .bytecode não-assinado).
+func resolveSignOpts(opts *Options) (keystore.Signer, []*pqc.Certificate, error) {
+	if !opts.sign {
+		return nil, nil, nil
+	}
+	if opts.signKey == "" {
+		return nil, nil, errors.New("--sign exige --key <uri> (ex.: file:build.key.json)")
+	}
+	popts, err := resolveKeyPassphrase(opts.passEnv, opts.passFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	return resolveAssinaturaCLI(opts.signKey, opts.signChain, popts)
+}
+
+// carimbaArtefato assina o artefato já gravado em path e imprime o
+// resumo — a parte do fluxo que exige o arquivo existente.
+func carimbaArtefato(path string, signer keystore.Signer, chain []*pqc.Certificate, so artifact.SignOptions) error {
 	if err := artifact.Sign(path, signer, chain, so); err != nil {
 		return err
 	}
