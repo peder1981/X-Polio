@@ -449,5 +449,13 @@ func fileURIPath(uri string) (string, error) {
 	if rest == "" {
 		return "", fmt.Errorf("keystore: URI sem caminho de arquivo: %q", uri)
 	}
+	// file:///C:/x (Windows) extrai /C:/x — a '/' inicial é artefato da
+	// sintaxe de URI hierárquica, não parte do caminho: sem removê-la o
+	// open no Windows falha com "volume label syntax is incorrect". Vale
+	// em qualquer SO: ninguém nomeia arquivo Unix real como /C:/...
+	if len(rest) >= 3 && rest[0] == '/' && rest[2] == ':' &&
+		(rest[1] >= 'A' && rest[1] <= 'Z' || rest[1] >= 'a' && rest[1] <= 'z') {
+		rest = rest[1:]
+	}
 	return rest, nil
 }

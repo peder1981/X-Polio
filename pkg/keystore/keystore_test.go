@@ -109,3 +109,22 @@ func TestResolvePassphrase(t *testing.T) {
 		t.Fatalf("opts vazio deveria devolver passphrase vazia: got=%q err=%v", got, err)
 	}
 }
+
+func TestFileURIPathWindowsDriveLetter(t *testing.T) {
+	// file:///C:/x é a forma correta de URI para caminho Windows — a '/'
+	// inicial é artefato da sintaxe hierárquica e tem que sair, senão o
+	// open no Windows falha com "volume label syntax is incorrect".
+	for in, want := range map[string]string{
+		"file:///C:/Users/x/k.json":          "C:/Users/x/k.json",
+		"file://localhost/C:/Users/x/k.json": "C:/Users/x/k.json",
+		"file:///tmp/k.json":                 "/tmp/k.json", // Unix intocado
+	} {
+		got, err := fileURIPath(in)
+		if err != nil {
+			t.Fatalf("%s: %v", in, err)
+		}
+		if got != want {
+			t.Fatalf("fileURIPath(%q)=%q, esperado %q", in, got, want)
+		}
+	}
+}
