@@ -258,3 +258,103 @@ func TestReadV1(t *testing.T) {
 		t.Fatal("chaves decodificadas diferem do fixture")
 	}
 }
+
+func TestMigrateRejectsSameInOut(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "v1.private.json")
+	writeV1Fixture(t, in, "signature-private", kp.Algorithm, kp.Public, kp.Private)
+
+	for _, out := range []string{in, filepath.Join(dir, ".", "v1.private.json")} {
+		err := Migrate(in, out, []byte("senha"))
+		if err == nil || !strings.Contains(err.Error(), "in-place") {
+			t.Fatalf("Migrate(in, %q) deveria falhar por in-place: %v", out, err)
+		}
+	}
+}
+
+func TestMigrateRejectsExistingDestination(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "v1.private.json")
+	writeV1Fixture(t, in, "signature-private", kp.Algorithm, kp.Public, kp.Private)
+
+	out := filepath.Join(dir, "existe.json")
+	if err := os.WriteFile(out, []byte("qualquer coisa"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Migrate(in, out, []byte("senha"))
+	if err == nil || !strings.Contains(err.Error(), "já existe") {
+		t.Fatalf("destino existente deveria falhar: %v", err)
+	}
+	// O destino pré-existente não pode ter sido tocado.
+	body, err := os.ReadFile(out)
+	if err != nil || string(body) != "qualquer coisa" {
+		t.Fatal("destino existente foi sobrescrito")
+	}
+}
+
+func TestMigrateRejectsTruncatedPrivateKey(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "v1.truncada.json")
+	writeV1Fixture(t, in, "signature-private", kp.Algorithm, kp.Public, kp.Private[:len(kp.Private)-1])
+
+	err = Migrate(in, filepath.Join(dir, "out.json"), []byte("senha"))
+	if err == nil || !strings.Contains(err.Error(), "tamanho") {
+		t.Fatalf("private_key truncada deveria falhar: %v", err)
+	}
+	// Nada deve ter sido escrito.
+	if _, statErr := os.Lstat(filepath.Join(dir, "out.json")); !os.IsNotExist(statErr) {
+		t.Fatal("migrate não deveria ter gravado o destino")
+	}
+}
+
+func TestV1OpenRejectsTruncatedPrivateKey(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "v1.truncada.json")
+	writeV1Fixture(t, path, "signature-private", kp.Algorithm, kp.Public, kp.Private[:len(kp.Private)-1])
+
+	if _, err := OpenSigner("file://"+path, nil); err == nil ||
+		!strings.Contains(err.Error(), "tamanho") {
+		t.Fatalf("open v1 com private_key truncada deveria falhar no open: %v", err)
+	}
+}
+
+func TestV1RejectsPassphrase(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "v1.private.json")
+	writeV1Fixture(t, path, "signature-private", kp.Algorithm, kp.Public, kp.Private)
+
+	for _, opts := range []*OpenOptions{
+		{Passphrase: []byte("senha")},
+		{PassEnv: "XPOLIO_TEST_V1_PASS"},
+	} {
+		if opts.PassEnv != "" {
+			t.Setenv(opts.PassEnv, "senha")
+		}
+		_, err := OpenSigner("file://"+path, opts)
+		if err == nil || !strings.Contains(err.Error(), "não é cifrado") {
+			t.Fatalf("v1 com passphrase deveria falhar: %v", err)
+		}
+		_, err = OpenDecrypter("file://"+path, opts)
+		if err == nil || !strings.Contains(err.Error(), "não é cifrado") {
+			t.Fatalf("v1 com passphrase deveria falhar: %v", err)
+		}
+	}
+}
