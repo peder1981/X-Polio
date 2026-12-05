@@ -42,4 +42,10 @@ var (
 	// payload divergente): adulteração de conteúdo e autoria inválida são
 	// diagnósticos diferentes.
 	ErrBadSignature = errors.New("assinatura do artefato inválida")
+	// ErrManifestMismatch indica release adulterado: um arquivo do
+	// diretório verificado diverge do manifesto (hash ou tamanho) ou está
+	// ausente. É o análogo do ErrTampered para o manifesto de release —
+	// adulteração de conteúdo, distinta de autoria inválida
+	// (ErrBadSignature sobre o corpo do manifesto).
+	ErrManifestMismatch = errors.New("arquivo diverge do manifesto de release")
 )

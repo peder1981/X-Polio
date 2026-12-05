@@ -244,6 +244,11 @@ func main() {
 		// verify tem contrato de exit codes próprio (ver cmd_sign.go).
 		os.Exit(cmdVerify(os.Args[2:]))
 
+	case "release":
+		// release verify compartilha o contrato de exit codes de verify
+		// (ver cmd_release.go).
+		os.Exit(cmdRelease(os.Args[2:]))
+
 	case "inject":
 		if err := cmdRpoInject(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\\n", err)
@@ -1227,6 +1232,8 @@ Commands:
             store — 'advplc verify --help' for details and exit codes
   encrypt   Encrypt a .bytecode artifact to a KEM public key (ENCBLOCK) —
             'advplc encrypt --help' for details
+  release   Release manifest: generate, sign and verify a MANIFEST.xpsig.json
+            over a distribution directory — 'advplc release --help'
 
 Options:
   --include <path>, -I <path>   Add include path (repeatable)
