@@ -354,6 +354,55 @@ func TestCompositeKEMRejectsLowOrderEphemeralPublicKey(t *testing.T) {
 	}
 }
 
+func TestCompositeKEMRejectsLowOrderEphemeralPublicKeyX448(t *testing.T) {
+	// Espelho do teste X25519 para o par RFC 9980 com X448: os primeiros
+	// 56 bytes do ciphertext composite são a chave efêmera X448 — zero é
+	// ponto de baixa ordem e deve falhar antes do KDF (x448.Shared
+	// devolve false → erro).
+	alg := "ML-KEM-1024+X448"
+	kp, err := GenerateKEMKeyPair(alg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, _, err := Encapsulate(alg, kp.Public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 56; i++ {
+		ct[i] = 0
+	}
+	if _, err := Decapsulate(alg, kp.Private, ct); err == nil {
+		t.Fatal("decapsulamento X448 aceitou chave efêmera de baixa ordem")
+	}
+}
+
+func TestCompositeKEMRejectsLowOrderRecipientPublicKey(t *testing.T) {
+	// Direção oposta: a chave pública do DESTINATÁRIO zerada (componente
+	// ECDH de baixa ordem) deve ser rejeitada já no Encapsulate — sem
+	// segredo ECDH válido não há composite a produzir.
+	for _, tc := range []struct {
+		alg   string
+		xSize int
+	}{
+		{"ML-KEM-768+X25519", 32},
+		{"ML-KEM-1024+X448", 56},
+	} {
+		t.Run(tc.alg, func(t *testing.T) {
+			kp, err := GenerateKEMKeyPair(tc.alg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pk := append([]byte(nil), kp.Public...)
+			for i := 0; i < tc.xSize; i++ {
+				pk[i] = 0
+			}
+			if _, _, err := Encapsulate(tc.alg, pk); err == nil {
+				t.Fatal("encapsulamento aceitou chave pública de baixa ordem")
+			}
+		})
+	}
+}
+
 func TestEnvelopeRejectsAlgorithmMismatch(t *testing.T) {
 	kp, err := GenerateKEMKeyPair("X-Wing")
 	if err != nil {
