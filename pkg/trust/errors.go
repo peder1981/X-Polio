@@ -20,6 +20,11 @@ var (
 	// Revogar a raiz equivale a distrust — aplica-se a todos os elos.
 	ErrRevoked = errors.New("certificado revogado")
 	// ErrCRLMissing indica política revocation=required sem CRL aplicável
-	// cobrindo algum elo da cadeia.
+	// e verificada cobrindo algum elo da cadeia.
 	ErrCRLMissing = errors.New("crl exigida pela política ausente")
+	// ErrInvalidCRL indica CRL aplicável à cadeia (Issuer == emissor de
+	// algum elo) que não verifica: estrutura inválida, binding de emissor
+	// quebrado ou assinatura adulterada. Em qualquer política — inclusive
+	// best-effort, que tolera AUSÊNCIA de CRL, nunca CRL adulterada.
+	ErrInvalidCRL = errors.New("crl inválida ou adulterada")
 )
