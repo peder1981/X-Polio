@@ -6,6 +6,7 @@
 package trust
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,8 @@ const (
 	// fingerprintPrefix é o formato produzido por pqc.publicKeyFingerprint
 	// ("sha3-256:"+hex); roots só aceitam fingerprints nesse formato.
 	fingerprintPrefix = "sha3-256:"
+	// fingerprintHexLen é o tamanho do hash sha3-256 em hex (32 bytes).
+	fingerprintHexLen = 64
 )
 
 // Valores válidos de Policy.Unsigned.
@@ -52,10 +55,12 @@ type Policy struct {
 }
 
 // Root é uma raiz de confiança identificada pelo fingerprint da chave
-// pública, no mesmo formato produzido por pqc ("sha3-256:"+hex). NotAfter
-// em RFC3339 limita a vigência; NotAfter vazio significa raiz sem
-// expiração — aceito para raízes de laboratório, mas raízes de produção
-// devem sempre carregar prazo.
+// pública no formato canônico produzido por pqc: "sha3-256:" + 64
+// caracteres hex minúsculos (maiúsculas são rejeitadas, não normalizadas —
+// IsTrustedRoot casa por match exato). NotAfter em RFC3339 limita a
+// vigência; NotAfter vazio significa raiz sem expiração — aceito para
+// raízes de laboratório, mas raízes de produção devem sempre carregar
+// prazo.
 type Root struct {
 	Fingerprint string `json:"fingerprint"`
 	Label       string `json:"label"`
@@ -113,8 +118,16 @@ func LoadStore(path string) (*Store, error) {
 		return nil, fmt.Errorf("trust: trust store excede o tamanho máximo de %d bytes", maxStoreSize)
 	}
 	var wire storeJSON
-	if err := json.Unmarshal(body, &wire); err != nil {
+	// DisallowUnknownFields é postura de segurança, não só higiene: um typo
+	// de chave (ex.: "polici") faria a policy cair fora do parse e herdar
+	// os defaults permissivos — downgrade silencioso da política.
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&wire); err != nil {
 		return nil, fmt.Errorf("trust: trust store inválido: %w", err)
+	}
+	if dec.More() {
+		return nil, errors.New("trust: trust store inválido: dados após o objeto JSON")
 	}
 	s := &Store{Version: wire.Version, Roots: wire.Roots, Policy: DefaultStore().Policy}
 	if wire.Policy != nil {
@@ -150,16 +163,38 @@ func (s *Store) Validate() error {
 		return fmt.Errorf("trust: policy.min_signatures %d inválido; esperado >= 1", s.Policy.MinSignatures)
 	}
 	for i, r := range s.Roots {
-		if !strings.HasPrefix(r.Fingerprint, fingerprintPrefix) {
-			return fmt.Errorf("trust: roots[%d].fingerprint %q inválido; esperado prefixo %q", i, r.Fingerprint, fingerprintPrefix)
-		}
-		if len(r.Fingerprint) == len(fingerprintPrefix) {
-			return fmt.Errorf("trust: roots[%d].fingerprint sem hash após o prefixo", i)
+		if err := validateFingerprint(r.Fingerprint); err != nil {
+			return fmt.Errorf("trust: roots[%d].fingerprint %q inválido: %w", i, r.Fingerprint, err)
 		}
 		if r.NotAfter != "" {
 			if _, err := time.Parse(time.RFC3339, r.NotAfter); err != nil {
 				return fmt.Errorf("trust: roots[%d].not_after inválido: %w", i, err)
 			}
+		}
+	}
+	return nil
+}
+
+// validateFingerprint exige o formato canônico de pqc.publicKeyFingerprint:
+// "sha3-256:" + exatamente 64 caracteres hex minúsculos. Maiúsculas são
+// rejeitadas em vez de normalizadas — o match de IsTrustedRoot é exato e o
+// canônico da emissão é minúsculo; aceitar as duas formas criaria duas
+// grafias para a mesma raiz.
+func validateFingerprint(fp string) error {
+	if !strings.HasPrefix(fp, fingerprintPrefix) {
+		return fmt.Errorf("esperado prefixo %q", fingerprintPrefix)
+	}
+	h := fp[len(fingerprintPrefix):]
+	if len(h) != fingerprintHexLen {
+		return fmt.Errorf("hash com %d caracteres, esperado %d hex", len(h), fingerprintHexLen)
+	}
+	for _, c := range h {
+		switch {
+		case c >= '0' && c <= '9', c >= 'a' && c <= 'f':
+		case c >= 'A' && c <= 'F':
+			return errors.New("hash deve ser hex minúsculo (formato canônico de pqc)")
+		default:
+			return fmt.Errorf("caractere %q não é hex", c)
 		}
 	}
 	return nil
