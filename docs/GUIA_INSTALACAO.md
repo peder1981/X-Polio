@@ -37,7 +37,7 @@ Este é o método mais simples e recomendado para usuários de Debian, Ubuntu e 
 #### Passo 1: Baixar o Pacote
 
 Acesse https://github.com/peder1981/X-Polio/releases e baixe o
-`advpp_<versão>_amd64.deb` mais recente, ou via linha de comando:
+`x-polio_<versão>_amd64.deb` mais recente, ou via linha de comando:
 
 ```bash
 # Baixa o .deb da última release automaticamente
@@ -49,7 +49,7 @@ curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
 
 ```bash
 # Instalar o pacote
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 ```
 
 #### Passo 3: Resolver Dependências
@@ -76,7 +76,7 @@ advpp-ide --version
 
 ```bash
 # Remover o pacote baixado
-rm advpp_1.0.0_amd64.deb
+rm x-polio_1.0.0_amd64.deb
 ```
 
 ### Método 2: Compilação a Partir do Código Fonte
@@ -153,7 +153,7 @@ cd ~/advpp/bin
 # Linux:   advpp-<versão>-linux-amd64.tar.gz   (suite completa)
 # Windows: advpp-<versão>-windows-amd64.zip
 # macOS:   advpp-<versão>-darwin-arm64.tar.gz (Apple Silicon)
-# Somente CLI (todas as plataformas): advpp-cli-<versão>-*.tar.gz/.zip
+# Somente CLI (todas as plataformas): x-polio-cli-<versão>-*.tar.gz/.zip
 tar xzf advpp-*.tar.gz
 ```
 
@@ -336,7 +336,7 @@ adveditor
 
 ```bash
 # Remover o pacote
-sudo dpkg -r advpp
+sudo dpkg -r x-polio
 
 # Remover arquivos de configuração
 sudo dpkg -P advpp
@@ -377,7 +377,7 @@ curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
 
 # Instalar nova versão
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 
 # Resolver dependências se necessário
 sudo apt-get install -f
@@ -417,7 +417,7 @@ bash: advpp-ide: command not found
 which advpp-ide
 
 # Se não existir, reinstale
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 
 # Se existir, adicione ao PATH
 export PATH="/usr/local/bin:$PATH"
@@ -427,7 +427,7 @@ export PATH="/usr/local/bin:$PATH"
 
 **Sintoma:**
 ```bash
-$ sudo dpkg -i advpp_*_amd64.deb
+$ sudo dpkg -i x-polio_*_amd64.deb
 dpkg: dependency problems prevent configuration...
 ```
 
@@ -487,8 +487,8 @@ Segmentation fault (core dumped)
 cat ~/.advpp/logs/advpp-ide.log
 
 # Reinstalar
-sudo dpkg -r advpp
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -r x-polio
+sudo dpkg -i x-polio_*_amd64.deb
 
 # Se persistir, reporte o bug
 ```

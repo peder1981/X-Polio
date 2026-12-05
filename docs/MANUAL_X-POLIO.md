@@ -16,17 +16,17 @@ O AdvPlc é o compilador oficial do X-Polio para as linguagens X-Polio. Ele proc
 
 Baixe o pacote da sua plataforma em https://github.com/peder1981/X-Polio/releases:
 
-- `advpp-cli-<versão>-linux-amd64.tar.gz` / `linux-arm64`
-- `advpp-cli-<versão>-windows-amd64.zip`
-- `advpp-cli-<versão>-darwin-arm64.tar.gz` (macOS Apple Silicon)
-- `advpp_<versão>_amd64.deb` (Debian/Ubuntu, inclui as ferramentas gráficas)
+- `x-polio-cli-<versão>-linux-amd64.tar.gz` / `linux-arm64`
+- `x-polio-cli-<versão>-windows-amd64.zip`
+- `x-polio-cli-<versão>-darwin-arm64.tar.gz` (macOS Apple Silicon)
+- `x-polio_<versão>_amd64.deb` (Debian/Ubuntu, inclui as ferramentas gráficas)
 
 ```bash
 # Linux/macOS
-tar xzf advpp-cli-*.tar.gz && sudo mv advplc /usr/local/bin/
+tar xzf x-polio-cli-*.tar.gz && sudo mv advplc /usr/local/bin/
 
 # Debian/Ubuntu (suite completa)
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 ```
 
 ### Via Compilação

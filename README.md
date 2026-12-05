@@ -11,7 +11,7 @@ curl -fsSL https://raw.githubusercontent.com/peder1981/X-Polio/master/install.sh
 Detecta SO/arquitetura automaticamente (Linux amd64/arm64, macOS Apple Silicon) e instala o binário `advplc` mais recente em `~/.local/bin` (ou `/usr/local/bin` como root). Sem Go, sem dependências — o binário é estático.
 
 Alternativas:
-- **Debian/Ubuntu**: baixe o `.deb` em [Releases](https://github.com/peder1981/X-Polio/releases) e `sudo apt install ./advpp_*.deb`
+- **Debian/Ubuntu**: baixe o `.deb` em [Releases](https://github.com/peder1981/X-Polio/releases) e `sudo apt install ./x-polio_*.deb`
 - **Windows**: baixe o `.zip` em [Releases](https://github.com/peder1981/X-Polio/releases)
 - **Extensão VS Code** (syntax highlighting, build/run/debug, debugger real, `advplc serve` attach): baixe o `.vsix` em [Releases](https://github.com/peder1981/X-Polio/releases) e instale com `code --install-extension advpl-tlpp-*.vsix` — já vem com o compilador embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64), nada mais pra instalar. Fonte em [tools/vscode-advpl](tools/vscode-advpl/)
 

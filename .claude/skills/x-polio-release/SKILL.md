@@ -131,7 +131,7 @@ gh release view vX.Y.Z
 Confirmar que os binários das 3 plataformas + instaladores foram
 anexados de verdade, não só que o workflow terminou verde. **Baixar e
 abrir** pelo menos um pacote (`gh release download vX.Y.Z -p
-'advpp-cli-*linux-amd64*'` + `tar xzf` + `./advplc --version`) e rodar o
+'x-polio-cli-*linux-amd64*'` + `tar xzf` + `./advplc --version`) e rodar o
 `install.sh` com `ADVPP_INSTALL_DIR` apontando pra um diretório temporário
 — até a v4.7.0 a release saiu verde com tar.gz corrompido.
 
@@ -146,8 +146,8 @@ CLI. Por isso o bump de `tools/vscode-advpl/package.json` para `X.Y.Z` vai
 Publicar exatamente o asset da release (nunca um `.vsix` gerado local):
 
 ```bash
-gh release download vX.Y.Z -p 'advpl-tlpp-advpp-*.vsix' -D /tmp/vsix
-vsce publish --packagePath /tmp/vsix/advpl-tlpp-advpp-X.Y.Z.vsix
+gh release download vX.Y.Z -p 'x-polio-*.vsix' -D /tmp/vsix
+vsce publish --packagePath /tmp/vsix/x-polio-X.Y.Z.vsix
 ```
 
 Não existe mais tag `vscode-X.Y.Z` separada: a tag `vX.Y.Z` cobre os dois.

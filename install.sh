@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Instala o advplc (compilador/CLI do AdvPP) a partir do último release no GitHub.
+# Instala o advplc (compilador/CLI do X-Polio) a partir do último release no GitHub.
 #
 #   curl -fsSL https://raw.githubusercontent.com/peder1981/AdvPP/master/install.sh | sh
 #
@@ -69,7 +69,7 @@ else
 	version="$ADVPP_VERSION"
 fi
 
-asset="advpp-cli-${version}-${goos}-${goarch}.tar.gz"
+asset="x-polio-cli-${version}-${goos}-${goarch}.tar.gz"
 url="https://github.com/$REPO/releases/download/v${version}/${asset}"
 
 if [ -z "$ADVPP_INSTALL_DIR" ]; then

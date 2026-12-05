@@ -1,10 +1,10 @@
-; installer/advpp.iss -- instalador Windows do AdvPP (Inno Setup 6).
+; installer/x-polio.iss -- instalador Windows do X-Polio (Inno Setup 6).
 ;
-; Compilar:  ISCC.exe /DAppVersion=2.0.9 installer\advpp.iss
+; Compilar:  ISCC.exe /DAppVersion=2.0.9 installer\x-polio.iss
 ; Espera, ao lado deste .iss:
 ;   advplc.exe  adveditor.exe  advpp-ide.exe  e  mesa\*.dll
 ;
-; O AdvPP e uma toolchain, nao um app: o que o zip solto nao entrega e
+; O X-Polio e uma toolchain, nao um app: o que o zip solto nao entrega e
 ; justamente o que faz uma toolchain ser usavel --
 ;
 ;  1. PATH. Sem isso `advplc` so funciona com caminho completo.
@@ -27,7 +27,7 @@
 ;     pasta ao lado dele mesmo (pkg/compiler/toolchain.go) -- nada precisa
 ;     entrar no PATH, e quem tem Go proprio nao e afetado.
 ;
-;     Os fontes do modulo Go do AdvPP vao para {app}\advpp-src, que o
+;     Os fontes do modulo Go do X-Polio vao para {app}\advpp-src, que o
 ;     findModuleRoot consulta como ultimo recurso -- assim ADVPP_SRC e o
 ;     checkout do desenvolvedor continuam com precedencia.
 
@@ -51,14 +51,14 @@
 ; AppId fixo: e o que faz uma versao nova atualizar a instalada em vez de
 ; instalar do lado. Nao mude entre releases.
 AppId={{A17D9E42-6B03-4F58-8C2E-D5194A7B3F60}
-AppName=AdvPP
+AppName=X-Polio
 AppVersion={#AppVersion}
-AppVerName=AdvPP {#AppVersion}
-AppPublisher=AdvPP
-DefaultDirName={autopf}\AdvPP
-DefaultGroupName=AdvPP
+AppVerName=X-Polio {#AppVersion}
+AppPublisher=X-Polio
+DefaultDirName={autopf}\X-Polio
+DefaultGroupName=X-Polio
 OutputDir=.
-OutputBaseFilename=AdvPP-Setup-{#AppVersion}
+OutputBaseFilename=X-Polio-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -66,7 +66,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
 DisableProgramGroupPage=yes
-UninstallDisplayName=AdvPP {#AppVersion}
+UninstallDisplayName=X-Polio {#AppVersion}
 UninstallDisplayIcon={app}\advpp-ide.exe
 ChangesEnvironment=yes
 
@@ -74,7 +74,7 @@ ChangesEnvironment=yes
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Tasks]
-Name: "path"; Description: "Adicionar o AdvPP ao PATH (permite chamar advplc de qualquer pasta)"
+Name: "path"; Description: "Adicionar o X-Polio ao PATH (permite chamar advplc de qualquer pasta)"
 Name: "desktopicon"; Description: "Criar atalho da IDE na Area de Trabalho"; Flags: unchecked
 ; ~370 MB de download. Marcada por InitializeWizard quando nao ha Go na
 ; maquina -- quem ja tem o proprio nao precisa de outro.
@@ -110,10 +110,10 @@ Name: "{app}\toolchain"; Tasks: toolchain
 Name: "{userappdata}\..\.advpp"
 
 [Icons]
-Name: "{group}\AdvPP IDE"; Filename: "{app}\advpp-ide.exe"
+Name: "{group}\X-Polio IDE"; Filename: "{app}\advpp-ide.exe"
 Name: "{group}\AdvEditor (banco e dicionario)"; Filename: "{app}\adveditor.exe"
-Name: "{group}\Desinstalar o AdvPP"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\AdvPP IDE"; Filename: "{app}\advpp-ide.exe"; Tasks: desktopicon
+Name: "{group}\Desinstalar o X-Polio"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\X-Polio IDE"; Filename: "{app}\advpp-ide.exe"; Tasks: desktopicon
 
 [Registry]
 ; Append no PATH da maquina. O check em NecessitaPath evita duplicar a entrada
@@ -160,7 +160,7 @@ begin
     Exit;
   end;
   // Delimitado por ';' dos dois lados para nao casar com um prefixo de outra
-  // pasta (C:\AdvPP dando falso positivo dentro de C:\AdvPP-antigo).
+  // pasta (C:\X-Polio dando falso positivo dentro de C:\X-Polio-antigo).
   Result := Pos(';' + Uppercase(Pasta) + ';', ';' + Uppercase(Atual) + ';') = 0;
 end;
 
@@ -219,7 +219,7 @@ begin
     try
       PaginaDownload.Download;
     except
-      // Falha de rede nao pode derrubar a instalacao inteira: o AdvPP e util
+      // Falha de rede nao pode derrubar a instalacao inteira: o X-Polio e util
       // sem o toolchain (run, check, serve). Desmarca a opcao e segue.
       MsgBox('Nao foi possivel baixar o toolchain de compilacao:' #13#10 #13#10
         + GetExceptionMessage + #13#10 #13#10
@@ -236,7 +236,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if (CurStep = ssPostInstall) and (not TemGo()) and (not WizardIsTaskSelected('toolchain')) then
-    MsgBox('O AdvPP foi instalado.' #13#10 #13#10
+    MsgBox('O X-Polio foi instalado.' #13#10 #13#10
       + 'Nao ha compilador Go nesta maquina e o toolchain nao foi baixado. '
       + 'Funcionam "advplc run", "advplc check" e "advplc serve"; para '
       + '"advplc build", que gera executavel, rode este instalador de novo '
