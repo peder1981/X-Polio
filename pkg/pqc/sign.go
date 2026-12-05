@@ -66,6 +66,22 @@ func SupportedSignatureAlgorithms() []string {
 	return out
 }
 
+// canonicalSignatureAlgorithm resolve um identificador de algoritmo aceito
+// (puro ou composite) para o nome canônico usado nos artefatos serializados.
+func canonicalSignatureAlgorithm(name string) (string, error) {
+	for _, alg := range pureSignatureSchemes {
+		if strings.EqualFold(alg, name) {
+			return alg, nil
+		}
+	}
+	for alg := range compositeSignatureSchemes {
+		if strings.EqualFold(alg, name) {
+			return alg, nil
+		}
+	}
+	return "", fmt.Errorf("esquema de assinatura não suportado: %s", name)
+}
+
 func lookupSignatureScheme(name string) (circlsign.Scheme, error) {
 	scheme := signschemes.ByName(name)
 	if scheme == nil || !containsExact(pureSignatureSchemes, scheme.Name()) {

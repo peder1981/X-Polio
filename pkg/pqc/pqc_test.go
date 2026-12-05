@@ -257,6 +257,72 @@ func TestChainIssueVerifyCrossAlgorithm(t *testing.T) {
 			t.Fatal("certificado v2 com subject_algorithm adulterado passou na verificação")
 		}
 	})
+
+	t.Run("signature_algorithm adulterado falha", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.SignatureAlgorithm = "Ed25519"
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado com signature_algorithm adulterado passou na verificação")
+		}
+	})
+
+	t.Run("version adulterada falha", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.Version = 1
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado v2 rebaixado para v1 passou na verificação")
+		}
+		legacy := newLegacyCert(issuerComposite.Algorithm, issuerComposite.Public)
+		legacy.Version = 2
+		if err := VerifyCertificate(legacy, issuerPub, at); err == nil {
+			t.Fatal("certificado v1 promovido para v2 passou na verificação")
+		}
+	})
+
+	t.Run("campos obrigatórios vazios falham", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.Subject = ""
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado sem subject passou na verificação")
+		}
+		cert, err = IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.ID = ""
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado sem id passou na verificação")
+		}
+	})
+
+	t.Run("subjectAlg é normalizado para o nome canônico", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cert.SubjectAlgorithm != "Ed25519" {
+			t.Fatalf("subject_algorithm=%q, esperado nome canônico Ed25519", cert.SubjectAlgorithm)
+		}
+		if err := VerifyCertificate(cert, issuerPub, at); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("not_after fora do alcance RFC3339 falha na emissão", func(t *testing.T) {
+		far := time.Date(9900, 1, 1, 0, 0, 0, 0, time.UTC)
+		if _, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=futuro", leafEd.Public, far, 200*365*24*time.Hour); err == nil {
+			t.Fatal("emissão com not_after além do ano 9999 deveria falhar")
+		}
+	})
 }
 
 func containsString(xs []string, want string) bool {

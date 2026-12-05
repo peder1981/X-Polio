@@ -375,7 +375,7 @@ func cmdCryptoCertify(args []string) error {
 		return fmt.Errorf("--subject-key deve ser uma chave de assinatura")
 	}
 	if subjectAlg != issuerAlg {
-		return fmt.Errorf("versão 1 exige subject e issuer no mesmo algoritmo (%s != %s)", subjectAlg, issuerAlg)
+		return fmt.Errorf("certify exige subject e issuer no mesmo algoritmo (%s != %s); emissão cross-algorithm ficará a cargo de 'cert issue --chain'", subjectAlg, issuerAlg)
 	}
 	ttl, err := time.ParseDuration(f.values["ttl"])
 	if err != nil {
