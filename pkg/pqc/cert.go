@@ -8,25 +8,74 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
 const certificateVersion = 2
 
+// BuildClaims é o bloco de metadados de build do certificado v2 (claims
+// xplic): qual ferramenta compilou, em qual host e em qual commit. Cada
+// campo é texto livre e entra no corpo canônico assinado quando presente.
+type BuildClaims struct {
+	Compiler string `json:"compiler,omitempty"`
+	Host     string `json:"host,omitempty"`
+	Commit   string `json:"commit,omitempty"`
+}
+
 // Certificate is a compact signed attestation for keys and operational
 // identities. It is intentionally not X.509: the goal is a transparent,
 // auditable certification object for X-Polio tooling and laboratory use.
+//
+// AppID, Build e Capabilities são as claims xplic opcionais do v2
+// (identidade de aplicação e metadados de build): omitempty, então um
+// certificado sem claims serializa exatamente como antes — e quando
+// presentes fazem parte do corpo canônico assinado (são claims assinadas).
 type Certificate struct {
-	Version            int    `json:"version"`
-	ID                 string `json:"id"`
-	Issuer             string `json:"issuer"`
-	Subject            string `json:"subject"`
-	SubjectAlgorithm   string `json:"subject_algorithm"`
-	SubjectPublicKey   string `json:"subject_public_key"`
-	NotBefore          string `json:"not_before"`
-	NotAfter           string `json:"not_after"`
-	SignatureAlgorithm string `json:"signature_algorithm,omitempty"`
-	Signature          string `json:"signature,omitempty"`
+	Version            int          `json:"version"`
+	ID                 string       `json:"id"`
+	Issuer             string       `json:"issuer"`
+	Subject            string       `json:"subject"`
+	SubjectAlgorithm   string       `json:"subject_algorithm"`
+	SubjectPublicKey   string       `json:"subject_public_key"`
+	AppID              string       `json:"app_id,omitempty"`
+	Build              *BuildClaims `json:"build,omitempty"`
+	Capabilities       []string     `json:"capabilities,omitempty"`
+	NotBefore          string       `json:"not_before"`
+	NotAfter           string       `json:"not_after"`
+	SignatureAlgorithm string       `json:"signature_algorithm,omitempty"`
+	Signature          string       `json:"signature,omitempty"`
+}
+
+// CertClaims carrega as claims xplic opcionais gravadas no certificado v2
+// na emissão: identidade da aplicação, capabilities assinadas e metadados
+// de build. Campos vazios não são serializados.
+type CertClaims struct {
+	AppID        string
+	Capabilities []string
+	Build        *BuildClaims
+}
+
+// CertIssuer é o emissor de certificado que assina sem expor a chave
+// privada — a mesma forma de keystore.Signer. Permite emitir certificados
+// com chaves em providers (key file v2 cifrado, HSM futuro) sem extrair
+// material privado.
+type CertIssuer interface {
+	Algorithm() string
+	// Public devolve a chave pública do emissor.
+	Public() []byte
+	Sign(msg []byte) ([]byte, error)
+}
+
+// keyPairIssuer adapta um *KeyPair (material privado em claro) ao
+// contrato CertIssuer — mantém IssueCertificate/IssueCertificateChain
+// funcionando para quem já detém os bytes da chave.
+type keyPairIssuer struct{ kp *KeyPair }
+
+func (s keyPairIssuer) Algorithm() string { return s.kp.Algorithm }
+func (s keyPairIssuer) Public() []byte    { return s.kp.Public }
+func (s keyPairIssuer) Sign(msg []byte) ([]byte, error) {
+	return Sign(s.kp.Algorithm, s.kp.Private, msg)
 }
 
 func publicKeyFingerprint(algorithm string, publicKey []byte) string {
@@ -60,21 +109,33 @@ func canonicalCertificate(cert *Certificate) ([]byte, error) {
 // version; to certify a subject in a different algorithm (cross-algorithm
 // chains), use IssueCertificateChain.
 func IssueCertificate(issuer *KeyPair, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
-	if issuer == nil {
+	if issuer == nil || len(issuer.Private) == 0 || len(issuer.Public) == 0 {
 		return nil, errors.New("chave do emissor ausente")
 	}
-	return issueCertificate(issuer, issuer.Algorithm, subject, subjectPublicKey, notBefore, ttl)
+	return issueCertificate(keyPairIssuer{issuer}, issuer.Algorithm, subject, subjectPublicKey, notBefore, ttl, nil)
 }
 
 // IssueCertificateChain creates a certificate signed by issuer whose subject
 // may use a signature algorithm different from the issuer's, enabling
 // certificate chains that migrate between algorithms link by link.
 func IssueCertificateChain(issuer *KeyPair, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
-	return issueCertificate(issuer, subjectAlg, subject, subjectPublicKey, notBefore, ttl)
+	if issuer == nil || len(issuer.Private) == 0 || len(issuer.Public) == 0 {
+		return nil, errors.New("chave do emissor ausente")
+	}
+	return issueCertificate(keyPairIssuer{issuer}, subjectAlg, subject, subjectPublicKey, notBefore, ttl, nil)
 }
 
-func issueCertificate(issuer *KeyPair, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
-	if issuer == nil || len(issuer.Private) == 0 || len(issuer.Public) == 0 {
+// IssueCertificateWithClaims emite um certificado v2 assinado por signer
+// (sem expor a chave privada), com subjectAlg podendo diferir do algoritmo
+// do emissor — elo cross-algorithm como em IssueCertificateChain — e as
+// claims xplic opcionais incorporadas ao corpo canônico assinado.
+// claims nil emite o certificado sem claims.
+func IssueCertificateWithClaims(signer CertIssuer, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration, claims *CertClaims) (*Certificate, error) {
+	return issueCertificate(signer, subjectAlg, subject, subjectPublicKey, notBefore, ttl, claims)
+}
+
+func issueCertificate(issuer CertIssuer, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration, claims *CertClaims) (*Certificate, error) {
+	if issuer == nil || issuer.Algorithm() == "" || len(issuer.Public()) == 0 {
 		return nil, errors.New("chave do emissor ausente")
 	}
 	if subject == "" {
@@ -105,24 +166,54 @@ func issueCertificate(issuer *KeyPair, subjectAlg, subject string, subjectPublic
 	cert := &Certificate{
 		Version:          certificateVersion,
 		ID:               hex.EncodeToString(idBytes),
-		Issuer:           publicKeyFingerprint(issuer.Algorithm, issuer.Public),
+		Issuer:           publicKeyFingerprint(issuer.Algorithm(), issuer.Public()),
 		Subject:          subject,
 		SubjectAlgorithm: subjectAlg,
 		SubjectPublicKey: base64.StdEncoding.EncodeToString(subjectPublicKey),
 		NotBefore:        notBefore.UTC().Format(time.RFC3339),
 		NotAfter:         notAfter.UTC().Format(time.RFC3339),
 	}
+	if err := applyClaims(cert, claims); err != nil {
+		return nil, err
+	}
 	body, err := canonicalCertificate(cert)
 	if err != nil {
 		return nil, err
 	}
-	sig, err := Sign(issuer.Algorithm, issuer.Private, body)
+	sig, err := issuer.Sign(body)
 	if err != nil {
 		return nil, err
 	}
-	cert.SignatureAlgorithm = issuer.Algorithm
+	cert.SignatureAlgorithm = issuer.Algorithm()
 	cert.Signature = base64.StdEncoding.EncodeToString(sig)
 	return cert, nil
+}
+
+// applyClaims copia as claims xplic para o certificado antes da
+// canonicalização/assinatura — entram no objeto assinado (são claims
+// assinadas). Capabilities vazias ou só com espaços são rejeitadas na
+// emissão; um Build sem nenhum campo preenchido é descartado (não
+// serializa "{}" no JSON canônico).
+func applyClaims(cert *Certificate, claims *CertClaims) error {
+	if claims == nil {
+		return nil
+	}
+	cert.AppID = claims.AppID
+	if len(claims.Capabilities) > 0 {
+		caps := append([]string(nil), claims.Capabilities...)
+		for i, c := range caps {
+			caps[i] = strings.TrimSpace(c)
+			if caps[i] == "" {
+				return fmt.Errorf("capabilities[%d] vazia", i)
+			}
+		}
+		cert.Capabilities = caps
+	}
+	if b := claims.Build; b != nil && (b.Compiler != "" || b.Host != "" || b.Commit != "") {
+		build := *b
+		cert.Build = &build
+	}
+	return nil
 }
 
 // VerifyCertificate validates structure, validity window and issuer signature.

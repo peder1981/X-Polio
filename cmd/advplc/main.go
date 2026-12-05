@@ -1218,8 +1218,9 @@ Commands:
             editor "Run and Debug" integration (breakpoints, step, locals)
   ast       Print the AST structure
   bytecode  Print the compiled bytecode
-  crypto    Versioned PQ/T cryptographic toolkit: keygen, sign/verify,
-            certify/cert-verify and KEM+AES-256-GCM seal/open
+  crypto    Versioned PQ/T cryptographic toolkit: keygen (v2 encrypted),
+            key-migrate, sign/verify, cert issue, crl issue and
+            KEM+AES-256-GCM seal/open
   sign      Sign a compiled artifact (.bytecode) with the PQ/T trailer —
             'advplc sign --help' for details
   verify    Verify a .bytecode artifact's signatures against the trust
