@@ -175,6 +175,7 @@ execução — mais fraca que `--gui` (não muda o subsistema Windows).
 ```bash
 advplc serve programa.prw               # http://localhost:8080
 advplc serve programa.prw --port 9000
+advplc serve app.prw --tls-cert s.crt --tls-key s.key  # https:// TLS 1.3 híbrido
 advplc serve programa.prw --watch       # hot reload ao salvar o fonte
 advplc serve --apps ./apps --home inicio  # vários programas num servidor
 advplc serve ./fontes --main U_MinhaTela  # projeto (RPO): tela + REST de todos os fontes
@@ -208,6 +209,14 @@ Limites: 64 sessões simultâneas, `/reply` só POST com até 8 MB. A porta
 browser é recusada. Em produção exposta, `ADVPP_WEBUI_HIDE_LOG=1` tira do
 browser o painel "Log técnico" (o `ConOut` vai só para o stdout do processo),
 que mostraria detalhes internos — banco, migrações — a qualquer visitante.
+
+**HTTPS com `--tls-cert`/`--tls-key`.** As duas flags (sempre juntas)
+sobem o servidor em TLS 1.3 com handshake híbrido `X25519MLKEM768` —
+o KEM pós-quântico negociado nativamente pelo Go, com fallback
+`X25519`/`P256`. O certificado segue X.509 clássico (Ed25519 serve); a
+resistência quântica está no acordo de chaves do handshake — alinhado ao
+perfil CNSA-2. Para autenticidade PQ de ponta a ponta, assine tokens e
+requests com os natives `PQC*` (ver `docs/pqcrypto.md`).
 
 O que é renderizado:
 

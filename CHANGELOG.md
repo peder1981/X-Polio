@@ -2,6 +2,35 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [5.1.0] - 2026-12-06
+
+### Added
+- **Natives AdvPL `PQC*`** — o runtime expõe as primitivas pós-quânticas
+  diretamente ao código `.prw`, sem spawn de processo no hot path:
+  `PQCKeyGen` (gera par em `~/.advpp/keys/<nome>.{private,public}.json`,
+  privada sempre v2 cifrada — passphrase via `<NOME>_PQ_PASS` ou
+  `ADVPP_PQ_PASS`), `PQCSign`, `PQCVerify` (aceita nome de chave,
+  `file:` ou certificado v2 inline), `PQCSeal`/`PQCOpen` (envelope
+  KEM+AES-256-GCM com chaves domain-separated e AAD) e `PQCPubFpr`
+  (fingerprint `sha3-256:`). Falhas retornam `""`/`.F.` sem erro de
+  runtime. Ver `docs/pqcrypto.md`.
+- **`advplc serve --tls-cert`/`--tls-key`** — HTTPS com TLS 1.3 e
+  handshake híbrido `X25519MLKEM768` (KEM PQ nativo do Go 1.24+,
+  fallback `X25519`/`P256`) para `serve <arquivo|dir>` e `serve --apps`.
+  Certificado continua X.509 clássico; a resistência quântica está no
+  acordo de chaves (perfil CNSA-2). Flags obrigatórias juntas.
+- **`keystore.ReadKeyPair`** — destrava o key file v2 uma única vez
+  (Argon2id) e retém o KeyPair em memória para reutilização, base do
+  custo-zero-por-chamada dos natives `PQC*` em daemons.
+
+### Security
+- **`writeCryptoKey` atômico** — chaves agora são escritas via tmp em
+  0600 + fsync + rename, fechando a janela TOCTOU em que material
+  privado podia existir com 0644 entre `open` e `chmod`.
+- `issueCertificate` canonicaliza `issuer.Algorithm()` antes de gravar
+  `cert.Issuer` (fingerprint) e `SignatureAlgorithm` — trust stores e
+  CRLs ficam consistentes com qualquer nome reportado pelo Signer.
+
 ## [5.0.0] - 2026-12-05
 
 ### Added

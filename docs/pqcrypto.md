@@ -732,6 +732,49 @@ de diagnóstico tão rica quanto verify.
    (encrypt-then-sign); para releases de diretório, `release manifest` →
    `release sign` → `release verify` no destino.
 
+## Natives AdvPL (`PQC*`)
+
+O runtime expõe as primitivas de `pkg/pqc` diretamente ao código `.prw` —
+mesmo formato de chave v2 e certificado v2 do `advplc crypto`, sem spawn
+de processo no hot path:
+
+```c
+// ~/.advpp/keys/<nome>.{private,public}.json  — privada sempre v2 cifrada.
+// A passphrase vem de <NOME>_PQ_PASS ou ADVPP_PQ_PASS (ambiente); sem ela
+// o keygen falha com .F.. A chave privada é destravada UMA vez e retida
+// em memória do processo (keystore.ReadKeyPair) — custo de Argon2id só
+// no primeiro uso, zero por chamada seguinte.
+PQCKeyGen("ML-DSA-65", "geban-svc")          // kind "sig" (default)
+PQCKeyGen("X25519+ML-KEM-768", "gescon-kem", "kem")
+
+cSig  := PQCSign("geban-svc", cPayload)      // -> base64 | "" em falha
+lOk   := PQCVerify("geban-svc", cPayload, cSig)   // nome de chave pública
+lOk   := PQCVerify(cCertJson, cPayload, cSig)     // ou certificado v2 inline
+
+cEnv   := PQCSeal("gescon-kem", cB64Plain)   // envelope KEM+AES-256-GCM
+cPlain := PQCOpen("gescon-kem", cEnv)
+
+cFpr := PQCPubFpr("geban-svc")               // sha3-256 da chave pública
+```
+
+`cPubOuCertRef` aceita nome de chave em `~/.advpp/keys/`, caminho
+`file:` ou o JSON do certificado v2 inline. Falhas retornam `""`/`.F.`
+(nunca disparam erro de runtime) — o código AdvPL decide o que fazer.
+
+## TLS híbrido no `advplc serve`
+
+```bash
+advplc serve app.prw --tls-cert server.crt --tls-key server.key
+```
+
+Servidor HTTPS com TLS 1.3; o handshake negocia `X25519MLKEM768` (KEM
+híbrido pós-quântico do Go 1.24+) com fallback `X25519`/`P256`. O
+certificado continua X.509 clássico — a resistência quântica está no KEM
+do handshake; assinatura PQ de verdade fica na camada de aplicação
+(tokens/requests assinados com `PQCSign`), alinhado ao CNSA-2. As duas
+flags são obrigatórias juntas; sem elas, HTTP puro em localhost como
+antes.
+
 ## Referências
 
 - FIPS 203 — *Module-Lattice-Based Key-Encapsulation Mechanism Standard*

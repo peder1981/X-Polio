@@ -1,4 +1,4 @@
-// Fixture: natives p√≥s-qu√¢nticos (PQCKeyGen/PQCSign/PQCVerify/PQCSeal/
+// Fixture: natives pÛs-qu‚nticos (PQCKeyGen/PQCSign/PQCVerify/PQCSeal/
 // PQCOpen/PQCPubFpr). Requer ADVPP_PQ_PASS no ambiente (chaves v2).
 // Rode com: ADVPP_PQ_PASS=teste advplc run tests/pqc_natives_test.prw
 #include "totvs.ch"
@@ -29,12 +29,12 @@ User Function PqcNativeT()
         Return .F.
     EndIf
     If !PQCVerify("pqc_fixture_sig", cPayload, cSig)
-        ConOut("FALHOU: verify de assinatura v√°lida")
+        ConOut("FALHOU: verify de assinatura v·lida")
         Return .F.
     EndIf
     ConOut("OK: sign+verify")
 
-    // Adultera√ß√£o: payload modificado deve falhar (fail-closed)
+    // AdulteraÁ„o: payload modificado deve falhar (fail-closed)
     If PQCVerify("pqc_fixture_sig", cPayload + "x", cSig)
         ConOut("FALHOU: verify aceitou payload adulterado")
         Return .F.
@@ -44,7 +44,7 @@ User Function PqcNativeT()
         ConOut("FALHOU: verify aceitou sig truncada")
         Return .F.
     EndIf
-    ConOut("OK: verify rejeita adultera√ß√µes")
+    ConOut("OK: verify rejeita adulteraÁıes")
 
     ConOut("== Envelope KEM ==")
     cEnv := PQCSeal("pqc_fixture_kem", Encode64("segredo-de-sessao"))
