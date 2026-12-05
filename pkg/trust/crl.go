@@ -222,19 +222,30 @@ func LoadCRL(path string) (*CRL, error) {
 	if len(body) > maxCRLSize {
 		return nil, fmt.Errorf("trust: CRL %s excede o tamanho máximo de %d bytes", path, maxCRLSize)
 	}
+	crl, err := parseCRL(body)
+	if err != nil {
+		return nil, fmt.Errorf("trust: CRL %s inválida: %w", path, err)
+	}
+	return crl, nil
+}
+
+// parseCRL decodifica e valida estruturalmente uma CRL v1 a partir dos
+// bytes do arquivo — o caminho de parse inteiro de LoadCRL, sem a leitura
+// (extraído para que FuzzCRL exercite exatamente o código de produção).
+// DisallowUnknownFields, mesma postura do trust store: chave com typo
+// não pode cair fora do parse silenciosamente.
+func parseCRL(body []byte) (*CRL, error) {
 	var crl CRL
-	// DisallowUnknownFields, mesma postura do trust store: chave com typo
-	// não pode cair fora do parse silenciosamente.
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&crl); err != nil {
-		return nil, fmt.Errorf("trust: CRL %s inválida: %w", path, err)
+		return nil, err
 	}
 	if dec.More() {
-		return nil, fmt.Errorf("trust: CRL %s inválida: dados após o objeto JSON", path)
+		return nil, errors.New("dados após o objeto JSON")
 	}
 	if err := validateCRLShape(&crl); err != nil {
-		return nil, fmt.Errorf("trust: CRL %s inválida: %w", path, err)
+		return nil, err
 	}
 	return &crl, nil
 }
