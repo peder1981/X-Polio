@@ -61,7 +61,7 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 - **Cliente HTTP nativo**: `FWHttpGet`/`FWHttpPost`/`FWHttpPut`/`FWHttpPatch`/`FWHttpDelete` + `FWHttpBody`/`FWHttpStatus`/`FWHttpError` — requisições HTTP com suporte a certificados PKCS#12 (.pfx/.p12), timeout 30s e TLS com verificação; ver [Cliente HTTP Nativo](#cliente-http-nativo-fwhttp)
 - **DynCall** (classe `tRunDll`): chama funções/métodos de DLL/SO dinamicamente (C e C++, com mangling Itanium real), sem CGO, via [`purego`](https://github.com/ebitengine/purego); ver [DynCall](#dyncall--chamada-dinâmica-de-dllso-trundll)
 - **gRPC embarcado** (classes `GRPCServer`/`tGrpc`): framework [gRPC](https://grpc.io/) real (`google.golang.org/grpc`) — sobe um servidor gRPC real com Server Reflection a partir de `User Function`, e/ou consome qualquer servidor gRPC como cliente descobrindo o schema em runtime (sem `.proto` gerado em tempo de compilação); ver [Servidor/Cliente gRPC](#servidor-grpc-grpcserver-e-cliente-grpc-tgrpc)
-- **Smart Link** (classe `FwTotvsLinkClient`): cliente HTTP real com OAuth2 `client_credentials` para o mecanismo de mensageria do Smart Link (TechFin, RH Insights); ver [Cliente Smart Link](#cliente-smart-link-fwtotvslinkclient)
+- **Smart Link**: cliente HTTP real com OAuth2 `client_credentials` para o mecanismo de mensageria do Smart Link (TechFin, RH Insights); ver [Cliente Smart Link](#cliente-smart-link)
 - **Cliente FTP** (classe `TFtpClient`): cliente FTP real (RFC 959, modo passivo) — upload/download/listagem/renomear/apagar; ver [Cliente FTP](#cliente-ftp-tftpclient)
 - **Criptografia** (`Argon2id`, classe `tPBKDF2`): Argon2id (RFC9106) e PBKDF2 (SHA1–SHA3-512) via `golang.org/x/crypto`; ver [Criptografia](#criptografia--argon2id-e-pbkdf2-tpbkdf2)
 - **Criptografia PQ/T do compilador** (`advplc crypto`, `pkg/pqc`): assinaturas Ed25519/Ed448, ML-DSA e SLH-DSA; composites `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`; KEMs ML-KEM, ECDH, X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`; envelopes AES-256-GCM e certificação operacional assinada. Formato próprio versionado, sem interoperabilidade com formatos externos de autorização de compilação, OpenPGP ou X.509; ver [`docs/pqcrypto.md`](docs/pqcrypto.md)
@@ -366,7 +366,7 @@ Exemplo: `advplc serve --apps examples/poui/apps --home inicio`.
 `llms.txt` do X-Polio 21 (inclusive os templates oficiais `po-page-dynamic-*`,
 `po-page-login` etc., e `PoDynamicForm`); a tabela item a item, com o que fica
 fora de escopo e por quê, está em `docs/COMPONENT_STATUS.md`. Apps X-Polio do ERP de referência
-rodam com `FwCallApp` (ponte `JsToAdvpl` com `@totvs/protheus-lib-core`),
+rodam com `FwCallApp` (ponte `JsToAdvpl` com a biblioteca de núcleo de referência),
 e `advplc serve <dir> --main U_MinhaTela` serve a tela e o REST de todos os
 fontes do diretório, como num RPO. Verificação no navegador:
 `tests/poui/ao-vivo.sh catalogo`.
@@ -623,12 +623,12 @@ Return
 | `GetVar(cNome, cSignature, xRet)` / `SetVar(cNome, cSignature, xValor)` | Lê/escreve variável global exportada pela DLL — lógico |
 | `NewPointer()` / `NewObj([nBytes])` / `FreeObj(oObj)` | Handles opacos de ponteiro/objeto C++; `NewObj(nBytes)` aloca memória real (fixada com `runtime.Pinner`) para servir de `this` a um construtor chamado via `CallMethod` |
 | `StrLen(nRet, oPointer)` | Varre até `\0`; lógico (`nRet` não é escrito, limitação de `@var`) |
-| `StrCpy(oPointer, nMaxSize)` / `MemCpy(oPointer, nBytes)` | Lê o buffer C e **retorna a String lida diretamente** (desvio deliberado do TDN, que documenta saída por referência inaplicável neste VM) |
+| `StrCpy(oPointer, nMaxSize)` / `MemCpy(oPointer, nBytes)` | Lê o buffer C e **retorna a String lida diretamente** (desvio deliberado da documentação de referência, que documenta saída por referência inaplicável neste VM) |
 | `GetTimeout()` / `SetTimeout(nSeg)` | Timeout nominal (default 60s); aceito e armazenado, sem efeito real — a chamada é síncrona in-process |
 | `GetLastError()` / `GetErrorMsg()` | Código/mensagem do último erro |
 
 **Limitações importantes** (documentadas em detalhe em `docs/tdn-known-limitations.md`):
-todo método acima documenta retorno lógico na TDN — o valor de fato é
+todo método acima documenta retorno lógico na referência de compatibilidade — o valor de fato é
 sempre saída por referência (`xRet`), que este VM não escreve de volta
 (mesma limitação arquitetural de `@var` que afeta várias outras categorias
 deste compilador), exceto quando `xRet` é um objeto `TRunDllPointer`
@@ -696,7 +696,7 @@ Return
 (`grpc.NewClient`), descobre em runtime — via gRPC Server Reflection,
 sem precisar de nenhum `.proto` local — quais serviços/métodos o
 servidor alvo expõe, e invoca dinamicamente (`dynamicpb`) o método cujo
-nome mais se aproxima do documentado pela TDN (`ClientSetup`,
+nome mais se aproxima do documentado na referência de compatibilidade (`ClientSetup`,
 `TenantSetup`, `TenantUndo`, `SendMessage`, `WaitForMessages`,
 `AckMessage`), populando os campos por casamento de nome contra as
 propriedades (`ClientInfoProp`, `MsgId`, `MsgType`, `MsgContent`,
@@ -707,12 +707,12 @@ detalhe completo de cada método e a limitação real que resta (sem o
 `.proto` proprietário do Smart Link/ os nomes usados são os mais
 prováveis, não confirmados contra o serviço real).
 
-## Cliente Smart Link (`FwTotvsLinkClient`)
+## Cliente Smart Link
 
-Implementação real (HTTP, `net/http`) da classe TDN `FwTotvsLinkClient`
+Implementação real (HTTP, `net/http`) da classe de compatibilidade Smart Link
 — o mecanismo de troca de mensagens do Smart Link (fila via HTTP,
 autenticação OAuth2 `client_credentials`) usado por aplicações
-reais (TechFin, RH Insights) para se comunicar com produtos TotvsApps.
+reais (TechFin, RH Insights) para se comunicar com produtos de mensageria corporativa.
 
 ```xbase
 User Function SmartLinkDemo()
@@ -775,7 +775,7 @@ real.
 
 ```xbase
 User Function CryptoDemo()
-    Local cHash := Argon2id("minhaSenha", "meuSalt") // RFC9106, defaults TDN
+    Local cHash := Argon2id("minhaSenha", "meuSalt") // RFC9106, defaults de referência
     Local oPBKDF2 := tPBKDF2():New()
     oPBKDF2:setPassword("minhaSenha")
     oPBKDF2:setSalt("meuSalt")
@@ -809,12 +809,12 @@ Return
 ```
 
 `tHashMap` (`New`/`Set`/`Get`/`Del`/`List`/`Clean`/`nStatus`) é a forma
-OOP da classe documentada pela TDN — interopera com a API funcional
+OOP da classe documentada na referência de compatibilidade — interopera com a API funcional
 histórica (`HMNew`/`HMSet`/`HMGet`/...). `tJsonParser`
 (`New`/`Json_Hash`/`Json_Parser`/`json_ok`) e `tUnicode`
 (`New`/`Normalize`/`ConvertEncoding`, formas normais NFC/NFD/NFKC/NFKD
 via `golang.org/x/text/unicode/norm`) completam a família de classes
-"X-Polio - Classes úteis" da TDN.
+"X-Polio - Classes úteis" da documentação de referência.
 
 ## Funções de I/O, arquivo e sistema
 

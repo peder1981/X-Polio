@@ -16,7 +16,7 @@ usuário dizer explicitamente pra pular.
 
 - `git log <última-tag>..HEAD --oneline` e `git diff --stat` — o que
   realmente mudou desde a última release.
-- SemVer: gap TDN novo/feature nova → `MINOR`; só fix/doc → `PATCH`;
+- SemVer: gap de compatibilidade novo/feature nova → `MINOR`; só fix/doc → `PATCH`;
   breaking change (raro, projeto valoriza compatibilidade) → `MAJOR`.
 - **Regra permanente do operador: nunca versão ≤ à última já
   publicada.** Conferir com `git tag --sort=-v:refname | head -1`

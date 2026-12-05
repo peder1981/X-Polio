@@ -188,7 +188,7 @@ type FWListView struct {
 
 ### FWGridProcess
 
-Classe de processamento em grid multi-thread (TDN: interface padrão de
+Classe de processamento em grid multi-thread (referência técnica: interface padrão de
 processamento). Implementada nativamente em Go (`pkg/vm/grid.go`) com
 estado no campo `Native` do `ObjectValue`.
 

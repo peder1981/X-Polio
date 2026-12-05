@@ -1,4 +1,4 @@
-# Pendências reais (functions TDN sem native no X-Polio) — 2026-08-11
+# Pendências reais (functions de referência sem native no X-Polio) — 2026-08-11
 
 Método: cruzamento das folhas Functions/ do mirror (H1 real) contra as natives
 registradas via NewVM (dump runtime). Excluídos stubs confirmados
@@ -35,9 +35,9 @@ conteúdo). Resultado:
 - **4 já estavam implementadas** sob o native correto, só desatualizadas
   no backlog: GetProfInt/GetProfString/WritePProString/WriteProfString
   (agora formalizados como aliases, ver abaixo) e **AttlsMemberOf** (slug
-  do TDN; o H1 real da página e a sintaxe da função são `AttIsMemberOf` —
+  da referência técnica; o H1 real da página e a sintaxe da função são `AttIsMemberOf` —
   já coberto por `pkg/vm/manipclasse_native.go` via `ATTISMEMBEROF`).
-- **As 163 restantes têm página TDN confirmada vazia** ("Tempo aproximado
+- **As 163 restantes têm páginas da referência técnica confirmadas vazias** ("Tempo aproximado
   para leitura" / "Sem rótulos", sem corpo) — sem sintaxe, sem parâmetros,
   sem retorno documentado. Implementar qualquer uma delas exigiria
   inventar comportamento a partir de memória genérica de Clipper/X-Polio, o
@@ -52,7 +52,7 @@ Ou seja: **não há mais nenhuma função nesta lista implementável sem
 fabricar spec.** Path a seguir, se/quando aparecer necessidade real:
 1. Um brief explícito do usuário descrevendo o comportamento esperado
    (equivalente a uma spec), ou
-2. o fornecedor publicar/atualizar a página TDN, ou
+2. o fornecedor publicar/atualizar a página da referência técnica, ou
 3. Encontrar a função em uso real num fonte X-Polio do corpus (`consultar_base_direta`)
    com contexto suficiente pra inferir o contrato com confiança.
 
@@ -65,14 +65,14 @@ fabricar spec.** Path a seguir, se/quando aparecer necessidade real:
 ### 🔴 Bloqueado por limitação arquitetural (não é gap de spec)
 
 - **Verificacao-dos-tipos (5)**: ClearVarSetGet, ContType, VarRef, VarSetGet,
-  VarUnref — estas TÊM spec real na TDN (ao contrário do resto da lista),
+  VarUnref — estas TÊM spec real na referência técnica (ao contrário do resto da lista),
   mas exigem semântica de referência a variável (getter/setter ligado a
   uma variável por ponteiro) que o compilador X-Polio não tem para
   escalares — `@param` é descartado no parser (só array/objeto propagam
   por referência, ver `pkg/vm/vm.go`). Requer mudança arquitetural no
   compilador/VM, não é um native isolado.
 
-### ⚪ Confirmado sem spec real na TDN (página vazia) — não implementável sem fabricar
+### ⚪ Confirmado sem spec real na referência técnica (página vazia) — não implementável sem fabricar
 
 - **Ambiente/Funcoes-genericas (14)**: GetEnvHost, GetRemoteType, GetSrvVersion,
   GetWebJob, IsPlugin, IsPrinter2, IsSecure, IsSrv64, IsSrvBigE, SrvDisplay,
@@ -123,7 +123,7 @@ em uma destas categorias, nenhuma é gap real:
 
 - Páginas de categoria/índice (ex.: `Componentes`, `Visual`, `Nao-Visual`,
   `Janelas`, `Mobile`) — não são classes.
-- Duplicatas de nome (a página TDN usa prefixo `Classe-`, ex.
+- Duplicatas de nome (a página da referência técnica usa prefixo `Classe-`, ex.
   `Classe-TFTPCLIENT.md`, `Classe-TJSONPARSER.md`) — a classe já está
   implementada sob o nome sem prefixo.
 - Componentes visuais de verdade (TBUTTON, TDIALOG, TGET, TPANEL, TSBROWSE,
@@ -160,7 +160,7 @@ de rede/GUI — só criptografia via `crypto/*` da stdlib. Implementada em
   da stdlib (zero dependências novas, zero código específico de SO/arch).
 - `setToken`/`getLastError`/`encodeTime`/`decodeTime`, propriedade `token`.
 
-Decisões tomadas onde a prosa da TDN é ambígua (documentadas em comentário no
+Decisões tomadas onde a prosa da referência técnica é ambígua (documentadas em comentário no
 código): `setExpiresAt`/`setNotBefore` recebem duração em segundos a partir
 de "agora" (confirmado pelos dois exemplos "configurado para 24h/1h"),
 `setIssuedAt` recebe um epoch absoluto (confirmado pelo exemplo que usa
@@ -192,7 +192,7 @@ QueueName, MessageCount, ConsumerCount, Error, Status; propriedades
 ChannelNumber/Body/ConsumeTimeout.
 
 Cuidado documentado no código: a ordem de parâmetros de `BasicQos` e de
-`QueueDeclare`/`ExchangeDeclare` na TDN não bate com a ordem da assinatura
+`QueueDeclare`/`ExchangeDeclare` na referência técnica não bate com a ordem da assinatura
 Go da lib (`Qos(prefetchCount, prefetchSize, global)` inverte os dois
 primeiros; `QueueDeclare(name, durable, autoDelete, exclusive, ...)` troca a
 posição de exclusive/autodelete) — os remapeamentos estão comentados

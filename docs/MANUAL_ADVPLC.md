@@ -259,7 +259,7 @@ obtida rodando um appserver real sob `gdb` (subcomando `extract`).
 | `rpo extract <rpo>` | Mostra a lista de funções de um dump de extração já salvo |
 | `rpo extract <rpo> --auto` | Roda a extração via `gdb`/Docker automaticamente |
 | `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `advpl.*` |
-| `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` (não é `compileToken` TOTVS) |
+| `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` |
 
 **Exemplo — autorização de compilação e token interno:**
 
@@ -272,12 +272,12 @@ advplc rpo token mint autorizacao.aut --ttl 1h --out token.jwt
 advplc rpo token verify --file token.jwt
 ```
 
-O segundo fluxo emite um JWT **do próprio X-Polio/AdvPP** (HS256, TTL default
+O segundo fluxo emite um JWT **do próprio X-Polio** (HS256, TTL default
 `1h`, issuer `xpolio-advpp`, audience `xpolio-tooling`). Ele serve para
 tooling/automação interna, com verificação de assinatura, validade e
 issuer/audience esperados, e nunca copia a `KEY` do `.aut` para o payload —
-somente o fingerprint SHA-256. Ele **não** é um `compileToken` da TOTVS e
-nenhum AppServer da TOTVS o aceita. Prefira variável de ambiente a `--secret`
+somente o fingerprint SHA-256. Ele não é interoperável com formatos
+externos de autorização de compilação. Prefira variável de ambiente a `--secret`
 na linha de comando. Detalhes e evidências em `docs/chave-compilacao.md`.
 
 ### Criptografia PQ/T (`advplc crypto`)
@@ -313,7 +313,7 @@ advplc crypto cert-verify --key sig.public.json --cert cert.json
 ```
 
 Chaves privadas são gravadas com permissão `0600`. Os formatos são próprios
-do X-Polio e **não** são `compileToken` TOTVS, OpenPGP ou X.509. A seleção de
+do X-Polio e **não** são OpenPGP ou X.509. A seleção de
 pares híbridos e o combinador seguem os RFCs 9794/9958/9980 como referência,
 com serialização explícita e versionada. Chaves composite devem ser usadas
 somente como composite completo, nunca separadas em componentes individuais.
@@ -789,7 +789,7 @@ Jobs assíncronos pendentes são aguardados antes de o processo encerrar.
 
 ### FWGridProcess
 
-Processamento em grid com pool de threads (ver documentação TDN):
+Processamento em grid com pool de threads (ver documentação técnica de referência):
 
 ```xbase
 oGrid := FWGridProcess():New("ROTINA", "Titulo", "Descricao", Nil, "", "U_GridWk", .T.)

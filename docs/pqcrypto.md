@@ -7,8 +7,8 @@ pós-quânticas/tradicionais (PQ/T) inspiradas na terminologia do RFC 9794,
 nas combinações do RFC 9980 e nas recomendações de engenharia do RFC 9958.
 
 > **Limite de interoperabilidade:** estes formatos são próprios do X-Polio.
-> Não são `compileToken` TOTVS, pacotes OpenPGP, certificados X.509 ou uma
-> implementação literal dos formatos de pacote do RFC 9980. O RFC é usado
+> Não são pacotes OpenPGP, certificados X.509 ou uma implementação
+> literal dos formatos de pacote do RFC 9980. O RFC é usado
 > como referência de construção criptográfica e seleção de pares; a
 > serialização X-Polio é explícita e versionada.
 
@@ -218,7 +218,7 @@ nomes diferentes, sem reutilizar os identificadores atuais.
 - Não implementa revogação, cadeia de certificação, política de confiança ou
   descoberta de chaves; certificados são objetos operacionais mínimos.
 - Não substitui TLS/HPKE em canais interativos; é um formato de artefatos.
-- Não emula nem contorna autenticação/autorização proprietária da TOTVS.
+- Não emula nem contorna autenticação/autorização proprietária de terceiros.
 
 Os níveis NIST aproximados seguem a tabela do RFC 9958: ML-KEM-512/ML-DSA-44
 na categoria 1, ML-KEM-768/ML-DSA-65 na categoria 3 e ML-KEM-1024/ML-DSA-87

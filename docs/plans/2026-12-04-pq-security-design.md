@@ -9,7 +9,7 @@
 Implementação mais robusta, segura e tecnológica possível de criptografia
 pós-quântica para as aplicações **desenvolvidas, compiladas e executadas pelo
 próprio X-Polio**. Escopo deliberadamente interno: sem interoperabilidade com
-TOTVS, `.aut` ou formato RPO legado. O objeto protegido é o artefato
+sistemas externos, `.aut` ou formato RPO legado. O objeto protegido é o artefato
 compilado X-Polio (`.bytecode` e congêneres), sua distribuição e sua
 execução.
 
@@ -241,7 +241,7 @@ Go fuzz sobre parsers de trailer/cert/CRL/key file, teste de política
 
 ## Não-objetivos
 
-- Interop com TOTVS/`.aut`/formato RPO legado, OpenPGP, X.509.
+- Interop com sistemas externos, `.aut`, formato RPO legado, OpenPGP ou X.509.
 - Forward secrecy de canal interativo (formato de artefatos, não
   protocolo).
 - Enforcement de `capabilities` em runtime (v2 posterior).

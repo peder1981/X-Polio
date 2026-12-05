@@ -208,11 +208,11 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   **po-code-editor** não substitui o `AdvCodeEditor` — se um app exigir,
   expor um `PoCodeEditor` fino sob demanda.
 
-## gRPC embarcado, Smart Link real e auditoria de 27 docs TDN (atualizado 2026-08-23)
+## gRPC embarcado, Smart Link real e auditoria de 27 documentos de referência (atualizado 2026-08-23)
 
 ### Status Atual: Funcional e testado ponta a ponta (cliente e servidor reais)
 
-Auditoria de conformidade contra 27 documentos TDN de referência
+Auditoria de conformidade contra 27 documentos da referência técnica
 (diretivas de preprocessador `#command`/`#xcommand`/`#translate`/
 `#xtranslate`, criptografia, classes "Não Visual"/"X-Polio - Classes
 úteis", família RPO), seguida da implementação de todos os gaps reais
@@ -275,7 +275,7 @@ implementar essa classe também.
 - `go build`/`go vet` cross-compile Linux/Windows/macOS limpos;
   `go test ./...` 20/20 pacotes verdes, sem regressão
 - Detalhe técnico completo (assinaturas, limitações reais que
-  permanecem, notas de confiança 🟡 INFERIDO onde a TDN não publica
+  permanecem, notas de confiança 🟡 INFERIDO onde a referência técnica não publica
   subpágina de detalhe) em `docs/tdn-known-limitations.md`
 
 ## Primitivas de TUI de baixo nível (atualizado 2026-08-02)

@@ -287,14 +287,14 @@ Todas as mudanças relevantes no projeto X-Polio.
   único bytecode (projeto/RPO) e serve; `--watch` recompila e troca as
   rotas REST atomicamente.
 - **Onda 2 da compatibilidade X-Polio (FwCallApp + apps externos)**:
-  `FwCallApp` abre apps X-Polio do `@totvs/protheus-lib-core` em aba do
+  `FwCallApp` abre apps X-Polio da biblioteca de núcleo de referência em aba do
   navegador com a ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), e
   `advplc serve --poui-app <dir|arquivo.app> [fonte]` hospeda um app
   externo (pasta ou `.app` em memória) com redirect da raiz, contexto de
   sessão e endpoints de framework (companies, branches, current-user,
   systemModules, session defaults, genericList/genericQuery).
 - App de teste Angular real (`tests/poui/apps/fixture-app`,
-  `@totvs/protheus-lib-core` 21.1.4 fixada) validado de ponta a ponta por
+  biblioteca de núcleo de referência 21.1.4 fixada) validado de ponta a ponta por
   `tests/poui/ao-vivo.sh fixture-app`: tabela REST, ping/pong via
   JsToAdvpl e fechamento de aba.
 - **Validação contra o corpus real de referência**
