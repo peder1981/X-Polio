@@ -259,7 +259,7 @@ jobs:
             if gh release create "$GITHUB_REF_NAME" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --title "AdvPP $GITHUB_REF_NAME" \
+              --title "X-Polio $GITHUB_REF_NAME" \
               --generate-notes \
               artifacts/*; then
               exit 0
