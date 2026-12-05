@@ -30,6 +30,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cli-packages
+          retention-days: 1
           path: |
             dist/advpp-cli-*.tar.gz
             dist/advpp-cli-*.zip
@@ -48,6 +49,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bridge-windows
+          retention-days: 1
           path: advpp-dbapi-bridge.exe
 
   # Suite completa (inclui GUIs Fyne): build nativo em cada plataforma
@@ -172,6 +174,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: native-${{ matrix.platform }}
+          retention-days: 1
           path: |
             dist/*.tar.gz
             dist/*.zip
@@ -209,6 +212,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
+          retention-days: 1
           path: tools/vscode-advpl/advpl-tlpp-advpp-*.vsix
 
   release:
