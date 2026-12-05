@@ -8,15 +8,21 @@ package main
 // e construções híbridas inspiradas pelos RFCs 9794/9980.
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
+	"golang.org/x/term"
+
 	"github.com/advpl/compiler/pkg/keystore"
 	"github.com/advpl/compiler/pkg/pqc"
+	"github.com/advpl/compiler/pkg/trust"
+	"github.com/advpl/compiler/pkg/ui"
 )
 
 // O formato de key file v1 é definido por pkg/keystore (KeyFileV1): o CLI
@@ -37,8 +43,11 @@ func parseCryptoFlags(args []string) (*cryptoFlags, error) {
 	return parseFlagArgs(args, map[string]bool{
 		"sig": true, "kem": true, "private-out": true, "public-out": true,
 		"key": true, "in": true, "out": true, "subject": true, "subject-key": true,
-		"ttl": true, "cert": true,
-	}, nil)
+		"ttl": true, "cert": true, "issuer-cert": true,
+		"pass-env": true, "pass-file": true,
+		"cap": true, "app-id": true, "build": true,
+		"revoke": true, "reason": true,
+	}, map[string]bool{"legacy-plaintext": true})
 }
 
 // parseFlagArgs é o parser de flags --nome valor / --nome=valor /
@@ -136,10 +145,16 @@ func printCryptoUsage() {
 
 Subcomandos:
   list                              lista algoritmos suportados
-  keygen --sig ALG|--kem ALG --private-out F --public-out F
-                                    gera par de chaves JSON
+  keygen --sig ALG|--kem ALG --private-out F --public-out F [--pass-env V|--pass-file F|--legacy-plaintext]
+                                    gera par de chaves; a privada sai no
+                                    formato v2 cifrado (Argon2id + XChaCha20)
+                                    sob passphrase. --legacy-plaintext grava
+                                    o v1 em claro (INSEGURO — só para scripts
+                                    antigos). --public-out é sempre v1.
+  key-migrate --in v1.json --out v2.json [--pass-env V|--pass-file F]
+                                    converte key file v1 para v2 cifrado
   sign --key sig.private.json --in MSG --out SIG
-                                    assina bytes da mensagem
+                                    assina bytes da mensagem (key v1)
   verify --key sig.public.json --in MSG --sig SIG
                                     verifica assinatura
   seal --key kem.public.json --in PLAIN --out ENVELOPE.json
@@ -147,9 +162,15 @@ Subcomandos:
   open --key kem.private.json --in ENVELOPE.json --out PLAIN
                                     decifra envelope
   certify --key sig.private.json --subject NOME --subject-key sig.public.json --ttl 1h --out CERT.json
-                                    emite certificado operacional assinado
+                                    emite certificado operacional assinado (key v1)
   cert-verify --key issuer.public.json --cert CERT.json
                                     verifica janela de validade e assinatura
+  cert issue --key file:issuer.key.json --subject NOME --subject-key PUB.json --ttl 8760h --out CERT.json
+             [--issuer-cert PAI.json] [--app-id ID] [--cap a,b] [--build '{"compiler":"..."}'] [--pass-env V|--pass-file F]
+                                    emite certificado/identidade v2 (xplic)
+  crl issue --key file:issuer.key.json --issuer-cert CERT.json --revoke sha3-256:FP[,FP...]
+            [--reason MOTIVO] [--out CRL.json] [--pass-env V|--pass-file F]
+                                    emite CRL v1 assinada (sem --out, stdout)
 
 ATENÇÃO: formatos próprios do X-Polio. Não são compileToken Aquele-Que-Não-Deve-Ser-Nomeado, OpenPGP ou X.509.`)
 }
@@ -189,9 +210,119 @@ func cmdCrypto(args []string) error {
 		return cmdCryptoCertify(args[1:])
 	case "cert-verify":
 		return cmdCryptoCertVerify(args[1:])
+	case "cert":
+		return cmdCryptoCert(args[1:])
+	case "crl":
+		return cmdCryptoCRL(args[1:])
+	case "key-migrate":
+		return cmdCryptoKeyMigrate(args[1:])
 	default:
 		return fmt.Errorf("subcomando crypto desconhecido: %s", args[0])
 	}
+}
+
+func cmdCryptoCert(args []string) error {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		fmt.Println(`uso: advplc crypto cert <subcomando>
+
+Subcomandos:
+  issue   emite certificado/identidade v2 (xplic) — veja 'advplc crypto --help'`)
+		return nil
+	}
+	switch args[0] {
+	case "issue":
+		return cmdCryptoCertIssue(args[1:])
+	default:
+		return fmt.Errorf("subcomando crypto cert desconhecido: %s", args[0])
+	}
+}
+
+func cmdCryptoCRL(args []string) error {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		fmt.Println(`uso: advplc crypto crl <subcomando>
+
+Subcomandos:
+  issue   emite CRL v1 assinada — veja 'advplc crypto --help'`)
+		return nil
+	}
+	switch args[0] {
+	case "issue":
+		return cmdCryptoCRLIssue(args[1:])
+	default:
+		return fmt.Errorf("subcomando crypto crl desconhecido: %s", args[0])
+	}
+}
+
+// passphraseBytes resolve os bytes da passphrase a partir de OpenOptions:
+// Passphrase preenchida (--pass-file) ou a variável de ambiente PassEnv
+// (--pass-env). Espelha keystore.OpenOptions.resolvePassphrase — o método
+// não é exportado e a escrita v2 precisa dos bytes, não do Signer aberto.
+func passphraseBytes(popts *keystore.OpenOptions) ([]byte, error) {
+	if popts == nil {
+		return nil, nil
+	}
+	if len(popts.Passphrase) > 0 {
+		return popts.Passphrase, nil
+	}
+	if popts.PassEnv == "" {
+		return nil, nil
+	}
+	v := os.Getenv(popts.PassEnv)
+	if v == "" {
+		return nil, fmt.Errorf("variável de ambiente %q vazia ou não definida", popts.PassEnv)
+	}
+	return []byte(v), nil
+}
+
+// resolvePassphraseEscrita resolve a passphrase para GRAVAR um key file
+// v2 novo (keygen, key-migrate): --pass-env/--pass-file primeiro; sem
+// elas, prompt TTY sem eco com confirmação; sem TTY, erro claro — nunca
+// grava chave privada sem consentimento. Os bytes devolvidos são do
+// caller: zerar com zeroBytes após o uso.
+func resolvePassphraseEscrita(popts *keystore.OpenOptions) ([]byte, error) {
+	pass, err := passphraseBytes(popts)
+	if err != nil {
+		return nil, err
+	}
+	if len(pass) > 0 {
+		return pass, nil
+	}
+	if !ui.IsTerminal(os.Stdin) {
+		return nil, errors.New("passphrase obrigatória para gravar chave v2: informe --pass-env/--pass-file, use um terminal interativo ou --legacy-plaintext (inseguro)")
+	}
+	fmt.Fprint(os.Stderr, "Passphrase para a nova chave: ")
+	b, rerr := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Fprintln(os.Stderr)
+	if rerr != nil {
+		return nil, fmt.Errorf("lendo passphrase: %w", rerr)
+	}
+	fmt.Fprint(os.Stderr, "Confirme a passphrase: ")
+	b2, rerr := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Fprintln(os.Stderr)
+	if rerr != nil {
+		zeroBytes(b)
+		return nil, fmt.Errorf("lendo confirmação de passphrase: %w", rerr)
+	}
+	if !bytes.Equal(b, b2) {
+		zeroBytes(b)
+		zeroBytes(b2)
+		return nil, errors.New("passphrases não coincidem")
+	}
+	zeroBytes(b2)
+	if len(b) == 0 {
+		zeroBytes(b)
+		return nil, errors.New("passphrase vazia não é permitida")
+	}
+	return b, nil
+}
+
+// normalizaKeyURI aceita tanto URI com scheme (file:path, file:///abs)
+// quanto caminho simples — caminho sem ':' vira file:<path>.
+func normalizaKeyURI(key string) string {
+	if strings.Contains(key, ":") {
+		return key
+	}
+	return "file:" + key
 }
 
 func cmdCryptoKeygen(args []string) error {
@@ -206,15 +337,38 @@ func cmdCryptoKeygen(args []string) error {
 	if (sigAlg == "") == (kemAlg == "") {
 		return fmt.Errorf("escolha exatamente um de --sig ou --kem")
 	}
+	legacy := f.values["legacy-plaintext"] != ""
+	popts, err := resolveKeyPassphrase(f.values["pass-env"], f.values["pass-file"])
+	if err != nil {
+		return err
+	}
+	if legacy && (f.values["pass-env"] != "" || f.values["pass-file"] != "") {
+		return errors.New("--legacy-plaintext grava a chave privada em claro; --pass-env/--pass-file não se aplicam")
+	}
+	var pass []byte
+	if !legacy {
+		pass, err = resolvePassphraseEscrita(popts)
+		if err != nil {
+			return err
+		}
+		defer zeroBytes(pass)
+	}
+	privOut, pubOut := f.values["private-out"], f.values["public-out"]
 	if sigAlg != "" {
 		kp, err := pqc.GenerateSignatureKeyPair(sigAlg)
 		if err != nil {
 			return err
 		}
-		if err := writeCryptoKey(f.values["private-out"], "signature-private", kp.Algorithm, kp.Public, kp.Private); err != nil {
+		defer zeroBytes(kp.Private)
+		if legacy {
+			if err := writeCryptoKey(privOut, "signature-private", kp.Algorithm, kp.Public, kp.Private); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "ATENÇÃO: %s gravado no formato v1 — chave privada em claro (inseguro)\n", privOut)
+		} else if err := keystore.WriteSigner(privOut, "signature-private", kp, pass); err != nil {
 			return err
 		}
-		if err := writeCryptoKey(f.values["public-out"], "signature-public", kp.Algorithm, kp.Public, nil); err != nil {
+		if err := writeCryptoKey(pubOut, "signature-public", kp.Algorithm, kp.Public, nil); err != nil {
 			return err
 		}
 	} else {
@@ -222,14 +376,240 @@ func cmdCryptoKeygen(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := writeCryptoKey(f.values["private-out"], "kem-private", kp.Algorithm, kp.Public, kp.Private); err != nil {
+		defer zeroBytes(kp.Private)
+		if legacy {
+			if err := writeCryptoKey(privOut, "kem-private", kp.Algorithm, kp.Public, kp.Private); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "ATENÇÃO: %s gravado no formato v1 — chave privada em claro (inseguro)\n", privOut)
+		} else if err := keystore.WriteDecrypter(privOut, "kem-private", kp, pass); err != nil {
 			return err
 		}
-		if err := writeCryptoKey(f.values["public-out"], "kem-public", kp.Algorithm, kp.Public, nil); err != nil {
+		if err := writeCryptoKey(pubOut, "kem-public", kp.Algorithm, kp.Public, nil); err != nil {
 			return err
 		}
 	}
-	fmt.Fprintf(os.Stderr, "Chaves gravadas: %s, %s\n", f.values["private-out"], f.values["public-out"])
+	fmt.Fprintf(os.Stderr, "Chaves gravadas: %s, %s\n", privOut, pubOut)
+	return nil
+}
+
+// loadCertificateCLI lê um certificado JSON (formato pqc.Certificate) com
+// decode estrito — a mesma postura de loadChainFile: campo desconhecido é
+// erro, para que typo não passe silenciosamente.
+func loadCertificateCLI(path, flagName string) (*pqc.Certificate, error) {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("ler %s %s: %w", flagName, path, err)
+	}
+	var cert pqc.Certificate
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cert); err != nil {
+		return nil, fmt.Errorf("%s %s inválido: %w", flagName, path, err)
+	}
+	if dec.More() {
+		return nil, fmt.Errorf("%s %s inválido: dados após o objeto JSON", flagName, path)
+	}
+	return &cert, nil
+}
+
+// confereCertSigner rejeita certificado de emissor cuja chave de subject
+// não corresponde ao signer aberto — emitir/assinar com a chave errada é
+// o erro operacional mais comum e produziria artefato inverificável.
+func confereCertSigner(cert *pqc.Certificate, signer keystore.Signer, flagName string) error {
+	if cert.SubjectAlgorithm != signer.Algorithm() {
+		return fmt.Errorf("%s: subject_algorithm %q difere do signer %q", flagName, cert.SubjectAlgorithm, signer.Algorithm())
+	}
+	pk, err := base64.StdEncoding.DecodeString(cert.SubjectPublicKey)
+	if err != nil {
+		return fmt.Errorf("%s: subject_public_key ilegível: %w", flagName, err)
+	}
+	if !bytes.Equal(pk, signer.Public()) {
+		return fmt.Errorf("%s: certificado não corresponde à chave do signer (--key)", flagName)
+	}
+	return nil
+}
+
+// parseCertClaims monta as claims xplic a partir de --app-id, --cap
+// (lista separada por vírgula) e --build (JSON {"compiler","host",
+// "commit"}). Claims ausentes devolvem nil — o cert sai sem os campos.
+func parseCertClaims(f *cryptoFlags) (*pqc.CertClaims, error) {
+	claims := &pqc.CertClaims{AppID: f.values["app-id"]}
+	if caps := f.values["cap"]; caps != "" {
+		for _, c := range strings.Split(caps, ",") {
+			claims.Capabilities = append(claims.Capabilities, strings.TrimSpace(c))
+		}
+	}
+	if b := f.values["build"]; b != "" {
+		var build pqc.BuildClaims
+		dec := json.NewDecoder(strings.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&build); err != nil {
+			return nil, fmt.Errorf("--build inválido: %w", err)
+		}
+		claims.Build = &build
+	}
+	if claims.AppID == "" && len(claims.Capabilities) == 0 && claims.Build == nil {
+		return nil, nil
+	}
+	return claims, nil
+}
+
+// cmdCryptoCertIssue implementa "crypto cert issue": emissão de
+// certificado/identidade v2. --key é a URI do signer do emissor (v1 ou v2
+// cifrado, passphrase via --pass-env/--pass-file/prompt TTY); sem
+// --issuer-cert emite raiz/self (subject deve usar o algoritmo do
+// emissor); com --issuer-cert emite elo sob o emissor declarado, com
+// subject podendo usar outro algoritmo (cross-algorithm).
+func cmdCryptoCertIssue(args []string) error {
+	f, err := parseCryptoFlags(args)
+	if err != nil {
+		return err
+	}
+	if err := requireCryptoFlags(f, "key", "subject", "subject-key", "ttl", "out"); err != nil {
+		return err
+	}
+	popts, err := resolveKeyPassphrase(f.values["pass-env"], f.values["pass-file"])
+	if err != nil {
+		return err
+	}
+	signer, err := abreSignerCLI(normalizaKeyURI(f.values["key"]), popts)
+	if err != nil {
+		return err
+	}
+	subjectKind, subjectAlg, subjectPub, _, err := readCryptoKey(f.values["subject-key"])
+	if err != nil {
+		return err
+	}
+	if subjectKind != "signature-public" && subjectKind != "signature-private" {
+		return fmt.Errorf("--subject-key deve ser uma chave de assinatura")
+	}
+	if len(subjectPub) == 0 {
+		return fmt.Errorf("--subject-key %s não contém chave pública", f.values["subject-key"])
+	}
+	ttl, err := time.ParseDuration(f.values["ttl"])
+	if err != nil {
+		return fmt.Errorf("--ttl inválido: %w", err)
+	}
+	claims, err := parseCertClaims(f)
+	if err != nil {
+		return err
+	}
+	if issuerCertPath := f.values["issuer-cert"]; issuerCertPath != "" {
+		issuerCert, err := loadCertificateCLI(issuerCertPath, "--issuer-cert")
+		if err != nil {
+			return err
+		}
+		if err := confereCertSigner(issuerCert, signer, "--issuer-cert"); err != nil {
+			return err
+		}
+	} else if subjectAlg != signer.Algorithm() {
+		// Sem cert do emissor o caminho é raiz/self — mesma regra de
+		// pqc.IssueCertificate: subject e emissor no mesmo algoritmo.
+		return fmt.Errorf("emissão sem --issuer-cert exige subject no algoritmo do emissor (%s != %s); para elo cross-algorithm informe --issuer-cert", subjectAlg, signer.Algorithm())
+	}
+	cert, err := pqc.IssueCertificateWithClaims(signer, subjectAlg, f.values["subject"], subjectPub, time.Now().UTC(), ttl, claims)
+	if err != nil {
+		return err
+	}
+	body, err := json.MarshalIndent(cert, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(f.values["out"], append(body, '\n'), 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Certificado v2 gravado em %s\n", f.values["out"])
+	return nil
+}
+
+// cmdCryptoCRLIssue implementa "crypto crl issue": emissão de CRL v1
+// assinada verificável por trust.LoadCRL/LoadCRLDir/ChainVerify. --revoke
+// lista fingerprints canônicos separados por vírgula; --reason aplica o
+// mesmo motivo a todas as entradas (default "revoked"). --issuer-cert é o
+// certificado do emissor (como subject) e é conferido contra a chave de
+// --key — a CRL assinada pela chave errada não cobriria nenhuma cadeia.
+func cmdCryptoCRLIssue(args []string) error {
+	f, err := parseCryptoFlags(args)
+	if err != nil {
+		return err
+	}
+	if err := requireCryptoFlags(f, "key", "issuer-cert", "revoke"); err != nil {
+		return err
+	}
+	popts, err := resolveKeyPassphrase(f.values["pass-env"], f.values["pass-file"])
+	if err != nil {
+		return err
+	}
+	signer, err := abreSignerCLI(normalizaKeyURI(f.values["key"]), popts)
+	if err != nil {
+		return err
+	}
+	issuerCert, err := loadCertificateCLI(f.values["issuer-cert"], "--issuer-cert")
+	if err != nil {
+		return err
+	}
+	if err := confereCertSigner(issuerCert, signer, "--issuer-cert"); err != nil {
+		return err
+	}
+	reason := f.values["reason"]
+	if reason == "" {
+		reason = "revoked"
+	}
+	var revoked []trust.CRLEntry
+	for _, fp := range strings.Split(f.values["revoke"], ",") {
+		fp = strings.TrimSpace(fp)
+		if fp == "" {
+			return errors.New("--revoke contém fingerprint vazio")
+		}
+		revoked = append(revoked, trust.CRLEntry{Fingerprint: fp, Reason: reason})
+	}
+	crl, err := trust.IssueCRLWithSigner(signer, revoked, time.Now().UTC())
+	if err != nil {
+		return err
+	}
+	body, err := json.MarshalIndent(crl, "", "  ")
+	if err != nil {
+		return err
+	}
+	body = append(body, '\n')
+	if out := f.values["out"]; out != "" {
+		if err := os.WriteFile(out, body, 0o644); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "CRL gravada em %s\n", out)
+		return nil
+	}
+	_, err = os.Stdout.Write(body)
+	return err
+}
+
+// cmdCryptoKeyMigrate implementa "crypto key-migrate": converte um key
+// file v1 (private_key em claro) para o formato v2 cifrado sob passphrase
+// via keystore.Migrate — que já recusa in==out, destino existente e
+// entrada não-v1.
+func cmdCryptoKeyMigrate(args []string) error {
+	f, err := parseCryptoFlags(args)
+	if err != nil {
+		return err
+	}
+	if err := requireCryptoFlags(f, "in", "out"); err != nil {
+		return err
+	}
+	popts, err := resolveKeyPassphrase(f.values["pass-env"], f.values["pass-file"])
+	if err != nil {
+		return err
+	}
+	pass, err := resolvePassphraseEscrita(popts)
+	if err != nil {
+		return err
+	}
+	defer zeroBytes(pass)
+	if err := keystore.Migrate(f.values["in"], f.values["out"], pass); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Key file migrado para v2: %s (o v1 em %s não foi alterado — apague-o com segurança)\n",
+		f.values["out"], f.values["in"])
 	return nil
 }
 

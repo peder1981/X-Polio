@@ -85,6 +85,16 @@ func validateCRLEntries(revoked []CRLEntry) error {
 	return nil
 }
 
+// keyPairCRLIssuer adapta um *pqc.KeyPair (material privado em claro) ao
+// contrato pqc.CertIssuer para a emissão interna por IssueCRL.
+type keyPairCRLIssuer struct{ kp *pqc.KeyPair }
+
+func (s keyPairCRLIssuer) Algorithm() string { return s.kp.Algorithm }
+func (s keyPairCRLIssuer) Public() []byte    { return s.kp.Public }
+func (s keyPairCRLIssuer) Sign(msg []byte) ([]byte, error) {
+	return pqc.Sign(s.kp.Algorithm, s.kp.Private, msg)
+}
+
 // IssueCRL emite uma CRL v1 assinada por issuer, com Issuer =
 // pqc.PublicKeyFingerprint(issuer) e issued_at = at em RFC3339 UTC.
 // Entradas com fingerprint fora do formato canônico são rejeitadas na
@@ -93,6 +103,20 @@ func IssueCRL(issuer *pqc.KeyPair, revoked []CRLEntry, at time.Time) (*CRL, erro
 	if issuer == nil || len(issuer.Private) == 0 || len(issuer.Public) == 0 {
 		return nil, errors.New("trust: chave do emissor da CRL ausente")
 	}
+	return issueCRL(keyPairCRLIssuer{issuer}, revoked, at)
+}
+
+// IssueCRLWithSigner emite uma CRL v1 assinada por signer sem expor a
+// chave privada (key file v2 via keystore.Signer, HSM futuro). Mesma
+// semântica de IssueCRL.
+func IssueCRLWithSigner(signer pqc.CertIssuer, revoked []CRLEntry, at time.Time) (*CRL, error) {
+	if signer == nil || signer.Algorithm() == "" || len(signer.Public()) == 0 {
+		return nil, errors.New("trust: chave do emissor da CRL ausente")
+	}
+	return issueCRL(signer, revoked, at)
+}
+
+func issueCRL(signer pqc.CertIssuer, revoked []CRLEntry, at time.Time) (*CRL, error) {
 	if at.Year() > 9999 {
 		return nil, errors.New("trust: issued_at excede o ano 9999 e não é representável em RFC3339")
 	}
@@ -101,7 +125,7 @@ func IssueCRL(issuer *pqc.KeyPair, revoked []CRLEntry, at time.Time) (*CRL, erro
 	}
 	crl := &CRL{
 		Version:  crlVersion,
-		Issuer:   pqc.PublicKeyFingerprint(issuer.Algorithm, issuer.Public),
+		Issuer:   pqc.PublicKeyFingerprint(signer.Algorithm(), signer.Public()),
 		IssuedAt: at.UTC().Format(time.RFC3339),
 		Revoked:  revoked,
 	}
@@ -109,7 +133,7 @@ func IssueCRL(issuer *pqc.KeyPair, revoked []CRLEntry, at time.Time) (*CRL, erro
 	if err != nil {
 		return nil, err
 	}
-	sig, err := pqc.Sign(issuer.Algorithm, issuer.Private, crlSignaturePayload(body))
+	sig, err := signer.Sign(crlSignaturePayload(body))
 	if err != nil {
 		return nil, err
 	}
