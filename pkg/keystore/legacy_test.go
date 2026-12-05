@@ -45,7 +45,7 @@ func TestV1LegacyRead(t *testing.T) {
 
 	// v1 não exige passphrase: opts nil deve abrir (compat com arquivos
 	// antigos que nunca tiveram senha).
-	s, err := OpenSigner("file://"+path, nil)
+	s, err := OpenSigner(testFileURI(path), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestV1LegacyDecrypterRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v1.kem.private.json")
 	writeV1Fixture(t, path, "kem-private", kp.Algorithm, kp.Public, kp.Private)
 
-	d, err := OpenDecrypter("file://"+path, nil)
+	d, err := OpenDecrypter(testFileURI(path), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,14 +98,14 @@ func TestV1SignerRequiresPrivateKey(t *testing.T) {
 	// kind privado mas sem private_key no JSON.
 	privSemMaterial := filepath.Join(dir, "v1.sem-material.json")
 	writeV1Fixture(t, privSemMaterial, "signature-private", kp.Algorithm, kp.Public, nil)
-	if _, err := OpenSigner("file://"+privSemMaterial, nil); err == nil ||
+	if _, err := OpenSigner(testFileURI(privSemMaterial), nil); err == nil ||
 		!strings.Contains(err.Error(), "material privado") {
 		t.Fatalf("v1 %q sem private_key deveria falhar: %v", privSemMaterial, err)
 	}
 	// kind público nunca abre como Signer.
 	pub := filepath.Join(dir, "v1.public.json")
 	writeV1Fixture(t, pub, "signature-public", kp.Algorithm, kp.Public, nil)
-	if _, err := OpenSigner("file://"+pub, nil); err == nil {
+	if _, err := OpenSigner(testFileURI(pub), nil); err == nil {
 		t.Fatal("kind público abrindo como Signer")
 	}
 }
@@ -126,7 +126,7 @@ func TestMigrateV1ToV2(t *testing.T) {
 	}
 
 	// A saída é um v2 cifrado: abre via provider com passphrase e assina.
-	s, err := OpenSigner("file://"+out, &OpenOptions{Passphrase: pass})
+	s, err := OpenSigner(testFileURI(out), &OpenOptions{Passphrase: pass})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestMigrateV1ToV2(t *testing.T) {
 	if kf.Version != KeyFileV1Version || kf.PrivateKey == "" {
 		t.Fatal("arquivo v1 de entrada foi alterado pela migração")
 	}
-	s1, err := OpenSigner("file://"+in, nil)
+	s1, err := OpenSigner(testFileURI(in), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestMigrateV1ToV2KEM(t *testing.T) {
 	if err := Migrate(in, out, pass); err != nil {
 		t.Fatal(err)
 	}
-	d, err := OpenDecrypter("file://"+out, &OpenOptions{Passphrase: pass})
+	d, err := OpenDecrypter(testFileURI(out), &OpenOptions{Passphrase: pass})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,7 @@ func TestV1OpenRejectsTruncatedPrivateKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "v1.truncada.json")
 	writeV1Fixture(t, path, "signature-private", kp.Algorithm, kp.Public, kp.Private[:len(kp.Private)-1])
 
-	if _, err := OpenSigner("file://"+path, nil); err == nil ||
+	if _, err := OpenSigner(testFileURI(path), nil); err == nil ||
 		!strings.Contains(err.Error(), "tamanho") {
 		t.Fatalf("open v1 com private_key truncada deveria falhar no open: %v", err)
 	}
@@ -348,11 +348,11 @@ func TestV1RejectsPassphrase(t *testing.T) {
 		if opts.PassEnv != "" {
 			t.Setenv(opts.PassEnv, "senha")
 		}
-		_, err := OpenSigner("file://"+path, opts)
+		_, err := OpenSigner(testFileURI(path), opts)
 		if err == nil || !strings.Contains(err.Error(), "não é cifrado") {
 			t.Fatalf("v1 com passphrase deveria falhar: %v", err)
 		}
-		_, err = OpenDecrypter("file://"+path, opts)
+		_, err = OpenDecrypter(testFileURI(path), opts)
 		if err == nil || !strings.Contains(err.Error(), "não é cifrado") {
 			t.Fatalf("v1 com passphrase deveria falhar: %v", err)
 		}

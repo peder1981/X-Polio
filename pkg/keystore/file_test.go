@@ -5,11 +5,27 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/advpl/compiler/pkg/pqc"
 )
+
+// testFileURIHost monta URI file:// válida para um caminho nativo em
+// qualquer SO: converte barras e, no Windows, adiciona a '/' extra antes
+// do volume (C:\x vira file:///C:/x). Concatenar testFileURI(caminho) nativo
+// só funciona em Unix, onde o caminho absoluto já começa com '/' — no
+// Windows a drive letter ia parar na authority e a URI era rejeitada.
+func testFileURIHost(path, host string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return "file://" + host + p
+}
+
+func testFileURI(path string) string { return testFileURIHost(path, "") }
 
 func TestV2RoundTripAndWrongPassphrase(t *testing.T) {
 	kp, _ := pqc.GenerateSignatureKeyPair("Ed25519")
@@ -17,7 +33,7 @@ func TestV2RoundTripAndWrongPassphrase(t *testing.T) {
 	if err := WriteSigner(path, "signature-private", kp, []byte("senha")); err != nil {
 		t.Fatal(err)
 	}
-	s, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	s, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +41,7 @@ func TestV2RoundTripAndWrongPassphrase(t *testing.T) {
 	if err != nil || pqc.Verify("Ed25519", kp.Public, []byte("msg"), sig) != nil {
 		t.Fatal("round-trip falhou")
 	}
-	if _, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("errada")}); err == nil {
+	if _, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("errada")}); err == nil {
 		t.Fatal("senha errada deveria falhar")
 	}
 }
@@ -39,7 +55,7 @@ func TestKEMDecrypterRoundTrip(t *testing.T) {
 	if err := WriteDecrypter(path, "kem-private", kp, []byte("senha")); err != nil {
 		t.Fatal(err)
 	}
-	d, err := OpenDecrypter("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	d, err := OpenDecrypter(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +81,7 @@ func TestFileSignerAlgorithmAndPublic(t *testing.T) {
 	if err := WriteSigner(path, "signature-private", kp, []byte("senha")); err != nil {
 		t.Fatal(err)
 	}
-	s, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	s, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +103,7 @@ func TestFileProviderRejectsMalformedJSON(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{isso nao e json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("x")}); err == nil {
+	if _, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("x")}); err == nil {
 		t.Fatal("JSON malformado deveria falhar")
 	}
 }
@@ -106,7 +122,7 @@ func TestFileProviderRejectsUnsupportedVersions(t *testing.T) {
 	// realmente desconhecidas devem falhar.
 	for _, version := range []int{0, 3} {
 		mutateKeyFile(t, path, func(kf map[string]any) { kf["version"] = version })
-		_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+		_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 		if err == nil {
 			t.Fatalf("version=%d deveria falhar", version)
 		}
@@ -122,7 +138,7 @@ func TestFileProviderRejectsUnknownKDF(t *testing.T) {
 	mutateKeyFile(t, path, func(kf map[string]any) {
 		kf["kdf"].(map[string]any)["name"] = "pbkdf2"
 	})
-	if _, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")}); err == nil {
+	if _, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")}); err == nil {
 		t.Fatal("kdf desconhecido deveria falhar")
 	}
 }
@@ -132,7 +148,7 @@ func TestFileProviderRejectsUnknownAEAD(t *testing.T) {
 	mutateKeyFile(t, path, func(kf map[string]any) {
 		kf["secret"].(map[string]any)["aead"] = "AES-256-GCM"
 	})
-	if _, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")}); err == nil {
+	if _, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")}); err == nil {
 		t.Fatal("aead desconhecido deveria falhar")
 	}
 }
@@ -149,7 +165,7 @@ func TestFileProviderHonorsRecordedKDFParams(t *testing.T) {
 	})
 	// O ciphertext foi produzido com os params originais, então a decifragem
 	// falha — mas o erro deve ser de autenticação, não de validação do kdf.
-	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err == nil {
 		t.Fatal("params alterados deveriam invalidar o ciphertext")
 	}
@@ -175,7 +191,7 @@ func TestFileProviderCapsHostileKDFParams(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeValidSigner(t)
 			mutateKeyFile(t, path, tc.mutate)
-			_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+			_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 			if err == nil {
 				t.Fatal("kdf hostil deveria falhar")
 			}
@@ -193,7 +209,7 @@ func TestFileProviderBindsAADToKindAndAlgorithm(t *testing.T) {
 	mutateKeyFile(t, path, func(kf map[string]any) {
 		kf["algorithm"] = "ML-DSA-44"
 	})
-	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err == nil || !strings.Contains(err.Error(), "corrompido") {
 		t.Fatalf("algorithm adulterado deveria falhar por autenticação: %v", err)
 	}
@@ -208,7 +224,7 @@ func TestFileProviderRejectsURIAuthority(t *testing.T) {
 	}
 	// localhost é aceito e resolve para o arquivo local.
 	path := writeValidSigner(t)
-	s, err := OpenSigner("file://localhost"+path, &OpenOptions{Passphrase: []byte("senha")})
+	s, err := OpenSigner(testFileURIHost(path, "localhost"), &OpenOptions{Passphrase: []byte("senha")})
 	if err != nil {
 		t.Fatalf("file://localhost deveria abrir: %v", err)
 	}
@@ -222,7 +238,7 @@ func TestFileProviderRejectsOversizedFile(t *testing.T) {
 	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), 5<<20), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("x")})
+	_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("x")})
 	if err == nil || !strings.Contains(err.Error(), "tamanho máximo") {
 		t.Fatalf("arquivo gigante deveria falhar por tamanho: %v", err)
 	}
@@ -233,7 +249,7 @@ func TestFileProviderRejectsShortSalt(t *testing.T) {
 	mutateKeyFile(t, path, func(kf map[string]any) {
 		kf["kdf"].(map[string]any)["salt"] = "AAAA" // 3 bytes decodificados
 	})
-	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	_, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("senha")})
 	if err == nil || !strings.Contains(err.Error(), "salt") {
 		t.Fatalf("salt curto deveria falhar: %v", err)
 	}
@@ -242,7 +258,7 @@ func TestFileProviderRejectsShortSalt(t *testing.T) {
 func TestFileProviderRequiresPassphrase(t *testing.T) {
 	path := writeValidSigner(t)
 	for _, opts := range []*OpenOptions{nil, {}} {
-		_, err := OpenSigner("file://"+path, opts)
+		_, err := OpenSigner(testFileURI(path), opts)
 		if err == nil {
 			t.Fatal("passphrase ausente deveria falhar")
 		}
@@ -254,10 +270,10 @@ func TestFileProviderRequiresPassphrase(t *testing.T) {
 
 func TestFileProviderMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "inexistente.json")
-	if _, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("x")}); err == nil {
+	if _, err := OpenSigner(testFileURI(path), &OpenOptions{Passphrase: []byte("x")}); err == nil {
 		t.Fatal("arquivo inexistente deveria falhar")
 	}
-	if _, err := OpenDecrypter("file://"+path, &OpenOptions{Passphrase: []byte("x")}); err == nil {
+	if _, err := OpenDecrypter(testFileURI(path), &OpenOptions{Passphrase: []byte("x")}); err == nil {
 		t.Fatal("arquivo inexistente deveria falhar")
 	}
 }
@@ -275,8 +291,12 @@ func TestPrivateKeyFilePerm0600(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if perm := st.Mode().Perm(); perm != 0o600 {
-		t.Fatalf("permissão %o, esperado 0600", perm)
+	// Windows não honra bits de permissão POSIX (stat reporta 0666);
+	// a escrita com 0600 é no-op lá — asserção só faz sentido em POSIX.
+	if runtime.GOOS != "windows" {
+		if perm := st.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("permissão %o, esperado 0600", perm)
+		}
 	}
 }
 
@@ -290,7 +310,7 @@ func TestFileProviderRejectsMismatchedKind(t *testing.T) {
 	if err := WriteSigner(sigPath, "signature-private", sigKP, []byte("senha")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenDecrypter("file://"+sigPath, &OpenOptions{Passphrase: []byte("senha")}); err == nil {
+	if _, err := OpenDecrypter(testFileURI(sigPath), &OpenOptions{Passphrase: []byte("senha")}); err == nil {
 		t.Fatal("abrir chave de assinatura como decrypter deveria falhar")
 	}
 
@@ -302,7 +322,7 @@ func TestFileProviderRejectsMismatchedKind(t *testing.T) {
 	if err := WriteDecrypter(kemPath, "kem-private", kemKP, []byte("senha")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenSigner("file://"+kemPath, &OpenOptions{Passphrase: []byte("senha")}); err == nil {
+	if _, err := OpenSigner(testFileURI(kemPath), &OpenOptions{Passphrase: []byte("senha")}); err == nil {
 		t.Fatal("abrir chave KEM como signer deveria falhar")
 	}
 }
@@ -333,7 +353,7 @@ func TestWriteRejectsInvalidInput(t *testing.T) {
 func TestFileProviderPassphraseViaEnv(t *testing.T) {
 	path := writeValidSigner(t)
 	t.Setenv("XPOLIO_TEST_KEY_PASS", "senha")
-	s, err := OpenSigner("file://"+path, &OpenOptions{PassEnv: "XPOLIO_TEST_KEY_PASS"})
+	s, err := OpenSigner(testFileURI(path), &OpenOptions{PassEnv: "XPOLIO_TEST_KEY_PASS"})
 	if err != nil {
 		t.Fatal(err)
 	}
