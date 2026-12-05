@@ -26,6 +26,8 @@ package rest
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -339,9 +341,13 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, route Route) {
 	}
 
 	// Corpo JSON por cima da query.
+	emptySum := sha256.Sum256(nil)
+	bodySHA256Hex := hex.EncodeToString(emptySum[:])
 	if r.Body != nil {
 		defer r.Body.Close()
 		body, err := readBody(r)
+		sum := sha256.Sum256(body)
+		bodySHA256Hex = hex.EncodeToString(sum[:])
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
@@ -365,6 +371,26 @@ func (s *Server) dispatch(w http.ResponseWriter, r *http.Request, route Route) {
 	for _, name := range pathParamNames(NormalizaPath(route.Path)) {
 		params[strings.ToUpper(name)] = r.PathValue(name)
 	}
+
+	// Metadados da requisição sob chaves reservadas "__" (mesma convenção
+	// de sentinela de __RAW_HTTP__): headers são indispensáveis para auth
+	// por assinatura (X-PQ-Sig), correlação e auditoria. Params de usuário
+	// nunca podem sobrescrevê-los — ficam por último e com precedência
+	// máxima. Headers multi-valor mantêm só o primeiro, simétrico à query.
+	params["__METHOD"] = r.Method
+	params["__PATH"] = r.URL.Path
+	params["__REMOTE_ADDR"] = r.RemoteAddr
+	// __BODY_SHA256 (hex): hash do corpo cru lido acima — handlers não têm
+	// acesso ao body original (só aos campos JSON mesclados) e precisam
+	// dele para verificar assinaturas que cobrem o corpo (X-PQ-Sig).
+	params["__BODY_SHA256"] = bodySHA256Hex
+	hdrMap := make(map[string]any, len(r.Header))
+	for k, v := range r.Header {
+		if len(v) > 0 {
+			hdrMap[strings.ToUpper(k)] = v[0]
+		}
+	}
+	params["__HEADERS"] = hdrMap
 
 	result, err := route.Handler(params)
 	if err != nil {

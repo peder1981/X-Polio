@@ -17,6 +17,8 @@
 package rest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -552,4 +554,59 @@ func TestRotasTardiasRemontamMux(t *testing.T) {
 
 func okHandler(msg string) func(map[string]any) (any, error) {
 	return func(map[string]any) (any, error) { return msg, nil }
+}
+
+// TestHandlerRecebeMetadados verifica que Route.Handler (mapa de params)
+// recebe os metadados da requisição sob chaves reservadas com prefixo
+// "__": __METHOD, __PATH, __REMOTE_ADDR e __HEADERS (mapa nome->valor).
+// Prefixo "__" é a convenção de sentinela já usada por __RAW_HTTP__.
+func TestHandlerRecebeMetadados(t *testing.T) {
+	var got map[string]any
+	s := NewServer("t", "1")
+	s.AddRoute(Route{
+		Method: "POST",
+		Path:   "/m/{id}",
+		Handler: func(params map[string]any) (any, error) {
+			got = params
+			return map[string]any{"ok": true}, nil
+		},
+	})
+
+	req := httptest.NewRequest("POST", "/m/7?q=1", strings.NewReader(`{"b":2}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-PQ-Sig", "sig123")
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+
+	if rec.Code != 200 {
+		t.Fatalf("status = %d, body %q", rec.Code, rec.Body.String())
+	}
+	if got["__METHOD"] != "POST" {
+		t.Errorf("__METHOD = %v", got["__METHOD"])
+	}
+	if got["__PATH"] != "/m/7" {
+		t.Errorf("__PATH = %v", got["__PATH"])
+	}
+	if _, ok := got["__REMOTE_ADDR"].(string); !ok {
+		t.Errorf("__REMOTE_ADDR = %v", got["__REMOTE_ADDR"])
+	}
+	hdrs, ok := got["__HEADERS"].(map[string]any)
+	if !ok {
+		t.Fatalf("__HEADERS tipo %T", got["__HEADERS"])
+	}
+	if hdrs["X-PQ-SIG"] != "sig123" {
+		t.Errorf("__HEADERS[X-PQ-SIG] = %v", hdrs["X-PQ-SIG"])
+	}
+	if hdrs["CONTENT-TYPE"] != "application/json" {
+		t.Errorf("__HEADERS[CONTENT-TYPE] = %v", hdrs["CONTENT-TYPE"])
+	}
+	// params de usuário intactos
+	if got["ID"] != "7" || got["Q"] != "1" || got["B"] != float64(2) {
+		t.Errorf("params usuário: %v", got)
+	}
+	// __BODY_SHA256: hex do sha256 do corpo cru (aqui '{"b":2}')
+	want := sha256.Sum256([]byte(`{"b":2}`))
+	if got["__BODY_SHA256"] != hex.EncodeToString(want[:]) {
+		t.Errorf("__BODY_SHA256 = %v", got["__BODY_SHA256"])
+	}
 }
