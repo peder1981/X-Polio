@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1200px;height:630px;background:linear-gradient(135deg,#0b1220 0%,#101a2e 55%,#0d1526 100%);font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;color:#dbe7f3;padding:34px 44px;position:relative}
+.glow{position:absolute;top:-140px;right:-140px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.16),transparent 65%)}
+.glow2{position:absolute;bottom:-160px;left:-120px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(52,211,153,.12),transparent 65%)}
+.head{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#38bdf8,#34d399);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#06121f}
+h1{font-size:30px;font-weight:800;letter-spacing:.5px;color:#fff}
+h1 span{background:linear-gradient(90deg,#38bdf8,#34d399);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:14.5px;color:#7d93ad;margin:4px 0 20px}
+.term{background:rgba(6,13,26,.85);border:1px solid #1e3a5f;border-radius:12px;padding:16px 20px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.tbar{display:flex;gap:7px;margin-bottom:12px}
+.dot{width:11px;height:11px;border-radius:50%}
+.d1{background:#ff5f57}.d2{background:#febc2e}.d3{background:#28c840}
+.ttitle{margin-left:auto;font-size:12px;color:#54749c}
+pre{font-size:13.5px;line-height:1.62;white-space:pre-wrap}
+.c{color:#8be9fd}.g{color:#50fa7b}.y{color:#f1fa8c}.m{color:#ff79c6}.gr{color:#6272a4}.w{color:#e8f1fb}.b{color:#38bdf8;font-weight:700}
+.badges{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.badge{border:1px solid #2563eb55;background:#1d4ed822;color:#93c5fd;font-size:12.5px;padding:5px 12px;border-radius:999px}
+.badge.g{border-color:#059669aa;background:#065f4633;color:#6ee7b7}
+.foot{position:absolute;bottom:22px;left:44px;right:44px;display:flex;justify-content:space-between;font-size:12.5px;color:#54749c}
+</style></head><body>
+<div class="glow"></div><div class="glow2"></div>
+<div class="head"><div class="logo">X</div>
+<div><h1>X-Polio <span>Post-Quantum Native</span></h1>
+<div class="sub">advplc v5.1.1 · assinaturas, KEMs e TLS híbrido — em produção, não em roadmap</div></div></div>
+<div class="term"><div class="tbar"><div class="dot d1"></div><div class="dot d2"></div><div class="dot d3"></div><div class="ttitle">geban@ct106 — produção real</div></div>
+<pre><span class="gr">$</span> <span class="w">advplc crypto list</span>
+<span class="c">Assinaturas:</span> Ed25519 · Ed448 · <span class="b">ML-DSA-44/65/87</span> · <span class="b">ML-DSA-65+Ed25519</span> · <span class="b">ML-DSA-87+Ed448</span> · <span class="b">SLH-DSA ×12</span>
+<span class="c">KEMs:</span>        <span class="b">ML-KEM-512/768/1024</span> · <span class="b">ML-KEM+X25519/X448</span> · <span class="b">X-Wing</span> · HPKE ×6
+
+<span class="gr">$</span> <span class="w">advplc crypto cert-verify --key homelab-pq-root.public.json --cert geban-proxy-svc.cert.json</span>
+<span class="g">✓ Certificado válido</span> para geban-proxy-svc até 2027-12-05 <span class="gr">(ML-DSA-87 root CA)</span>
+
+<span class="gr">$</span> <span class="w">./pqprobe 127.0.0.1:8082</span>   <span class="gr"># hop interno proxy→erp</span>
+<span class="c">Protocolo:</span>   TLS v1.3        <span class="c">CipherSuite:</span> TLS_AES_128_GCM_SHA256
+<span class="c">KeyExchange:</span> <span class="y">X25519MLKEM768</span>  <span class="gr">← handshake pós-quântico real, NIST L3</span>
+
+<span class="gr">$</span> <span class="w">token emitido (GE2_TOK)</span>
+<span class="m">cc2fb228ef494356…956341</span>.<span class="c">CXda+d9YOv…</span>  <span class="gr">64hex + sig ML-DSA-65 · 4477 chars · verify antes do SQL</span></pre>
+</div>
+<div class="badges"><span class="badge g">FIPS 203 — ML-KEM</span><span class="badge g">FIPS 204 — ML-DSA</span><span class="badge g">FIPS 205 — SLH-DSA</span><span class="badge">TLS 1.3 híbrido</span><span class="badge">Argon2id + XChaCha20</span><span class="badge g">enforce ativo em produção</span></div>
+<div class="foot"><span>X-Polio — compilador, VM e toolchain · open source</span><span>05.12.2026</span></div>
+</body></html>

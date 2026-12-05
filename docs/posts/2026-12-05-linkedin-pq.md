@@ -37,6 +37,6 @@ Pós-quântico não é feature futurista. É higiene de engenharia de 2026 — e
 ## Notas de publicação
 
 - **Formato:** texto único do post até as hashtags; o restante são notas internas.
-- **Imagem sugerida:** screenshot do `advplc crypto cert verify` + saída `X25519MLKEM768` do `openssl s_client -groups`, ou capa deste PDF.
+- **Imagem:** `card-pq.png` (1200×630, render de `assets/card-pq.html` — evidências reais de produção CT106: crypto list, cert-verify ML-DSA-87, handshake X25519MLKEM768, token base.sig 4477 chars).
 - **Números verificáveis citados:** token ML-DSA-65 ~4,5 KB em base64; verify < 2 ms; sign < 5 ms; handshake TLS híbrido +~1 ms.
 - **Tom:** profissional e acessível — sem jargão além do necessário; números de padrão (FIPS 203/204, CNSA 2.0) para credibilidade.
