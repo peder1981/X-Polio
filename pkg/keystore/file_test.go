@@ -3,6 +3,7 @@ package keystore
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,8 +109,8 @@ func TestFileProviderRejectsUnsupportedVersions(t *testing.T) {
 		if err == nil {
 			t.Fatalf("version=%d deveria falhar", version)
 		}
-		if version == 1 && !strings.Contains(err.Error(), "v1") {
-			t.Fatalf("erro de v1 deveria mencionar migração/formato v1: %v", err)
+		if version == 1 && !errors.Is(err, errV1Format) {
+			t.Fatalf("erro de v1 deveria ser o sentinel errV1Format: %v", err)
 		}
 		// restaura arquivo válido para a próxima iteração
 		if err := WriteSigner(path, "signature-private", kp, []byte("senha")); err != nil {
@@ -153,6 +154,90 @@ func TestFileProviderHonorsRecordedKDFParams(t *testing.T) {
 	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
 	if err == nil {
 		t.Fatal("params alterados deveriam invalidar o ciphertext")
+	}
+}
+
+func TestFileProviderCapsHostileKDFParams(t *testing.T) {
+	// Parâmetros fora do cap devem falhar na validação, sem tentar derivar
+	// (memory_mb gigante alocaria TBs / time gigante travaria).
+	for _, tc := range []struct {
+		name   string
+		mutate func(map[string]any)
+	}{
+		{"memory_mb gigante", func(kf map[string]any) {
+			kf["kdf"].(map[string]any)["memory_mb"] = 4000000
+		}},
+		{"time gigante", func(kf map[string]any) {
+			kf["kdf"].(map[string]any)["time"] = 99
+		}},
+		{"threads zero", func(kf map[string]any) {
+			kf["kdf"].(map[string]any)["threads"] = 0
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeValidSigner(t)
+			mutateKeyFile(t, path, tc.mutate)
+			_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+			if err == nil {
+				t.Fatal("kdf hostil deveria falhar")
+			}
+			if strings.Contains(err.Error(), "corrompido") {
+				t.Fatalf("deveria falhar na validação, não na decifragem: %v", err)
+			}
+		})
+	}
+}
+
+func TestFileProviderBindsAADToKindAndAlgorithm(t *testing.T) {
+	// algorithm está no AAD do AEAD: adulterar o JSON deve falhar por
+	// autenticação, não por validação de tamanho de chave.
+	path := writeValidSigner(t)
+	mutateKeyFile(t, path, func(kf map[string]any) {
+		kf["algorithm"] = "ML-DSA-44"
+	})
+	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	if err == nil || !strings.Contains(err.Error(), "corrompido") {
+		t.Fatalf("algorithm adulterado deveria falhar por autenticação: %v", err)
+	}
+}
+
+func TestFileProviderRejectsURIAuthority(t *testing.T) {
+	for _, uri := range []string{"file://host/tmp/k.json", "file://k.json"} {
+		_, err := OpenSigner(uri, nil)
+		if err == nil || !strings.Contains(err.Error(), "authority") {
+			t.Fatalf("URI %q com authority deveria falhar: %v", uri, err)
+		}
+	}
+	// localhost é aceito e resolve para o arquivo local.
+	path := writeValidSigner(t)
+	s, err := OpenSigner("file://localhost"+path, &OpenOptions{Passphrase: []byte("senha")})
+	if err != nil {
+		t.Fatalf("file://localhost deveria abrir: %v", err)
+	}
+	if _, err := s.Sign([]byte("msg")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFileProviderRejectsOversizedFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "big.json")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("x"), 5<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("x")})
+	if err == nil || !strings.Contains(err.Error(), "tamanho máximo") {
+		t.Fatalf("arquivo gigante deveria falhar por tamanho: %v", err)
+	}
+}
+
+func TestFileProviderRejectsShortSalt(t *testing.T) {
+	path := writeValidSigner(t)
+	mutateKeyFile(t, path, func(kf map[string]any) {
+		kf["kdf"].(map[string]any)["salt"] = "AAAA" // 3 bytes decodificados
+	})
+	_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
+	if err == nil || !strings.Contains(err.Error(), "salt") {
+		t.Fatalf("salt curto deveria falhar: %v", err)
 	}
 }
 

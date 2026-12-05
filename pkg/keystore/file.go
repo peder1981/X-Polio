@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +20,8 @@ import (
 // Formato do key file v2: material privado cifrado com
 // XChaCha20-Poly1305 sob chave derivada da passphrase via Argon2id. Os
 // parâmetros do KDF são gravados no arquivo para permitir endurecimento
-// futuro sem mudar o formato.
+// futuro sem mudar o formato. O AEAD usa kind+algorithm como AAD, então
+// adulterar esses campos no JSON invalida o ciphertext.
 const (
 	keyFileVersion  = 2
 	kindSigPrivate  = "signature-private"
@@ -31,7 +33,22 @@ const (
 	argonThreads    = 2
 	argonKeyLen     = 32
 	keyFileSaltLen  = 16
+	maxKeyFileSize  = 4 << 20 // 4 MiB: arquivo JSON nunca passa disso
+	kdfMinTime      = 1
+	kdfMaxTime      = 10
+	kdfMinMemoryMB  = 1
+	kdfMaxMemoryMB  = 4096 // cap anti-DoS: memory_mb vem do arquivo
 )
+
+// errV1Format marca key files no formato legado v1 (private_key em claro).
+// Task 3 (migração v1→v2) o usa com errors.Is.
+var errV1Format = errors.New("keystore: formato v1 não suportado por este provider; use migração")
+
+// keyFileAAD vincula o ciphertext aos metadados do arquivo: kind e
+// algorithm alterados no JSON mudam o AAD e falham na autenticação.
+func keyFileAAD(kind, algorithm string) []byte {
+	return []byte(kind + "\x00" + algorithm)
+}
 
 type keyFileV2 struct {
 	Version   int          `json:"version"`
@@ -123,7 +140,7 @@ func writeKeyFile(path, kind string, kp *pqc.KeyPair, passphrase []byte) error {
 		Secret: &keyFileBlob{
 			AEAD:       aeadXChaCha20,
 			Nonce:      base64.StdEncoding.EncodeToString(nonce),
-			Ciphertext: base64.StdEncoding.EncodeToString(aead.Seal(nil, nonce, kp.Private, nil)),
+			Ciphertext: base64.StdEncoding.EncodeToString(aead.Seal(nil, nonce, kp.Private, keyFileAAD(kind, kp.Algorithm))),
 		},
 	}
 	body, err := json.MarshalIndent(kf, "", "  ")
@@ -159,6 +176,12 @@ func writeFileAtomic(path string, body []byte, perm os.FileMode) error {
 	if err := os.Rename(tmpName, path); err != nil {
 		return fmt.Errorf("keystore: renomear key file: %w", err)
 	}
+	// fsync do diretório garante a durabilidade do rename (best-effort: nem
+	// todo FS suporta sync em dir, ex. Windows).
+	if d, err := os.Open(filepath.Dir(path)); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
 	return nil
 }
 
@@ -172,6 +195,7 @@ type fileProvider struct {
 	salt       []byte
 	nonce      []byte
 	ciphertext []byte
+	aad        []byte
 }
 
 func (p *fileProvider) privateKey() ([]byte, error) {
@@ -181,7 +205,7 @@ func (p *fileProvider) privateKey() ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("keystore: criar AEAD: %w", err)
 	}
-	plain, err := aead.Open(nil, p.nonce, p.ciphertext, nil)
+	plain, err := aead.Open(nil, p.nonce, p.ciphertext, p.aad)
 	if err != nil {
 		return nil, errors.New("keystore: passphrase incorreta ou key file corrompido")
 	}
@@ -194,6 +218,9 @@ func (p *fileProvider) Public() []byte { return append([]byte(nil), p.public...)
 
 type fileSigner struct{ *fileProvider }
 
+// Sign decifra a chave privada sob demanda e assina msg. Cada chamada paga
+// uma derivação Argon2id (~1s com os parâmetros padrão): callers não devem
+// usar este provider para assinatura em lote.
 func (s *fileSigner) Sign(msg []byte) ([]byte, error) {
 	priv, err := s.privateKey()
 	if err != nil {
@@ -205,6 +232,9 @@ func (s *fileSigner) Sign(msg []byte) ([]byte, error) {
 
 type fileDecrypter struct{ *fileProvider }
 
+// Decapsulate decifra a chave privada sob demanda e decapsula ciphertext.
+// Cada chamada paga uma derivação Argon2id (~1s com os parâmetros padrão):
+// callers não devem usar este provider para decapsulamento em lote.
 func (d *fileDecrypter) Decapsulate(ciphertext []byte) ([]byte, error) {
 	priv, err := d.privateKey()
 	if err != nil {
@@ -231,13 +261,21 @@ func openFileDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
 }
 
 func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error) {
-	path := fileURIPath(uri)
-	if path == "" {
-		return nil, fmt.Errorf("keystore: URI sem caminho de arquivo: %q", uri)
+	path, err := fileURIPath(uri)
+	if err != nil {
+		return nil, err
 	}
-	body, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("keystore: ler key file: %w", err)
+	}
+	body, err := io.ReadAll(io.LimitReader(f, maxKeyFileSize+1))
+	f.Close()
+	if err != nil {
+		return nil, fmt.Errorf("keystore: ler key file: %w", err)
+	}
+	if len(body) > maxKeyFileSize {
+		return nil, fmt.Errorf("keystore: key file excede o tamanho máximo de %d bytes", maxKeyFileSize)
 	}
 	var kf keyFileV2
 	if err := json.Unmarshal(body, &kf); err != nil {
@@ -245,7 +283,7 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 	}
 	switch kf.Version {
 	case 1:
-		return nil, errors.New("keystore: formato v1 não suportado por este provider; use migração")
+		return nil, errV1Format
 	case keyFileVersion:
 	default:
 		return nil, fmt.Errorf("keystore: versão de key file %d não suportada", kf.Version)
@@ -266,12 +304,26 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 	if kf.KDF.Name != kdfNameArgon2id {
 		return nil, fmt.Errorf("keystore: kdf %q não suportado; esperado %q", kf.KDF.Name, kdfNameArgon2id)
 	}
+	// Cap anti-DoS: time/memory vêm do arquivo e controlam alocação e tempo
+	// de CPU do Argon2id; validar antes de qualquer derivação.
+	if kf.KDF.Time < kdfMinTime || kf.KDF.Time > kdfMaxTime {
+		return nil, fmt.Errorf("keystore: kdf.time %d fora do intervalo permitido [%d,%d]", kf.KDF.Time, kdfMinTime, kdfMaxTime)
+	}
+	if kf.KDF.MemoryMB < kdfMinMemoryMB || kf.KDF.MemoryMB > kdfMaxMemoryMB {
+		return nil, fmt.Errorf("keystore: kdf.memory_mb %d fora do intervalo permitido [%d,%d]", kf.KDF.MemoryMB, kdfMinMemoryMB, kdfMaxMemoryMB)
+	}
+	if kf.KDF.Threads < 1 {
+		return nil, errors.New("keystore: kdf.threads deve ser >= 1")
+	}
 	if kf.Secret.AEAD != aeadXChaCha20 {
 		return nil, fmt.Errorf("keystore: aead %q não suportado; esperado %q", kf.Secret.AEAD, aeadXChaCha20)
 	}
 	salt, err := base64.StdEncoding.DecodeString(kf.KDF.Salt)
 	if err != nil {
 		return nil, fmt.Errorf("keystore: salt inválido: %w", err)
+	}
+	if len(salt) < 8 {
+		return nil, fmt.Errorf("keystore: salt com tamanho %d, mínimo 8", len(salt))
 	}
 	nonce, err := base64.StdEncoding.DecodeString(kf.Secret.Nonce)
 	if err != nil {
@@ -291,6 +343,12 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 	if len(pass) == 0 {
 		return nil, errors.New("keystore: passphrase ausente; informe via OpenOptions.Passphrase ou OpenOptions.PassEnv (--pass-env/prompt)")
 	}
+	// Quando a passphrase veio de PassEnv, resolvePassphrase alocou um slice
+	// novo que é nosso: zera ao sair (sucesso ou erro). Quando veio de
+	// opts.Passphrase o slice pertence ao caller e não deve ser tocado.
+	if len(opts.Passphrase) == 0 {
+		defer zeroBytes(pass)
+	}
 
 	p := &fileProvider{
 		algorithm:  kf.Algorithm,
@@ -300,6 +358,7 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 		salt:       salt,
 		nonce:      nonce,
 		ciphertext: ciphertext,
+		aad:        keyFileAAD(kf.Kind, kf.Algorithm),
 	}
 	// Valida a passphrase agora para falhar cedo; o material decifrado é
 	// descartado e recriado sob demanda em Sign/Decapsulate.
@@ -313,11 +372,22 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 
 // fileURIPath extrai o caminho de uma URI file://. O provider recebe a URI
 // original (scheme pode vir em qualquer caixa), então o corte é feito no
-// primeiro ':' e não por prefixo fixo.
-func fileURIPath(uri string) string {
+// primeiro ':' e não por prefixo fixo. Authority deve ser vazia ou
+// "localhost" — file://host/path é rejeitado (não há transporte remoto).
+func fileURIPath(uri string) (string, error) {
 	_, rest, found := strings.Cut(uri, ":")
 	if !found {
-		return ""
+		return "", fmt.Errorf("keystore: URI sem scheme: %q", uri)
 	}
-	return strings.TrimPrefix(rest, "//")
+	if strings.HasPrefix(rest, "//") {
+		host, p, _ := strings.Cut(rest[2:], "/")
+		if host != "" && !strings.EqualFold(host, "localhost") {
+			return "", fmt.Errorf("keystore: authority %q não suportada em file:// (esperado vazio ou localhost)", host)
+		}
+		rest = "/" + p
+	}
+	if rest == "" {
+		return "", fmt.Errorf("keystore: URI sem caminho de arquivo: %q", uri)
+	}
+	return rest, nil
 }
