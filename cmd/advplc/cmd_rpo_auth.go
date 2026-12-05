@@ -71,9 +71,9 @@ func cmdRpoAuth(args []string) error {
 	if valErr != nil {
 		status = "INVALIDA: " + valErr.Error()
 	}
-	perm := "0 (nao pode sobrescrever fontes padrao Aquele-Que-Não-Deve-Ser-Nomeado)"
+	perm := "0 (nao pode sobrescrever fontes padrao do servidor)"
 	if ak.CanOverwriteStandard() {
-		perm = "1 (pode sobrescrever fontes padrao Aquele-Que-Não-Deve-Ser-Nomeado)"
+		perm = "1 (pode sobrescrever fontes padrao do servidor)"
 	}
 	fmt.Printf("Autorizacao de compilacao (.aut)\n")
 	fmt.Printf("  ID         : %s\n", ak.ID)

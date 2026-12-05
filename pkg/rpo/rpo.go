@@ -127,7 +127,7 @@ func Parse(data []byte) (*File, error) {
 	nameBlock := data[HeaderPointerSize:HeaderSize]
 	sentinel := binary.LittleEndian.Uint32(nameBlock[sentinelOffset-HeaderPointerSize : sentinelOffset-HeaderPointerSize+sentinelSize])
 	if !isKnownSentinel(sentinel) {
-		return nil, fmt.Errorf("rpo: sentinela do cabeçalho inválida (esperado um de %v, achado 0x%08X) — não parece um RPO Protheus", KnownSentinels, sentinel)
+		return nil, fmt.Errorf("rpo: sentinela do cabeçalho inválida (esperado um de %v, achado 0x%08X) — não parece um RPO válido", KnownSentinels, sentinel)
 	}
 	name := string(bytes.TrimRight(nameBlock[:nameFieldSize], "\x00"))
 

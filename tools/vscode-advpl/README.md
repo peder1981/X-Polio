@@ -13,7 +13,7 @@ Download the `.vsix` from [Releases](https://github.com/peder1981/X-Polio/releas
 and install it:
 
 ```bash
-code --install-extension advpl-tlpp-*.vsix
+code --install-extension x-polio-*.vsix
 ```
 
 The package **bundles the `advplc` compiler** for linux-x64, linux-arm64,
@@ -57,7 +57,7 @@ Note: `F9` also collides with VS Code's built-in "Toggle Breakpoint" (`when: edi
 
 Note: `F5` normally starts debugging (VS Code's built-in default). In a `.prw`/`.prg`/`.tlpp` file, our binding takes priority and runs instead — to debug, use the Command Palette (`Debug: Start Debugging`) or the Run/Debug panel.
 
-`AdvPL: Check current file` (syntax check, `advplc check`) is available via
+`X-Polio: Check current file` (syntax check, `advplc check`) is available via
 the Command Palette without a default keybinding. All shortcuts are
 rebindable from **Preferences → Keyboard Shortcuts**.
 
@@ -90,7 +90,7 @@ any DAP-compatible editor, not just this extension.
 
 ### Debugging a web / X-Polio session (`advplc serve`)
 
-`Ctrl+Alt+F9` (or the `AdvPL: Serve current file` command) always starts
+`Ctrl+Alt+F9` (or the `X-Polio: Serve current file` command) always starts
 `advplc serve` with `--debug-port` open (default `4711`, override with the
 `advpl.debugPort` setting) — the server accepts a debugger *attach*
 connection at any time, no restart needed.
@@ -132,5 +132,5 @@ console and the editor's Debug Console simultaneously while attached.
 npx @vscode/vsce package
 ```
 
-Produces `advpl-tlpp-<version>.vsix`, installable via **Extensions → Install
+Produces `x-polio-<version>.vsix`, installable via **Extensions → Install
 from VSIX...** in VS Code or NeuralInverse.

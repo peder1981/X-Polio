@@ -20,7 +20,7 @@ package main
 // do X-Polio para assinaturas, certificação operacional e envelopes KEM+AEAD.
 //
 // Limite explícito: estes formatos são próprios do X-Polio. Eles não são
-// compileToken Aquele-Que-Não-Deve-Ser-Nomeado, OpenPGP ou X.509, ainda que usem primitivas padronizadas
+// compileToken, OpenPGP ou X.509, ainda que usem primitivas padronizadas
 // e construções híbridas inspiradas pelos RFCs 9794/9980.
 
 import (
@@ -204,7 +204,7 @@ Subcomandos:
             [--reason MOTIVO] [--out CRL.json] [--pass-env V|--pass-file F]
                                     emite CRL v1 assinada (sem --out, stdout)
 
-ATENÇÃO: formatos próprios do X-Polio. Não são compileToken Aquele-Que-Não-Deve-Ser-Nomeado, OpenPGP ou X.509.`)
+ATENÇÃO: formatos próprios do X-Polio. Não são compileToken, OpenPGP ou X.509.`)
 }
 
 func cmdCrypto(args []string) error {

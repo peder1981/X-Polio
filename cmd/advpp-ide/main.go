@@ -65,7 +65,7 @@ func main() {
 		app: a,
 	}
 
-	w := a.NewWindow(fmt.Sprintf("AdvPP IDE %s - AdvPL/TLPP Development Environment", version))
+	w := a.NewWindow(fmt.Sprintf("AdvPP IDE %s - X-Polio Development Environment", version))
 	w.SetMainMenu(ide.makeMainMenu())
 	w.Resize(fyne.NewSize(1200, 800))
 
@@ -486,7 +486,7 @@ func (ide *IDE) attachDatabase(v *vm.VM) {
 
 func (ide *IDE) showAboutDialog() {
 	content := widget.NewLabel(fmt.Sprintf(
-		"AdvPP IDE\n\nAdvPL/TLPP Compiler and Development Environment\n\nVersion %s\n\nA fully functional compiler and interpreter for the AdvPL and TLPP programming languages.\nDatabase, LLM inference engine, MCP server and #command engine included.",
+		"AdvPP IDE\n\nX-Polio Compiler and Development Environment\n\nVersion %s\n\nA fully functional compiler and interpreter for the X-Polio programming language.\nDatabase, LLM inference engine, MCP server and #command engine included.",
 		version,
 	))
 	dialog.ShowInformation("About AdvPP IDE", content.Text, ide.window)

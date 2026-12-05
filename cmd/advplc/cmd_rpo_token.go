@@ -19,7 +19,7 @@ package main
 // cmd_rpo_token.go — "advplc rpo token": emite e verifica JWT próprio do
 // X-Polio/AdvPP a partir de uma autorização `.aut` legada.
 //
-// Limite explícito: este não é o compileToken da Aquele-Que-Não-Deve-Ser-Nomeado e nenhum AppServer o
+// Limite explícito: este não é um compileToken externo e nenhum servidor
 // aceita. Ele existe para tooling/automação do próprio X-Polio, assinado com
 // um segredo do operador.
 
@@ -141,8 +141,8 @@ Subcomandos:
        [--issuer xpolio-advpp] [--audience xpolio-tooling]
                                             verifica assinatura, validade, issuer/audience e claims do JWT X-Polio
 
-ATENÇÃO: este JWT é do X-Polio/AdvPP, não é o compileToken da Aquele-Que-Não-Deve-Ser-Nomeado e nenhum
-AppServer da Aquele-Que-Não-Deve-Ser-Nomeado o aceita.`)
+ATENÇÃO: este JWT é do X-Polio/AdvPP, não é um compileToken externo e nenhum
+servidor de aplicação de terceiros o aceita.`)
 	}
 
 	switch args[0] {
@@ -192,10 +192,10 @@ func cmdRpoTokenMint(args []string) error {
 		if err := out.Close(); err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "Token X-Polio gravado em %s (nao eh compileToken Aquele-Que-Não-Deve-Ser-Nomeado).\n", f.out)
+		fmt.Fprintf(os.Stderr, "Token X-Polio gravado em %s (nao eh compileToken externo).\n", f.out)
 		return nil
 	}
-	fmt.Fprintln(os.Stderr, "# ATENCAO: token X-Polio/AdvPP; nao eh compileToken Aquele-Que-Não-Deve-Ser-Nomeado.")
+	fmt.Fprintln(os.Stderr, "# ATENCAO: token X-Polio/AdvPP; nao eh compileToken externo.")
 	fmt.Println(token)
 	return nil
 }
@@ -235,11 +235,11 @@ func cmdRpoTokenVerify(args []string) error {
 	if claims.Audience != f.audience {
 		return fmt.Errorf("audience inesperado: %q (esperado %q)", claims.Audience, f.audience)
 	}
-	perm := "0 (nao pode sobrescrever fontes padrao Aquele-Que-Não-Deve-Ser-Nomeado)"
+	perm := "0 (nao pode sobrescrever fontes padrao do servidor)"
 	if claims.XPolio.OverwriteStandard {
-		perm = "1 (pode sobrescrever fontes padrao Aquele-Que-Não-Deve-Ser-Nomeado)"
+		perm = "1 (pode sobrescrever fontes padrao do servidor)"
 	}
-	fmt.Printf("Token X-Polio valido (nao eh compileToken Aquele-Que-Não-Deve-Ser-Nomeado)\n")
+	fmt.Printf("Token X-Polio valido (nao eh compileToken externo)\n")
 	fmt.Printf("  Issuer     : %s\n", claims.Issuer)
 	fmt.Printf("  Audience   : %s\n", claims.Audience)
 	fmt.Printf("  ID .aut    : %s\n", claims.XPolio.AuthID)
