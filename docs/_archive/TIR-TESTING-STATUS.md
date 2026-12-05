@@ -20,7 +20,7 @@ impedindo a execução dos testes de interface.
 - ✅ AppServer rodando na porta 3999
 - ✅ WebApp rodando na porta 8090
 - ✅ Conexão com PostgreSQL (`p1212510`) estabelecida
-- ✅ RPO copiado (362MB)
+- ✅ repositório copiado (362MB)
 
 ### 3. ChromeDriver
 - ✅ ChromeDriver 153.0.8010.47 instalado
@@ -50,7 +50,7 @@ reason: CER_NOT_FOUND
 ```
 
 **Causa:** O módulo MATA (ou outro módulo solicitado) não está compilado
-no RPO. O RPO atual (tttm120.rpo, 362MB) é o RPO base do framework,
+no repositório. O repositório atual (tttm120.repositório, 362MB) é o repositório base do framework,
 sem os módulos de negócio.
 
 **Solução:** Deployar os módulos no container ou usar um

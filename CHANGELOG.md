@@ -2,6 +2,28 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.0.0] - 2026-12-05
+
+### Removed
+- **Toolchain de inspeção/manipulação de repositório TOTVS removida por
+  completo** — `advplc rpo *` (info, identify, decompose, build, extract,
+  auth, token, apo, pull, regions, decrypt, analyze) e `advplc inject`
+  deixam de existir, junto com `pkg/rpo` (parser, decriptação, injetor,
+  codec wire, sessão DAP), `tools/rpo-live-inspect/`, `rpo-live-inspect/`,
+  `tools/build-integration/`, `tools/deploy-rpo.sh` e os scripts
+  `scripts/{extract_rpo_sources,rpo-extract,capture_on_patch}.sh`.
+  Diretórios `rpo-live-inspect/` passam a ser ocultos via `.gitignore`.
+- **Documentação interna da toolchain removida** — `docs/_archive/*RPO*`,
+  `*PROTHEUS*`, `*811R4*`, `rpo-deployment/`, `rpo-seeds/`, `rpo-evidence/`,
+  `rpo-keys/`, `rpo-engineering/`, `docs/chave-compilacao.md` e `CONTEXT.md`.
+
+### Changed
+- **Nomenclatura "RPO" → "repositório"** em todo texto visível (help do
+  `advplc serve`, MANUAL_X-POLIO, README, docs) e em comentários de
+  código/testes; `pkg/vm/rpo_native.go` renomeado para
+  `repositorio_native.go` (natives AdvPL de compatibilidade preservadas).
+- **"Protheus 12" → "X-Polio"** nos comentários de corpus/testes.
+
 ## [5.1.2] - 2026-12-05
 
 ### Changed
@@ -89,7 +111,7 @@ Todas as mudanças relevantes no projeto X-Polio.
   9980, mas serializa em formato próprio do X-Polio — não é um formato
   externo de autorização de compilação, OpenPGP ou X.509. Documentação
   completa em `docs/pqcrypto.md`.
-- **`advplc rpo auth <arquivo.aut>`**: lê e valida um arquivo de autorização
+- **`advplc repositório auth <arquivo.aut>`**: lê e valida um arquivo de autorização
   `.aut` legado — confere campos, datas (`GENERATION`/`VALIDATION`,
   dd/mm/aaaa), expiração e `PERMISSION` (1 = pode sobrescrever fontes
   padrão). `--settings` emite o bloco `X-Polio.*` para o `settings.json` da
@@ -98,7 +120,7 @@ Todas as mudanças relevantes no projeto X-Polio.
   criptograficamente a `KEY` nem a aplica — isso exigiria o algoritmo do
   servidor de aplicação. Contexto e opções (viáveis e inviáveis) em
   `docs/chave-compilacao.md`.
-- **`advplc rpo token mint|verify`**: emite e verifica um JWT HS256 próprio
+- **`advplc repositório token mint|verify`**: emite e verifica um JWT HS256 próprio
   do X-Polio a partir dos metadados do `.aut` (`iss`, `sub`, `aud`,
   `iat`, `nbf`, `exp`, `jti` + bloco `xpolio`). A `KEY` original nunca entra
   no payload — só o fingerprint SHA-256. `--out` grava com permissão `0600`;
@@ -332,7 +354,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 - **`PoDynamicForm`, `PoLogin` e `PoModalPasswordRecovery`**: completam o
   catálogo do llms.txt.
 - **`advplc serve <diretório> --main <Função>`**: tela e fontes REST em
-  arquivos separados, como num RPO.
+  arquivos separados, como num repositório.
 - **Teste ao vivo do catálogo completo** (`tests/X-Polio UI/ao-vivo.sh catalogo`):
   80 classes no Chromium, com eventos e dados REST.
 
@@ -391,7 +413,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 - `TamSx3(cCampo)`: metadados do campo (`nTamanho`, `nDecimais`, `cTipo`)
   lidos do SX3 local.
 - `advplc serve <diretório>`: compila todos os fontes do diretório num
-  único bytecode (projeto/RPO) e serve; `--watch` recompila e troca as
+  único bytecode (projeto/repositório) e serve; `--watch` recompila e troca as
   rotas REST atomicamente.
 - **Onda 2 da compatibilidade X-Polio (FwCallApp + apps externos)**:
   `FwCallApp` abre apps X-Polio da biblioteca de núcleo de referência em aba do
@@ -682,7 +704,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   (`TestBytecodeDeterminism`, `cmd/advplc/bytecode_determinism_test.go`).
 - **`ADVPL_SERVE_HOST`**: host do `advplc serve` configurável (padrão `localhost`).
 - **`ADVPP_WEBUI_ALLOWED_HOSTS`**: nomes extras aceitos no `Host` do `advplc serve`.
-- Fuzz tests: `FuzzPipeline` (`pkg/parser`) e `FuzzParse` (`pkg/rpo`).
+- Fuzz tests: `FuzzPipeline` (`pkg/parser`) e `FuzzParse` (`pkg/repositório`).
 - Relatório `docs/security/SECURITY_AUDIT_2026_11_20.md`.
 
 ### Changed
@@ -719,7 +741,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   Achado pelo job de determinismo. Teste: `TestBytecodeNonFiniteConstants`.
 - **Preprocessor: `#command` com `[` sem `]` causava pânico** (slice out of range em
   `compilePattern`). Achado por fuzzing; fuzz tests novos em `pkg/parser/fuzz_test.go`
-  (preprocessor→lexer→parser) e `pkg/rpo/fuzz_test.go` (RPO/APO).
+  (preprocessor→lexer→parser) e `pkg/repositório/fuzz_test.go` (repositório/APO).
 
 ## [4.6.1] - 2026-11-07
 
@@ -734,10 +756,10 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 ## [4.6.0] - 2026-10-11
 
 ### Added
-- **Injeção de bytecode RPO (`advplc rpo inject`).** Parser de framing APO, injetor (`pkg/rpo/injector`: `injector.go`, `reencrypt.go`, `admin_index.go`), handshake e codec do advplc (`pkg/rpo/wire`) e sessão DAP (`pkg/rpo/dap`). Testes em `pkg/rpo/...`.
-- **Scripts de apoio ao RPO:** `tools/deploy-rpo.sh`, `tools/build-integration/auto-inject.sh`, `tools/build-integration/inject-bytecode.sh`, `tools/rpo-live-inspect/capture_and_inject.sh`.
+- **Injeção de bytecode repositório (`advplc repositório inject`).** Parser de framing APO, injetor (`pkg/repositório/injector`: `injector.go`, `reencrypt.go`, `admin_index.go`), handshake e codec do advplc (`pkg/repositório/wire`) e sessão DAP (`pkg/repositório/dap`). Testes em `pkg/repositório/...`.
+- **Scripts de apoio ao repositório:** `tools/deploy-repositório.sh`, `tools/build-integration/auto-inject.sh`, `tools/build-integration/inject-bytecode.sh`, `tools/repositório-live-inspect/capture_and_inject.sh`.
 - **Suítes TIR de SA1 e SC5** e setup do TIR (`tests/tir/`).
-- **Documentação da injeção RPO** em `docs/RPO-*.md` e `docs/rpo-seeds/`.
+- **Documentação da injeção repositório** em `docs/repositório-*.md` e `docs/repositório-seeds/`.
 
 ### Changed
 - `tools/vscode-advpl/package.json` acompanha a versão 4.6.0.
@@ -761,13 +783,13 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 ## [4.4.5] - 2026-10-04
 
 ### Added
-- **`advplc rpo apo`** — desmontagem de blobs APO extraídos do RPO: identificadores, literais, snippets de código e call-graph candidato, com relatório JSON/Markdown (`--catalog`, `--out`, `--format`). Parser do framing APO (magic `75 00 00 46 46` + kind `F`/`T`) validado contra 4 fixtures reais — 3.465/3.465 blobs do catálogo de teste (977.618 identificadores, 124.944 candidatos). Testes: `pkg/rpo/apo_blob_test.go`, `cmd/advplc/cmd_rpo_apo_test.go`.
-- **`advplc rpo pull`** — extração ao vivo de recursos do RPO via sessão DAP (`GetApoRes`): lista por manifesto (`--manifest`) ou listing `--res`, saída em `--out`, senha via prompt ou `ADVPP_RPO_PASS` (nunca hardcoded). Smoke comprovado: recurso real baixado byte-a-byte idêntico (md5 conferido, evidência em `docs/rpo-evidence/rpo-pull-smoke.log`). Testes: `pkg/rpo/wire/*_test.go`, `pkg/rpo/dap/*_test.go`, `cmd/advplc/cmd_rpo_pull_test.go`.
-- **Pacotes `pkg/rpo/wire` e `pkg/rpo/dap`** — codec de frames do protocolo do advplc (`<IHIIHH>`, magic `0xab21`, zlib opcional), handshake autenticado de 5 mensagens (validado ao vivo contra build `7.00.210324P`), banner de identificação, decode de resultado DAP (aspas/base64/`NIL`); RPC stdio LSP/DAP com framing `Content-Length`, obtenção de token via Language Server e sessão de depuração (launch → breakpoints → stop → evaluate).
-- **`docs/RPO-EXTRACTION-METHODOLOGY.md`** — documentação canônica das técnicas de extração RPO (T1–T14 com status de evidência, protocolo wire/DAP, métricas, gotchas e análise de gaps) + evidências curadas em `docs/rpo-evidence/`.
+- **`advplc repositório apo`** — desmontagem de blobs APO extraídos do repositório: identificadores, literais, snippets de código e call-graph candidato, com relatório JSON/Markdown (`--catalog`, `--out`, `--format`). Parser do framing APO (magic `75 00 00 46 46` + kind `F`/`T`) validado contra 4 fixtures reais — 3.465/3.465 blobs do catálogo de teste (977.618 identificadores, 124.944 candidatos). Testes: `pkg/repositório/apo_blob_test.go`, `cmd/advplc/cmd_rpo_apo_test.go`.
+- **`advplc repositório pull`** — extração ao vivo de recursos do repositório via sessão DAP (`GetApoRes`): lista por manifesto (`--manifest`) ou listing `--res`, saída em `--out`, senha via prompt ou `ADVPP_RPO_PASS` (nunca hardcoded). Smoke comprovado: recurso real baixado byte-a-byte idêntico (md5 conferido, evidência em `docs/repositório-evidence/repositório-pull-smoke.log`). Testes: `pkg/repositório/wire/*_test.go`, `pkg/repositório/dap/*_test.go`, `cmd/advplc/cmd_rpo_pull_test.go`.
+- **Pacotes `pkg/repositório/wire` e `pkg/repositório/dap`** — codec de frames do protocolo do advplc (`<IHIIHH>`, magic `0xab21`, zlib opcional), handshake autenticado de 5 mensagens (validado ao vivo contra build `7.00.210324P`), banner de identificação, decode de resultado DAP (aspas/base64/`NIL`); RPC stdio LSP/DAP com framing `Content-Length`, obtenção de token via Language Server e sessão de depuração (launch → breakpoints → stop → evaluate).
+- **`docs/repositório-EXTRACTION-METHODOLOGY.md`** — documentação canônica das técnicas de extração repositório (T1–T14 com status de evidência, protocolo wire/DAP, métricas, gotchas e análise de gaps) + evidências curadas em `docs/repositório-evidence/`.
 
 ### Fixed
-- `advplc rpo inject` executava o bloco duas vezes (bloco órfão pós-switch removido). (2a3996a)
+- `advplc repositório inject` executava o bloco duas vezes (bloco órfão pós-switch removido). (2a3996a)
 - Handshake do advplc com deadline por passo (um deadline único de 1s estourava o RTT via proxy de captura). (a407683)
 
 ### Security
@@ -798,7 +820,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - Recriptografia automática após modificação
 - Heurística aprimorada de identificação de ciphers
 - Testes unitários para injector (7 testes)
-- Makefile com targets RPO
+- Makefile com targets repositório
 - Scripts de automação (capture_and_inject.sh)
 
 ### Changed
@@ -812,16 +834,16 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - Tratamento de edge cases na reconstrução do body
 
 ### Performance
-- Parse RPO 22KB: 40µs
-- Parse RPO 9.5MB: 9.6ms
+- Parse repositório 22KB: 40µs
+- Parse repositório 9.5MB: 9.6ms
 - Memória otimizada
 
 ## [4.3.0] - 2026-09-30
 
 ### Added
-- Parser completo de estrutura RPO
+- Parser completo de estrutura repositório
 - Parser de registros APO
-- CLI `advplc rpo inject`
+- CLI `advplc repositório inject`
 - Support para 24+ ciphers OpenSSL
 - Sistema de captura LD_PRELOAD
 
@@ -847,7 +869,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 
 ### Added
 - Infraestrutura inicial
-- Parser RPO básico
+- Parser repositório básico
 - Hook LD_PRELOAD
 - Testes unitários
 

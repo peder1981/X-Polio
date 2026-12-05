@@ -2,7 +2,7 @@
 	"name": "x-polio",
 	"displayName": "X-Polio Compiler",
 	"description": "Syntax highlighting, compiler commands, keybindings and a real debugger (breakpoints/step/variables, launch and web attach modes) for the X-Polio programming language. Bundles the advplc compiler (linux-x64, linux-arm64, win32-x64, darwin-arm64) — works out of the box, nothing else to install.",
-	"version": "5.1.2",
+	"version": "6.0.0",
 	"publisher": "PederMunksgaard",
 	"icon": "images/icon.png",
 	"pricing": "Free",

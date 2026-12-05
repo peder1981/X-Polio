@@ -1,7 +1,7 @@
 # Auditoria de segurança — 2026-11-20 (v4.7.0)
 
 Escopo: superfícies de rede locais (`advplc serve`, `--debug-port`, REST,
-gRPC, P2P), parsers de arquivo não confiável (GGUF, `.bc`, RPO/APO) e o
+gRPC, P2P), parsers de arquivo não confiável (GGUF, `.bc`, repositório/APO) e o
 pipeline preprocessor → lexer → parser. Baseline: `go vet -unsafeptr=false
 ./...` limpo e `go test ./...` verde antes das mudanças.
 
@@ -26,7 +26,7 @@ continuam número, `.bc` antigos carregam igual). Teste:
 
 - `pkg/parser/fuzz_test.go` — `FuzzPipeline` (preprocessor → lexer →
   parser): 2,25 M execuções / 120 s sem falha após o fix #5.
-- `pkg/rpo/fuzz_test.go` — `FuzzParse` (`Parse`, `ParseApoBlob`,
+- `pkg/repositório/fuzz_test.go` — `FuzzParse` (`Parse`, `ParseApoBlob`,
   `APOParser.ExtractAll`): 1,6 M execuções / 40 s sem falha.
 
 Rodar: `go test ./pkg/parser -run '^$' -fuzz FuzzPipeline -fuzztime 60s`.

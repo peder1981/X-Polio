@@ -26,13 +26,13 @@ import (
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
-// registerManipulacaodeRPONatives registra funções de manipulação de RPO:
+// registerManipulacaoRepositorioNatives registra funções de manipulação de repositório:
 // ChkRpoChg, GetAPOInfo, GetApoRes, GetDependency, GetFuncArray, GetRpoLog,
 // GetSrcArray, RetImgType, Resource2File, GetPatchFile,
 // SRCheckSourceSignature.
 //
 // Nota arquitetural (ver docs/tdn-known-limitations.md): o Protheus real
-// compila fontes AdvPL para um RPO binário próprio (formato proprietário
+// compila fontes AdvPL para um repositório binário próprio (formato proprietário
 // TOTVS), que retém um índice físico de fontes, patches aplicados e
 // resources embutidos. AdvPP compila para o seu próprio bytecode Go
 // (pkg/compiler.Bytecode) e NÃO mantém esse tipo de índice: FunctionInfo
@@ -42,21 +42,21 @@ import (
 // GetRpoLog, GetSrcArray, ChkRpoChg, GetApoRes) fazem validação de argumentos
 // real e devolvem o retorno conservador mais correto dentro da arquitetura
 // atual (documentado função a função abaixo), em vez de simular um formato
-// de RPO que não existe neste compilador — GetApoRes em particular recebe um
-// identificador de resource INTERNO ao container do RPO (obtido via
+// de repositório que não existe neste compilador — GetApoRes em particular recebe um
+// identificador de resource INTERNO ao container do repositório (obtido via
 // GetResArray, que também não existe em AdvPP), não um caminho de disco, por
 // isso não é reinterpretada como leitura de arquivo arbitrário. GetFuncArray,
 // por outro lado, tem equivalente real e útil: o conjunto de funções
 // conhecidas pelo VM em execução (v.bc.Functions + v.natives) É a fonte da
 // verdade real do AdvPP para "funções compiladas no repositório em uso"
 // (embora isso também capture nativas do motor, que no Protheus real nunca
-// residem dentro do RPO — ver nota na implementação). GetAPOInfo e
+// residem dentro do repositório — ver nota na implementação). GetAPOInfo e
 // RetImgType operam sobre um único arquivo nomeado por parâmetro — para
 // essas, AdvPP lê o arquivo real do disco (quando existe), o que é
 // comportamento real, não simulado.
-func (v *VM) registerManipulacaodeRPONatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {
+func (v *VM) registerManipulacaoRepositorioNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {
 	// ChkRpoChg() -> lRet
-	// Verifica se a configuração de SourcePath (RPO ativo) mudou após o
+	// Verifica se a configuração de SourcePath (repositório ativo) mudou após o
 	// início do processo atual.
 	//
 	// AdvPP não recarrega bytecode a partir de um totvsappserver.ini nem
@@ -110,7 +110,7 @@ func (v *VM) registerManipulacaodeRPONatives(natives map[string]func(args []advp
 	// Retorna o conteúdo de um resource do repositório.
 	//
 	// cRes, segundo o fluxo real do TDN, é um identificador de resource
-	// INTERNO ao container de resources do RPO (obtido previamente via
+	// INTERNO ao container de resources do repositório (obtido previamente via
 	// GetResArray("*.per"), que enumera os nomes válidos) — não é um
 	// caminho de arquivo em disco arbitrário. AdvPP não possui container
 	// de resources (.PER) embutido no bytecode nem implementa GetResArray
@@ -155,11 +155,11 @@ func (v *VM) registerManipulacaodeRPONatives(natives map[string]func(args []advp
 	// Real: v.bc.Functions (funções do programa compilado) e v.natives
 	// (funções nativas do VM) SÃO a fonte da verdade do AdvPP para
 	// "funções conhecidas pelo sistema em execução" — não há necessidade
-	// de simular um RPO. Ordenado para saída determinística.
+	// de simular um repositório. Ordenado para saída determinística.
 	//
 	// Divergência conhecida: v.natives inclui nativas do motor (ex:
 	// CONOUT, MSGALERT) que, no Protheus real, ficam compiladas dentro do
-	// binário do AppServer — nunca dentro do RPO. AdvPP não tem fronteira
+	// binário do AppServer — nunca dentro do repositório. AdvPP não tem fronteira
 	// engine/user-function equivalente, então essas nativas também casam
 	// com a máscara aqui. Ver docs/tdn-known-limitations.md.
 	//
@@ -201,13 +201,13 @@ func (v *VM) registerManipulacaodeRPONatives(natives map[string]func(args []advp
 	}
 
 	// GetRpoLog([nRPO]) -> aData
-	// aData[1] {versão do RPO, data do RPO}, aData[2] quantidade de patches
+	// aData[1] {versão do repositório, data do repositório}, aData[2] quantidade de patches
 	// aplicados, aData[3..] arrays com dados de cada patch aplicado.
 	//
 	// AdvPP não possui sistema de patches (.upd/.pak/.ptm) nem versão de
-	// RPO — é um compilador standalone sem histórico de aplicação de
+	// repositório — é um compilador standalone sem histórico de aplicação de
 	// pacotes. A resposta honesta dentro dessa arquitetura é "nenhum
-	// patch aplicado": versão/data do RPO vazias e contagem de patches 0.
+	// patch aplicado": versão/data do repositório vazias e contagem de patches 0.
 	// Valida nRPO (1=Padrão, 3=Custom) quando informado.
 	natives["GETRPOLOG"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if len(args) > 0 && args[0] != nil && args[0] != advplrt.Nil {
@@ -279,11 +279,11 @@ func (v *VM) registerManipulacaodeRPONatives(natives map[string]func(args []advp
 
 	// Resource2File(cResource, cFile) -> lSucess
 	// Salva o conteúdo de um resource do repositório (container .PER
-	// embutido no RPO) em um arquivo de disco.
+	// embutido no repositório) em um arquivo de disco.
 	//
 	// Mesma categoria arquitetural de GetApoRes (ver comentário acima):
 	// cResource é um identificador INTERNO ao container de resources do
-	// RPO real (tipicamente um recurso embutido via #RESOURCE em tempo de
+	// repositório real (tipicamente um recurso embutido via #RESOURCE em tempo de
 	// compilação), não um caminho de disco. AdvPP não compila para esse
 	// formato e não mantém um container de resources — por isso cResource
 	// NÃO é reinterpretado como um caminho de disco arbitrário (mesmo

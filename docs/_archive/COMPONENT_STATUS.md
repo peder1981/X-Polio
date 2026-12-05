@@ -61,7 +61,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 - `FwCallApp` + `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core` real
   (`ao-vivo.sh fixture-app`); `--X-Polio UI-app` para apps externos.
 - `advplc serve <diretório> --main <Função>`: o programa (tela) e os fontes
-  REST em arquivos separados, como num RPO.
+  REST em arquivos separados, como num repositório.
 - REST: `WSRESTFUL`, `@Get`+`oRest` (`getPathParamsRequest`/`getQueryRequest`/
   `getHeaderRequest` com as chaves originais), `FWAdapterBaseV2`,
   `FwApiManager`, `TamSx3` devolvendo `{nTamanho, nDecimais, cTipo}`.
@@ -215,7 +215,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 Auditoria de conformidade contra 27 documentos da referência técnica
 (diretivas de preprocessador `#command`/`#xcommand`/`#translate`/
 `#xtranslate`, criptografia, classes "Não Visual"/"X-Polio - Classes
-úteis", família RPO), seguida da implementação de todos os gaps reais
+úteis", família repositório), seguida da implementação de todos os gaps reais
 encontrados e de duas rodadas de acompanhamento pedidas depois:
 "implemente o framework gRPC real (https://grpc.io/)" no lugar de um
 stub, e — ao descobrir via código-fonte real
@@ -237,7 +237,7 @@ implementar essa classe também.
   upload/download com round-trip de conteúdo verificado contra um
   servidor FTP real
 - ✅ **`Resource2File`/`GetPatchFile`/`SRCheckSourceSignature`**:
-  completam a família "Manipulação de RPO"
+  completam a família "Manipulação de repositório"
 - ✅ **2 bugs reais corrigidos no motor `#command`**: wild match marker
   `<*x*>`, extended-expression match marker `<(x)>` (nome do marcador
   nunca era casado), dumb stringify `#<x>` e smart stringify `<(x)>`

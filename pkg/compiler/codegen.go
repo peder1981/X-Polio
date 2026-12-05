@@ -44,7 +44,7 @@ type Compiler struct {
 	// busca dinâmica de Private/Public e não enxergavam o valor).
 	fileStatics map[string]int
 	// proj: estado do CompileProject (nil no Compile de fonte único). Vários
-	// programas num só bytecode, como um RPO: User Function e classes são
+	// programas num só bytecode, como um repositório: User Function e classes são
 	// globais; Static Function fica restrita ao arquivo.
 	proj *projectState
 	// methodDeclAnns: anotações dos MethodDecl (dentro do class ... endclass)
@@ -164,7 +164,7 @@ func Compile(program *ast.Program) (*Bytecode, error) {
 	return c.bc, nil
 }
 
-// CompileProject compila vários programas num único bytecode, como um RPO:
+// CompileProject compila vários programas num único bytecode, como um repositório:
 // mesmo pool de constantes e mesmo Code, sem relocação. User Function e
 // classes são globais — nome duplicado entre arquivos é erro citando os
 // dois arquivos. Static Function fica restrita ao arquivo que a declara,

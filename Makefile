@@ -17,7 +17,6 @@
 # Makefile para AdvPP - Compilador AdvPL/TLPP
 
 .PHONY: all build dbapi-bridge test clean help cross web \
-        rpo-analyze rpo-decrypt rpo-inject \
         docker-build docker-run docker-logs
 
 # Configurações
@@ -76,7 +75,6 @@ clean:
 	rm -f $(BINARY)
 	rm -f advplc-*
 	rm -rf releases/bytecode/*.bytecode
-	find . -name "*.rpo" -path "*/tmp/*" -delete 2>/dev/null || true
 
 # Help
 help:
@@ -90,22 +88,6 @@ help:
 	@echo "  clean          - Clean build artifacts"
 	@echo "  cross          - Cross-compile for all platforms"
 	@echo "  help           - Show this help"
-	@echo ""
-	@echo "RPO Tools:"
-	@echo "  rpo-analyze    - Analyze RPO file"
-	@echo "  rpo-decrypt    - Decrypt RPO with capture"
-	@echo "  rpo-inject     - Inject bytecode into RPO"
-
-# RPO Analysis
-rpo-analyze: build
-	./$(BINARY) rpo info $(FILE)
-
-rpo-decrypt: build
-	./$(BINARY) rpo decrypt $(FILE) $(CAPTURE)
-
-rpo-inject: build
-	./$(BINARY) rpo inject $(FILE) $(CAPTURE) --inject $(REGISTER)=$(BYTECODE) -o $(OUTPUT)
-
 # Docker
 docker-build:
 	$(DOCKER_COMPOSE) build
