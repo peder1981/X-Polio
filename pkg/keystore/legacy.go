@@ -48,7 +48,7 @@ func parseV1(body []byte) (*v1Key, error) {
 		return nil, fmt.Errorf("keystore: key file inválido: %w", err)
 	}
 	if kf.Version != KeyFileV1Version {
-		return nil, fmt.Errorf("keystore: versão de key file %d não suportada pelo provider v1", kf.Version)
+		return nil, fmt.Errorf("keystore: versão de key file %d não suportada pelo provider v1; migre com 'advplc crypto key-migrate --in <v1> --out <v2>' ou use 'advplc sign' (que abre v2)", kf.Version)
 	}
 	if kf.Algorithm == "" {
 		return nil, errors.New("keystore: key file sem algorithm")

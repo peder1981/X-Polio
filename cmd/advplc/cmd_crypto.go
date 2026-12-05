@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -333,6 +334,18 @@ func cmdCryptoKeygen(args []string) error {
 	if err := requireCryptoFlags(f, "private-out", "public-out"); err != nil {
 		return err
 	}
+	privOut, pubOut := f.values["private-out"], f.values["public-out"]
+	privAbs, err := filepath.Abs(privOut)
+	if err != nil {
+		return fmt.Errorf("--private-out %s: %w", privOut, err)
+	}
+	pubAbs, err := filepath.Abs(pubOut)
+	if err != nil {
+		return fmt.Errorf("--public-out %s: %w", pubOut, err)
+	}
+	if privAbs == pubAbs {
+		return errors.New("--private-out e --public-out não podem apontar para o mesmo arquivo")
+	}
 	sigAlg, kemAlg := f.values["sig"], f.values["kem"]
 	if (sigAlg == "") == (kemAlg == "") {
 		return fmt.Errorf("escolha exatamente um de --sig ou --kem")
@@ -353,7 +366,6 @@ func cmdCryptoKeygen(args []string) error {
 		}
 		defer zeroBytes(pass)
 	}
-	privOut, pubOut := f.values["private-out"], f.values["public-out"]
 	if sigAlg != "" {
 		kp, err := pqc.GenerateSignatureKeyPair(sigAlg)
 		if err != nil {
@@ -434,7 +446,7 @@ func confereCertSigner(cert *pqc.Certificate, signer keystore.Signer, flagName s
 // (lista separada por vírgula) e --build (JSON {"compiler","host",
 // "commit"}). Claims ausentes devolvem nil — o cert sai sem os campos.
 func parseCertClaims(f *cryptoFlags) (*pqc.CertClaims, error) {
-	claims := &pqc.CertClaims{AppID: f.values["app-id"]}
+	claims := &pqc.CertClaims{AppID: strings.TrimSpace(f.values["app-id"])}
 	if caps := f.values["cap"]; caps != "" {
 		for _, c := range strings.Split(caps, ",") {
 			claims.Capabilities = append(claims.Capabilities, strings.TrimSpace(c))
@@ -446,6 +458,9 @@ func parseCertClaims(f *cryptoFlags) (*pqc.CertClaims, error) {
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&build); err != nil {
 			return nil, fmt.Errorf("--build inválido: %w", err)
+		}
+		if dec.More() {
+			return nil, errors.New("--build inválido: dados após o objeto JSON")
 		}
 		claims.Build = &build
 	}
