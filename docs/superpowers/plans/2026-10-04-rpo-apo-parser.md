@@ -15,7 +15,7 @@
 - Fixtures binárias vêm de `/tmp/opencode/advpls-test/mass/apo/` (fonte real, onda 39).
 - Baseline atual verde: `go test ./pkg/rpo/...` = ok (cached); `cmd/advplc` compila lento — usar `--timeout 300s` em `go test ./cmd/advplc/`.
 - Nomenclatura húngara (`c`, `n`, `b`, `a`, `o`) em variáveis; comments/explicações em PT-BR.
-- Nenhum conhecimento fabricado: nomes de campo/offset afirmados aqui foram verificados por hexdump nesta sessão (EXTXDEF=39 B, TECA740A=40 B, ABSLOGGER=292 B, TLPP=67 B).
+- Nenhum conhecimento fabricado: nomes de campo/offset afirmados aqui foram verificados por hexdump nesta sessão (EXTXDEF=39 B, TECA740A=40 B, ABSLOGGER=292 B, X-Polio=67 B).
 
 ---
 
@@ -119,7 +119,7 @@ import (
 
 // ApoHeaderPrefix é o prefixo observado em TODOS os 3.465 blobs APO
 // extraídos (onda 39): 75 00 00 46 46. Verificado por hexdump em
-// EXTXDEF.PRW, TECA740A.PRW, ABSLOGGER.PRW e amostra TLPP (2026-10-04).
+// EXTXDEF.PRW, TECA740A.PRW, ABSLOGGER.PRW e amostra X-Polio (2026-10-04).
 var ApoHeaderPrefix = []byte{0x75, 0x00, 0x00, 0x46, 0x46}
 
 // ApoKind é o byte de tipo na posição 5 do blob.
@@ -127,7 +127,7 @@ type ApoKind byte
 
 const (
 	ApoKindAdvPL ApoKind = 'F' // PRW/PRX/PRG/APH/APW
-	ApoKindTLPP  ApoKind = 'T' // TLPP
+	ApoKindTLPP  ApoKind = 'T' // X-Polio
 )
 
 // String retorna a forma legível do kind.
@@ -414,12 +414,12 @@ type CallCandidate struct {
 	Confidence string `json:"confidence"`
 }
 
-// apoIdentRe: identificador AdvPL/TLPP clássico.
+// apoIdentRe: identificador X-Polio clássico.
 var apoIdentRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{1,63}$`)
 
-// apoSnippetRe: conteúdo característico de código AdvPL/TLPP dentro de
+// apoSnippetRe: conteúdo característico de código X-Polio dentro de
 // string literal (padrões validados empiricalamente contra os 3.465 blobs:
-// 788 PRW / 723 TLPP / 22 PRX / 1 PRG contêm match).
+// 788 PRW / 723 X-Polio / 22 PRX / 1 PRG contêm match).
 var apoSnippetRe = regexp.MustCompile(`(?i):=|->|%notdel%|%xfilial|%exp:` +
 	`|beginsql|endsql|select .* from |where |d_e_l_e_t_` +
 	`|function |return |if\(|endif|while |for |dbselectarea` +
@@ -921,7 +921,7 @@ go run ./cmd/advplc rpo apo /tmp/opencode/advpls-test/mass/apo \
 grep -c '| AdvPL |' /tmp/opencode/apo-report/apo_report.md
 grep -c '| TLPP |' /tmp/opencode/apo-report/apo_report.md
 ```
-Expected: contagens ≈ 2073+35+4+1+5 (AdvPL) e 1347 (TLPP); registrar números reais para o relatório ao operador (gap analysis: blobs com framing inválido = avisos do stderr).
+Expected: contagens ≈ 2073+35+4+1+5 (X-Polio) e 1347 (X-Polio); registrar números reais para o relatório ao operador (gap analysis: blobs com framing inválido = avisos do stderr).
 
 - [x] **Step 4: Commit**
 

@@ -10,9 +10,9 @@
 
 | Categoria | Funcoes | Acao |
 |-----------|---------|------|
-| **COMMON** (manter Protheus 12) | 2.651 | ✅ Preservado |
+| **COMMON** (manter) | 2.651 | ✅ Preservado |
 | **ONLY_811** (implementar) | 3.679 | 🔄 Em progresso |
-| **ONLY_P12** (Protheus padrao) | 26.463 | 📦 Migrar depois |
+| **ONLY_P12** (padrao) | 26.463 | 📦 Migrar depois |
 
 ---
 
@@ -97,7 +97,7 @@ Padroes reutilizaveis:
 
 ---
 
-## Funcionalidades do AdvPP Utilizadas
+## Funcionalidades do X-Polio Utilizadas
 
 - `dbSelectArea()`, `dbSetOrder()`, `MsSeek()`, `DbSkip()`
 - `RecLock()`, `MsUnlock()`
@@ -237,9 +237,9 @@ Todas com apenas 2 ocorrencias cada — prioridade baixa.
 | Eight11R4_GeneralUpd.prw | ~200 | AtuSXA/B/G, BuildMenu |
 | Eight11R4_BModules.prw | ~65 | C311, C370, C851, C902 |
 | Eight11R4_LowPrio.prw | ~65 | Low priority functions |
-| Protheus12_Top.prw | ~200 | Protheus 12 top functions |
-| Protheus12_Gen.prw | ~200 | Protheus 12 generic generators |
-| Protheus12_More.prw | ~200 | Protheus 12 more functions |
+| Protheus12_Top.prw | ~200 | top functions |
+| Protheus12_Gen.prw | ~200 | generic generators |
+| Protheus12_More.prw | ~200 | more functions |
 | Eight11R4_Top.prw | ~150 | 811R4 top functions |
 | Eight11R4_Modules.prw | ~100 | Module proc wrappers |
 
@@ -251,11 +251,11 @@ Todas com apenas 2 ocorrencias cada — prioridade baixa.
 - **Funcoes implementadas:** 245/3,679 (6.7%)
 - **Ocorrencias cobertas:** 1,308/5,053 (25.9%)
 
-### Progresso Protheus 12 (HIGH VALUE)
+### Progresso (HIGH VALUE)
 - **Funcoes implementadas:** 56/26,463 (0.2%)
 - **Ocorrencias cobertas:** ~4,500/35,633 (12.6%)
 
-**Nota:** As funcoes Protheus 12 unicas sao predominantemente MVC (ViewDef, ModelDef, etc.)
+**Nota:** As funcoes unicas sao predominantemente MVC (ViewDef, ModelDef, etc.)
 e funcoes de modulo especifico (juridico,adm, materiais, etc). O padrao generico MVC
 foi implementado para cobrir as funcoes mais frequentes.
 
@@ -278,11 +278,11 @@ tests/tir/
 | Eight11R4_GeneralUpd.prw | ~200 | AtuSXA/B/G, BuildMenu |
 | Eight11R4_BModules.prw | ~65 | C311, C370, C851, C902 |
 | Eight11R4_LowPrio.prw | ~65 | Funcoes baixa prioridade |
-| Protheus12_MVC.prw | ~280 | MVC patterns Protheus 12 |
+| Protheus12_MVC.prw | ~280 | MVC patterns |
 
 ### Total do Projeto
 - **32 arquivos `.prw`** em `src/functions/`
-- **~6,200 linhas** de codigo AdvPL
+- **~6,200 linhas** de codigo X-Polio
 - **5 arquivos TIR** em `tests/tir/`
 - **119 arquivos** passando por `advplc check`
 

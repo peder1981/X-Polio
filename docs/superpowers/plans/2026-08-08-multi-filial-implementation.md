@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give the AdvPP VM session-level "filial ativa" state (`RpcSetEnv`/`FWxFilial`, Protheus-style multi-empresa/filial) and teach `FWMBrowse` to auto-filter/auto-stamp by a `FILIAL` column, exactly like it already does for `D_E_L_E_T_`.
+**Goal:** Give the X-Polio VM session-level "filial ativa" state (`RpcSetEnv`/`FWxFilial`, Protheus-style multi-empresa/filial) and teach `FWMBrowse` to auto-filter/auto-stamp by a `FILIAL` column, exactly like it already does for `D_E_L_E_T_`.
 
 **Architecture:** One new VM field (`filialAtiva string`) plus two new natives (`RPCSETENV` setter, `FWXFILIAL` getter with per-table truncation via a `X2_FILIAL_COMPART` config table read through the existing `SQLEngine` interface). `pkg/vm/browse.go` gains a `hasFilial` flag parallel to the existing `hasDelete` one, threaded through `browseColumns` → `browseItems`/`browseSave`.
 
@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Parameterized queries only (`?` placeholders) for any value that isn't a fixed SQL keyword — mirrors the existing CWE-89 comments already in `browse.go`. Never string-concatenate a filial value into SQL text.
-- Native names are registered UPPERCASE in the `natives` map in `pkg/vm/natives.go:registerNatives` (existing convention — every entry is `"FOO":` regardless of the mixed-case spelling AdvPL source uses to call it).
+- Native names are registered UPPERCASE in the `natives` map in `pkg/vm/natives.go:registerNatives` (existing convention — every entry is `"FOO":` regardless of the mixed-case spelling X-Polio source uses to call it).
 - Default to the **most restrictive** behavior on any ambiguity (missing config, unknown table) — nível 6 (totalmente exclusiva), never nível 0 (compartilhada).
 - This plan does not touch `TCLink`/`TCUnlink` — out of scope (see spec, "Fora de Escopo").
 - Follow `gofmt` — run `gofmt -l pkg/vm/` before every commit in this plan; it must print nothing.
@@ -26,7 +26,7 @@
 - Test: `pkg/vm/filial_test.go` (new)
 
 **Interfaces:**
-- Produces: `VM.filialAtiva string` (unexported field, read by Task 2's `resolveFilial`); native `RPCSETENV(cFilial)` callable from AdvPL as `RpcSetEnv(cFilial)`.
+- Produces: `VM.filialAtiva string` (unexported field, read by Task 2's `resolveFilial`); native `RPCSETENV(cFilial)` callable from X-Polio as `RpcSetEnv(cFilial)`.
 
 - [ ] **Step 1: Add the VM field**
 
@@ -72,7 +72,7 @@ In `pkg/vm/natives.go`, right after the `"TCSQLQUERY": func(...) {...},` block (
 
 ```go
 		// --- Multi-filial (RpcSetEnv/FWxFilial) ---
-		// RpcSetEnv grava a filial ativa da sessão (convenção Protheus,
+		// RpcSetEnv grava a filial ativa da sessão (convenção do ERP de referência,
 		// 6 chars GG+UU+FF). Chamada uma vez no login/troca de contexto de
 		// quem usa o recurso — programas que nunca chamam isto continuam
 		// com filialAtiva == "", e FWMBrowse/FWxFilial se comportam
@@ -91,7 +91,7 @@ Expected: PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 gofmt -l pkg/vm/
 git add pkg/vm/vm.go pkg/vm/natives.go pkg/vm/filial_test.go
 git commit -m "feat(vm): estado de sessao para filial ativa (RpcSetEnv)"
@@ -216,7 +216,7 @@ In `pkg/vm/natives.go`, right after `"RPCSETENV"` (Task 1, Step 4), add:
 		// FWxFilial(cAlias): devolve a filial ativa truncada conforme o
 		// nivel de compartilhamento de cAlias (ver resolveFilial,
 		// pkg/vm/filial.go). O parametro existe por fidelidade a
-		// assinatura real do Protheus -- hoje o nivel e' lido de
+		// assinatura real do ERP de referência -- hoje o nivel e' lido de
 		// X2_FILIAL_COMPART, uma tabela por instalacao, nao por alias
 		// dentro do mesmo banco.
 		"FWXFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
@@ -278,7 +278,7 @@ Expected: All PASS
 - [ ] **Step 8: Commit**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 gofmt -l pkg/vm/
 git add pkg/vm/filial.go pkg/vm/natives.go pkg/vm/filial_test.go
 git commit -m "feat(vm): FWxFilial com nivel de compartilhamento (X2_FILIAL_COMPART)"
@@ -583,7 +583,7 @@ Expected: no compile errors anywhere in the repo (confirms Step 1's "only one ca
 - [ ] **Step 10: Commit**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 gofmt -l pkg/vm/
 git add pkg/vm/browse.go pkg/vm/browse_test.go
 git commit -m "feat(vm): FWMBrowse filtra e estampa FILIAL automaticamente"
@@ -602,13 +602,13 @@ git commit -m "feat(vm): FWMBrowse filtra e estampa FILIAL automaticamente"
 
 - [ ] **Step 1: Check the existing `tests/` fixture convention**
 
-Run: `ls tests/*.prw | head -5` and read one short existing fixture (e.g. the smallest file) to match its header/structure — this repo already has AdvPL test fixtures run through `advplc run`/`advplc check` in CI (see `.github/workflows/`), not Go-level `_test.go` for end-to-end AdvPL behavior.
+Run: `ls tests/*.prw | head -5` and read one short existing fixture (e.g. the smallest file) to match its header/structure — this repo already has X-Polio test fixtures run through `advplc run`/`advplc check` in CI (see `.github/workflows/`), not Go-level `_test.go` for end-to-end X-Polio behavior.
 
 - [ ] **Step 2: Write the fixture**
 
 Create `tests/multi_filial_test.prw`:
 
-```advpl
+```xbase
 #include "totvs.ch"
 
 User Function MultiFilialTest()
@@ -646,7 +646,7 @@ At the top of `CHANGELOG.md`, above the current top entry, add:
 ### Adicionado
 
 - **`RpcSetEnv(cFilial)`/`FWxFilial(cAlias)`** — estado de sessão multi-filial
-  (convenção Protheus: 6 caracteres, GG+UU+FF). `FWxFilial` devolve a filial
+  (convenção: 6 caracteres, GG+UU+FF). `FWxFilial` devolve a filial
   ativa truncada conforme o nível de compartilhamento configurado por tabela
   em `X2_FILIAL_COMPART` (default: nível 6, exclusiva — falha segura sem
   configuração).
@@ -658,7 +658,7 @@ At the top of `CHANGELOG.md`, above the current top entry, add:
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /home/peder/Projetos/AdvPP
+cd /home/peder/Projetos/X-Polio
 git add tests/multi_filial_test.prw CHANGELOG.md
 git commit -m "test: fixture de integracao para RpcSetEnv/FWxFilial + CHANGELOG"
 ```

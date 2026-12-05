@@ -6,7 +6,7 @@
 ## Resumo Executivo
 
 Sessão concluída com sucesso na implementação completa do sistema de injeção
-de bytecode em RPOs do Protheus, com suporte a mudanças dinâmicas de tamanho.
+de bytecode em RPOs com suporte a mudanças dinâmicas de tamanho.
 
 ## Conquistas da Sessão
 

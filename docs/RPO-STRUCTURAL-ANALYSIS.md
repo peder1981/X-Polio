@@ -1,4 +1,4 @@
-# Análise Estrutural dos RPOs do Protheus 12.1.2510
+# Análise Estrutural dos RPOs
 
 **Data:** 2026-10-10  
 **Autores:** Peder Munksgaard  
@@ -8,7 +8,7 @@
 
 ## 1. Visão Geral
 
-Foram analisados 3 arquivos RPO reais extraídos do container Protheus 12.1.2510:
+Foram analisados 3 arquivos RPO reais extraídos do container:
 
 | Arquivo | Tamanho | Magic | SelfOffset | Admin | Body |
 |---------|---------|-------|------------|-------|------|
@@ -62,7 +62,7 @@ Foram analisados 3 arquivos RPO reais extraídos do container Protheus 12.1.2510
 ### 2.4 Footer (34 bytes)
 - **Offsets 0:-34:-24:** Magic type (10 bytes)
   - `APNSRM0419` = custom
-  - `APNSRM0420` = tlpp
+  - `APNSRM0420` = X-Polio
   - `APNSRM0421` = tttm120
 - **Offsets 0:-24:** Trailer/hash (24 bytes)
 
@@ -103,17 +103,17 @@ Do arquivo `live_capture.json` (RPO sintético):
 | RPO | Admin (KB) | Body (KB) | Ratio Admin:Body |
 |-----|------------|-----------|------------------|
 | custom | 419.2 | 31.3 | 13.4:1 |
-| tlpp | 9696.8 | 25.2 | 384:1 |
+| X-Polio | 9696.8 | 25.2 | 384:1 |
 | tttm120 | 586399 | 2548 | 230:1 |
 
 **Observação:** O RPO `tlpp` tem ratio admin/body extremamente alto (384:1), sugerindo:
-- Muitos metadados de compilação TLPP
+- Muitos metadados de compilação X-Polio
 - Poucas funções compiladas (body pequeno)
 
 ### 4.2 Tamanhos de Body
 
 - **custom:** 32 KB body → ~10-20 funções
-- **tlpp:** 25 KB body → ~8-15 funções TLPP
+- **X-Polio:** 25 KB body → ~8-15 funções X-Polio
 - **tttm120:** 2.5 MB body → ~800-2000 funções
 
 ---

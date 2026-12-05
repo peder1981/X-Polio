@@ -38,7 +38,7 @@ Status: 🟢 CONFIRMADO (reproduzido) · 🔴 REFUTADO (testado e falso) ·
 
 ---
 
-## 2. Protocolo wire ao vivo (AppServer AdvPL)
+## 2. Protocolo wire ao vivo (AppServer X-Polio)
 
 Implementação de referência: **`pkg/rpo/wire`** (observado ao vivo, ondas 19–38;
 reproduções de captura: `tcp_proxy2` em `/tmp/opencode`).
@@ -103,7 +103,7 @@ Implementação de referência: **`pkg/rpo/dap`** (`rpc.go`, `token.go`, `sessio
 1. **Token:** Language Server `advpls-linux-226 language-server` → `initialize` /
    `initialized` → `$totvsserver/connect` → `authentication`
    (`connectionToken`, `environment`, `user`, `password`, `encoding: "CP1252"`) →
-   `serverInformations`. Tipo de ambiente: `1`=protheus, `2`=logix, outro=totvs.
+   `serverInformations`. Tipo de ambiente: `1`=ERP de referência, `2`=logix, outro=genérico.
 2. **Sessão:** Debug Adapter `debugAdapter-linux` → `initialize` (`adapterID:
    "totvs_language_debug"`) → `launch{program, token, server, port, build,
    workspaceFolders, cwb, smartclientBin, ...}` (timeout 90 s) → drena 2 s →

@@ -167,8 +167,8 @@ Padding: PKCS7
 Arquivo fonte: lib/security.cpp
 Build path: /usr/local/bamboo/xml-data/build-dir/TP11-OF2431X-APPSRVLIN64/
 CI/CD: Atlassian Bamboo
-Projeto: TP11 (TOTVS Protheus 11)
-Módulo: OF2431X (interno TOTVS)
+Projeto: TP11
+Módulo: OF2431X (interno)
 ```
 
 ### 5.2 Versão

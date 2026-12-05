@@ -1,17 +1,17 @@
-# AdvPP NN Modules (S3c) Implementation Plan
+# X-Polio NN Modules (S3c) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:subagent-driven-development ou executing-plans. Steps usam checkbox (`- [ ]`).
 
-**Goal:** Módulos `Linear`/`Embedding` (encapsulam params + forward) em `pkg/nn` e um native `Fit` (laço de treino via codeblock), para definir e treinar um modelo em poucas linhas de AdvPL.
+**Goal:** Módulos `Linear`/`Embedding` (encapsulam params + forward) em `pkg/nn` e um native `Fit` (laço de treino via codeblock), para definir e treinar um modelo em poucas linhas de X-Polio.
 
 **Architecture:** `pkg/nn` (Go) compõe ops do `pkg/autograd` (S3a/S3b, intocados). VM expõe `Linear`/`Embedding` como classes e `Fit` como native (reusa `callBlockSync`/closures do S1).
 
-**Tech Stack:** Go puro, `pkg/tensor`+`pkg/autograd`, a VM AdvPP, fixtures AdvPL.
+**Tech Stack:** Go puro, `pkg/tensor`+`pkg/autograd`, a VM X-Polio, fixtures X-Polio.
 
 ## Global Constraints
 
 - Go puro. float32. NÃO modificar `pkg/tensor`/`pkg/autograd` (só usar).
-- Índices AdvPL 1-based → 0-based interno (Embedding).
+- Índices X-Polio 1-based → 0-based interno (Embedding).
 - Erros na VM → `advplrt.NewError` via `verr` (S3a). Reuse `wrapVariable`/`argVariable`/`getArg`.
 - Novas classes builtin `Linear`/`Embedding`: registrar em `builtinClasses` (codegen), `OP_NEW_INSTANCE` e `callNativeMethod` (vm.go). `Fit` é native (natives.go).
 - Rebuild: `go build -o advplc ./cmd/advplc`. Testes: `go test ./pkg/nn`; fixtures `./advplc run`.
@@ -157,11 +157,11 @@ git commit -m "nn: Linear and Embedding modules over autograd"
 
 **Files:** Modify `pkg/vm/autograd_native.go`, `pkg/compiler/codegen.go`, `pkg/vm/vm.go`, `pkg/vm/natives.go`; Test `tests/nn_test.prw`.
 
-**Interfaces:** Consumes `pkg/nn` (Task 1); helpers `wrapVariable`/`argVariable`/`verr`/`getArg` (S3a). Produces classes AdvPL `Linear` (`New`/`Forward`/`Params`) e `Embedding` (`New`/`Forward`/`Params`); native `Fit(bPasso, nEpocas)`.
+**Interfaces:** Consumes `pkg/nn` (Task 1); helpers `wrapVariable`/`argVariable`/`verr`/`getArg` (S3a). Produces classes X-Polio `Linear` (`New`/`Forward`/`Params`) e `Embedding` (`New`/`Forward`/`Params`); native `Fit(bPasso, nEpocas)`.
 
 - [ ] **Step 1: Write the failing test** — criar `tests/nn_test.prw`:
 
-```advpl
+```xbase
 User Function NnTst()
     Local oLin := Linear():New(2, 3)
     Local oX := Variable():FromArray({1,2, 3,4}, {2,2})   // [2,2]
@@ -365,7 +365,7 @@ git commit -m "vm: Linear/Embedding module classes + Fit training loop"
 
 - [ ] **Step 1: Escrever a demo** — criar `tests/nn_demo.prw`:
 
-```advpl
+```xbase
 // Define um MLP 2-8-2 com dois módulos Linear + Tanh, e o treina com Adam via Fit,
 // classificando 4 pontos (XOR-como-classes). Verifica loss caindo e acuracia 100%.
 User Function NnDemo()
@@ -448,7 +448,7 @@ otimizador; `Fit(bPasso, nEpocas)` roda o laço de treino avaliando um codeblock
 - Módulos de rede neural (`pkg/nn`): **`Linear`** (W,b) e **`Embedding`** (tabela),
   cada um encapsulando seus parâmetros + `Forward` e expondo `Params()` para o
   otimizador. Native **`Fit(bPasso, nEpocas)`** roda o laço de treino avaliando um
-  codeblock por época (usando closures). Classes AdvPL `Linear`/`Embedding`. Aceite:
+  codeblock por época (usando closures). Classes X-Polio `Linear`/`Embedding`. Aceite:
   `tests/nn_demo.prw` define e treina um MLP com módulos + Adam em poucas linhas
   (acurácia 100%). Fecha o "Full autodiff/treino" (S3a motor → S3b LM loss/Adam →
   S3c módulos).

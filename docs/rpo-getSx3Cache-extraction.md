@@ -11,7 +11,7 @@
 >
 > ---
 >
-# Extração de GetSx3Cache dos RPOs Protheus
+# Extração de GetSx3Cache dos RPOs
 
 **Data:** 2026-09-20  
 **Status:** 🟡 Parcial — requer captura ao vivo para conclusão
@@ -20,7 +20,7 @@
 
 ## Resumo Executivo
 
-A função `GetSx3Cache` é uma função nativa do Protheus compilada dentro do RPO padrão `tttm120.rpo`. Esta documentação descreve o processo de engenharia reversa realizado e os passos necessários para extrair seu código fonte.
+A função `GetSx3Cache` é uma função nativa compilada dentro do RPO padrão `tttm120.rpo`. Esta documentação descreve o processo de engenharia reversa realizado e os passos necessários para extrair seu código fonte.
 
 ---
 
@@ -91,7 +91,7 @@ A função `GetSx3Cache` é uma função nativa do Protheus compilada dentro do 
 
 A função é usada em fontes customizados:
 
-```advpl
+```xbase
 // ORTP156.prw (linha 3478)
 cMsgErro := "Cliente invalido" + " :: " + TransForm( _cCodcli , GetSx3Cache( "A1_COD" , "X3_PICTURE" ) )
 
@@ -101,7 +101,7 @@ cDoc := Padr( AllTrim( _cNota ) , GetSx3Cache( "F2_DOC" , "X3_TAMANHO" ) )
 
 ### 3.2 Assinatura
 
-```advpl
+```xbase
 User Function GetSx3Cache(cCampo, cProperty) as None
 ```
 

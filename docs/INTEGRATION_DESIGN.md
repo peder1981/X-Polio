@@ -7,7 +7,7 @@
 
 ## Visão Geral
 
-A integração entre as ferramentas AdvPP é fundamental para proporcionar uma experiência completa de desenvolvimento AdvPL/TLPP. As três ferramentas principais trabalham em conjunto:
+A integração entre as ferramentas X-Polio é fundamental para proporcionar uma experiência completa de desenvolvimento X-Polio. As três ferramentas principais trabalham em conjunto:
 
 1. **AdvEditor** - Editor de Banco de Dados (inspirado em APSDU)
 2. **AdvCfg** - Configurador de Tabelas (inspirado em SIGACFG)
@@ -159,7 +159,7 @@ A integração entre as ferramentas AdvPP é fundamental para proporcionar uma e
 ### 2. Desenvolvimento de Código (advpp-ide)
 ```
 1. Abrir advpp-ide
-2. Criar novo arquivo AdvPL/TLPP
+2. Criar novo arquivo X-Polio
 3. Usar autocompletar baseado no dicionário
 4. Validar código com base no dicionário
 5. Compilar
@@ -293,4 +293,4 @@ type EditorAPI interface {
 
 ## Conclusão
 
-A integração entre AdvEditor, AdvCfg e advpp-ide é fundamental para proporcionar uma experiência completa de desenvolvimento AdvPL/TLPP. O banco de dados SQLite padrão serve como ponto central de integração, permitindo que todas as ferramentas compartilhem informações de forma consistente e eficiente.
+A integração entre AdvEditor, AdvCfg e advpp-ide é fundamental para proporcionar uma experiência completa de desenvolvimento X-Polio. O banco de dados SQLite padrão serve como ponto central de integração, permitindo que todas as ferramentas compartilhem informações de forma consistente e eficiente.

@@ -3,127 +3,127 @@
 Gerado por `scripts/find-tdn-stubs.sh` a partir de `~/tdn-advpl-mirror/`.
 Páginas do TDN sem corpo real (stub) — não implementar sem spec.
 
-- AdvPL-Classes (Classes) — https://tdn.totvs.com/display/tec/AdvPL+-+Classes
-- tSktSslSrv (Classes/Componentes/Nao-Visual) — https://tdn.totvs.com/display/tec/tSktSslSrv
-- tSktSslConn (Classes/Componentes/Nao-Visual) — https://tdn.totvs.com/display/tec/tSktSslConn
-- MsSelBr (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/MsSelBr
-- TXMLViewer (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TXMLViewer
-- TBtnBmp2 (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TBtnBmp2
-- TBrowseButton (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TBrowseButton
-- TGridContainer (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TGridContainer
-- TMeter (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TMeter
-- TSBrowse (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TSBrowse
-- TBrush (Classes/Componentes/Visual) — https://tdn.totvs.com/display/tec/TBrush
-- Entrada (Classes/Janelas/Dialogo) — https://tdn.totvs.com/display/tec/Entrada
-- ENDWSSTRUCT (Comandos) — https://tdn.totvs.com/display/tec/ENDWSSTRUCT
-- ENDWSCLIENT (Comandos) — https://tdn.totvs.com/display/tec/ENDWSCLIENT
-- ENDWSSERVICE (Comandos) — https://tdn.totvs.com/display/tec/ENDWSSERVICE
-- WSDATA (Comandos) — https://tdn.totvs.com/display/tec/WSDATA
-- WSSTRUCT (Comandos) — https://tdn.totvs.com/display/tec/WSSTRUCT
-- Tabelas-e-Banco-de-Dados (Comandos) — https://tdn.totvs.com/display/tec/Tabelas+e+Banco+de+Dados
-- WSCLIENT (Comandos) — https://tdn.totvs.com/display/tec/WSCLIENT
-- WSMETHOD (Comandos) — https://tdn.totvs.com/display/tec/WSMETHOD
-- WSSERVICE (Comandos) — https://tdn.totvs.com/display/tec/WSSERVICE
-- Edicao-de-programas (Fundamentos) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063073
-- Estruturas-de-repetição (Fundamentos) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063082
-- Operadores-da-linguagem (Fundamentos) — https://tdn.totvs.com/display/tec/Operadores+da+linguagem
-- Informacoes-adicionais (Fundamentos) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063063
-- Variaveis-de-memoria (Fundamentos) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063093
-- Estruturas-de-decisão (Fundamentos) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063078
-- Controlando-o-Fluxo (Fundamentos) — https://tdn.totvs.com/display/tec/Controlando+o+Fluxo
-- Seguranca (Functions/Seguranca) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063905
-- EVPPrivSign (Functions/Seguranca/Criptografia) — https://tdn.totvs.com/display/tec/EVPPrivSign
-- EVPPrivVery (Functions/Seguranca/Criptografia) — https://tdn.totvs.com/display/tec/EVPPrivVery
-- MsCRC32Str (Functions/Seguranca/Criptografia) — https://tdn.totvs.com/display/tec/MsCRC32Str
-- MsCRC32 (Functions/Seguranca/Criptografia) — https://tdn.totvs.com/display/tec/MsCRC32
-- GetSslObj (Functions/Seguranca/Generica) — https://tdn.totvs.com/display/tec/GetSslObj
-- SetSslObj (Functions/Seguranca/Generica) — https://tdn.totvs.com/display/tec/SetSslObj
+- AdvPL-Classes (Classes) —
+- tSktSslSrv (Classes/Componentes/Nao-Visual) —
+- tSktSslConn (Classes/Componentes/Nao-Visual) —
+- MsSelBr (Classes/Componentes/Visual) —
+- TXMLViewer (Classes/Componentes/Visual) —
+- TBtnBmp2 (Classes/Componentes/Visual) —
+- TBrowseButton (Classes/Componentes/Visual) —
+- TGridContainer (Classes/Componentes/Visual) —
+- TMeter (Classes/Componentes/Visual) —
+- TSBrowse (Classes/Componentes/Visual) —
+- TBrush (Classes/Componentes/Visual) —
+- Entrada (Classes/Janelas/Dialogo) —
+- ENDWSSTRUCT (Comandos) —
+- ENDWSCLIENT (Comandos) —
+- ENDWSSERVICE (Comandos) —
+- WSDATA (Comandos) —
+- WSSTRUCT (Comandos) —
+- Tabelas-e-Banco-de-Dados (Comandos) —
+- WSCLIENT (Comandos) —
+- WSMETHOD (Comandos) —
+- WSSERVICE (Comandos) —
+- Edicao-de-programas (Fundamentos) —
+- Estruturas-de-repetição (Fundamentos) —
+- Operadores-da-linguagem (Fundamentos) —
+- Informacoes-adicionais (Fundamentos) —
+- Variaveis-de-memoria (Fundamentos) —
+- Estruturas-de-decisão (Fundamentos) —
+- Controlando-o-Fluxo (Fundamentos) —
+- Seguranca (Functions/Seguranca) —
+- EVPPrivSign (Functions/Seguranca/Criptografia) —
+- EVPPrivVery (Functions/Seguranca/Criptografia) —
+- MsCRC32Str (Functions/Seguranca/Criptografia) —
+- MsCRC32 (Functions/Seguranca/Criptografia) —
+- GetSslObj (Functions/Seguranca/Generica) —
+- SetSslObj (Functions/Seguranca/Generica) —
 - MailVersion (Functions/Tratamento-de-email) — ?
-- KillApp (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/KillApp
-- setFinishAppHandler (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/setFinishAppHandler
-- KillUser (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/KillUser
-- SysRefresh (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/SysRefresh
-- JobInfo (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/JobInfo
-- ProcLine (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/ProcLine
-- UserException (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/UserException
-- ProcName (Functions/Controle-de-processamento) — https://tdn.totvs.com/display/tec/ProcName
+- KillApp (Functions/Controle-de-processamento) —
+- setFinishAppHandler (Functions/Controle-de-processamento) —
+- KillUser (Functions/Controle-de-processamento) —
+- SysRefresh (Functions/Controle-de-processamento) —
+- JobInfo (Functions/Controle-de-processamento) —
+- ProcLine (Functions/Controle-de-processamento) —
+- UserException (Functions/Controle-de-processamento) —
+- ProcName (Functions/Controle-de-processamento) —
 - InteropAgt (Functions/Ambiente/Funcoes-genericas) — ?
 - SrvDisplay (Functions/Ambiente/Funcoes-genericas) — ?
 - GetEnvHost (Functions/Ambiente/Funcoes-genericas) — ?
 - GetWebJob (Functions/Ambiente/Funcoes-genericas) — ?
 - GetRemoteType (Functions/Ambiente/Funcoes-genericas) — ?
 - ThreadCount (Functions/Ambiente/Funcoes-genericas) — ?
-- __Quit (Functions/Ambiente/Funcoes-genericas) — https://tdn.totvs.com/display/tec/__Quit
+- __Quit (Functions/Ambiente/Funcoes-genericas) —
 - IsSrv64 (Functions/Ambiente/Funcoes-genericas) — ?
-- __SetPicture (Functions/Ambiente/Funcoes-genericas) — https://tdn.totvs.com/display/tec/__SetPicture
+- __SetPicture (Functions/Ambiente/Funcoes-genericas) —
 - IsPrinter2 (Functions/Ambiente/Funcoes-genericas) — ?
 - IsSecure (Functions/Ambiente/Funcoes-genericas) — ?
 - IsPlugin (Functions/Ambiente/Funcoes-genericas) — ?
 - GetSrvVersion (Functions/Ambiente/Funcoes-genericas) — ?
 - ThreadID (Functions/Ambiente/Funcoes-genericas) — ?
 - IsSrvBigE (Functions/Ambiente/Funcoes-genericas) — ?
-- GetCredential (Functions/Controle-de-acesso) — https://tdn.totvs.com/display/tec/GetCredential
-- GetUserFromSID (Functions/Controle-de-acesso) — https://tdn.totvs.com/display/tec/GetUserFromSID
-- ClearVarSetGet (Functions/Verificacao-dos-tipos-de-variaveis) — https://tdn.totvs.com/display/tec/ClearVarSetGet
-- VarUnref (Functions/Verificacao-dos-tipos-de-variaveis) — https://tdn.totvs.com/display/tec/VarUnref
-- VarSetGet (Functions/Verificacao-dos-tipos-de-variaveis) — https://tdn.totvs.com/display/tec/VarSetGet
-- ContType (Functions/Verificacao-dos-tipos-de-variaveis) — https://tdn.totvs.com/display/tec/ContType
-- VarRef (Functions/Verificacao-dos-tipos-de-variaveis) — https://tdn.totvs.com/display/tec/VarRef
+- GetCredential (Functions/Controle-de-acesso) —
+- GetUserFromSID (Functions/Controle-de-acesso) —
+- ClearVarSetGet (Functions/Verificacao-dos-tipos-de-variaveis) —
+- VarUnref (Functions/Verificacao-dos-tipos-de-variaveis) —
+- VarSetGet (Functions/Verificacao-dos-tipos-de-variaveis) —
+- ContType (Functions/Verificacao-dos-tipos-de-variaveis) —
+- VarRef (Functions/Verificacao-dos-tipos-de-variaveis) —
 - GlbLock (Functions/Sincronismo-de-dados) — ?
 - GlbUnlock (Functions/Sincronismo-de-dados) — ?
-- GetProfInt (Functions/Manipulacao-do-arquivo-INI) — https://tdn.totvs.com/display/tec/GetProfInt
-- WriteProfString (Functions/Manipulacao-do-arquivo-INI) — https://tdn.totvs.com/display/tec/WriteProfString
-- GetProfString (Functions/Manipulacao-do-arquivo-INI) — https://tdn.totvs.com/display/tec/GetProfString
-- WritePProString (Functions/Manipulacao-do-arquivo-INI) — https://tdn.totvs.com/display/tec/WritePProString
-- MemGlbSize (Functions/Manipulacao-de-variaveis-globais) — https://tdn.totvs.com/display/tec/MemGlbSize
-- TimeGlbValue (Functions/Manipulacao-de-variaveis-globais) — https://tdn.totvs.com/display/tec/TimeGlbValue
-- ClearGlbValue (Functions/Manipulacao-de-variaveis-globais) — https://tdn.totvs.com/display/tec/ClearGlbValue
-- AddCSSRule (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/AddCSSRule
-- IntIncProc (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/IntIncProc
-- SetKey (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/SetKey
-- PtKillSession (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/PtKillSession
-- GetWndDefault (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetWndDefault
-- GetScreenRes (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetScreenRes
-- SetCSS (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/SetCSS
-- GetFocus (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetFocus
-- GetFontPixWidths (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetFontPixWidths
-- CSSDictAdd (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/CSSDictAdd
-- SetKeyBlock (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/SetKeyBlock
-- GetStringPixSize (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetStringPixSize
-- GetHeightFont (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetHeightFont
-- PtGetSessions (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/PtGetSessions
-- GetFontList (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetFontList
-- PtRunInSession (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/PtRunInSession
-- Beep (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/Beep
-- GetSenhAp (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/GetSenhAp
-- AddFontAlias (Functions/Componentes-de-interface-visual/Remote) — https://tdn.totvs.com/display/tec/AddFontAlias
-- Componentes-de-interface-visual (Functions/Componentes-de-interface-visual) — https://tdn.totvs.com/display/tec/Componentes+de+interface+visual
-- ShowHelpCpo (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/ShowHelpCpo
-- SetFocus (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetFocus
-- PtGetTheme (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/PtGetTheme
-- MsgRun (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MsgRun
-- SetRmtDate (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetRmtDate
-- MessageBox (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MessageBox
-- SetDefFont (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetDefFont
-- MsgRetryCal (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MsgRetryCal
-- MsgNoYes (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MsgNoYes
-- CursorWait (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/CursorWait
-- SetWndDefault (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetWndDefault
-- CursorArrow (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/CursorArrow
-- ExecInClient (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/ExecInClient
-- AppBringToFront (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/AppBringToFront
-- MsgInfo (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MsgInfo
-- SetTransparentColor (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetTransparentColor
-- CreateSession (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/CreateSession
-- PtSetAcento (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/PtSetAcento
-- MSCalculator (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/MSCalculator
-- PtSetTheme (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063504
-- SetFlatControls (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetFlatControls
-- ChkBmpRlt (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/ChkBmpRlt
-- SendToFore (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SendToFore
-- SetDefCaption (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/SetDefCaption
-- ShowHelpDlg (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/ShowHelpDlg
-- CalcFieldSize (Functions/Componentes-de-interface-visual/Funcoes-genericas) — https://tdn.totvs.com/display/tec/CalcFieldSize
+- GetProfInt (Functions/Manipulacao-do-arquivo-INI) —
+- WriteProfString (Functions/Manipulacao-do-arquivo-INI) —
+- GetProfString (Functions/Manipulacao-do-arquivo-INI) —
+- WritePProString (Functions/Manipulacao-do-arquivo-INI) —
+- MemGlbSize (Functions/Manipulacao-de-variaveis-globais) —
+- TimeGlbValue (Functions/Manipulacao-de-variaveis-globais) —
+- ClearGlbValue (Functions/Manipulacao-de-variaveis-globais) —
+- AddCSSRule (Functions/Componentes-de-interface-visual/Remote) —
+- IntIncProc (Functions/Componentes-de-interface-visual/Remote) —
+- SetKey (Functions/Componentes-de-interface-visual/Remote) —
+- PtKillSession (Functions/Componentes-de-interface-visual/Remote) —
+- GetWndDefault (Functions/Componentes-de-interface-visual/Remote) —
+- GetScreenRes (Functions/Componentes-de-interface-visual/Remote) —
+- SetCSS (Functions/Componentes-de-interface-visual/Remote) —
+- GetFocus (Functions/Componentes-de-interface-visual/Remote) —
+- GetFontPixWidths (Functions/Componentes-de-interface-visual/Remote) —
+- CSSDictAdd (Functions/Componentes-de-interface-visual/Remote) —
+- SetKeyBlock (Functions/Componentes-de-interface-visual/Remote) —
+- GetStringPixSize (Functions/Componentes-de-interface-visual/Remote) —
+- GetHeightFont (Functions/Componentes-de-interface-visual/Remote) —
+- PtGetSessions (Functions/Componentes-de-interface-visual/Remote) —
+- GetFontList (Functions/Componentes-de-interface-visual/Remote) —
+- PtRunInSession (Functions/Componentes-de-interface-visual/Remote) —
+- Beep (Functions/Componentes-de-interface-visual/Remote) —
+- GetSenhAp (Functions/Componentes-de-interface-visual/Remote) —
+- AddFontAlias (Functions/Componentes-de-interface-visual/Remote) —
+- Componentes-de-interface-visual (Functions/Componentes-de-interface-visual) —
+- ShowHelpCpo (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetFocus (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- PtGetTheme (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MsgRun (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetRmtDate (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MessageBox (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetDefFont (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MsgRetryCal (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MsgNoYes (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- CursorWait (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetWndDefault (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- CursorArrow (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- ExecInClient (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- AppBringToFront (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MsgInfo (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetTransparentColor (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- CreateSession (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- PtSetAcento (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- MSCalculator (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- PtSetTheme (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetFlatControls (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- ChkBmpRlt (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SendToFore (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- SetDefCaption (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- ShowHelpDlg (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
+- CalcFieldSize (Functions/Componentes-de-interface-visual/Funcoes-genericas) —
 - Conout (Functions/Manipulacao-de-arquivos-discos-IO) — ?
 - FT_FSkip (Functions/Manipulacao-de-arquivos-discos-IO) — ?
 - FT_FReadLn (Functions/Manipulacao-de-arquivos-discos-IO) — ?
@@ -136,127 +136,127 @@ Páginas do TDN sem corpo real (stub) — não implementar sem spec.
 - FT_FRecno (Functions/Manipulacao-de-arquivos-discos-IO) — ?
 - CurDir (Functions/Manipulacao-de-arquivos-discos-IO) — ?
 - FReadStr (Functions/Manipulacao-de-arquivos-discos-IO) — ?
-- SocketConn (Functions/Conexao-TCP) — https://tdn.totvs.com/display/tec/SocketConn
-- Decimais-de-Ponto-Fixo-9661 (Functions/Decimais-de-Ponto-Fixo) — https://tdn.totvs.com/display/tec/Decimais+de+Ponto+Fixo+--+9661
-- Calculo-de-Precisao-e-Escala-em-Operacoes (Functions/Decimais-de-Ponto-Fixo) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063634
-- DEC_TO_DBL (Functions/Decimais-de-Ponto-Fixo) — https://tdn.totvs.com/display/tec/DEC_TO_DBL
-- XmlDelNode (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlDelNode
-- XmlNode2Arr (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlNode2Arr
-- XmlSVldSch (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlSVldSch
-- XmlChildEx (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlChildEx
-- XmlCloneNode (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlCloneNode
-- XmlNewNode (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlNewNode
-- XmlGetChild (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlGetChild
-- XmlGetParent (Functions/Tratamento-de-XML) — https://tdn.totvs.com/display/tec/XmlGetParent
-- reloadSAML (Functions/SAML) — https://tdn.totvs.com/display/tec/reloadSAML
-- getSAMLSvc (Functions/SAML) — https://tdn.totvs.com/display/tec/getSAMLSvc
-- setSAMLSvc (Functions/SAML) — https://tdn.totvs.com/display/tec/setSAMLSvc
-- setIDPConf (Functions/SAML) — https://tdn.totvs.com/display/tec/setIDPConf
-- saveIDPXML (Functions/SAML) — https://tdn.totvs.com/display/tec/saveIDPXML
-- setSPCert (Functions/SAML) — https://tdn.totvs.com/display/tec/setSPCert
-- setSAMLID (Functions/SAML) — https://tdn.totvs.com/display/tec/setSAMLID
-- getSAMLID (Functions/SAML) — https://tdn.totvs.com/display/tec/getSAMLID
+- SocketConn (Functions/Conexao-TCP) —
+- Decimais-de-Ponto-Fixo-9661 (Functions/Decimais-de-Ponto-Fixo) —
+- Calculo-de-Precisao-e-Escala-em-Operacoes (Functions/Decimais-de-Ponto-Fixo) —
+- DEC_TO_DBL (Functions/Decimais-de-Ponto-Fixo) —
+- XmlDelNode (Functions/Tratamento-de-XML) —
+- XmlNode2Arr (Functions/Tratamento-de-XML) —
+- XmlSVldSch (Functions/Tratamento-de-XML) —
+- XmlChildEx (Functions/Tratamento-de-XML) —
+- XmlCloneNode (Functions/Tratamento-de-XML) —
+- XmlNewNode (Functions/Tratamento-de-XML) —
+- XmlGetChild (Functions/Tratamento-de-XML) —
+- XmlGetParent (Functions/Tratamento-de-XML) —
+- reloadSAML (Functions/SAML) —
+- getSAMLSvc (Functions/SAML) —
+- setSAMLSvc (Functions/SAML) —
+- setIDPConf (Functions/SAML) —
+- saveIDPXML (Functions/SAML) —
+- setSPCert (Functions/SAML) —
+- setSAMLID (Functions/SAML) —
+- getSAMLID (Functions/SAML) —
 - Transform (Functions/Manipulacao-de-string) — página TDN stub (sem corpo), mas já implementado: `applyTransform` (pkg/vm/natives.go:2021) cobre máscaras básicas (@E, 9/#); fora do escopo da Task 30
 - ctreeDelIdxs (Functions/Banco-de-Dados/Funcoes-cTree) — ?
 - ctreeDelInt (Functions/Banco-de-Dados/Funcoes-cTree) — ?
 - CTUpdateIntName (Functions/Banco-de-Dados/Funcoes-cTree) — ?
-- TCConType (Functions/Banco-de-Dados/Funcoes-DBAccess) — https://tdn.totvs.com/display/tec/TCConType+Obsoleto
+- TCConType (Functions/Banco-de-Dados/Funcoes-DBAccess) —
 - OrdBagExt (Functions/Banco-de-Dados/Funcoes-genericas) — ?
-- Dbf (Functions/Banco-de-Dados/Funcoes-genericas) — https://tdn.totvs.com/display/tec/Dbf
+- Dbf (Functions/Banco-de-Dados/Funcoes-genericas) —
 - WSDL2Parser (Functions/Web-Services) — ?
 - WSDescData (Functions/Web-Services) — ?
 - WSDLParser (Functions/Web-Services) — ?
 - WSClassNew (Functions/Web-Services) — ?
-- _PCol (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/_PCol
-- FechaRel (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/FechaRel
-- DevPos (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/DevPos
-- GetImpInf (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/GetImpInf
-- InitPrint (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/InitPrint
-- PreparePrint (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/PreparePrint
-- PrnFlush (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/PrnFlush
-- QQOut (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/QQOut
-- SetPrc (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/SetPrc
-- PrintOut (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/PrintOut
-- RmvToken (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/RmvToken
-- __Eject (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/__Eject
-- DevOutPict (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/DevOutPict
-- GetConnStatus (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/GetConnStatus
-- _PRow (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/_PRow
-- QOut (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/QOut
-- DevOut (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/DevOut
-- SndToPrnWin (Functions/Controle-de-impressao) — https://tdn.totvs.com/display/tec/SndToPrnWin
-- FreeObj (Functions/Manipulacao-de-classe) — https://tdn.totvs.com/display/tec/FreeObj
-- GetParentTree (Functions/Manipulacao-de-classe) — https://tdn.totvs.com/display/tec/GetParentTree
-- DelClassIntf (Functions/Manipulacao-de-classe) — https://tdn.totvs.com/display/tec/DelClassIntf
-- __ListRmt (Functions/Manipulacao-de-memoria) — https://tdn.totvs.com/display/tec/__ListRmt
-- __ClearRmt (Functions/Manipulacao-de-memoria) — https://tdn.totvs.com/display/tec/__ClearRmt
-- __SaveRmt (Functions/Manipulacao-de-memoria) — https://tdn.totvs.com/display/tec/__SaveRmt
-- __LoadRmt (Functions/Manipulacao-de-memoria) — https://tdn.totvs.com/display/tec/__LoadRmt
-- HMDel (Functions/Manipulacao-de-matriz-HashMap) — https://tdn.totvs.com/display/tec/HMDel
-- __HEXTODEC (Functions/Conversao-entre-tipos-e-dados) — https://tdn.totvs.com/display/tec/__HEXTODEC
-- Ctree-Error-485-IO-Error-14-Error-creating... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063125
-- Protheus-Work-area-table-full-Max=-512 (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Protheus+Work+area+table+full+Max%3D+512
-- Number-of-locks-exceeded-Total-10000-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063143
-- invalid-typecast (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/invalid+typecast
-- invalid-random-range (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/invalid+random+range
-- Ctree-Error-127-IO-Error-0-Could-not-send-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063120
-- invalid-property-name (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063170
-- Invalid-repository-due-to-an-incomplete-compilaton (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Invalid+repository+due+to+an+incomplete+compilaton
-- Too-Many-users (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Too+Many+users
-- Work-area-not-in-use (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Work+area+not+in+use
-- ADS-Error-7016-Operação-Open-Corrupt-table. (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063108
-- ADS-Error-7013-Operação-Open (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063107
-- TopConn-Error-field-value-size-is-not-8-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063175
-- invalid-handle-used (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/invalid+handle+used
-- Array-index-out-of-bounds (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Array+index+out+of+bounds
-- TopConnect-error-Insert-27 (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/TopConnect+error+Insert+-27
-- Ctree-Index-Error-problem-with-field's-offsets (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+-+Index+Error+-+problem+with+field%27s+offsets
-- Códigos-de-erro-da-classe-TMailManager (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063136
-- Update-error-lock-required-File-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063162
-- argument-N-error,-expected-X->Y,-function-ZZZZZZ (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/argument+N+error%2C+expected+X-%3EY%2C+function+ZZZZZZ
-- erro-pthread_create-12 (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/erro+pthread_create++12
-- Ctree-Error-468-Index-Create-Incremental-Index (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+Error+468+-+Index+Create+-+Incremental+Index
-- Alias-does-not-exist (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Alias+does+not+exist
-- type-mismatch-on-AliasSelect-char-expected-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063160
-- bind-error-10048 (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/bind+error+10048
-- Environment-Config-Error-CTREEROOTPATH-requires (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Environment+Config+Error+-+CTREEROOTPATH+requires
-- Too-many-fields-in-query-limit-is-255 (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Too+many+fields+in+query+limit+is+255
-- Ctree-Error-Ctree-DLL-must-be-version-7.12-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063129
-- ADS-Error-(7022)-Maximum-index-levels-exceeded (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/ADS+Error+%287022%29+-+Maximum+index+levels+exceeded
-- String-size-overflow (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/String+size+overflow
-- type-mismatch-on-XXXX (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/type+mismatch+on+XXXX
-- Pack-function-is-not-supported-in-DBF-with-temp... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063146
-- CTree-error-17-IsamFIL-0-Could-not-create-file (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/CTree+error+17+IsamFIL+0+-+Could+not+create+file
-- Ctree-error-Could-not-initialize-driver-DBFCDX (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+error+Could+not+initialize+driver+DBFCDX
-- Warning-ADS-Index-create-error (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Warning+ADS+-++Index+create+error
-- Repositório-com-problemas-de-compilação (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063149
-- ADS-Replace-Error-5080-The-month-specified... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063111
-- TOPCONN-Create-error-15-FILE_IN_USE (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/TOPCONN+-+Create+error+-15++FILE_IN_USE
-- Variable-does-not-exist (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Variable+does+not+exist
-- Open-Ctree-Error-13-IO-Error-0-Unknown-file (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Open+-+Ctree+Error+13+-+IO+Error+0+-+Unknown+file
-- type-mismatch-in-array-subscriptor (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/type+mismatch+in+array+subscriptor
-- Data-width-error-Field-XXX-Value-YYY (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Data+width+error+-+Field+XXX++Value+YYY
-- TLS-Initialization-Error (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/TLS+Initialization+Error
-- CTree-error-13-IsamFIL-6-Unknown-file-type (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/CTree+error+13+IsamFIL+6+-+Unknown+file+type
-- Query-greater-than-15980-bytes (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Query+greater+than+15980+bytes
-- RPCERROR-Process-termined-by-administrator (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/RPCERROR++Process+termined+by+administrator
-- SQL2025N-An-IO-error-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063171
-- DBSetOrder-Index-not-found-TTT-Order-Number-N (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/DBSetOrder+-+Index+not+found+TTT+Order+Number+N
-- Alias-parameter-not-valid (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Alias+-+parameter+not+valid
-- Ctree-Error-160-Multi-user-interference (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+Error+160+-+Multi-user+interference
-- Ctree-error-Open-It-was-not-possible-to-Check-Internal-Struct-of-File (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+error+-+Open+-+It+was+not+possible+to+Check+Internal+Struct+of+File
-- Ctree-error-518-'regid'-is-already-registered (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+error+518+-+%27regid%27+is+already+registered
-- TOPCONN-Create-error-19-COMMAND_FAILED (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/TOPCONN+-+Create+error+-19++COMMAND_FAILED
-- ADS-Error-7041-Operação-Open-File-not-found (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063110
-- DBCreateIndex-Create-index-file-error- (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063132
-- String-size-underflow-on-fread (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/String+size+underflow+on+fread
-- array-out-of-bounds (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/array+out+of+bounds
-- invalid-field-name-XXX->YYYY (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/invalid+field+name+XXX-%3EYYYY
-- Array-that-contains-the-structure-of-the-... (Mensagens-de-erro) — https://tdn.totvs.com/pages/viewpage.action?pageId=6063118
-- Ctree-Error-Open-Internal-index-name-could-not-be-updated (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/Ctree+Error+-+Open+-+Internal+index+name+could+not+be+updated
-- DBRUnlock-cannot-be-called-in-a-transaction (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/DBRUnlock+cannot+be+called+in+a+transaction
-- DBCreate-Invalid-numeric-field-format (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/DBCreate+-+Invalid+numeric+field+format
-- There-is-no-current-index (Mensagens-de-erro) — https://tdn.totvs.com/display/tec/There+is+no+current+index
+- _PCol (Functions/Controle-de-impressao) —
+- FechaRel (Functions/Controle-de-impressao) —
+- DevPos (Functions/Controle-de-impressao) —
+- GetImpInf (Functions/Controle-de-impressao) —
+- InitPrint (Functions/Controle-de-impressao) —
+- PreparePrint (Functions/Controle-de-impressao) —
+- PrnFlush (Functions/Controle-de-impressao) —
+- QQOut (Functions/Controle-de-impressao) —
+- SetPrc (Functions/Controle-de-impressao) —
+- PrintOut (Functions/Controle-de-impressao) —
+- RmvToken (Functions/Controle-de-impressao) —
+- __Eject (Functions/Controle-de-impressao) —
+- DevOutPict (Functions/Controle-de-impressao) —
+- GetConnStatus (Functions/Controle-de-impressao) —
+- _PRow (Functions/Controle-de-impressao) —
+- QOut (Functions/Controle-de-impressao) —
+- DevOut (Functions/Controle-de-impressao) —
+- SndToPrnWin (Functions/Controle-de-impressao) —
+- FreeObj (Functions/Manipulacao-de-classe) —
+- GetParentTree (Functions/Manipulacao-de-classe) —
+- DelClassIntf (Functions/Manipulacao-de-classe) —
+- __ListRmt (Functions/Manipulacao-de-memoria) —
+- __ClearRmt (Functions/Manipulacao-de-memoria) —
+- __SaveRmt (Functions/Manipulacao-de-memoria) —
+- __LoadRmt (Functions/Manipulacao-de-memoria) —
+- HMDel (Functions/Manipulacao-de-matriz-HashMap) —
+- __HEXTODEC (Functions/Conversao-entre-tipos-e-dados) —
+- Ctree-Error-485-IO-Error-14-Error-creating... (Mensagens-de-erro) —
+- Protheus-Work-area-table-full-Max=-512 (Mensagens-de-erro) —
+- Number-of-locks-exceeded-Total-10000-... (Mensagens-de-erro) —
+- invalid-typecast (Mensagens-de-erro) —
+- invalid-random-range (Mensagens-de-erro) —
+- Ctree-Error-127-IO-Error-0-Could-not-send-... (Mensagens-de-erro) —
+- invalid-property-name (Mensagens-de-erro) —
+- Invalid-repository-due-to-an-incomplete-compilaton (Mensagens-de-erro) —
+- Too-Many-users (Mensagens-de-erro) —
+- Work-area-not-in-use (Mensagens-de-erro) —
+- ADS-Error-7016-Operação-Open-Corrupt-table. (Mensagens-de-erro) —
+- ADS-Error-7013-Operação-Open (Mensagens-de-erro) —
+- TopConn-Error-field-value-size-is-not-8-... (Mensagens-de-erro) —
+- invalid-handle-used (Mensagens-de-erro) —
+- Array-index-out-of-bounds (Mensagens-de-erro) —
+- TopConnect-error-Insert-27 (Mensagens-de-erro) —
+- Ctree-Index-Error-problem-with-field's-offsets (Mensagens-de-erro) —
+- Códigos-de-erro-da-classe-TMailManager (Mensagens-de-erro) —
+- Update-error-lock-required-File-... (Mensagens-de-erro) —
+- argument-N-error,-expected-X->Y,-function-ZZZZZZ (Mensagens-de-erro) —
+- erro-pthread_create-12 (Mensagens-de-erro) —
+- Ctree-Error-468-Index-Create-Incremental-Index (Mensagens-de-erro) —
+- Alias-does-not-exist (Mensagens-de-erro) —
+- type-mismatch-on-AliasSelect-char-expected-... (Mensagens-de-erro) —
+- bind-error-10048 (Mensagens-de-erro) —
+- Environment-Config-Error-CTREEROOTPATH-requires (Mensagens-de-erro) —
+- Too-many-fields-in-query-limit-is-255 (Mensagens-de-erro) —
+- Ctree-Error-Ctree-DLL-must-be-version-7.12-... (Mensagens-de-erro) —
+- ADS-Error-(7022)-Maximum-index-levels-exceeded (Mensagens-de-erro) —
+- String-size-overflow (Mensagens-de-erro) —
+- type-mismatch-on-XXXX (Mensagens-de-erro) —
+- Pack-function-is-not-supported-in-DBF-with-temp... (Mensagens-de-erro) —
+- CTree-error-17-IsamFIL-0-Could-not-create-file (Mensagens-de-erro) —
+- Ctree-error-Could-not-initialize-driver-DBFCDX (Mensagens-de-erro) —
+- Warning-ADS-Index-create-error (Mensagens-de-erro) —
+- Repositório-com-problemas-de-compilação (Mensagens-de-erro) —
+- ADS-Replace-Error-5080-The-month-specified... (Mensagens-de-erro) —
+- TOPCONN-Create-error-15-FILE_IN_USE (Mensagens-de-erro) —
+- Variable-does-not-exist (Mensagens-de-erro) —
+- Open-Ctree-Error-13-IO-Error-0-Unknown-file (Mensagens-de-erro) —
+- type-mismatch-in-array-subscriptor (Mensagens-de-erro) —
+- Data-width-error-Field-XXX-Value-YYY (Mensagens-de-erro) —
+- TLS-Initialization-Error (Mensagens-de-erro) —
+- CTree-error-13-IsamFIL-6-Unknown-file-type (Mensagens-de-erro) —
+- Query-greater-than-15980-bytes (Mensagens-de-erro) —
+- RPCERROR-Process-termined-by-administrator (Mensagens-de-erro) —
+- SQL2025N-An-IO-error-... (Mensagens-de-erro) —
+- DBSetOrder-Index-not-found-TTT-Order-Number-N (Mensagens-de-erro) —
+- Alias-parameter-not-valid (Mensagens-de-erro) —
+- Ctree-Error-160-Multi-user-interference (Mensagens-de-erro) —
+- Ctree-error-Open-It-was-not-possible-to-Check-Internal-Struct-of-File (Mensagens-de-erro) —
+- Ctree-error-518-'regid'-is-already-registered (Mensagens-de-erro) —
+- TOPCONN-Create-error-19-COMMAND_FAILED (Mensagens-de-erro) —
+- ADS-Error-7041-Operação-Open-File-not-found (Mensagens-de-erro) —
+- DBCreateIndex-Create-index-file-error- (Mensagens-de-erro) —
+- String-size-underflow-on-fread (Mensagens-de-erro) —
+- array-out-of-bounds (Mensagens-de-erro) —
+- invalid-field-name-XXX->YYYY (Mensagens-de-erro) —
+- Array-that-contains-the-structure-of-the-... (Mensagens-de-erro) —
+- Ctree-Error-Open-Internal-index-name-could-not-be-updated (Mensagens-de-erro) —
+- DBRUnlock-cannot-be-called-in-a-transaction (Mensagens-de-erro) —
+- DBCreate-Invalid-numeric-field-format (Mensagens-de-erro) —
+- There-is-no-current-index (Mensagens-de-erro) —
 
 ## Adendo manual (2026-09-19) — gap do script de detecção
 

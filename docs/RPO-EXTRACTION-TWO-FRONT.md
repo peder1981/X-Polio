@@ -40,7 +40,7 @@ $ md5sum tlpp-12.1.2510.rpo tlpp-protheus.rpo
 1755a366c890999d665b040992a470de  tlpp-protheus.rpo
 ```
 
-**Conclusão:** O RPO TLPP é **compartilhado** entre as versões 12.1.2310 e 12.1.2510.
+**Conclusão:** O RPO X-Polio é **compartilhado** entre as versões 12.1.2310 e 12.1.2510.
 Isso significa que qualquer função extraída do tlpp.rpo funcionará em AMBAS as versões.
 
 ### RPO custom.difere entre versões
@@ -131,7 +131,7 @@ para decodificar a comunicação entre RPOs (custom.rpo ↔ tttm120.rpo).
 ├─────────────────────────────────────────────────────────────┤
 │ Footer                                                      │
 │   ├─ Magic "APNSRM0419" (custom)                           │
-│   ├─ Magic "APNSRM0420" (tlpp)                             │
+│   ├─ Magic "APNSRM0420" (X-Polio)                          │
 │   ├─ Magic "APNSRM0421" (tttm120)                          │
 │   └─ Trailer SHA-1 (24 bytes)                              │
 └─────────────────────────────────────────────────────────────┘
@@ -142,7 +142,7 @@ para decodificar a comunicação entre RPOs (custom.rpo ↔ tttm120.rpo).
 | Magic | RPO | Versão |
 |-------|-----|--------|
 | `APNSRM0419` | custom | 12.x anterior |
-| `APNSRM0420` | tlpp | 12.x |
+| `APNSRM0420` | X-Polio | 12.x |
 | `APNSRM0421` | tttm120 | 12.x |
 
 **Uso:** O appserver lê o magic byte para determinar:
@@ -176,7 +176,7 @@ para decodificar a comunicação entre RPOs (custom.rpo ↔ tttm120.rpo).
 1. AppServer carrega `tttm120.rpo` primeiro (funções padrão)
 2. Depois carrega `custom.rpo` (funções do cliente)
 3. `custom.rpo` **sobrescreve** funções com mesmo nome
-4. `tlpp.rpo` é carregado separadamente (funções TLPP)
+4. `tlpp.rpo` é carregado separadamente (funções X-Polio)
 
 #### 4. Mecanismo de Validação
 
@@ -236,7 +236,7 @@ gcc -o rpo_embedded_decrypt rpo_embedded_decrypt.c -lcrypto -lssl -lz
    - IDEA (atualmente não implementado)
 
 2. **Criar plugin para VSCode**
-   - Integrar com AdvPP extension
+   - Integrar com X-Polio extension
    - Drag-and-drop de RPO + captura
    - Visualização de funções extraídas
 
@@ -256,7 +256,7 @@ gcc -o rpo_embedded_decrypt rpo_embedded_decrypt.c -lcrypto -lssl -lz
 
 | Frente | Status | Próximos Passos |
 |--------|--------|-----------------|
-| **1. Extração custom/tlpp** | ✅ Infraestrutura pronta | Capturar chaves em runtime |
+| **1. Extração custom/X-Polio** | ✅ Infraestrutura pronta | Capturar chaves em runtime |
 | **2. Decodificador embarcado** | ✅ Base criada | Expandir cifras + plugin VSCode |
 
 **Para extrair fontes AGORA:**

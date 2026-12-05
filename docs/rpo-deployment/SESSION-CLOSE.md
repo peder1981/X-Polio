@@ -7,7 +7,7 @@
 ## Resumo Executivo
 
 Sessão concluída com sucesso na implementação da infraestrutura de injeção
-de bytecode em RPOs do Protheus, com resolução do bug de compilação e
+de bytecode em RPOs com resolução do bug de compilação e
 desenvolvimento de técnicas avançadas de captura de criptografia.
 
 ## Conquistas Principais

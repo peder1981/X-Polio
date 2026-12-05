@@ -1,10 +1,10 @@
-# AdvPP — Cobertura Íntegra do TDN AdvPL Implementation Plan
+# X-Polio — Cobertura Íntegra do TDN X-Polio Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implementar no compilador AdvPP (Go) toda função, classe de framework e comando com especificação real no espelho local do TDN AdvPL (`~/tdn-advpl-mirror/`), como uma nova versão grande do compilador.
+**Goal:** Implementar no compilador X-Polio (Go) toda função, classe de framework e comando com especificação real no espelho local do TDN X-Polio (`~/tdn-advpl-mirror/`), como uma nova versão grande do compilador.
 
-**Architecture:** Um arquivo Go novo por categoria/família (`<categoria>_native.go` para Functions, `classes_<familia>.go` para Classes), registrado no hook central `registerNatives()` / catálogo de classes intrínsecas. Classes de framework são structs Go despachadas pelo mesmo mecanismo de método já usado para `Class()...EndClass` de usuário; classes visuais chamam o renderer PO-UI/MSDIALOG já existente.
+**Architecture:** Um arquivo Go novo por categoria/família (`<categoria>_native.go` para Functions, `classes_<familia>.go` para Classes), registrado no hook central `registerNatives()` / catálogo de classes intrínsecas. Classes de framework são structs Go despachadas pelo mesmo mecanismo de método já usado para `Class()...EndClass` de usuário; classes visuais chamam o renderer X-Polio/MSDIALOG já existente.
 
 **Tech Stack:** Go, `pkg/vm` (VM/natives), `pkg/runtime` (`advplrt.Value`), `pkg/compiler` (bytecode), Go `testing`.
 
@@ -14,11 +14,11 @@
 
 - Fonte de requisitos por função/classe: os arquivos `.md` já commitados em `~/tdn-advpl-mirror/`, um por função/classe, cada um com Sintaxe/Parâmetros/Retorno/Exemplo extraídos do TDN. Cada task aponta o arquivo/pasta exata — leia-o antes de implementar, ele é a fonte da verdade sobre assinatura e comportamento, não este plano.
 - **Nunca implementar funções marcadas como stub no `_progress.log`/relatórios do crawl** (páginas TDN sem corpo real) sem antes checar `docs/tdn-gap-stubs.md` (criado na Task 1) — se o nome está lá, pule, não invente assinatura.
-- TLPP está fora de escopo (não mexer).
+- X-Polio está fora de escopo (não mexer).
 - Deprecated functions/classes (listadas em `~/tdn-advpl-mirror/Deprecated/`) não entram em nenhuma task — não implementar.
 - Toda native nova segue exatamente o padrão de assinatura já usado no repositório: `func(args []advplrt.Value) (advplrt.Value, error)`, registrada num `map[string]func(args []advplrt.Value) (advplrt.Value, error)` passado para uma função `func (v *VM) register<Categoria>Natives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error))` (ou `func register<Categoria>Natives(...)` sem receiver se a native não precisar de estado da VM — siga o padrão de `registerGeometryNatives`/`registerMathStatNatives`, que são funções soltas, vs. `v.registerHttpNatives`, que usa o VM).
 - Toda native/classe nova ganha teste Go no mesmo pacote (`pkg/vm`), seguindo o padrão de `pkg/vm/filial_test.go`: instanciar `v := NewVM(&compiler.Bytecode{}, false)` e chamar `v.natives["NOME"].Fn([]advplrt.Value{...})` diretamente — sem precisar compilar um `.prw` real.
-- Nomes de native no map são sempre MAIÚSCULOS (AdvPL é case-insensitive nas chamadas, mas o registro interno é uppercase — confira `ALLTRIM`, `FWHTTPGET`, etc.).
+- Nomes de native no map são sempre MAIÚSCULOS (X-Polio é case-insensitive nas chamadas, mas o registro interno é uppercase — confira `ALLTRIM`, `FWHTTPGET`, etc.).
 - Sem release intermediária: nenhum bump de versão nem publish durante a série de tasks. A última task da série (Comandos) fecha com a preparação da release grande, mas a execução da release em si (build+deploy+vsix+marketplace) só acontece depois de TODAS as tasks aprovadas — é um passo manual fora deste plano, disparado pelo usuário quando a série inteira estiver pronta.
 - `go build ./...` e `go test ./...` devem passar limpos após cada task.
 
@@ -28,7 +28,7 @@ Cada task de categoria de Functions segue este ciclo, uma vez por função da
 lista da task (pule qualquer nome presente em `docs/tdn-gap-stubs.md`):
 
 1. **Ler a fonte**: abrir `~/tdn-advpl-mirror/Functions/<Categoria>/<Nome>.md`
-   — extrair Sintaxe, Parâmetros, Retorno e o Exemplo de código AdvPL.
+   — extrair Sintaxe, Parâmetros, Retorno e o Exemplo de código X-Polio.
 2. **Escrever o teste primeiro** (`pkg/vm/<categoria>_native_test.go`), um
    `func Test<Nome>(t *testing.T)` cobrindo o caso do Exemplo do TDN +
    pelo menos 1 edge case óbvio (arg ausente, tipo errado quando a doc for
@@ -38,7 +38,7 @@ lista da task (pule qualquer nome presente em `docs/tdn-gap-stubs.md`):
    (a native ainda não existe/não faz nada).
 4. **Implementar a native** no arquivo da categoria
    (`pkg/vm/<categoria>_native.go`), seguindo a assinatura padrão. Um
-   comentário de uma linha acima da native com a assinatura AdvPL exata
+   comentário de uma linha acima da native com a assinatura X-Polio exata
    (ex. `// ALLTRIM(cString) -> cString`) — sem docstring multi-parágrafo.
 5. **Rodar o teste e confirmar que passa.**
 6. **Commit** (`git add pkg/vm/<categoria>_native.go pkg/vm/<categoria>_native_test.go && git commit -m "feat(vm): implementa <Nome> (TDN: <Categoria>)"`).
@@ -336,9 +336,9 @@ Antes de implementar qualquer nome, cruzar contra `docs/tdn-gap-stubs.md`
 | 26 | Controle-de-impressao | `controleimpressao_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Controle-de-impressao/Controle-de-impressao.md` pra lista exata (~19-20 funções, algumas stub confirmadas — cruzar com Task 1) |
 | 27 | Conversao-entre-tipos-e-dados | `conversaotipos_native.go` | __HEXTODEC (stub, pular), Bin2D, Bin2F, Bin2I, Bin2L, Bin2Str, Bin2W, BmpToJpg, ColorToRGB, CToD, cValToChar, D2Bin, Dbl2Dt, Dt2Dbl, DToC, DToS, F2Bin, GetDtoDate, I2Bin, L2Bin, Str, StrZero, Val, W2Bin |
 | 28 | Manipulacao-de-variaveis-globais-HashMap | `varglobaishashmap_native.go` | VarBeginT, VarClean, VarCleanA, VarCleanX, VarDel, VarDelA, VarDelX, VarEndT, VarGet, VarGetA, VarGet_A, VarGetAA, VarGetAD, VarGetD, VarGetX, VarGetXA, VarGetXD, VarIsUID, VarSet, VarSetA, VarSetAD, VarSetD, VarSetUID, VarSetX, VarSetXD |
-| 29 | Interface-HTTP | `interfacehttp_native.go` | HTTPCGet, HTTPCPost, HTTPGet, HTTPGetStatus, HTTPPost, HTTPQuote, HTTPSGet, HTTPSPost, HTTPSQuote, SetNoProxyFor, SetProxy, mais os valores de "Valores de Content-Types" (ver `~/tdn-advpl-mirror/Functions/Interface-HTTP/Valores-de-Content-Types.md` — pode ser só uma tabela de constantes, não funções; avaliar se vira native ou constante de compilador). **Atenção:** ~20 outras páginas desta categoria são stub confirmadas (HttpCache, HttpCountSession, HTTPCTDisp, etc.) — cruzar com Task 1 e pular. Nota: `FWHTTPGET`/`FWHTTPPOST`/etc já existem (`httpclient_native.go`) — essas são funções `HTTP*`/`HTTPS*` **sem** o prefixo `FW`, uma API TOTVS mais antiga/paralela, não duplicata |
+| 29 | Interface-HTTP | `interfacehttp_native.go` | HTTPCGet, HTTPCPost, HTTPGet, HTTPGetStatus, HTTPPost, HTTPQuote, HTTPSGet, HTTPSPost, HTTPSQuote, SetNoProxyFor, SetProxy, mais os valores de "Valores de Content-Types" (ver `~/tdn-advpl-mirror/Functions/Interface-HTTP/Valores-de-Content-Types.md` — pode ser só uma tabela de constantes, não funções; avaliar se vira native ou constante de compilador). **Atenção:** ~20 outras páginas desta categoria são stub confirmadas (HttpCache, HttpCountSession, HTTPCTDisp, etc.) — cruzar com Task 1 e pular. Nota: `FWHTTPGET`/`FWHTTPPOST`/etc já existem (`httpclient_native.go`) — essas são funções `HTTP*`/`HTTPS*` **sem** o prefixo `FW`, uma API mais antiga/paralela, não duplicata |
 | 30 | Manipulacao-de-string | `string_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-string/Manipulacao-de-string.md` pra lista completa (51 funções) — cruzar cada uma contra `impl_natives` atual (`ALLTRIM`/`AT`/`LEFT`/`RIGHT`/`UPPER`/`LOWER` já existem em `natives.go`, não duplicar; as ~45 restantes — ANSIToOEM, Asc, BitOn, Chr, Compress, Decode64, DecodeUTF8, DecodeUTF16, Descend, Encode64, EncodeUTF8, EncodeUTF16, GetDToVal, GzStrComp, GzStrDecomp, IsAlpha, IsDigit, IsLower, IsUpper, Len, Look4Bit, LTrim, Match, MathC, MLCount, NotBit, OEMToANSI, Pad, PadC, PadL, PadR, RAt, Replicate, RTrim, Space, STRICONV, StrTokArr, StrTokArr2, StrTran, Stuff, StuffBit, SubStr, Transform (stub confirmado — pular), UnCompress, UnStuff — são as novas) |
-| 31 | Manipulacao-de-arquivos-discos-IO | `arquivosdiscosio_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-arquivos-discos-IO/Manipulacao-de-arquivos-discos-IO.md` pra lista completa (52 funções, ~12 stub confirmadas — cruzar com Task 1). Cuidado com `FT_FEOF` — o crawl encontrou um bug real de conteúdo no próprio TDN (título diz FT_FEOF, corpo documenta FT_FGoto) — implemente `FT_FEOF` e `FT_FGoto` como funções DIFERENTES mesmo assim (o nome da native é o que importa, não o conteúdo cruzado da doc — mas verifique com testes reais de AdvPL se sua semântica realmente diverge, e documente a discrepância num comentário se implementar `FT_FEOF` com base em análise própria em vez do texto capturado) |
+| 31 | Manipulacao-de-arquivos-discos-IO | `arquivosdiscosio_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-arquivos-discos-IO/Manipulacao-de-arquivos-discos-IO.md` pra lista completa (52 funções, ~12 stub confirmadas — cruzar com Task 1). Cuidado com `FT_FEOF` — o crawl encontrou um bug real de conteúdo no próprio TDN (título diz FT_FEOF, corpo documenta FT_FGoto) — implemente `FT_FEOF` e `FT_FGoto` como funções DIFERENTES mesmo assim (o nome da native é o que importa, não o conteúdo cruzado da doc — mas verifique com testes reais de X-Polio se sua semântica realmente diverge, e documente a discrepância num comentário se implementar `FT_FEOF` com base em análise própria em vez do texto capturado) |
 | 32 | Ambiente | `ambiente_native.go` (subpasta `Funcoes-genericas`) | ler índice `~/tdn-advpl-mirror/Functions/Ambiente/Funcoes-genericas/Funcoes-genericas.md` pra lista completa (57 funções, ~15 stub confirmadas) |
 | 33 | Banco-de-Dados | 3 arquivos: `bancodedados_ctree_native.go`, `bancodedados_dbaccess_native.go`, `bancodedados_generico_native.go` (3 subcategorias — 3 registros separados no hook, mas pode ser 1 task só cobrindo as 3, dado que juntas somam ~130 funções reais é grande demais pra deixar fora de fase própria — **decisão de execução:** se o implementador achar as 3 subcategorias juntas grandes demais pra 1 task só, dividir esta task em 3 sub-tasks 33a/33b/33c no momento da execução, seguindo o mesmo padrão) | ler os 3 índices em `~/tdn-advpl-mirror/Functions/Banco-de-Dados/{Funcoes-cTree,Funcoes-DBAccess,Funcoes-genericas}/*.md` |
 | 34 | Componentes-de-interface-visual + Seguranca | `componentesui_native.go` + `seguranca_criptografia_native.go` + `seguranca_generica_native.go` | ler índices em `~/tdn-advpl-mirror/Functions/Componentes-de-interface-visual/{Funcoes-genericas,Remote}/*.md` e `~/tdn-advpl-mirror/Functions/Seguranca/{Criptografia,Generica}/*.md` — muitas stub confirmadas em Componentes, cruzar com Task 1 |
@@ -496,7 +496,7 @@ antes de passar pra próxima.
 
 **Interfaces:**
 - Consumes: mecanismo `newInstance`/`callNativeMethod` (Standard Class
-  Procedure) + renderer PO-UI/MSDIALOG já existente. Localizar a interface
+  Procedure) + renderer X-Polio/MSDIALOG já existente. Localizar a interface
   exata de renderização antes de começar: `grep -rn "callMsDialogMethod\|MsDialog" pkg/vm/*.go`
   (já existe `case "MsDialog": return v.callMsDialogMethod(obj, upperMethod, args)`
   em `callNativeMethod` — ler `pkg/vm/*.go` onde `callMsDialogMethod` está

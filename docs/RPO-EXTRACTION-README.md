@@ -11,11 +11,11 @@
 >
 > ---
 >
-# RPO Extraction - Extração de Fontes Protheus
+# RPO Extraction - Extração de Fontes
 
 ## 🎯 Objetivo
 
-Extrair código fonte compilado em RPOs (Repositório de Programas Objeto) do Protheus.
+Extrair código fonte compilado em RPOs (Repositório de Programas Objeto).
 
 ## ⚡ Quick Start
 

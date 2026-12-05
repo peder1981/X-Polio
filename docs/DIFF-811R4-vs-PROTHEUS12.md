@@ -1,28 +1,28 @@
-# Diff: 811R4 vs Protheus 12.1.2510 — Mapeamento para AdvPP
+# Diff: 811R4 vs versão de referência — Mapeamento para X-Polio
 
 > **Data:** 2026-09-29
 > **Fonte 811R4:** /home/peder/juice/Downloads/811R4/
-> **Fonte Protheus 12:** /home/peder/juice/Downloads/Protheus 12.1.2510 - 2026 07/
+> **Fonte:** /home/peder/juice/Downloads/Protheus 12.1.2510 - 2026 07/
 
 ## Estratégia
 
-- **COMMON**: Função presente nos dois → **mantém versão do Protheus 12** (fonte canônica)
+- **COMMON**: Função presente nos dois → **mantém a versão de referência** (fonte canônica)
 - **ONLY_811**: Função apenas no 811R4 → **implementar do 811R4**
-- **ONLY_P12**: Função apenas no Protheus 12 → **já coberto pelo Protheus 12**
+- **ONLY_P12**: Função apenas na versão de referência → **já coberto pela versão de referência**
 
 ## Resumo
 
 | Categoria | Funções Únicas | Declarações | Ação |
 |-----------|---------------|-------------|------|
-| COMMON (manter Protheus 12) | 2651 | 7021 | keep PROTHEUS12 |
+| COMMON (manter) | 2651 | 7021 | keep PROTHEUS12 |
 | ONLY_811 (implementar) | 3679 | 5053 | IMPLEMENT |
-| ONLY_P12 (protheus padrao) | 26463 | 35633 | PROTHEUS12 |
+| ONLY_P12 (padrao) | 26463 | 35633 | PROTHEUS12 |
 
 ---
 
-## ONLY_811 — Funções para implementar (não existem no Protheus 12)
+## ONLY_811 — Funções para implementar (não existem na versão de referência)
 
-**3679 funções únicas do 811R4 que precisam ser implementadas no AdvPP.**
+**3679 funções únicas do 811R4 que precisam ser implementadas no X-Polio.**
 
 ### Por Módulo
 
@@ -5111,13 +5111,13 @@
 
 ---
 
-## COMMON — Funções em comum (manter versão do Protheus 12)
+## COMMON — Funções em comum (manter versão)
 
-**2651 funções presentes em ambos os fontes.** A versão do Protheus 12 será usada como fonte canônica.
+**2651 funções presentes em ambos os fontes.** A versão será usada como fonte canônica.
 
 ### Top 50 mais repetidas
 
-| # | Função | Ocorrências (811R4) | Ocorrências (Protheus 12) |
+| # | Função | Ocorrências (811R4) | Ocorrências |
 |---|--------|--------------------|--------------------------|
 | 2603 | MenuDef | 101 | 2051 |
 | 2604 | ReportDef | 240 | 516 |
@@ -5170,9 +5170,9 @@
 | 2651 | ValidParam | 1 | 10 |
 | 2652 | MontaCols | 6 | 5 |
 
-## ONLY_P12 — Funções exclusivas do Protheus 12
+## ONLY_P12 — Funções exclusivas
 
-**26463 funções que existem no Protheus 12 mas não no 811R4.** Já serão cobertas pela migração do Protheus 12.
+**26463 funções que existem mas não no 811R4.** Já serão cobertas pela migração 12.
 
 ### Top 30 mais repetidas
 

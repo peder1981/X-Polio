@@ -7,15 +7,15 @@ Este guia demonstra como integrar o RPO Bytecode Injector em workflows de desenv
 ## Requisitos
 
 - Go 1.27+
-- Docker (para containers Protheus)
-- Access ao source code do Protheus 12.1.2510
+- Docker (para containers)
+- Access ao source code do ERP de referência
 
 ## Instalação
 
 ```bash
 # Clonar repositório
 git clone <repo-url>
-cd AdvPP-unstable
+cd X-Polio-unstable
 
 # Build
 make build

@@ -1,6 +1,6 @@
 # RPO Bytecode Injector
 
-Sistema completo para injetar bytecode compilado em RPOs do Protheus, bypassando limitações do compilador oficial.
+Sistema completo para injetar bytecode compilado em RPOs bypassando limitações do compilador oficial.
 
 ## Status
 

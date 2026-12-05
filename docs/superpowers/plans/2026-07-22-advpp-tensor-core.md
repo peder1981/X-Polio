@@ -1,24 +1,24 @@
-# AdvPP Tensor Core Implementation Plan
+# X-Polio Tensor Core Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Um núcleo de Tensor float32 acelerado em Go (`pkg/tensor`) exposto ao AdvPL como a classe `Tensor`, com kernels de forward (matmul, elementwise/broadcast, reduções, ativações, softmax, argmax, embedding) que permitem construir e rodar um modelo float com o AdvPL orquestrando.
+**Goal:** Um núcleo de Tensor float32 acelerado em Go (`pkg/tensor`) exposto ao X-Polio como a classe `Tensor`, com kernels de forward (matmul, elementwise/broadcast, reduções, ativações, softmax, argmax, embedding) que permitem construir e rodar um modelo float com o X-Polio orquestrando.
 
-**Architecture:** Kernels em Go puro sobre `[]float32` plano (`pkg/tensor`, testável com `go test`), ligados à VM por uma classe nativa `Tensor` cujo estado vive em `ObjectValue.Native` (mesmo mecanismo do `FWGridProcess`). O AdvPL cria tensores e chama métodos; o Go faz a conta.
+**Architecture:** Kernels em Go puro sobre `[]float32` plano (`pkg/tensor`, testável com `go test`), ligados à VM por uma classe nativa `Tensor` cujo estado vive em `ObjectValue.Native` (mesmo mecanismo do `FWGridProcess`). O X-Polio cria tensores e chama métodos; o Go faz a conta.
 
-**Tech Stack:** Go puro (sem CGO), a VM/compilador AdvPP existente, fixtures AdvPL (`.prw`).
+**Tech Stack:** Go puro (sem CGO), a VM/compilador X-Polio existente, fixtures X-Polio (`.prw`).
 
 ## Global Constraints
 
 - Go puro, sem CGO. dtype **float32**. Armazenamento **row-major**.
-- Índices expostos ao AdvPL são **1-based**; internamente 0-based; `nAxis` é 1-based sobre as dims.
+- Índices expostos ao X-Polio são **1-based**; internamente 0-based; `nAxis` é 1-based sobre as dims.
 - Operações **funcionais** (cada uma devolve um Tensor novo), exceto `Set` (muta, devolve self).
 - Erros de forma **lançam** `advplrt.NewError(msg)` (é `*ErrorValue`, capturável por `Try/Catch`); **nunca** `fmt.Errorf` na camada da VM (aborta o programa).
 - Registrar classe builtin nova em TRÊS lugares: `builtinClasses` (`pkg/compiler/codegen.go`), switch de `OP_NEW_INSTANCE` (`pkg/vm/vm.go`), e `callNativeMethod` (`pkg/vm/vm.go`).
 - Rebuild após mudança Go da VM/compilador: `go build -o advplc ./cmd/advplc`.
 - Kernels testados com `go test ./pkg/tensor`; a classe testada com `./advplc run tests/*.prw`.
 - Regressão obrigatória verde: `go test ./...`; fixtures e exemplos (`pt_nn.prw`) sem regressão.
-- Reduções **sem eixo → número AdvPL**; **com eixo → Tensor**. Argmax idem (índices 1-based).
+- Reduções **sem eixo → número X-Polio**; **com eixo → Tensor**. Argmax idem (índices 1-based).
 
 ---
 
@@ -98,7 +98,7 @@ Criar `pkg/tensor/tensor.go`:
 
 ```go
 // Package tensor fornece um tensor float32 denso (row-major) com kernels de
-// forward em Go puro — a base numérica da classe AdvPL `Tensor`.
+// forward em Go puro — a base numérica da classe X-Polio `Tensor`.
 package tensor
 
 import (
@@ -924,13 +924,13 @@ git commit -m "tensor: activations, stable softmax, index-rows"
 
 **Interfaces:**
 - Consumes: todo o `pkg/tensor` (Tasks 1-5); padrão `newGridObject`/`callGridProcessMethod` (`pkg/vm/grid.go`); `getArg` (`pkg/vm/natives.go`).
-- Produces: classe AdvPL `Tensor` com `New(aShape)`, `FromArray(aData,aShape)`, `Rand(aShape,nEscala)`, e métodos `Shape/Size/Get/Set/ToArray/Add/Sub/Mul/Div/AddScalar/MulScalar/MatMul/Transpose/Reshape/Sum/Mean/Max/Argmax/Exp/Log/Sqrt/Relu/Tanh/Sigmoid/Gelu/Softmax/IndexRows`.
+- Produces: classe X-Polio `Tensor` com `New(aShape)`, `FromArray(aData,aShape)`, `Rand(aShape,nEscala)`, e métodos `Shape/Size/Get/Set/ToArray/Add/Sub/Mul/Div/AddScalar/MulScalar/MatMul/Transpose/Reshape/Sum/Mean/Max/Argmax/Exp/Log/Sqrt/Relu/Tanh/Sigmoid/Gelu/Softmax/IndexRows`.
 
 - [ ] **Step 1: Write the failing test**
 
 Criar `tests/tensor_test.prw`:
 
-```advpl
+```xbase
 User Function TensorTst()
     Local oA := Tensor():FromArray({1,2,3,4}, {2,2})
     Local oB := Tensor():FromArray({5,6,7,8}, {2,2})
@@ -1017,7 +1017,7 @@ func wrapTensor(t *tensor.Tensor) *advplrt.ObjectValue {
 	return obj
 }
 
-// shapeFromArg lê um array AdvPL de inteiros como []int.
+// shapeFromArg lê um array X-Polio de inteiros como []int.
 func shapeFromArg(val advplrt.Value) []int {
 	a, ok := val.(*advplrt.ArrayValue)
 	if !ok {
@@ -1030,7 +1030,7 @@ func shapeFromArg(val advplrt.Value) []int {
 	return out
 }
 
-// floatsFromArg lê um array AdvPL de números como []float32.
+// floatsFromArg lê um array X-Polio de números como []float32.
 func floatsFromArg(val advplrt.Value) []float32 {
 	a, ok := val.(*advplrt.ArrayValue)
 	if !ok {
@@ -1252,7 +1252,7 @@ func (v *VM) callTensorMethod(obj *advplrt.ObjectValue, method string, args []ad
 	return nil
 }
 
-// idxFromArg lê um índice multi-dim AdvPL (1-based) como []int 0-based.
+// idxFromArg lê um índice multi-dim X-Polio (1-based) como []int 0-based.
 func idxFromArg(val advplrt.Value) []int {
 	xs := shapeFromArg(val)
 	for i := range xs {
@@ -1299,7 +1299,7 @@ git commit -m "vm: Tensor class bound to pkg/tensor kernels"
 
 Criar `tests/mlp_demo.prw`:
 
-```advpl
+```xbase
 // MLP float pequeno: entrada X[1,2] -> Linear(2x2)+bias -> Relu -> Linear(2x2)+bias -> Softmax -> Argmax.
 // Pesos fixos; resultado conferido contra cálculo manual.
 User Function MlpDemo()
@@ -1352,19 +1352,19 @@ OK: 3/3 verificacoes passaram.
 Em `README.md`, na lista de "## Recursos", adicionar a linha:
 
 ```markdown
-- **Núcleo de Tensor (float32)**: classe `Tensor` acelerada em Go (`pkg/tensor`) — `MatMul`, elementwise com broadcast, reduções, ativações, `Softmax`, `Argmax`, `IndexRows` — para construir e rodar modelos float com o AdvPL orquestrando; ver [Núcleo de Tensor](#núcleo-de-tensor)
+- **Núcleo de Tensor (float32)**: classe `Tensor` acelerada em Go (`pkg/tensor`) — `MatMul`, elementwise com broadcast, reduções, ativações, `Softmax`, `Argmax`, `IndexRows` — para construir e rodar modelos float com o X-Polio orquestrando; ver [Núcleo de Tensor](#núcleo-de-tensor)
 ```
 
-E adicionar, antes da seção "## Exemplos de IA em AdvPL puro", uma seção nova:
+E adicionar, antes da seção "## Exemplos de IA em X-Polio puro", uma seção nova:
 
 ```markdown
 ## Núcleo de Tensor
 
 A classe `Tensor` (float32) guarda os dados como `[]float32` plano em Go — fora da
-representação *boxed* de `Value` — e roda kernels de forward em Go puro. O AdvPL
+representação *boxed* de `Value` — e roda kernels de forward em Go puro. O X-Polio
 orquestra; o Go faz a conta.
 
-```advpl
+```X-Polio
 Local oX  := Tensor():FromArray({1,2}, {1,2})
 Local oW  := Tensor():Rand({2,3}, 0.1)
 Local oH  := oX:MatMul(oW):Relu()          // [1,3]
@@ -1396,7 +1396,7 @@ Em `CHANGELOG.md`, logo após `Todas as mudanças notáveis deste projeto são d
   puro — `MatMul`/matvec, elementwise com broadcast limitado (escalar, linha,
   coluna), `Transpose`, `Reshape`, reduções (`Sum`/`Mean`/`Max`/`Argmax`, com e
   sem eixo), ativações (`Exp`/`Log`/`Sqrt`/`Relu`/`Tanh`/`Sigmoid`/`Gelu`),
-  `Softmax` estável e `IndexRows` (embedding). O AdvPL orquestra; o Go faz a conta.
+  `Softmax` estável e `IndexRows` (embedding). O X-Polio orquestra; o Go faz a conta.
   Ligada à VM no padrão de classe nativa (`ObjectValue.Native`); erros de forma são
   `ErrorValue` capturáveis por `Try/Catch`. Aceite: `tests/mlp_demo.prw` roda o
   forward de um MLP float. Autodiff/treino fica para um ciclo futuro.

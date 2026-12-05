@@ -1,4 +1,4 @@
-# Engenharia Reversa Completa: Criptografia RPO Protheus
+# Engenharia Reversa Completa: Criptografia RPO
 
 **Data:** 2026-09-19  
 **Investigador:** Agnes (Sapiens AI)  
@@ -36,7 +36,7 @@
 
 ## Executiva
 
-Descoberta fundamental: O cipher do RPO **NÃO é personalizado** — é **AES-128-CBC padrão do OpenSSL 1.1.1t**, envolto numa camada de abstração TOTVS (`tCryptoEVP` → `tCryptoAES` → `tAESModeCBC`). Isso torna a descriptografia offline viável com as chaves capturadas.
+Descoberta fundamental: O cipher do RPO **NÃO é personalizado** — é **AES-128-CBC padrão do OpenSSL 1.1.1t**, envolto numa camada de abstração (`tCryptoEVP` → `tCryptoAES` → `tAESModeCBC`). Isso torna a descriptografia offline viável com as chaves capturadas.
 
 ---
 
@@ -87,7 +87,7 @@ Descoberta fundamental: O cipher do RPO **NÃO é personalizado** — é **AES-1
 | **Index** | `f88d9c41572007db` | Index em `glstCipherFunctionsAES[]` |
 | **Body** | `7d41cf2390a14506` | Index em `glstCipherFunctionsAES[]` |
 
-**Importante:** IDs são índices internos TOTVS, NÃO nomes EVP.
+**Importante:** IDs são índices internos, NÃO nomes EVP.
 
 ---
 

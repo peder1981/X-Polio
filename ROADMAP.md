@@ -1,27 +1,27 @@
 # Roadmap
 
-Ideias e pedidos de funcionalidade futura para o AdvPP, ainda não
+Ideias e pedidos de funcionalidade futura para o X-Polio, ainda não
 implementados. Cada item nasce de uma necessidade real encontrada num
 projeto que roda sobre o compilador — não é brainstorm especulativo.
 
 ## Suporte nativo a Windows Service
 
 **Origem:** projeto `monitor` (monitor de disponibilidade de unidades
-Protheus), 2026-09-05 — precisa de um processo AdvPL rodando sempre em
+do ERP de referência), 2026-09-05 — precisa de um processo X-Polio rodando sempre em
 segundo plano no Windows, sobrevivendo a reboot e troca de sessão RDP,
 sem depender de ferramenta de terceiro (NSSM/WinSW) nem de escrever um
-wrapper Go separado por fora do AdvPP.
+wrapper Go separado por fora do X-Polio.
 
-**O que seria:** um programa AdvPL compilado via `advplc build`
+**O que seria:** um programa X-Polio compilado via `advplc build`
 conseguir se registrar como Windows Service de verdade — implementando
 o protocolo do SCM (Service Control Manager) nativamente no runtime do
-AdvPP, via `golang.org/x/sys/windows/svc` (biblioteca padrão do
+X-Polio, via `golang.org/x/sys/windows/svc` (biblioteca padrão do
 ecossistema Go pra isso). Provavelmente uma nova flag de build (ex:
 `--service`) que gera um binário respondendo a `sc.exe create/start/
-stop/query`, com um ponto de entrada AdvPL rodando dentro do laço de
+stop/query`, com um ponto de entrada X-Polio rodando dentro do laço de
 vida do serviço (start/stop/pause callbacks).
 
-**Por que interessa além do caso original:** qualquer projeto AdvPL que
+**Por que interessa além do caso original:** qualquer projeto X-Polio que
 precise rodar sem supervisão (o próprio `monitor`, e potencialmente o
 `GesCon` se algum dia precisar de um componente de fundo) se beneficia,
 sem reintroduzir a mesma decisão de "qual wrapper de serviço usar" a
@@ -44,7 +44,7 @@ especiais; qualquer outro tipo — incluindo `*advplrt.ObjectValue`
 string literal `"Object:JsonObject"`, descartando todas as chaves e
 valores internos. Reproduzido:
 
-```advpl
+```xbase
 Local oState := JsonObject():New()
 Local oEntrada := JsonObject():New()
 oEntrada["status"] := "UP"
@@ -74,8 +74,8 @@ ao investigar uma tela pensada como "só consulta".
 implementa `NEW`, `SETALIAS`, `SETDESCRIPTION`/`SETTITLE`, `ACTIVATE`,
 `DEACTIVATE`, `DESTROY`. Não existe `SetReadOnly()` nem qualquer outro
 método pra desabilitar Incluir/Editar/Excluir. Toda `FWMBrowse` aberta
-com o AdvPP expõe CRUD completo por padrão, mesmo quando a tela real do
-Protheus (via `MenuDef`/`BrowseDef`) só oferece consulta.
+com o X-Polio expõe CRUD completo por padrão, mesmo quando a tela real do
+ERP de referência (via `MenuDef`/`BrowseDef`) só oferece consulta.
 
 **O que seria:** adicionar `SetReadOnly([lReadOnly])` na classe (default
 `.T.` quando chamado sem argumento, espelhando o real) e fazer
@@ -88,7 +88,7 @@ Incluir/Editar/Excluir do menu de contexto do browse gerado.
 
 **Origem:** projeto `shortcoder` (renderização de respostas de LLM em
 terminal, com acentuação), contornado com uma `Utf8Len()` própria no
-fonte AdvPL do projeto.
+fonte X-Polio do projeto.
 
 **O que acontece:** `Len()`, `SubStr()`, `Left()`, `Right()` operam
 sobre bytes crus da string Go (`len(string)`), não sobre codepoints
@@ -101,7 +101,7 @@ equivalente a um `Len()` ciente de UTF-8 no runtime.
 sobre `[]rune` (contagem de codepoints via `utf8.RuneCountInString` /
 iteração de rune do Go), sem alterar o comportamento existente de
 `Len`/`SubStr`/`Left`/`Right` (que devem continuar byte-orientados, por
-compatibilidade com AdvPL real). Fora de escopo inicial: largura visual
+compatibilidade com X-Polio real). Fora de escopo inicial: largura visual
 de caracteres largos (emoji/CJK) — outro nível de complexidade
 (East Asian Width), tratar só se algum projeto realmente precisar.
 
@@ -111,11 +111,11 @@ de caracteres largos (emoji/CJK) — outro nível de complexidade
 
 **Origem:** pedido direto do operador (2026-09-05) — avaliar
 atualização ou substituição do Node.js usado para compilar o frontend
-Angular/PO-UI (`web/`, usado por `advplc serve`) por Bun ou Deno,
+Angular/X-Polio (`web/`, usado por `advplc serve`) por Bun ou Deno,
 "o que for mais estável, seguro, compatível e imutável".
 
 **Estado atual (levantado nesta sessão):** Node não é embarcado no
-binário do AdvPP — é só uma dependência de build do frontend. `make web`
+binário do X-Polio — é só uma dependência de build do frontend. `make web`
 (`Makefile:23-26`) roda `cd web && npx ng build`, copia o resultado pra
 `pkg/webui/dist/` (5,2 MB), que é versionado no git e embutido via
 `go:embed` — o binário final (`advplc serve`) não depende de Node em
@@ -141,7 +141,7 @@ sem drama; o próprio Angular CLI já revisou compatibilidade com Bun em
 versões recentes, mas o encadeamento `@angular/cli` → `@angular/build`
 → builders internos ainda assume Node como runtime "oficialmente
 suportado" — Bun tende a funcionar (`bunx ng build`) mas sem garantia
-formal da Angular/PO-UI contra regressão silenciosa a cada versão nova
+formal da Angular/X-Polio contra regressão silenciosa a cada versão nova
 de qualquer uma das duas. Ganho real: binário único, startup mais
 rápido, sem `node_modules` de 369 MB (Bun tem cache global de pacotes).
 
@@ -150,10 +150,10 @@ existe, mas o ecossistema Angular CLI depende pesado de resolução
 `node_modules` clássica, scripts de `package.json` e APIs `node:fs`/
 `node:child_process` que o Deno replica parcialmente e sob permissões
 explícitas (`--allow-read`/`--allow-write`/`--allow-run`) — a promessa
-de "seguro por padrão" do Deno colide com o jeito que Angular CLI/PO-UI
+de "seguro por padrão" do Deno colide com o jeito que Angular CLI/X-Polio
 esperam rodar (acesso livre a arquivo/processo). Provável que builders
 do Angular quebrem ou exijam flags extras não documentadas por ninguém
-ainda (combinação Angular 21 + PO-UI + Deno é praticamente não testada
+ainda (combinação Angular 21 + X-Polio + Deno é praticamente não testada
 publicamente).
 
 **Recomendação (a validar na prática antes de decidir):** não vale
@@ -187,9 +187,9 @@ dia mais de uma pessoa/máquina builda o frontend.
 compilador estava na última versão do Go e, se não, levantar ganhos
 relevantes antes de decidir migrar.
 
-**Levantamento (relevante ao AdvPP, das release notes oficiais go.dev):**
+**Levantamento (relevante ao X-Polio, das release notes oficiais go.dev):**
 - **Green Tea GC** (default desde 1.26): 10-40% menos overhead de GC
-  em programas alloc-heavy — perfil direto da VM do AdvPP, que aloca
+  em programas alloc-heavy — perfil direto da VM do X-Polio, que aloca
   muito objeto pequeno por instrução de bytecode.
 - **Alocador de memória mais rápido** (1.27): até 30% mais rápido em
   alocações <80 bytes, mesmo perfil da VM.
@@ -242,7 +242,7 @@ que ficou pendente de root:**
   `dpkg`/`apt`; sobrescrever os arquivos na mão corromperia a
   integridade do pacote, e o Ubuntu não empacota Go 1.27 nos
   repositórios padrão. Não está no caminho ativo do `go` (PATH
-  resolve por `~/.local/bin/go` primeiro) e não afeta o AdvPP.
+  resolve por `~/.local/bin/go` primeiro) e não afeta o X-Polio.
 
 **Status:** concluído em todos os locais da máquina (`lab-local`)
 que fazem sentido atualizar sem quebrar gerenciamento de pacote do SO
