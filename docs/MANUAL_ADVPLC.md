@@ -298,26 +298,136 @@ advplc crypto list
 
 advplc crypto keygen --sig ML-DSA-65+Ed25519 \
   --private-out sig.private.json --public-out sig.public.json
-advplc crypto sign --key sig.private.json --in transacao.bin --out transacao.sig
-advplc crypto verify --key sig.public.json --in transacao.bin --sig transacao.sig
-
 advplc crypto keygen --kem X-Wing \
   --private-out kem.private.json --public-out kem.public.json
-advplc crypto seal --key kem.public.json --in segredo.bin --out segredo.envelope.json
-advplc crypto open --key kem.private.json --in segredo.envelope.json --out segredo.bin
 
-advplc crypto certify --key sig.private.json \
+# assinatura/envelope "solos" (camada crua): exigem key file v1 —
+# gere-o com --legacy-plaintext (inseguro; ver nota abaixo)
+advplc crypto keygen --sig Ed25519 --legacy-plaintext \
+  --private-out sig.v1.json --public-out sig.public.json
+advplc crypto sign --key sig.v1.json --in transacao.bin --out transacao.sig
+advplc crypto verify --key sig.public.json --in transacao.bin --sig transacao.sig
+
+advplc crypto keygen --kem X-Wing --legacy-plaintext \
+  --private-out kem.v1.json --public-out kem.public.json
+advplc crypto seal --key kem.public.json --in segredo.bin --out segredo.envelope.json
+advplc crypto open --key kem.v1.json --in segredo.envelope.json --out segredo.bin
+```
+
+**Key file v2 (cifrado) e v1 (legado):** `crypto keygen` grava a chave
+privada no formato **v2 cifrado** — Argon2id + XChaCha20-Poly1305 sob
+passphrase. A passphrase é resolvida por `--pass-env <var>`,
+`--pass-file <path>` ou prompt sem eco no TTY (nunca argumento
+posicional). `--public-out` é sempre o v1 em claro — chaves públicas não
+são secretas. Os subcomandos da camada crua (`crypto sign|verify|seal|
+open|certify|cert-verify`) leem apenas key files **v1**: para eles, gere
+com `--legacy-plaintext` (inseguro, com aviso no stderr — mantido para
+scripts antigos) ou use arquivos v1 já existentes. Os comandos que
+consomem chaves v2 — `advplc sign`, `crypto cert issue`, `crypto crl
+issue` e `exec --decrypt-key` — abrem a chave por URI `file:` e aceitam
+as duas versões.
+
+```bash
+# migração de uma chave v1 em claro para o formato v2 cifrado
+advplc crypto key-migrate --in sig.v1.json --out sig.private.json \
+  --pass-env XPLIC_KEY_PASS
+
+# certificado v2 (identidade xplic): raiz self-signed e elo com claims
+advplc crypto cert issue --key file:root.key.json \
+  --subject 'xpolio-root-2026' --subject-key root.public.json \
+  --ttl 87600h --out root.cert.json
+advplc crypto cert issue --key file:issuer.key.json \
+  --subject 'app:billing' --subject-key leaf.public.json \
+  --issuer-cert issuer.cert.json \
+  --app-id billing --cap execute,db.write \
+  --build '{"compiler":"advplc 4.13.0","commit":"a1b2c3"}' \
+  --ttl 8760h --out app.xplic.json
+
+# CRL v1 assinada (revogação por chave, escopo global)
+advplc crypto crl issue --key file:issuer.key.json \
+  --issuer-cert issuer.cert.json \
+  --revoke 'sha3-256:fp1,sha3-256:fp2' \
+  --reason key-compromise --out crl.d/issuer.crl.json
+
+# interface v1 legada de certificação (mesmo algoritmo, sem claims)
+advplc crypto certify --key sig.v1.json \
   --subject 'CN=automacao-xpolio' --subject-key sig.public.json \
   --ttl 720h --out cert.json
 advplc crypto cert-verify --key sig.public.json --cert cert.json
 ```
 
-Chaves privadas são gravadas com permissão `0600`. Os formatos são próprios
-do X-Polio e **não** são `compileToken` TOTVS, OpenPGP ou X.509. A seleção de
-pares híbridos e o combinador seguem os RFCs 9794/9958/9980 como referência,
-com serialização explícita e versionada. Chaves composite devem ser usadas
-somente como composite completo, nunca separadas em componentes individuais.
-Detalhes, ameaças cobertas e limites em `docs/pqcrypto.md`.
+Chaves privadas são gravadas com permissão `0600` e escrita atômica. Os
+formatos são próprios do X-Polio e **não** são `compileToken` TOTVS,
+OpenPGP ou X.509. A seleção de pares híbridos e o combinador seguem os
+RFCs 9794/9958/9980 como referência, com serialização explícita e
+versionada. Chaves composite devem ser usadas somente como composite
+completo, nunca separadas em componentes individuais. Detalhes, ameaças
+cobertas e limites em `docs/pqcrypto.md`.
+
+### Assinatura, cifragem e release de artefatos (`advplc sign`/`verify`/`encrypt`/`release`)
+
+Sobre a camada `crypto` há um pipeline completo para os artefatos
+compilados (`.bytecode`): trailer de assinatura, cifragem para um
+destino, política de confiança local e manifesto de release.
+
+**Trust store** — a verificação ancora em `~/.config/xpolio/trust.json`
+(ou `--trust-store`): JSON com `roots` pinned por fingerprint
+`sha3-256:` de chaves públicas e `policy` (`unsigned`:
+`warn-allow`|`deny`, `revocation`: `best-effort`|`required`,
+`min_signatures`: signatários distintos exigidos). Arquivo ausente usa a
+política padrão — `warn-allow`, `best-effort`, 1 assinatura e nenhuma
+raiz confiável. CRLs assinadas ficam em `crl.d/*.json` (`--crl-dir`).
+
+```bash
+# geração da chave de build + raiz de confiança (ver seção crypto)
+advplc crypto keygen --sig ML-DSA-65+Ed25519 \
+  --private-out build.key.json --public-out build.public.json \
+  --pass-env XPLIC_KEY_PASS
+advplc crypto cert issue --key file:build.key.json \
+  --subject 'xpolio-root' --subject-key build.public.json \
+  --ttl 87600h --out root.cert.json
+# pina o fingerprint sha3-256 da chave em trust.json -> roots[]
+
+# assinar na compilação ou carimbar um .bytecode legado (sem rebuild)
+advplc compile app.prw -o app.bytecode \
+  --sign --key file:build.key.json --chain certs.json [--require-sig]
+advplc sign --in app.bytecode --key file:build.key.json --chain certs.json
+advplc sign --in app.bytecode --key file:outra.key.json --append  # multi-sig
+
+# verificar (contrato de exit codes 0-9 para CI)
+advplc verify app.bytecode --trust-store trust.json --crl-dir crl.d/
+
+# cifrar para um destino — encrypt-then-sign (a sig cobre o ciphertext)
+advplc compile app.prw -o app.bytecode \
+  --encrypt-for deploy.kem.pub.json --sign --key file:build.key.json
+advplc encrypt --in app.bytecode --key deploy.kem.pub.json
+
+# executar com verificação/decifragem
+advplc exec app.bytecode --trust-store trust.json --crl-dir crl.d/
+advplc exec app.bytecode --decrypt-key file:deploy.kem.json --pass-env XPLIC_KEY_PASS
+advplc exec app.bytecode --allow-unsigned   # escape hatch sob unsigned=deny
+
+# manifesto de release de um diretório (multi-sig; extras são só aviso)
+advplc release manifest --dir dist/ --release-id v1.2.3 --exclude "*.sig"
+advplc release sign --in dist/MANIFEST.xpsig.json --key file:rel.key.json --chain certs.json
+advplc release verify --manifest dist/MANIFEST.xpsig.json --dir dist/ --trust-store trust.json
+```
+
+Regras importantes:
+
+- **Sem trailer** o artefato é legado v0: `warn-allow` carrega com aviso;
+  `deny` rejeita. **Com trailer** é sempre fail-closed — adulteração
+  nunca rebaixa para legado (exceto a limitação documentada: bytes após o
+  magic do EOF rebaixam a classificação; mitigue com `unsigned=deny`).
+- `advplc verify` sai 0 (ok / warn-allow) ou 2-9 por diagnóstico
+  (adulterado, assinatura inválida, untrusted, revogado, expirado, sem
+  assinatura sob deny, assinaturas insuficientes, cifrado); 1 é o erro
+  genérico. `advplc run` compila em memória e não passa pela política.
+- Cifre antes de assinar (encrypt-then-sign); `encrypt` rejeita artefato
+  já assinado.
+
+Formatos, schemas JSON, exit codes detalhados e o modelo de ameaças
+completo estão em `docs/pqcrypto.md`.
 
 **Exemplo — inspecionar um RPO:**
 
@@ -413,6 +523,17 @@ advplc rpo extract custom.rpo   # agora lê custom.rpo.extract.json
 | `-w, --watch` | Hot reload no modo web (`serve`) | `--watch` |
 | `-o <file>` | Arquivo de saída (compile/build) | `-o saida.bytecode` |
 | `--gui` | `build`: fixa app desktop (janela Fyne sempre; no Windows sem subsistema console) — obrigatório para `MSDIALOG` | `--gui` |
+| `--sign` | `compile`: assina o `.bytecode` gerado (exige `--key`; mesmo fluxo de `advplc sign`) | `--sign --key file:k.json` |
+| `--key <uri>` | `sign`/`compile --sign`: URI da chave do signer (`file:path` ou `file:///abs/path`) | `--key file:build.key.json` |
+| `--chain <path>` | `sign`/`compile --sign`: JSON array de certificados (folha→raiz) embutido no trailer | `--chain certs.json` |
+| `--require-sig` | `sign`/`compile --sign`: marca o artefato como exigindo assinatura válida no loader | `--require-sig` |
+| `--pass-env <var>` | passphrase da chave via variável de ambiente (key file v2) | `--pass-env XPLIC_KEY_PASS` |
+| `--pass-file <path>` | passphrase da chave via arquivo (mutuamente exclusivo com `--pass-env`) | `--pass-file pass.txt` |
+| `--trust-store <path>` | `exec`/`verify`/`release verify`: trust store JSON (default `~/.config/xpolio/trust.json`) | `--trust-store prod.json` |
+| `--crl-dir <dir>` | `exec`/`verify`/`release verify`: diretório com CRLs `*.json` | `--crl-dir crl.d/` |
+| `--allow-unsigned` | `exec`: aceita artefato sem assinatura mesmo sob `policy.unsigned=deny` | `--allow-unsigned` |
+| `--encrypt-for <path>` | `compile`: cifra o `.bytecode` para esta chave pública KEM — cifre antes de `--sign` (encrypt-then-sign) | `--encrypt-for deploy.kem.pub.json` |
+| `--decrypt-key <uri>` | `exec`: URI da chave KEM privada para artefatos cifrados (passphrase via `--pass-env`/`--pass-file`/TTY) | `--decrypt-key file:deploy.kem.json` |
 
 ### Banco de dados compartilhado
 
