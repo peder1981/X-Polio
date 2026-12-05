@@ -34,7 +34,7 @@ func escreveFonteProjeto(t *testing.T, dir, nome, src string) {
 }
 
 // compilaDiretorio carrega todos os .prw/.prx/.tlpp do diretório (sem
-// recursão) num único bytecode — o "RPO" do `advplc serve <diretório>`.
+// recursão) num único bytecode — o "repositório" do `advplc serve <diretório>`.
 func TestCompilaDiretorioDoisFontes(t *testing.T) {
 	dir := t.TempDir()
 	escreveFonteProjeto(t, dir, "a.prw", `

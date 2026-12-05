@@ -367,7 +367,7 @@ Exemplo: `advplc serve --apps examples/X-Polio UI/apps --home inicio`.
 fora de escopo e por quê, está em `docs/_archive/COMPONENT_STATUS.md`. Apps X-Polio do ERP de referência
 rodam com `FwCallApp` (ponte `JsToAdvpl` com a biblioteca de núcleo de referência),
 e `advplc serve <dir> --main U_MinhaTela` serve a tela e o REST de todos os
-fontes do diretório, como num RPO. Verificação no navegador:
+fontes do diretório, como num repositório. Verificação no navegador:
 `tests/X-Polio UI/ao-vivo.sh catalogo`.
 
 Comuns a todos os componentes: `Set(cProp, xValor)`, `Get(cProp)`,

@@ -178,7 +178,7 @@ advplc serve programa.prw --port 9000
 advplc serve app.prw --tls-cert s.crt --tls-key s.key  # https:// TLS 1.3 híbrido
 advplc serve programa.prw --watch       # hot reload ao salvar o fonte
 advplc serve --apps ./apps --home inicio  # vários programas num servidor
-advplc serve ./fontes --main U_MinhaTela  # projeto (RPO): tela + REST de todos os fontes
+advplc serve ./fontes --main U_MinhaTela  # projeto (repositório): tela + REST de todos os fontes
 advplc serve --X-Polio UI-app ./meu-app ./fontes  # app X-Polio externo + REST dos fontes
 ```
 
@@ -247,47 +247,6 @@ advplc ast programa.prw       # imprime a AST
 advplc bytecode programa.prw  # imprime o bytecode
 advplc version                # versão do compilador
 ```
-
-### Inspeção e manipulação de RPO (`advplc rpo`)
-
-O RPO (Repositório de Programas Objeto) é o container binário onde o
-advplc guarda o P-Code compilado. O `advplc` lê e escreve a
-**estrutura de container** do RPO (cabeçalho, ponteiro de auto-referência,
-footer) de forma segura — round-trip byte-a-byte idêntico, verificado
-contra RPOs reais de até 379 MB. O conteúdo compilado em si (P-Code) é
-opaco e permanece criptografado (AES-128-CBC com chave efêmera por sessão
-de compilação — ver `docs/_archive/rpo-format.md`, Fase 8); a lista de funções só é
-obtida rodando o servidor de aplicação real sob `gdb` (subcomando `extract`).
-
-| Subcomando | O que faz |
-|---|---|
-| `rpo info <rpo>` | Mostra metadados do container (nome, offsets, tamanhos) |
-| `rpo identify <rpo>` | Identifica a versão/tipo do RPO automaticamente |
-| `rpo decompose <rpo> <dir>` | Decompõe em arquivos binários (header/admin/body/footer) |
-| `rpo build <dir> <rpo>` | Reconstrói um RPO a partir de uma decomposição |
-| `rpo extract <rpo>` | Mostra a lista de funções de um dump de extração já salvo |
-| `rpo extract <rpo> --auto` | Roda a extração via `gdb`/Docker automaticamente |
-| `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `X-Polio.*` |
-| `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` |
-
-**Exemplo — autorização de compilação e token interno:**
-
-```bash
-advplc rpo auth autorizacao.aut --settings
-# lê o .aut legado e emite as chaves X-Polio.authorization_* da extensão oficial
-
-export ADVPP_TOKEN_SECRET='troque-por-um-segredo-longo'
-advplc rpo token mint autorizacao.aut --ttl 1h --out token.jwt
-advplc rpo token verify --file token.jwt
-```
-
-O segundo fluxo emite um JWT **do próprio X-Polio** (HS256, TX-Polio default
-`1h`, issuer `xpolio-advpp`, audience `xpolio-tooling`). Ele serve para
-tooling/automação interna, com verificação de assinatura, validade e
-issuer/audience esperados, e nunca copia a `KEY` do `.aut` para o payload —
-somente o fingerprint SHA-256. Ele não é interoperável com formatos
-externos de autorização de compilação. Prefira variável de ambiente a `--secret`
-na linha de comando. Detalhes e evidências em `docs/chave-compilacao.md`.
 
 ### Criptografia PQ/T (`advplc crypto`)
 
@@ -437,86 +396,6 @@ Regras importantes:
 
 Formatos, schemas JSON, exit codes detalhados e o modelo de ameaças
 completo estão em `docs/pqcrypto.md`.
-
-**Exemplo — inspecionar um RPO:**
-
-```bash
-$ advplc rpo identify custom.rpo
-Tipo ...........: custom
-Nome ...........: custom
-Magic ..........: APNSRM0419
-Sentinela ......: 0xFFFFFFFF
-Tamanho ........: 161553 bytes
-
-$ advplc rpo info custom.rpo
-Arquivo ........: custom.rpo
-Tamanho ........: 161553 bytes
-Nome do RPO ....: custom
-SelfOffset .....: 140240 (0x22370)
-Admin section ..: 140202 bytes (opaco)
-Body ...........: 21159 bytes (opaco — P-Code + estruturas internas)
-Footer magic ...: APNSRM0419
-Footer trailer .: 24 bytes (opaco), hex=...
-```
-
-**Exemplo — decompor e reconstruir (round-trip sem perdas):**
-
-```bash
-advplc rpo decompose custom.rpo saida/
-# saida/header.bin, admin_section.bin, body.bin, footer_magic.txt, footer_trail.bin
-
-advplc rpo build saida/ custom-reconstruido.rpo
-diff custom.rpo custom-reconstruido.rpo && echo "idêntico"
-```
-
-**Exemplo — extrair a lista de funções (requer Docker + advplc real):**
-
-```bash
-advplc rpo extract custom.rpo --auto
-# ...
-# --- Top 20 funções ---
-#   U_BLUCONC
-#   U_BLUDASH
-#   ...
-```
-
-Por padrão, `--auto` assume o container `protheus-compile`, ambiente
-`P12` e diretório `/protheus12/bin/advplc`/`/protheus12/apo` — o
-layout do template `compile-protheus`. Para outra instalação (ex.: uma
-matriz `protheus-compile-<versão>` própria), sobrescreva com variáveis de
-ambiente:
-
-```bash
-export ADVPP_RPO_CONTAINER=protheus-compile-12.1.2510
-export ADVPP_RPO_ENV=environment          # nome do [environment] no advplc.ini
-export ADVPP_RPO_APPDIR=/protheus12/bin/advplc
-export ADVPP_RPO_APODIR=/protheus12/apo
-advplc rpo extract tttm120.rpo --auto
-```
-
-**Como funciona por baixo dos panos**: como o RPO alvo pode já ser
-qualquer container carregado (custom.rpo, tttm120.rpo, tlpp.rpo), o
-`--auto` copia o arquivo para dentro do diretório `apo` do container com
-o nome que o advplc espera, cria um fonte-gatilho trivial (`User
-Function RPOEXT01() Return .T.`) e roda `appsrvlinux -compile` sobre
-esse gatilho — isso força o advplc a abrir e regravar o RPO alvo,
-expondo tanto as funções que já existiam nele quanto a nova. Um
-breakpoint `gdb` em `tAppMap::EndBuild()` (ver
-`tools/rpo-live-inspect/extract_rpo.py`) lê a lista completa de funções
-já registradas no mapa, nomes duplicados com prefixo `U_U_` (artefato de
-declarar `User Function U_XXX()` já com `U_` no nome) são normalizados
-para `U_` automaticamente.
-
-**Sem `--auto`** (ex.: sem Docker disponível), rode a extração
-manualmente e reaproveite o dump:
-
-```bash
-advplc rpo extract custom.rpo
-# Nenhum dump encontrado. Para extrair funções:
-# <comando gdb sugerido, copiável>
-# ... rode o comando sugerido, depois:
-advplc rpo extract custom.rpo   # agora lê custom.rpo.extract.json
-```
 
 ## Opções de Linha de Comando
 

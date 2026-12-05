@@ -47,10 +47,10 @@ elif [ "$CENARIO" = "servicos-3c" ]; then
   FONTE="tests/poui/3c_servicos.prw"
   PORTA=8097
 elif [ "$CENARIO" = "catalogo" ]; then
-  # Projeto (RPO): a tela e os fontes REST em arquivos separados.
-  mkdir -p "$D/rpo"
-  cp tests/poui/catalogo.prw tests/rest_totvs/armazens_repo.tlpp tests/rest_totvs/armazens_api.tlpp "$D/rpo/"
-  FONTE="$D/rpo"
+  # Projeto (repositório): a tela e os fontes REST em arquivos separados.
+  mkdir -p "$D/repositorio"
+  cp tests/poui/catalogo.prw tests/rest_totvs/armazens_repo.tlpp tests/rest_totvs/armazens_api.tlpp "$D/repositorio/"
+  FONTE="$D/repositorio"
   PORTA=8096
   MAINARG=(--main U_Catalogo)
 fi

@@ -2,7 +2,7 @@
 
 **Data:** 2026-09-19  
 **Investigador:** Agnes (Sapiens AI)  
-**Contexto:** TDS VSCode Extension + X-Polio RPO extraction
+**Contexto:** TDS VSCode Extension + X-Polio repositório extraction
 
 ---
 
@@ -45,7 +45,7 @@ connection.onDidChangeConfiguration()
 ```
 
 ### 2.3 O que NÃO implementa
-- **Nenhuma comunicação com appserver/RPO**
+- **Nenhuma comunicação com appserver/repositório**
 - **Nenhuma extração de código fonte**
 - **Nenhum símbolo dinâmico** (completion é hardcoded)
 - **Parser ANTLR não é usado** no server.ts (só existe no módulo `parser/`)
@@ -66,7 +66,7 @@ connection.onDidChangeConfiguration()
 // extension.js → advplMonitor.js
 const debugPath = debugBrdige.getAdvplDebugBridge(); // bin/alpha/linux/AdvplDebugBridgeC
 
-// Para obter funções do RPO:
+// Para obter funções do repositório:
 _args.push("--compileInfo=" + this.EnvInfos);  // JSON com config do ambiente
 _args.push("--getFunctions");                   // ou "--getMap"
 child = child_process.spawn(this.debugPath, _args);
@@ -94,15 +94,15 @@ JSON serializado da configuração VSCode `advpl`:
 
 | Argumento | Função | Retorno |
 |-----------|--------|---------|
-| `--getMap` | Lista sources/resources do RPO | Texto bruto → arquivo `.log` |
-| `--getFunctions` | Lista funções do RPO | Texto bruto → arquivo `.log` |
+| `--getMap` | Lista sources/resources do repositório | Texto bruto → arquivo `.log` |
+| `--getFunctions` | Lista funções do repositório | Texto bruto → arquivo `.log` |
 | `--threadsInfo` | Info de threads do appserver | Console output |
 | `--urlBuildWSClient=<url>` | Gera client WS | Arquivo `.prw` |
 | `--compileInfo=<json>` + compile | Compila fonte | JSON de status |
 | `--ADVANCEDPR--` | Modo advanced (alpha) | — |
 
 ### 3.4 Classes C++ identificadas (demangling)
-- `advtec::monitor::AdvtecRpoSourceInfo` — estrutura de info de source do RPO
+- `advtec::monitor::AdvtecRpoSourceInfo` — estrutura de info de source do repositório
 - `advtec::monitor::AdvtecRpoSourceInfoItem` — item individual
 - `advtec::lib_base::MessageDbgCheckauth` — autenticação
 - `advtec::lib_base::doneSendSource` — envio de source
@@ -118,7 +118,7 @@ JSON serializado da configuração VSCode `advpl`:
 │ VSCode Ext   │ ───────────────→ │ AdvplDebugBridgeC   │ ────────────→ │ AppServer   │
 │ (Node.js)    │                  │ (C++ binary)        │               │ (ports 1201)│
 └──────────────┘ ←─────────────── └─────────────────────┘ ←──────────── └──────────────┘
-                  stdout data                  --getFunctions             RPO encrypted
+                  stdout data                  --getFunctions             repositório encrypted
                   (text log)                   --getMap
 ```
 
@@ -131,7 +131,7 @@ JSON serializado da configuração VSCode `advpl`:
 ### 5.1 Bridge → VSCode (stdout)
 - **Texto bruto** (não JSON, não LSP)
 - Formato depende do comando:
-  - `--getMap`: lista de fontes do RPO (texto plano)
+  - `--getMap`: lista de fontes do repositório (texto plano)
   - `--getFunctions`: lista de funções (texto plano)
   - `--threadsInfo`: info de threads
 - Escrito em arquivo `.log` temporário pelo extension
@@ -148,7 +148,7 @@ JSON serializado da configuração VSCode `advpl`:
 
 ### 6.1 Usando AdvplDebugBridgeC (VIÁVEL)
 ```bash
-# Exemplo: listar funções do RPO
+# Exemplo: listar funções do repositório
 ./AdvplDebugBridgeC --compileInfo='{"selectedEnvironment":"P12","environments":[...],...}' --getFunctions
 ```
 
@@ -171,13 +171,13 @@ JSON serializado da configuração VSCode `advpl`:
 ### 6.3 Abordagem GDB Hooks (ATUAL)
 - Funciona mas requer appserver rodando + attachment
 - Chaves efêmeras por sessão
-- Extração direta da memória do RPO criptografado
+- Extração direta da memória do repositório criptografado
 
 ---
 
 ## 7. Recomendação
 
-### Para consulta de funções RPO (sem GDB):
+### Para consulta de funções repositório (sem GDB):
 **Usar o `AdvplDebugBridgeC` diretamente.** É o mecanismo que a extensão usa de fato. Pode ser invocado via `subprocess` em Python:
 
 ```python
@@ -194,10 +194,10 @@ functions = result.stdout  # parsear texto
 ```
 
 ### Para extração de código fonte completo:
-**Manter a abordagem GDB hooks.** O bridge não expõe endpoint para get source code — apenas metadados (mapa/lista). A extração via `tAppMap::GetApoCount()` + `GetFuncName()` ainda é a via para obter o código fonte compilado no RPO.
+**Manter a abordagem GDB hooks.** O bridge não expõe endpoint para get source code — apenas metadados (mapa/lista). A extração via `tAppMap::GetApoCount()` + `GetFuncName()` ainda é a via para obter o código fonte compilado no repositório.
 
 ### Para autocompletar/IntelliSense:
-O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base para um language server caseiro, mas precisaria ser expandido significativamente (documentSymbol, definition, hover, references) e conectado ao bridge para símbolos do RPO.
+O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base para um language server caseiro, mas precisaria ser expandido significativamente (documentSymbol, definition, hover, references) e conectado ao bridge para símbolos do repositório.
 
 ---
 
@@ -207,7 +207,7 @@ O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base pa
 |---------|-------------|
 | Extension source (TS) | `src/extension.ts` no repo GitHub |
 | Compiled extension | `~/.vscode/extensions/killerall.advpl-vscode-0.17.0/out/src/extension.js` |
-| Monitor (RPO commands) | `out/src/advplMonitor.js` |
+| Monitor (repositório commands) | `out/src/advplMonitor.js` |
 | Debug Bridge util | `out/src/utils/debugBridge.js` |
 | Bridge binary (Linux) | `bin/alpha/linux/AdvplDebugBridgeC` |
 | Language server repo |  |
@@ -223,9 +223,9 @@ O parser ANTLR do `advpl-language-server` poderia ser **integrado** como base pa
 | **Status** | ❌ Desativado/comentado | ✅ Ativo e funcional |
 | **Comunicação** | stdio (process spawn) | SSL WebSocket → appserver |
 | **Código aberto** | ✅ TypeScript/ANTLR | ❌ Binário fechad |
-| **Consulta RPO** | ❌ Não faz | ✅ `--getFunctions`, `--getMap` |
+| **Consulta repositório** | ❌ Não faz | ✅ `--getFunctions`, `--getMap` |
 | **Compilação** | ❌ Não faz | ✅ via `--compileInfo` |
 | **Extração source** | ❌ Não faz | ❌ Apenas metadados |
 | **Viabilidade como base** | Baixa (incompleto) | Alta (já funciona) |
 
-**Veredito:** O `advpls` como conhecido (language server que consulta RPO) **não existe na prática**. A extensão usa o `AdvplDebugBridgeC` para todas as interações com o appserver. Para um client alternativo, o caminho é invocar o bridge diretamente ou reimplementar o protocolo SSL WebSocket `advtec::lib_base`.
+**Veredito:** O `advpls` como conhecido (language server que consulta repositório) **não existe na prática**. A extensão usa o `AdvplDebugBridgeC` para todas as interações com o appserver. Para um client alternativo, o caminho é invocar o bridge diretamente ou reimplementar o protocolo SSL WebSocket `advtec::lib_base`.

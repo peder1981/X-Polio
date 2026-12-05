@@ -84,7 +84,7 @@ func TestGetAPOInfo(t *testing.T) {
 func TestGetApoRes(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
 
-	// cRes é um identificador de resource interno ao container do RPO
+	// cRes é um identificador de resource interno ao container do repositório
 	// (obtido via GetResArray, que AdvPP não implementa) — não um caminho
 	// de disco. Sem container de resources, a resposta honesta é sempre
 	// "" (comportamento de limitação documentada, não leitura de arquivo).
@@ -185,7 +185,7 @@ func TestGetRpoLog(t *testing.T) {
 		t.Errorf("GetRpoLog(1)[2] = %v, quer 0 (AdvPP nao tem sistema de patches)", arr.Elements[1])
 	}
 
-	// Edge case: sem parâmetro (default = RPO padrão)
+	// Edge case: sem parâmetro (default = repositório padrão)
 	got2, err := v.natives["GETRPOLOG"].Fn(nil)
 	if err != nil {
 		t.Fatalf("GetRpoLog() retornou erro: %v", err)

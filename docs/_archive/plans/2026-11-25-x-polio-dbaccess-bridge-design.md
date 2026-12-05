@@ -151,7 +151,7 @@ cenário GEBAN depois.
 3. **Paridade ≠ regra de negócio**: a camada de acesso a banco dá acesso a dados com
    dialeto traduzido, mas SX7 triggers, GETMV, campos criptografados,
    `D_E_L_E_T_` semântico e índice SIX continuam sendo responsabilidade
-   do RPO/appserver — fora do escopo do bridge.
+   do repositório/appserver — fora do escopo do bridge.
 4. **Segurança**: dbapi.ini pode conter credenciais; bridge deve manter
    segredos fora do código, seguindo as regras do projeto.
 5. **Escopo GEBAN**: migração → GEBAN provavelmente se beneficia

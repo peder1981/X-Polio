@@ -1,7 +1,7 @@
 #include "totvs.ch"
 
 // Fixture de regressao para gaps de linguagem achados numa rodada de
-// varredura contra corpus real (811R4 + Protheus 12.1.2510). Cada função
+// varredura contra corpus real (811R4 + X-Polio 12.1.2510). Cada função
 // isola um padrão que já quebrou o parser/compilador antes do fix
 // correspondente. So precisa compilar (`advplc check`) sem erro — o
 // conteúdo semântico das expressões não importa.

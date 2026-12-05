@@ -1,6 +1,6 @@
 // tests/parser_gaps_v1201.prw
 // Fixture de regressão dos gaps de parser/compilador achados numa varredura
-// de corpus real (811R4 + Protheus 12.1.2510) após o v1.20.0. Cada bloco
+// de corpus real (811R4 + X-Polio 12.1.2510) após o v1.20.0. Cada bloco
 // isola um padrão de linguagem que quebrava antes do fix; ver CHANGELOG.md
 // seção [Não lançado] para a causa raiz de cada um.
 #include "protheus.ch"

@@ -90,7 +90,7 @@ risco primeiro), depois Comandos.
    bloco de código, Tratamento de e-mail, Interface-SFTP, Manipulação de
    memória, Controle de acesso, Matemática, Manipulação de variáveis
    globais, Verificação dos tipos de variáveis, SAML, Manipulação de
-   classe, Manipulação de RPO, Manipulação de variáveis numéricas,
+   classe, Manipulação de repositório, Manipulação de variáveis numéricas,
    Manipulação de matriz HashMap, Manipulação do arquivo INI, Decimais de
    Ponto Fixo, Manipulação de matriz, Tratamento de XML, Manipulação de
    Data/Hora, Controle de processamento, Controle de impressão, Conversão
