@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\n  \"version\": 2,\n  \"kind\": \"signature-private\",\n  \"algorithm\": \"Ed25519\",\n  \"public_key\": \"LyZUI7PDR48zuHxOVV2AFBe4iPsq2Y2F9f1lxoLP2ZA=\",\n  \"kdf\": {\n    \"name\": \"argon2id\",\n    \"salt\": \"ZW5dqJTY8HFMUDfXaId0eA==\",\n    \"time\": 3,\n    \"memory_mb\": 256,\n    \"threads\": 2\n  },\n  \"secret\": {\n    \"aead\": \"XCHACHA20-POLY1305\",\n    \"nonce\": \"inJaiKl2m/22ye8KW/t0fIb+IVt5Iw3H\",\n    \"ciphertext\": \"ZxnhVBB2To0y0foop5w8J272jy5tKjroJDM1W3ZFwXXBxA7OgkS0XVf4I2Gbntv8\"\n  }\n}\n")
