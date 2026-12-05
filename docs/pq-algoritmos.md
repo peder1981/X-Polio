@@ -7,7 +7,8 @@
 Este documento apresenta e demonstra **todos os algoritmos criptográficos**
 implementados na camada de segurança pós-quântica do compilador X-Polio
 (pacotes `pkg/pqc`, `pkg/keystore`, `pkg/trust` e `pkg/artifact`, expostos
-pelo CLI `advplc`). Para cada algoritmo são dados: a base matemática, o
+pelo CLI `advplc`, pelo runtime AdvPL (natives `PQC*`) e pelo
+transporte TLS do `advplc serve`). Para cada algoritmo são dados: a base matemática, o
 fluxo de funcionamento, os parâmetros exatos utilizados, os tamanhos dos
 artefatos produzidos, o nível de segurança NIST e um exemplo real de uso.
 
@@ -414,12 +415,78 @@ todas as sigs).
 
 ---
 
-## 6. Demonstração real (executada)
+## 6. Exposição no runtime AdvPL e no transporte
+
+Desde a v5.1.0 as primitivas das seções 2–5 estão disponíveis **dentro**
+do código `.prw` (sem spawn de processo) e no transporte HTTPS do
+`advplc serve`.
+
+### 6.1 Natives `PQC*` (AdvPL)
+
+Registrados em `pkg/vm/pqc_native.go`; implementam a mesma semântica da
+CLI `advplc crypto` (mesmos formatos de chave v2 e certificado v2):
+
+| Native | Assinatura | Retorno |
+|---|---|---|
+| `PQCKeyGen` | `(cAlg, cNome [, cKind="sig"])` | `.T.` — grava `~/.advpp/keys/<nome>.{private,public}.json` |
+| `PQCSign` | `(cKeyRef, cPayload)` | sig **base64** `""` em falha |
+| `PQCVerify` | `(cPubOuCertRef, cPayload, cSigB64)` | `.T.`/`.F.` |
+| `PQCSeal` | `(cKemPubRef, cPlainB64)` | envelope JSON (KEM+AES-256-GCM) |
+| `PQCOpen` | `(cKemKeyRef, cEnvelopeJson)` | plaintext b64 |
+| `PQCPubFpr` | `(cPubOuCertRef)` | fingerprint `sha3-256:...` |
+
+- `cKind`: `"sig"` (ML-DSA/SLH-DSA/composite) ou `"kem"` (ML-KEM/composite).
+- `cRef`/`cPubOuCertRef`: nome em `~/.advpp/keys/`, URI `file:` ou JSON
+  de certificado v2 **inline**.
+- A privada é sempre **key file v2** — o native exige a passphrase em
+  `<NOME>_PQ_PASS` (nome da ref normalizado: maiúsculas, não-alfanum→`_`)
+  ou `ADVPP_PQ_PASS`. O unlock (Argon2id) acontece **uma vez por processo**
+  via `keystore.ReadKeyPair`, que retém o `KeyPair` em memória — custo
+  por chamada seguinte é só a primitiva (~0,1–1 ms verify ML-DSA-65).
+- Falhas retornam `""`/`.F.` — nunca erro de runtime: o hot path decide.
+
+### 6.2 TLS híbrido no `advplc serve`
+
+```bash
+advplc serve app.prw --tls-cert server.crt --tls-key server.key
+```
+
+TLS 1.3 com `CurvePreferences = [X25519MLKEM768, X25519, P256]` — o
+grupo **X25519MLKEM768** (KEM híbrido do `crypto/tls` do Go 1.24+)
+protege o acordo de chaves do handshake contra harvest-now-decrypt-later.
+O certificado continua **X.509 clássico** (Ed25519 serve): a assinatura
+PQ real fica na camada de aplicação (tokens/requests com `PQCSign`) —
+alinhado ao perfil CNSA-2, que recomenda KEM híbrido já e migração de
+assinaturas por camada. Flags obrigatórias juntas; ausentes, o servidor
+segue em HTTP localhost como antes.
+
+### 6.3 Padrão de token assinado (homelab) e bridge Python
+
+Modelo em produção nos serviços AdvPL (geban, GesCon):
+
+```
+token_emitido = token_base(64 hex, 2×UUID v4) || "." || b64(ML-DSA-65(token_base))
+```
+
+Verificação **antes** de qualquer consulta ao banco — token adulterado
+morre no `PQCVerify` sem I/O; a tabela de sessões continua sendo a fonte
+de revogação/expiração. Modo por processo via `<PROJ>_PQ_MODE`:
+`off` (default, não chama natives — seguro em advplc < 5.1.0),
+`hybrid` (emite assinado, aceita legado), `enforce` (exige sig válida).
+
+Processos não-AdvPL (Python/shell) usam o bridge `scripts/pqc/` do
+geban-erp: `pqc_cli.prw` (driver `advplc run` dirigido por envs
+`PQC_OP/PQC_REF/PQC_PAYLOAD/PQC_SIG`) + `pqc_wrap.py` (subprocess com
+cache de verifies positivos — primeiro ~300 ms, seguintes ~0).
+
+---
+
+## 7. Demonstração real (executada)
 
 Todas as saídas abaixo são reais, produzidas pelo binário `advplc`
 compilado do branch mergeado em `master`:
 
-### 6.1 Geração de chave v2 (composite de assinatura)
+### 7.1 Geração de chave v2 (composite de assinatura)
 
 ```bash
 $ advplc crypto keygen --sig ML-DSA-65+Ed25519 \
@@ -448,7 +515,7 @@ Key file v2 gravado (privado — observe que nada é legível):
 }
 ```
 
-### 6.2 Certificado raiz (xplic)
+### 7.2 Certificado raiz (xplic)
 
 ```bash
 $ advplc crypto cert issue --key file:build.key.json \
@@ -479,7 +546,7 @@ chave — é ele que vai para `roots[]` do trust store:
  "policy":{"unsigned":"warn-allow","revocation":"best-effort","min_signatures":1}}
 ```
 
-### 6.3 Compilar + assinar + verificar
+### 7.3 Compilar + assinar + verificar
 
 ```bash
 $ advplc compile hello.prw -o hello.bytecode \
@@ -499,7 +566,7 @@ Cauda do arquivo mostra o magic do trailer:
 ... A=="}]XPOLIOSIG\x01
 ```
 
-### 6.4 Adulteração detectada (fail-closed)
+### 7.4 Adulteração detectada (fail-closed)
 
 ```bash
 $ # flip de 1 byte no payload, sem tocar o trailer
@@ -507,7 +574,7 @@ $ advplc verify hello-adulterado.bytecode --trust-store trust.json
 verify: artefato adulterado: digest do payload não confere   # exit 2
 ```
 
-### 6.5 Cifragem encrypt-then-sign + exec
+### 7.5 Cifragem encrypt-then-sign + exec
 
 ```bash
 $ advplc crypto keygen --kem ML-KEM-768 \
@@ -534,7 +601,24 @@ $ advplc exec hello-enc.bytecode --decrypt-key file:deploy.kem.json \
 
 ---
 
-## 7. Tabela-resumo
+### 7.6 Natives PQC* em produção (homelab, 05/12/2026)
+
+Execução real nos LXCs após a cerimônia da CA homelab-pq-root
+(ML-DSA-87, cert v2 id 992ef141, válido até 2036-12-02; 6 certificados
+de serviço ML-DSA-65 emitidos — geban-svc, gescon-svc, ernesto-svc,
+jurstat-svc, blu-svc, pbs-svc):
+
+    MODE=HYBRID
+    TOKLEN=4477            # 64 hex + "." + ~4412 chars de sig ML-DSA-65 b64
+    HASDOT=65
+    PQV=.T.                # PQCVerify ok no token emitido
+    PQV_ADULTERADO=.F.     # token alterado rejeitado ANTES do SQL
+
+Mesmo resultado no GesCon (CT105, GESCON_PQ_MODE=hybrid). A camada PQ
+rodou dentro do advplc serve — sem processo extra por chamada.
+
+---
+## 8. Tabela-resumo
 
 | Categoria | Algoritmo | Base | Nível | pk/sk | sig/ct |
 |---|---|---|---|---|---|
@@ -550,12 +634,13 @@ $ advplc exec hello-enc.bytecode --decrypt-key file:deploy.kem.json \
 | KEM | X-Wing | MLKEM768+X25519 | híbrido | 1.216 B | 1.120 B |
 | Composite | ML-KEM-768+X25519 | ambos | híbrido | 1.216 B | 1.120 B |
 | Composite | ML-KEM-1024+X448 | ambos | híbrido | 1.624 B | 1.624 B |
+| TLS group | X25519MLKEM768 | ambos | híbrido | Go crypto/tls | serve --tls-* |
 | AEAD | AES-256-GCM | — | 128b | nonce 12 B | tag 16 B |
 | AEAD | XChaCha20-Poly1305 | — | 256b | nonce 24 B | tag 16 B |
 | KDF | Argon2id | memory-hard | — | 256 MiB | t=3 p=2 |
 | Hash | SHA3-256/512 | Keccak | — | — | 32/64 B |
 
-## 8. Referências
+## 9. Referências
 
 - **FIPS 203** — ML-KEM (CRYSTALS-Kyber), agosto/2024.
 - **FIPS 204** — ML-DSA (CRYSTALS-Dilithium), agosto/2024.
