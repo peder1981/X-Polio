@@ -68,7 +68,9 @@ var (
 )
 
 // OpenSigner resolve a URI de chave e abre um Signer no provider do scheme.
-// v1 suporta apenas file://.
+// O provider file: aceita file:path, file:///abs/path e file://localhost/path
+// (authority não-vazia que não seja localhost é rejeitada — não há
+// transporte remoto).
 func OpenSigner(uri string, opts *OpenOptions) (Signer, error) {
 	open, err := providerFor(signerProviders, uri)
 	if err != nil {
@@ -78,7 +80,8 @@ func OpenSigner(uri string, opts *OpenOptions) (Signer, error) {
 }
 
 // OpenDecrypter resolve a URI de chave e abre um Decrypter no provider do
-// scheme. v1 suporta apenas file://.
+// scheme. O provider file: aceita file:path, file:///abs/path e
+// file://localhost/path (mesma regra de OpenSigner).
 func OpenDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
 	open, err := providerFor(decrypterProviders, uri)
 	if err != nil {
