@@ -40,10 +40,6 @@ const (
 	kdfMaxMemoryMB  = 4096 // cap anti-DoS: memory_mb vem do arquivo
 )
 
-// errV1Format marca key files no formato legado v1 (private_key em claro).
-// Task 3 (migração v1→v2) o usa com errors.Is.
-var errV1Format = errors.New("keystore: formato v1 não suportado por este provider; use migração")
-
 // keyFileAAD vincula o ciphertext aos metadados do arquivo: kind e
 // algorithm alterados no JSON mudam o AAD e falham na autenticação.
 func keyFileAAD(kind, algorithm string) []byte {
@@ -244,27 +240,69 @@ func (d *fileDecrypter) Decapsulate(ciphertext []byte) ([]byte, error) {
 	return pqc.Decapsulate(d.algorithm, priv, ciphertext)
 }
 
+// openFileSigner despacha pelo campo version do arquivo: v1 abre o
+// provider legado read-only (legacy.go), v2 o provider cifrado.
 func openFileSigner(uri string, opts *OpenOptions) (Signer, error) {
-	p, err := openKeyFile(uri, kindSigPrivate, opts)
+	body, version, err := probeKeyFile(uri)
 	if err != nil {
 		return nil, err
 	}
-	return &fileSigner{p}, nil
+	switch version {
+	case KeyFileV1Version:
+		return openV1Signer(body)
+	case keyFileVersion:
+		p, err := openKeyFileV2(body, kindSigPrivate, opts)
+		if err != nil {
+			return nil, err
+		}
+		return &fileSigner{p}, nil
+	default:
+		return nil, fmt.Errorf("keystore: versão de key file %d não suportada", version)
+	}
 }
 
+// openFileDecrypter despacha pelo campo version do arquivo: v1 abre o
+// provider legado read-only (legacy.go), v2 o provider cifrado.
 func openFileDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
-	p, err := openKeyFile(uri, kindKEMPrivate, opts)
+	body, version, err := probeKeyFile(uri)
 	if err != nil {
 		return nil, err
 	}
-	return &fileDecrypter{p}, nil
+	switch version {
+	case KeyFileV1Version:
+		return openV1Decrypter(body)
+	case keyFileVersion:
+		p, err := openKeyFileV2(body, kindKEMPrivate, opts)
+		if err != nil {
+			return nil, err
+		}
+		return &fileDecrypter{p}, nil
+	default:
+		return nil, fmt.Errorf("keystore: versão de key file %d não suportada", version)
+	}
 }
 
-func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error) {
+// probeKeyFile lê o arquivo da URI (com cap de tamanho) e devolve o body e
+// a versão do formato para o dispatch v1/v2.
+func probeKeyFile(uri string) ([]byte, int, error) {
 	path, err := fileURIPath(uri)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
+	body, err := readKeyFilePath(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	version, err := keyFileVersionOf(body)
+	if err != nil {
+		return nil, 0, err
+	}
+	return body, version, nil
+}
+
+// readKeyFilePath lê um key file por caminho com o cap de tamanho do
+// formato — usado pelo provider file:// e por Migrate/ReadV1.
+func readKeyFilePath(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("keystore: ler key file: %w", err)
@@ -277,16 +315,27 @@ func openKeyFile(uri, wantKind string, opts *OpenOptions) (*fileProvider, error)
 	if len(body) > maxKeyFileSize {
 		return nil, fmt.Errorf("keystore: key file excede o tamanho máximo de %d bytes", maxKeyFileSize)
 	}
+	return body, nil
+}
+
+// keyFileVersionOf lê só o campo version para o dispatch entre formatos;
+// o body completo é re-parseado pelo provider da versão correspondente.
+func keyFileVersionOf(body []byte) (int, error) {
+	var head struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(body, &head); err != nil {
+		return 0, fmt.Errorf("keystore: key file inválido: %w", err)
+	}
+	return head.Version, nil
+}
+
+// openKeyFileV2 valida e decifra os metadados de um body já identificado
+// como v2 (version conferido por probeKeyFile).
+func openKeyFileV2(body []byte, wantKind string, opts *OpenOptions) (*fileProvider, error) {
 	var kf keyFileV2
 	if err := json.Unmarshal(body, &kf); err != nil {
 		return nil, fmt.Errorf("keystore: key file inválido: %w", err)
-	}
-	switch kf.Version {
-	case 1:
-		return nil, errV1Format
-	case keyFileVersion:
-	default:
-		return nil, fmt.Errorf("keystore: versão de key file %d não suportada", kf.Version)
 	}
 	if kf.Kind != wantKind {
 		return nil, fmt.Errorf("keystore: kind %q inválido; esperado %q", kf.Kind, wantKind)

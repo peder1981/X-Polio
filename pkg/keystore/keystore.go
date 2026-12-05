@@ -103,4 +103,5 @@ func providerFor[T any](providers map[string]T, uri string) (T, error) {
 	return open, nil
 }
 
-// openFileSigner e openFileDecrypter estão em file.go (key file v2).
+// openFileSigner e openFileDecrypter estão em file.go: despacham pelo campo
+// version — v2 cifrado em file.go, v1 legado read-only em legacy.go.

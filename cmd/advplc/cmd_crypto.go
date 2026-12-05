@@ -15,17 +15,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/advpl/compiler/pkg/keystore"
 	"github.com/advpl/compiler/pkg/pqc"
 )
 
-const cryptoKeyFileVersion = 1
+// O formato de key file v1 é definido por pkg/keystore (KeyFileV1): o CLI
+// delega leitura/escrita do layout para não duplicar o formato.
 
-type cryptoKeyFile struct {
-	Version    int    `json:"version"`
-	Kind       string `json:"kind"`
-	Algorithm  string `json:"algorithm"`
-	PublicKey  string `json:"public_key"`
-	PrivateKey string `json:"private_key,omitempty"`
+func zeroBytes(b []byte) {
+	for i := range b {
+		b[i] = 0
+	}
 }
 
 type cryptoFlags struct {
@@ -74,8 +74,8 @@ func writeCryptoKey(path, kind, algorithm string, publicKey, privateKey []byte) 
 	if len(privateKey) != 0 {
 		perm = 0o600
 	}
-	kf := cryptoKeyFile{
-		Version:   cryptoKeyFileVersion,
+	kf := keystore.KeyFileV1{
+		Version:   keystore.KeyFileV1Version,
 		Kind:      kind,
 		Algorithm: algorithm,
 		PublicKey: base64.StdEncoding.EncodeToString(publicKey),
@@ -103,29 +103,11 @@ func writeCryptoKey(path, kind, algorithm string, publicKey, privateKey []byte) 
 	return out.Close()
 }
 
+// readCryptoKey delega para keystore.ReadV1: o parsing do formato v1 mora
+// em pkg/keystore para não duplicar o layout. O privateKey retornado é
+// plaintext — callers devem zerá-lo com zeroBytes após o uso.
 func readCryptoKey(path string) (kind, algorithm string, publicKey, privateKey []byte, err error) {
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return "", "", nil, nil, err
-	}
-	var kf cryptoKeyFile
-	if err := json.Unmarshal(body, &kf); err != nil {
-		return "", "", nil, nil, fmt.Errorf("arquivo de chave inválido: %w", err)
-	}
-	if kf.Version != cryptoKeyFileVersion {
-		return "", "", nil, nil, fmt.Errorf("versão de chave %d não suportada", kf.Version)
-	}
-	publicKey, err = base64.StdEncoding.DecodeString(kf.PublicKey)
-	if err != nil {
-		return "", "", nil, nil, fmt.Errorf("public_key inválida: %w", err)
-	}
-	if kf.PrivateKey != "" {
-		privateKey, err = base64.StdEncoding.DecodeString(kf.PrivateKey)
-		if err != nil {
-			return "", "", nil, nil, fmt.Errorf("private_key inválida: %w", err)
-		}
-	}
-	return kf.Kind, kf.Algorithm, publicKey, privateKey, nil
+	return keystore.ReadV1(path)
 }
 
 func requireCryptoFlags(f *cryptoFlags, names ...string) error {
@@ -254,6 +236,7 @@ func cmdCryptoSign(args []string) error {
 	if kind != "signature-private" || len(priv) == 0 {
 		return fmt.Errorf("--key deve ser uma chave signature-private")
 	}
+	defer zeroBytes(priv)
 	msg, err := os.ReadFile(f.values["in"])
 	if err != nil {
 		return err
@@ -348,6 +331,7 @@ func cmdCryptoOpen(args []string) error {
 	if kind != "kem-private" || len(priv) == 0 {
 		return fmt.Errorf("--key deve ser uma chave kem-private")
 	}
+	defer zeroBytes(priv)
 	body, err := os.ReadFile(f.values["in"])
 	if err != nil {
 		return err
@@ -382,6 +366,7 @@ func cmdCryptoCertify(args []string) error {
 	if kind != "signature-private" || len(issuerPriv) == 0 {
 		return fmt.Errorf("--key deve ser uma chave signature-private")
 	}
+	defer zeroBytes(issuerPriv)
 	subjectKind, subjectAlg, subjectPub, _, err := readCryptoKey(f.values["subject-key"])
 	if err != nil {
 		return err
