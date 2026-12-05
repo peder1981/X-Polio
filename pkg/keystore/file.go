@@ -249,6 +249,9 @@ func openFileSigner(uri string, opts *OpenOptions) (Signer, error) {
 	}
 	switch version {
 	case KeyFileV1Version:
+		if err := rejectPassphraseForV1(opts); err != nil {
+			return nil, err
+		}
 		return openV1Signer(body)
 	case keyFileVersion:
 		p, err := openKeyFileV2(body, kindSigPrivate, opts)
@@ -270,6 +273,9 @@ func openFileDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
 	}
 	switch version {
 	case KeyFileV1Version:
+		if err := rejectPassphraseForV1(opts); err != nil {
+			return nil, err
+		}
 		return openV1Decrypter(body)
 	case keyFileVersion:
 		p, err := openKeyFileV2(body, kindKEMPrivate, opts)

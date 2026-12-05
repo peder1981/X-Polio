@@ -60,6 +60,24 @@ func lookupKEMScheme(name string) (circlkem.Scheme, error) {
 	return scheme, nil
 }
 
+// KEMPrivateKeySize devolve o tamanho da chave privada serializada de
+// algorithm — para composites, xSize + PrivateKeySize do ML-KEM interno.
+// Útil para validar material importado antes de usar/gravar.
+func KEMPrivateKeySize(algorithm string) (int, error) {
+	if spec, ok := compositeKEMSchemes[algorithm]; ok {
+		ml := kemschemes.ByName(spec.mlkem)
+		if ml == nil {
+			return 0, fmt.Errorf("ML-KEM interno indisponível: %s", spec.mlkem)
+		}
+		return spec.xSize + ml.PrivateKeySize(), nil
+	}
+	scheme, err := lookupKEMScheme(algorithm)
+	if err != nil {
+		return 0, err
+	}
+	return scheme.PrivateKeySize(), nil
+}
+
 // GenerateKEMKeyPair generates a pure or composite KEM key pair.
 func GenerateKEMKeyPair(algorithm string) (*KeyPair, error) {
 	if spec, ok := compositeKEMSchemes[algorithm]; ok {

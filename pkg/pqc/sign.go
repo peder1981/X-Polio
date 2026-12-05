@@ -93,6 +93,28 @@ func signaturePublicKeySize(algorithm string) (int, error) {
 	return scheme.PublicKeySize(), nil
 }
 
+// SignatureSeedSize devolve o tamanho da chave privada serializada (seed)
+// de algorithm — para composites, a soma das seeds dos dois componentes.
+// Útil para validar material importado antes de usar/gravar.
+func SignatureSeedSize(algorithm string) (int, error) {
+	if parts, ok := compositeSignatureSchemes[algorithm]; ok {
+		tradScheme, err := lookupSignatureScheme(parts[0])
+		if err != nil {
+			return 0, err
+		}
+		pqScheme, err := lookupSignatureScheme(parts[1])
+		if err != nil {
+			return 0, err
+		}
+		return tradScheme.SeedSize() + pqScheme.SeedSize(), nil
+	}
+	scheme, err := lookupSignatureScheme(algorithm)
+	if err != nil {
+		return 0, err
+	}
+	return scheme.SeedSize(), nil
+}
+
 // GenerateSignatureKeyPair generates a key pair for a pure or composite
 // signature algorithm.
 func GenerateSignatureKeyPair(algorithm string) (*KeyPair, error) {

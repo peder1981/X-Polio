@@ -229,3 +229,38 @@ func TestCompositeSizesMatchRFC9980Artifacts(t *testing.T) {
 		t.Errorf("composite shared secret size=%d, want %d", got, want)
 	}
 }
+
+func TestPrivateKeySizesMatchGeneratedKeys(t *testing.T) {
+	for _, alg := range []string{"Ed25519", "ML-DSA-65", "ML-DSA-65+Ed25519"} {
+		kp, err := GenerateSignatureKeyPair(alg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := SignatureSeedSize(alg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(kp.Private) != want {
+			t.Fatalf("SignatureSeedSize(%s)=%d, chave gerada tem %d", alg, want, len(kp.Private))
+		}
+	}
+	for _, alg := range []string{"ML-KEM-768", "ML-KEM-768+X25519"} {
+		kp, err := GenerateKEMKeyPair(alg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := KEMPrivateKeySize(alg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(kp.Private) != want {
+			t.Fatalf("KEMPrivateKeySize(%s)=%d, chave gerada tem %d", alg, want, len(kp.Private))
+		}
+	}
+	if _, err := SignatureSeedSize("Ed666"); err == nil {
+		t.Fatal("algoritmo de assinatura desconhecido deveria falhar")
+	}
+	if _, err := KEMPrivateKeySize("ML-KEM-999"); err == nil {
+		t.Fatal("KEM desconhecido deveria falhar")
+	}
+}
