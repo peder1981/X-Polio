@@ -555,7 +555,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   bytes: a v4.6.1 saiu com "trailing garbage", a v4.7.0 com tar.gz ilegível — com o
   workflow verde. Os pacotes só-CLI agora se chamam `advpp-cli-<versão>-<so>-<arch>`
   (linux-amd64, linux-arm64, darwin-arm64, windows-amd64), como já documentado em
-  `docs/MANUAL_ADVPLC.md`; os pacotes `advpp-<versão>-<plataforma>` são a suíte completa.
+  `docs/MANUAL_X-POLIO.md`; os pacotes `advpp-<versão>-<plataforma>` são a suíte completa.
 - **`install.sh` não funcionava:** baixava `advpp-cli-<versão>-…tar.gz`, nome que nenhuma
   release publicava; no macOS o binário dentro do pacote ainda se chamava `advplc-darwin`.
 - **`make package` apagava o `./advplc` da raiz do repositório** (build e `rm -f` no

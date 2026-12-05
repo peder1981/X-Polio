@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go, `pkg/vm` (VM/natives), `pkg/runtime` (`advplrt.Value`), `pkg/compiler` (bytecode), Go `testing`.
 
-**Spec:** `docs/superpowers/specs/2026-08-09-advpp-tdn-integral-design.md`
+**Spec:** `docs/superpowers/specs/2026-08-09-x-polio-tdn-integral-design.md`
 
 ## Global Constraints
 

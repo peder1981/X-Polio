@@ -48,9 +48,9 @@ sem prosa de marketing, sem inflar.
 ## 3. Documentação afetada
 
 Atualizar só o que a mudança realmente toca, entre:
-`README.md`, `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`,
+`README.md`, `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`,
 `docs/COMPONENT_STATUS.md`, `docs/PROTHEUS_COMPATIBILITY.md`,
-`docs/MANUAL_ADVPLC.md`, `docs/tdn-known-limitations.md`,
+`docs/MANUAL_X-POLIO.md`, `docs/tdn-known-limitations.md`,
 `docs/tdn-pendencias.md`, `ROADMAP.md` (fechar item se a release
 resolveu algo que estava lá).
 

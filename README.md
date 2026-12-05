@@ -66,7 +66,7 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 - **Criptografia** (`Argon2id`, classe `tPBKDF2`): Argon2id (RFC9106) e PBKDF2 (SHA1–SHA3-512) via `golang.org/x/crypto`; ver [Criptografia](#criptografia--argon2id-e-pbkdf2-tpbkdf2)
 - **Criptografia PQ/T do compilador** (`advplc crypto`, `pkg/pqc`): assinaturas Ed25519/Ed448, ML-DSA e SLH-DSA; composites `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`; KEMs ML-KEM, ECDH, X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`; envelopes AES-256-GCM e certificação operacional assinada. Formato próprio versionado, sem interoperabilidade com formatos externos de autorização de compilação, OpenPGP ou X.509; ver [`docs/pqcrypto.md`](docs/pqcrypto.md)
 - **Classes utilitárias X-Polio** (`tHashMap`, `tJsonParser`, `tUnicode`): formas OOP documentadas na documentação técnica de referência, interoperando com a API funcional já existente; ver [Classes utilitárias X-Polio](#classes-utilitárias-x-polio-thashmap-tjsonparser-tunicode)
-- **Inspeção e manipulação de RPO** (`advplc rpo`, `pkg/rpo`): lê/escreve a estrutura de container do RPO (Repositório de Programas Objeto) — `info`, `identify`, `decompose`/`build` com round-trip byte-a-byte comprovado, e `extract [--auto]` para obter a lista de funções rodando um appserver real sob `gdb`; ver [Manual do AdvPlc](docs/MANUAL_ADVPLC.md#inspeção-e-manipulação-de-rpo-advplc-rpo) e a investigação completa em [`docs/rpo-format.md`](docs/rpo-format.md)
+- **Inspeção e manipulação de RPO** (`advplc rpo`, `pkg/rpo`): lê/escreve a estrutura de container do RPO (Repositório de Programas Objeto) — `info`, `identify`, `decompose`/`build` com round-trip byte-a-byte comprovado, e `extract [--auto]` para obter a lista de funções rodando um appserver real sob `gdb`; ver [Manual do AdvPlc](docs/MANUAL_X-POLIO.md#inspeção-e-manipulação-de-rpo-advplc-rpo) e a investigação completa em [`docs/rpo-format.md`](docs/rpo-format.md)
 
 ## Servidor MCP (`MCPServer`)
 
@@ -1229,9 +1229,9 @@ comportamento que nenhum caso de uso exercitou.
 
 **Status:** 87 opcodes implementados na VM (0–86).
 
-**Documentação:** `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` seção 4.3 documenta todos os opcodes (0–86), nomes, descrições e efeito de stack.
+**Documentação:** `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md` seção 4.3 documenta todos os opcodes (0–86), nomes, descrições e efeito de stack.
 
-Consulte `./docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` para tabela detalhada e exemplos de cada opcode.
+Consulte `./docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md` para tabela detalhada e exemplos de cada opcode.
 
 ### Resource Limits (Proteção contra DoS)
 

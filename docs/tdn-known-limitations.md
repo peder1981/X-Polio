@@ -1,7 +1,7 @@
 # Limitações arquiteturais conhecidas (VM X-Polio)
 
 Descobertas durante a implementação da série de cobertura íntegra da referência técnica
-X-Polio (`docs/superpowers/plans/2026-08-09-advpp-tdn-integral-plan.md`).
+X-Polio (`docs/superpowers/plans/2026-08-09-x-polio-tdn-integral-plan.md`).
 Funções cujo comportamento documentado na referência técnica depende de uma dessas
 limitações devem implementar o que for possível e documentar o gap
 explicitamente no código — não inventar workarounds ad-hoc por função.

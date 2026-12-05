@@ -32,7 +32,7 @@ package vm
 //   - TCLink/DbConnection: TCLink continua abrindo um SQLiteEngine local
 //     (comportamento inalterado). DbConnection():New()/Connect() abre uma
 //     conexão real (PostgreSQL/Oracle/MSSQL) via pkg/db.OpenRemote — ver
-//     docs/superpowers/specs/2026-09-16-advpp-multidb-design.md.
+//     docs/superpowers/specs/2026-09-16-x-polio-multidb-design.md.
 //   - LIMITAÇÃO CONHECIDA — introspecção de schema sob TOPCONN (achado #2
 //     da revisão final da branch multidb): TCSTRUCT, dbaccessObjectType e
 //     dbaccessObjectExists (abaixo) consultam `sqlite_master`/

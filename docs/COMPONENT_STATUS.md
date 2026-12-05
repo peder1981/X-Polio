@@ -287,7 +287,7 @@ Além do `TerminalUIProvider` (diálogos prontos: `MSDIALOG`/`FWGetText`/
 um programa X-Polio compor a própria TUI — estilo opencode/Claude Code (caixas
 com borda, markdown renderizado no terminal, tela alternativa, streaming de
 LLM token a token). Ver `pkg/vm/ui_render.go` e seção 4.4.1 do
-`GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`.
+`GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`.
 
 ### O Que Funciona:
 - ✅ **`UiBox`/`UiStreamBox`/`UiStreamReset`** (lipgloss): caixa com borda

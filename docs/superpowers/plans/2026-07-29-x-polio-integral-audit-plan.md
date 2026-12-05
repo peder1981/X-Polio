@@ -1149,7 +1149,7 @@ Ready for Stability Cycle (Task 8)"
 
 ---
 
-**Plan saved to:** `/home/peder/Projetos/X-Polio/docs/superpowers/plans/2026-07-29-advpp-integral-audit-plan.md`
+**Plan saved to:** `/home/peder/Projetos/X-Polio/docs/superpowers/plans/2026-07-29-x-polio-integral-audit-plan.md`
 
 This file contains the complete 27-task decomposition across all 3 cycles with full step-by-step instructions, actual code blocks, and test cases.
 

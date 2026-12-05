@@ -51,8 +51,8 @@ The README.md contains **extensive claims about features and documentation** tha
 ### Medium Problems (5)
 
 8. **Wrong Path Reference** (Lines 823, 831)
-   - References `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`
-   - File is at `./GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` (root)
+   - References `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`
+   - File is at `./GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md` (root)
 
 9. **Missing File: tests/classifier_demo.prw** (Line 595)
    - Example referenced but missing
@@ -110,7 +110,7 @@ The README.md contains **extensive claims about features and documentation** tha
 - [ ] Update autodiff docs to reflect Adam/SoftmaxCE
 
 ### MEDIUM (Before v2.1)
-- [ ] Fix path to GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md
+- [ ] Fix path to GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md
 - [ ] Remove or create tests/classifier_demo.prw
 - [ ] Add caveat about native function stubs
 - [ ] Verify/document LLM/Tensor/Autograd actually exist
