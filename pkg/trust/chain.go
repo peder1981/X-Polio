@@ -33,13 +33,25 @@ const maxChainLinks = 3
 //     emitido por terceiros seja aceito como raiz só porque declara
 //     Issuer=pinned. Raiz não autoassinada ou com assinatura quebrada →
 //     ErrBadChain.
-//  4. Revogação: o fingerprint do subject de CADA elo (raiz incluída —
-//     revogar a raiz equivale a distrust) é consultado em IsRevoked;
-//     presente → ErrRevoked. Com policy revocation=required, cada elo deve
-//     ser coberto por ao menos uma CRL emitida pelo emissor do elo
-//     (crl.Issuer == cert.Issuer — a binding Issuer↔chave já foi provada
-//     pelo passo 2); elo sem CRL aplicável → ErrCRLMissing. Com
-//     best-effort, ausência de CRL não falha.
+//  4. Revogação — só CRLs VERIFICADAS falam:
+//     a) Chaves de emissor: para cada elo i < len-1, cert.Issuer ↔ chave
+//     de subject do elo i+1 (binding provado no passo 2); a raiz é
+//     autoassinada e emite a própria CRL (passo 3).
+//     b) Cada CRL da lista com Issuer == cert.Issuer de algum elo é
+//     verificada com a chave desse emissor via VerifyCRL; estrutura ou
+//     assinatura inválida → ErrInvalidCRL, em QUALQUER política:
+//     best-effort tolera ausência de CRL, nunca CRL adulterada. CRL
+//     cujo Issuer não consta na cadeia é ignorada — não temos a chave
+//     para verificá-la, e honrar entradas de lista não autenticada
+//     abriria DoS por revogação forjada.
+//     c) O fingerprint do subject de CADA elo (raiz incluída — revogar a
+//     raiz equivale a distrust) é consultado em IsRevoked sobre a lista
+//     filtrada de CRLs verificadas; presente → ErrRevoked. Semântica:
+//     revogação é por CHAVE, escopo global (ver doc de IsRevoked).
+//     d) Com policy revocation=required, cada elo deve ser coberto por ao
+//     menos uma CRL verificada emitida pelo emissor do elo; elo sem
+//     CRL aplicável → ErrCRLMissing. Valor de policy fora do enum
+//     (store montado sem Validate) é tratado como required — fail-closed.
 func ChainVerify(chain []*pqc.Certificate, store *Store, crls []*CRL, at time.Time) error {
 	if len(chain) == 0 || len(chain) > maxChainLinks {
 		return fmt.Errorf("trust: cadeia com %d elos, esperado entre 1 e %d: %w", len(chain), maxChainLinks, ErrBadChain)
@@ -80,14 +92,61 @@ func ChainVerify(chain []*pqc.Certificate, store *Store, crls []*CRL, at time.Ti
 		return linkError(len(chain)-1, root, at, err)
 	}
 
-	// Passo 4: revogação — subject de cada elo, raiz incluída.
-	required := store != nil && store.Policy.Revocation == RevocationRequired
+	// Passo 4a: mapa emissor→chave. O elo i é emitido pela chave de
+	// subject do elo i+1; a raiz se emite (autoassinatura provada no
+	// passo 3). A binding Issuer↔fingerprint já foi provada por
+	// VerifyCertificate, então cert.Issuer é sempre o fingerprint da
+	// chave correspondente.
+	issuerKeys := make(map[string]*pqc.KeyPair, len(chain))
 	for i, cert := range chain {
-		if IsRevoked(subjectFPs[i], crls) {
+		if i < len(chain)-1 {
+			issuerKeys[cert.Issuer] = subjectKeys[i+1]
+		} else {
+			issuerKeys[cert.Issuer] = subjectKeys[i]
+		}
+	}
+
+	// Passo 4b: verifica cada CRL aplicável e monta a lista efetiva —
+	// só CRLs verificadas alimentam IsRevoked e a cobertura de required.
+	// CRL de emissor fora da cadeia não é verificável e é ignorada.
+	verifiedCRLs := make([]*CRL, 0, len(crls))
+	for _, crl := range crls {
+		if crl == nil {
+			continue
+		}
+		key, ok := issuerKeys[crl.Issuer]
+		if !ok {
+			continue
+		}
+		if err := VerifyCRL(crl, key); err != nil {
+			return fmt.Errorf("trust: CRL do emissor %s não verifica: %v: %w",
+				crl.Issuer, err, ErrInvalidCRL)
+		}
+		verifiedCRLs = append(verifiedCRLs, crl)
+	}
+
+	// Passo 4c/4d: revogação e cobertura. Política com default
+	// fail-closed: qualquer valor que não seja explicitamente
+	// best-effort — inclusive valores fora do enum, possíveis em store
+	// montado em memória sem Validate — é tratado como required.
+	// Silenciar para best-effort desligaria a checagem de revogação por
+	// acidente de configuração; exigir CRL por engano só adiciona
+	// exigência, nunca abre porta.
+	required := true
+	if store != nil {
+		switch store.Policy.Revocation {
+		case RevocationBestEffort:
+			required = false
+		default:
+			// RevocationRequired ou valor inválido: permanece required.
+		}
+	}
+	for i, cert := range chain {
+		if IsRevoked(subjectFPs[i], verifiedCRLs) {
 			return fmt.Errorf("trust: elo %d (%q) revogado: %w", i, cert.Subject, ErrRevoked)
 		}
-		if required && !crlCoversIssuer(cert.Issuer, crls) {
-			return fmt.Errorf("trust: elo %d (%q) sem CRL aplicável do emissor %s: %w",
+		if required && !crlCoversIssuer(cert.Issuer, verifiedCRLs) {
+			return fmt.Errorf("trust: elo %d (%q) sem CRL verificada do emissor %s: %w",
 				i, cert.Subject, cert.Issuer, ErrCRLMissing)
 		}
 	}

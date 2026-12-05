@@ -147,15 +147,63 @@ func TestChainVerifyRejectsNotYetValidLeaf(t *testing.T) {
 
 func TestChainVerifyRejectsRevokedLeaf(t *testing.T) {
 	chain, rootKP, interKP, leafKP := buildHappyChain(t)
-	crls := []*CRL{{Issuer: testFingerprintOf(interKP), Revoked: []CRLEntry{{Fingerprint: testFingerprintOf(leafKP), Reason: "comprometida"}}}}
+	crls := []*CRL{testIssueCRL(t, interKP, []CRLEntry{
+		{Fingerprint: testFingerprintOf(leafKP), Reason: "comprometida"},
+	})}
 	requireErrIs(t, ChainVerify(chain, storePinning(rootKP), crls, chainTestBase), ErrRevoked)
 }
 
 func TestChainVerifyRejectsRevokedRoot(t *testing.T) {
 	// Revogar a raiz equivale a distrust: aplica-se a todos os elos.
 	chain, rootKP, _, _ := buildHappyChain(t)
-	crls := []*CRL{{Issuer: testFingerprintOf(rootKP), Revoked: []CRLEntry{{Fingerprint: testFingerprintOf(rootKP), Reason: "distrust"}}}}
+	crls := []*CRL{testIssueCRL(t, rootKP, []CRLEntry{
+		{Fingerprint: testFingerprintOf(rootKP), Reason: "distrust"},
+	})}
 	requireErrIs(t, ChainVerify(chain, storePinning(rootKP), crls, chainTestBase), ErrRevoked)
+}
+
+func TestChainVerifyIgnoresCRLFromForeignIssuer(t *testing.T) {
+	// Escopo global de revogação vale apenas para CRLs VERIFICADAS: uma
+	// CRL assinada por emissor fora da cadeia não é verificável (não
+	// temos a chave) e é ignorada — honrar suas entradas abriria DoS por
+	// revogação forjada. Aqui o estranho "revoga" a folha e a cadeia
+	// continua válida.
+	chain, rootKP, _, leafKP := buildHappyChain(t)
+	stranger := testKeyPair(t)
+	crls := []*CRL{testIssueCRL(t, stranger, []CRLEntry{
+		{Fingerprint: testFingerprintOf(leafKP), Reason: "revogação forjada"},
+	})}
+	if err := ChainVerify(chain, storePinning(rootKP), crls, chainTestBase); err != nil {
+		t.Fatalf("CRL de emissor estranho deveria ser ignorada: %v", err)
+	}
+}
+
+func TestChainVerifyRejectsUnsignedCRL(t *testing.T) {
+	// CRL aplicável (Issuer = emissor da folha) mas sem assinatura: falha
+	// fechada como ErrInvalidCRL em qualquer política — best-effort
+	// tolera ausência de CRL, nunca CRL adulterada/não verificável.
+	chain, rootKP, interKP, _ := buildHappyChain(t)
+	unsigned := []*CRL{{Issuer: testFingerprintOf(interKP)}}
+
+	for _, policy := range []string{RevocationBestEffort, RevocationRequired} {
+		store := storePinning(rootKP)
+		store.Policy.Revocation = policy
+		requireErrIs(t, ChainVerify(chain, store, unsigned, chainTestBase), ErrInvalidCRL)
+	}
+}
+
+func TestChainVerifyRejectsTamperedCRL(t *testing.T) {
+	// CRL assinada válida adulterada depois da emissão (entrada injetada):
+	// a assinatura quebra e ChainVerify recusa mesmo em best-effort.
+	chain, rootKP, interKP, _ := buildHappyChain(t)
+	crl := testIssueCRL(t, interKP, nil)
+	crl.Revoked = []CRLEntry{{Fingerprint: testFingerprint, Reason: "injetada"}}
+
+	for _, policy := range []string{RevocationBestEffort, RevocationRequired} {
+		store := storePinning(rootKP)
+		store.Policy.Revocation = policy
+		requireErrIs(t, ChainVerify(chain, store, []*CRL{crl}, chainTestBase), ErrInvalidCRL)
+	}
 }
 
 func TestChainVerifyRequiredMissingCRL(t *testing.T) {
@@ -166,16 +214,37 @@ func TestChainVerifyRequiredMissingCRL(t *testing.T) {
 	// Sem nenhuma CRL: required falha fechado.
 	requireErrIs(t, ChainVerify(chain, store, nil, chainTestBase), ErrCRLMissing)
 
+	// CRL de emissor fora da cadeia não conta para cobertura.
+	foreign := []*CRL{testIssueCRL(t, testKeyPair(t), nil)}
+	requireErrIs(t, ChainVerify(chain, store, foreign, chainTestBase), ErrCRLMissing)
+
 	// Cobertura parcial (só o emissor da folha): o intermediário e a raiz
 	// continuam sem CRL aplicável.
-	partial := []*CRL{{Issuer: testFingerprintOf(interKP)}}
+	partial := []*CRL{testIssueCRL(t, interKP, nil)}
 	requireErrIs(t, ChainVerify(chain, store, partial, chainTestBase), ErrCRLMissing)
 
 	// Cobertura completa: CRL do intermediário cobre a folha; CRL da raiz
 	// cobre intermediário e a própria raiz (self-issued).
-	full := []*CRL{{Issuer: testFingerprintOf(interKP)}, {Issuer: testFingerprintOf(rootKP)}}
+	full := []*CRL{testIssueCRL(t, interKP, nil), testIssueCRL(t, rootKP, nil)}
 	if err := ChainVerify(chain, store, full, chainTestBase); err != nil {
 		t.Fatalf("required com cobertura completa deveria verificar: %v", err)
+	}
+}
+
+func TestChainVerifyInvalidPolicyFailsClosed(t *testing.T) {
+	// Q3 (review): store montado à mão sem Validate pode carregar
+	// policy.revocation fora do enum. Tratado como required — falha
+	// fechado, nunca silencia para best-effort.
+	chain, rootKP, interKP, _ := buildHappyChain(t)
+	store := storePinning(rootKP)
+	store.Policy.Revocation = "never"
+	requireErrIs(t, ChainVerify(chain, store, nil, chainTestBase), ErrCRLMissing)
+
+	// Com cobertura completa de CRLs válidas, o store "inválido" passa:
+	// a política efetiva foi required, não erro.
+	full := []*CRL{testIssueCRL(t, interKP, nil), testIssueCRL(t, rootKP, nil)}
+	if err := ChainVerify(chain, store, full, chainTestBase); err != nil {
+		t.Fatalf("policy inválida tratada como required deveria verificar com CRLs: %v", err)
 	}
 }
 
@@ -203,6 +272,56 @@ func TestChainVerifyRejectsNonSelfSignedRoot(t *testing.T) {
 func TestChainVerifyNilStoreIsUntrusted(t *testing.T) {
 	chain, _, _, _ := buildHappyChain(t)
 	requireErrIs(t, ChainVerify(chain, nil, nil, chainTestBase), ErrUntrusted)
+}
+
+// --- Fixes Q4 do review da Task 6 -------------------------------------
+
+func TestChainVerifyTwoLinkChain(t *testing.T) {
+	// Cadeia de 2 elos: folha emitida diretamente pela raiz pinada.
+	rootKP := testKeyPair(t)
+	leafKP := testKeyPair(t)
+	nb := chainTestBase.Add(-time.Hour)
+	root := testIssue(t, rootKP, "CN=raiz-2elos", rootKP.Public, nb, chainTestTTL)
+	leaf := testIssue(t, rootKP, "CN=folha-2elos", leafKP.Public, nb, chainTestTTL)
+	if err := ChainVerify([]*pqc.Certificate{leaf, root}, storePinning(rootKP), nil, chainTestBase); err != nil {
+		t.Fatalf("cadeia de 2 elos válida deveria verificar: %v", err)
+	}
+}
+
+func TestChainVerifyRejectsMalformedSubjectKey(t *testing.T) {
+	// subject_public_key não-base64 é malformação, não falha de
+	// assinatura: a decodificação do passo 1 falha antes de qualquer
+	// verificação criptográfica.
+	chain, rootKP, _, _ := buildHappyChain(t)
+	chain[0].SubjectPublicKey = "!!!não-é-base64!!!"
+	requireErrIs(t, ChainVerify(chain, storePinning(rootKP), nil, chainTestBase), ErrBadChain)
+}
+
+func TestChainVerifyAtExactNotAfter(t *testing.T) {
+	// Boundary: a janela é [not_before, not_after) — at == not_after já
+	// está vencido para o elo que expira naquele instante.
+	chain, rootKP, _, _ := buildHappyChain(t)
+	na, err := time.Parse(time.RFC3339, chain[0].NotAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireErrIs(t, ChainVerify(chain, storePinning(rootKP), nil, na), ErrExpired)
+	if err := ChainVerify(chain, storePinning(rootKP), nil, na.Add(-time.Second)); err != nil {
+		t.Fatalf("um segundo antes de not_after deveria verificar: %v", err)
+	}
+}
+
+func TestChainVerifyRejectsIssuerBindingMismatch(t *testing.T) {
+	// Falha isolada de issuer-binding: a folha é íntegra e bem assinada,
+	// mas foi emitida por OUTRA chave — seu Issuer não casa com o
+	// fingerprint do subject do elo seguinte. VerifyCertificate rejeita
+	// no binding antes mesmo de checar a assinatura.
+	chain, rootKP, _, _ := buildHappyChain(t)
+	stranger := testKeyPair(t)
+	leafKP := testKeyPair(t)
+	chain[0] = testIssue(t, stranger, "CN=folha-emissor-errado", leafKP.Public,
+		chainTestBase.Add(-time.Hour), chainTestTTL)
+	requireErrIs(t, ChainVerify(chain, storePinning(rootKP), nil, chainTestBase), ErrBadChain)
 }
 
 func TestIsRevoked(t *testing.T) {
