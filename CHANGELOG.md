@@ -2,6 +2,28 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.0.0] - 2026-12-05
+
+### Removed
+- **Toolchain de inspeção/manipulação de repositório Aquele-Que-Não-Deve-Ser-Nomeado removida por
+  completo** — `advplc rpo *` (info, identify, decompose, build, extract,
+  auth, token, apo, pull, regions, decrypt, analyze) e `advplc inject`
+  deixam de existir, junto com `pkg/rpo` (parser, decriptação, injetor,
+  codec wire, sessão DAP), `tools/rpo-live-inspect/`, `rpo-live-inspect/`,
+  `tools/build-integration/`, `tools/deploy-rpo.sh` e os scripts
+  `scripts/{extract_rpo_sources,rpo-extract,capture_on_patch}.sh`.
+  Diretórios `rpo-live-inspect/` passam a ser ocultos via `.gitignore`.
+- **Documentação interna da toolchain removida** — `docs/_archive/*RPO*`,
+  `*PROTHEUS*`, `*811R4*`, `rpo-deployment/`, `rpo-seeds/`, `rpo-evidence/`,
+  `rpo-keys/`, `rpo-engineering/`, `docs/chave-compilacao.md` e `CONTEXT.md`.
+
+### Changed
+- **Nomenclatura "RPO" → "repositório"** em todo texto visível (help do
+  `advplc serve`, MANUAL_X-POLIO, README, docs) e em comentários de
+  código/testes; `pkg/vm/rpo_native.go` renomeado para
+  `repositorio_native.go` (natives AdvPL de compatibilidade preservadas).
+- **"Protheus 12" → "X-Polio"** nos comentários de corpus/testes.
+
 ## [5.1.2] - 2026-12-05
 
 ### Changed
