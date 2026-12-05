@@ -213,12 +213,17 @@ func TestLoadStorePolicyNullGetsDefaults(t *testing.T) {
 
 func TestLoadStoreRejectsBadFingerprint(t *testing.T) {
 	for _, fp := range []string{
-		"0123456789abcdef", // sem prefixo
-		"sha256:0123",      // algoritmo errado
-		"SHA3-256:0123",    // prefixo é case-sensitive
-		"sha3-256:",        // vazio após o prefixo
-		"",                 // vazio
-		" sha3-256:0123",   // espaço à esquerda
+		"0123456789abcdef",                          // sem prefixo
+		"sha256:0123",                               // algoritmo errado
+		"SHA3-256:" + strings.Repeat("a", 64),       // prefixo é case-sensitive
+		"sha3-256:",                                 // vazio após o prefixo
+		"",                                          // vazio
+		" sha3-256:" + strings.Repeat("a", 64),      // espaço à esquerda
+		"sha3-256:" + strings.Repeat("a", 63),       // curto
+		"sha3-256:" + strings.Repeat("a", 65),       // longo
+		"sha3-256:" + strings.Repeat("g", 64),       // não-hex
+		"sha3-256:" + strings.Repeat("a", 63) + " ", // espaço à direita
+		"sha3-256:0x" + strings.Repeat("a", 62),     // prefixo 0x não é hex puro
 	} {
 		path := mutateStore(t, func(m map[string]any) {
 			m["roots"].([]any)[0].(map[string]any)["fingerprint"] = fp
@@ -227,6 +232,69 @@ func TestLoadStoreRejectsBadFingerprint(t *testing.T) {
 			t.Fatalf("fingerprint %q deveria falhar", fp)
 		} else if !strings.Contains(err.Error(), "fingerprint") {
 			t.Fatalf("erro deveria mencionar fingerprint: %v", err)
+		}
+	}
+}
+
+func TestLoadStoreRejectsUppercaseFingerprint(t *testing.T) {
+	// Decisão: fingerprint é exigido em hex minúsculo — o formato canônico
+	// que pqc.publicKeyFingerprint produz e com que IsTrustedRoot casa por
+	// match exato. Uppercase é rejeitado com erro claro, não normalizado.
+	path := mutateStore(t, func(m map[string]any) {
+		m["roots"].([]any)[0].(map[string]any)["fingerprint"] =
+			"sha3-256:" + strings.Repeat("A", 64)
+	})
+	_, err := LoadStore(path)
+	if err == nil {
+		t.Fatal("fingerprint uppercase deveria falhar")
+	}
+	if !strings.Contains(err.Error(), "minúsculo") {
+		t.Fatalf("erro deveria orientar que o hash deve ser minúsculo: %v", err)
+	}
+}
+
+func TestLoadStoreRejectsUnknownFields(t *testing.T) {
+	// Hardening: chave desconhecida não pode relaxar a política
+	// silenciosamente — typo "polici" deixaria policy de fora e herdaria os
+	// defaults permissivos (warn-allow/best-effort), um downgrade mudo.
+	cases := []struct {
+		name   string
+		mutate func(map[string]any)
+	}{
+		{"typo em policy", func(m map[string]any) {
+			m["polici"] = m["policy"]
+			delete(m, "policy")
+		}},
+		{"chave extra top-level", func(m map[string]any) {
+			m["extra"] = true
+		}},
+		{"typo dentro de policy", func(m map[string]any) {
+			m["policy"].(map[string]any)["min_signaturez"] = 2
+		}},
+		{"typo dentro de root", func(m map[string]any) {
+			m["roots"].([]any)[0].(map[string]any)["fingerprin"] = testFingerprint
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := mutateStore(t, tc.mutate)
+			if _, err := LoadStore(path); err == nil {
+				t.Fatal("chave desconhecida deveria falhar, não ser ignorada")
+			}
+		})
+	}
+}
+
+func TestLoadStoreRejectsTrailingData(t *testing.T) {
+	// Unmarshal rejeitava lixo após o objeto; o Decoder estrito deve manter
+	// a mesma postura.
+	for _, body := range []string{
+		`{"version":1,"roots":[],"policy":{"unsigned":"deny","revocation":"required","min_signatures":1}} trailing`,
+		`{"version":1,"roots":[],"policy":{"unsigned":"deny","revocation":"required","min_signatures":1}} {}`,
+	} {
+		path := writeStore(t, body)
+		if _, err := LoadStore(path); err == nil {
+			t.Fatalf("dados após o objeto JSON deveriam falhar: %q", body)
 		}
 	}
 }
