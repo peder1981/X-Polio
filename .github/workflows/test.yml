@@ -23,10 +23,28 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+      - name: Defender exclusion (Windows)
+        # Scan em tempo real do Defender penaliza fortemente o file I/O
+        # intensivo de compilação Go no Windows. Excluímos workspace e
+        # caches do Go num runner efêmero e descartável.
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE
+          Add-MpPreference -ExclusionPath "$env:USERPROFILE\go"
+          Add-MpPreference -ExclusionPath "$env:LOCALAPPDATA\go-build"
+          Add-MpPreference -ExclusionProcess go.exe
       - name: Install Fyne dependencies (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev
       - name: go vet
+        # Só ubuntu-latest: o step Cross-compile abaixo já roda GOOS=windows/
+        # darwin go vet para cada alvo publicado (cobre o código específico
+        # de cada SO), e o vet nativo com CGO/Fyne acontece aqui no Linux —
+        # rodar vet de novo nos runners Windows/macOS era trabalho 100%
+        # redundante (medido: 8,2 min no Windows, que com multiplicador 2x
+        # era o maior custo individual da matriz).
+        if: matrix.os == 'ubuntu-latest'
         # -unsafeptr=false: pkg/vm/dyncall_native.go implementa FFI real
         # (DynCall/tRunDll) e precisa desreferenciar endereços de memória
         # crus vindos de fora do heap Go (Dlsym de uma DLL/SO carregada
