@@ -15,7 +15,8 @@
 //	  uint8  flags               # bit0: encrypted (ENCBLOCK presente)
 //	  uint8[32] payload_digest   # SHA3-256(payload)
 //	  uint64 payload_len         # bytes do payload
-//	  uint8  sig_count           # N assinaturas (>= 1; 0 é ErrMalformed)
+//	  uint8  sig_count           # N assinaturas (>= 1; 0 só com flags.encrypted —
+//	                             # artefato cifrado aguardando assinatura)
 //	  por sig i:
 //	    uint8  alg_id_len | alg_id bytes         # ex. "ML-DSA-65+Ed25519"
 //	    uint32 sig_len | sig bytes
@@ -24,7 +25,9 @@
 //	ENCBLOCK (somente se flags.encrypted, imediatamente antes do SIGBLOCK):
 //	  uint32 encblock_len        # tamanho total do ENCBLOCK, incluindo este campo
 //	  uint8  kem_alg_len | kem_alg bytes
-//	  uint32 envelope_len | envelope_json bytes  # pqc.EncryptionEnvelope
+//	  uint32 envelope_len | envelope_json bytes  # pqc.EncryptionEnvelope com
+//	                             # ciphertext detacado ("") — o corpo cifrado
+//	                             # é a própria região de payload (Task 12)
 //
 // O parser ancora no magic do EOF e caminha de trás pra frente: sigblock_len
 // é o primeiro campo do bloco, logo o início do SIGBLOCK é um fixpoint — o
@@ -80,7 +83,9 @@ type SigEntry struct {
 }
 
 // EncBlock carrega o contexto de decifragem do payload cifrado (envelope
-// produzido por pqc.Seal). Presente apenas quando flags.encrypted está set.
+// produzido por pqc.Seal, com o ciphertext detacado — o corpo AEAD é a
+// própria região de payload). Presente apenas quando flags.encrypted está
+// set.
 type EncBlock struct {
 	Algorithm string
 	Envelope  *pqc.EncryptionEnvelope
@@ -166,8 +171,12 @@ func parseSigblock(data []byte, p, end int) (*Trailer, bool) {
 	copy(digest[:], b[5:37])
 	payloadLen := binary.LittleEndian.Uint64(b[37:45])
 	sigCount := int(b[45])
-	if sigCount == 0 {
-		return nil, false // trailer sem assinatura não faz sentido
+	if sigCount == 0 && flags&flagEncrypted == 0 {
+		// Trailer sem assinatura não faz sentido — EXCETO o artefato
+		// cifrado ainda não assinado (Encrypt, Task 12): o ENCBLOCK só
+		// existe dentro de um trailer, então o estágio intermediário
+		// encrypt→sign carrega sig_count=0 legitimamente.
+		return nil, false
 	}
 
 	pos := 46

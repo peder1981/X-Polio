@@ -19,11 +19,18 @@ var (
 	// autoria inválida (esta última é detectada na verificação de assinatura).
 	ErrTampered = errors.New("artefato adulterado: digest do payload não confere")
 	// ErrAlreadySigned é usado por Sign (Task 9) para rejeitar re-assinatura
-	// de artefato que já possui trailer com sig_count > 0.
+	// de artefato que já possui trailer com sig_count > 0, e por Encrypt
+	// (Task 12) para rejeitar cifragem de artefato assinado — cifrar muda o
+	// digest e invalidaria a assinatura (a ordem correta é encrypt→sign).
 	ErrAlreadySigned = errors.New("artefato já possui trailer de assinatura")
-	// ErrEncrypted é usado por ExtractPayload com política de decifragem
-	// (Task 12): payload cifrado exige Decrypter; sem ele a extração falha.
+	// ErrEncrypted é usado por Verify (flags.encrypted checado depois das
+	// assinaturas) e por Encrypt sobre artefato já cifrado: o payload
+	// cifrado exige um keystore.Decrypter para voltar a ser lido.
 	ErrEncrypted = errors.New("artefato cifrado: decrypter ausente")
+	// ErrAlgorithmMismatch é usado por Decrypt quando o algoritmo KEM do
+	// decrypter difere do kem_alg gravado no ENCBLOCK — chave certa do
+	// tipo errado, erro do caller e não do artefato.
+	ErrAlgorithmMismatch = errors.New("algoritmo do decrypter difere do artefato")
 	// ErrInsufficientSigs indica trailer íntegro cujo número de assinaturas
 	// não atinge policy.min_signatures do trust store. É falha de política,
 	// não de formato nem de criptografia — as assinaturas presentes podem
