@@ -48,7 +48,7 @@ import (
 func montaRest(bc *compiler.Bytecode, opts *Options) (*rest.Server, []error) {
 	regVM := vm.NewVM(bc, false)
 	attachDatabase(regVM, opts)
-	srv := rest.NewServer("advpl-serve", "1.0")
+	srv := rest.NewServer("xpolio-serve", "1.0")
 	// Framework endpoints da protheus-lib-core primeiro: rotas do fonte
 	// registradas depois vencem em caso de mesma method+path.
 	registraFrameworkRoutes(srv, opts)

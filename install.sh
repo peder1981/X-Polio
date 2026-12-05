@@ -1,5 +1,5 @@
 #!/bin/sh
-# X-Polio — compilador AdvPL/TLPP e toolchain
+# X-Polio — compilador X-Polio e toolchain
 # Copyright (C) 2026 Peder Munksgaard
 #
 # This program is free software: you can redistribute it and/or modify

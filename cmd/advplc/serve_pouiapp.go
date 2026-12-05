@@ -113,7 +113,7 @@ func servePouiApp(appPath, fonte string, opts *Options) error {
 		}
 	} else {
 		var p atomic.Pointer[rest.Server]
-		empty := rest.NewServer("advpl-serve", "1.0")
+		empty := rest.NewServer("xpolio-serve", "1.0")
 		registraFrameworkRoutes(empty, opts)
 		p.Store(empty)
 		restPtr = &p

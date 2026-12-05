@@ -72,8 +72,8 @@ func cmdRpoPull(args []string) error {
 	fs := flag.NewFlagSet("pull", flag.ContinueOnError)
 	host := fs.String("host", "172.17.0.3", "ip do appserver")
 	port := fs.Int("port", 1234, "porta do appserver")
-	user := fs.String("user", "peder", "usuário Protheus")
-	envName := fs.String("env", "P12", "ambiente Protheus")
+	user := fs.String("user", "peder", "usuário do servidor de aplicação")
+	envName := fs.String("env", "P12", "ambiente do servidor de aplicação")
 	build := fs.String("build", "7.00.210324P", "build do appserver")
 	out := fs.String("out", "", "diretório de saída (obrigatório)")
 	manifest := fs.String("manifest", "", "arquivo com 1 nome por linha")
@@ -85,7 +85,7 @@ func cmdRpoPull(args []string) error {
 	workspace := fs.String("workspace", "",
 		"dir com o .prw do programa de depuração")
 	smartclient := fs.String("smartclient", "/tmp/opencode/advpls-test/sc_real.sh",
-		"wrapper do smartclient")
+		"wrapper do cliente desktop")
 	program := fs.String("program", "U_TESTWAIT", "programa de depuração")
 	display := fs.String("display", ":99", "DISPLAY do X (cliques de dismiss)")
 	click := fs.String("click", "691,549", "posição x,y do clique (vazio=nenhum)")
@@ -136,7 +136,7 @@ func pullPassword() (string, error) {
 	if p := os.Getenv("ADVPP_RPO_PASS"); p != "" {
 		return p, nil
 	}
-	fmt.Fprint(os.Stderr, "Senha do Protheus: ")
+	fmt.Fprint(os.Stderr, "Senha do servidor: ")
 	b, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(os.Stderr)
 	if err != nil {

@@ -896,7 +896,7 @@ func (ae *AdvEditorWindow) onDropIndex() {
 
 // onAbout exibe informações sobre
 func (ae *AdvEditorWindow) onAbout() {
-	dialog.ShowInformation("Sobre", fmt.Sprintf("AdvEditor %s\nEditor de Banco de Dados AdvPL\nInspirado em APSDU", version), ae.window)
+	dialog.ShowInformation("Sobre", fmt.Sprintf("AdvEditor %s\nEditor de Banco de Dados X-Polio\nInspirado em ferramentas clássicas de dados", version), ae.window)
 }
 
 // onChangeDatabase troca o banco de dados

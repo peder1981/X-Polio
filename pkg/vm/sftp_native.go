@@ -177,7 +177,7 @@ func sftpConnectPassword(server, user, password string) (*ssh.Client, *sftp.Clie
 func sftpConnectKey(server, user string) (*ssh.Client, *sftp.Client, error) {
 	keyPath := strings.Trim(os.Getenv("ADVPP_SFTP_PRIVATE_KEY"), " ")
 	if keyPath == "" {
-		return nil, nil, fmt.Errorf("ADVPP_SFTP_PRIVATE_KEY não configurada (equivalente à chave PrivateKey da seção [SFTP] do appserver.ini no Protheus real)")
+		return nil, nil, fmt.Errorf("ADVPP_SFTP_PRIVATE_KEY não configurada (equivalente à chave PrivateKey da seção [SFTP] do appserver.ini no servidor de aplicação real)")
 	}
 	keyData, err := os.ReadFile(keyPath)
 	if err != nil {

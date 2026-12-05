@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [5.1.2] - 2026-12-05
+
+### Changed
+- **Rebranding completo das strings de UI** — todas as mensagens visíveis
+  ao usuário (help de comandos, títulos de janela, diálogos, manifesto
+  da extensão VS Code, categorias de comandos) passam a usar a marca
+  X-Polio; identificadores técnicos e nomes de protocolo/formato
+  preservados.
+
 ## [5.1.1] - 2026-12-05
 
 ### Added

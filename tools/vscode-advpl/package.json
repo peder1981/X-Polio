@@ -1,8 +1,8 @@
 {
 	"name": "x-polio",
-	"displayName": "AdvPL/TLPP Compiler (X-Polio)",
-	"description": "Syntax highlighting, compiler commands, keybindings and a real debugger (breakpoints/step/variables, launch and web/PO-UI attach modes) for AdvPL and TLPP (TOTVS Protheus). Bundles the advplc compiler (linux-x64, linux-arm64, win32-x64, darwin-arm64) — works out of the box, nothing else to install.",
-	"version": "5.1.1",
+	"displayName": "X-Polio Compiler",
+	"description": "Syntax highlighting, compiler commands, keybindings and a real debugger (breakpoints/step/variables, launch and web attach modes) for the X-Polio programming language. Bundles the advplc compiler (linux-x64, linux-arm64, win32-x64, darwin-arm64) — works out of the box, nothing else to install.",
+	"version": "5.1.2",
 	"publisher": "PederMunksgaard",
 	"icon": "images/icon.png",
 	"pricing": "Free",
@@ -50,33 +50,33 @@
 		"commands": [
 			{
 				"command": "advpl.check",
-				"title": "AdvPL: Check current file",
-				"category": "AdvPL"
+				"title": "X-Polio: Check current file",
+				"category": "X-Polio"
 			},
 			{
 				"command": "advpl.run",
-				"title": "AdvPL: Run current file",
-				"category": "AdvPL"
+				"title": "X-Polio: Run current file",
+				"category": "X-Polio"
 			},
 			{
 				"command": "advpl.compile",
-				"title": "AdvPL: Compile current file (bytecode)",
-				"category": "AdvPL"
+				"title": "X-Polio: Compile current file (bytecode)",
+				"category": "X-Polio"
 			},
 			{
 				"command": "advpl.build",
-				"title": "AdvPL: Build standalone executable",
-				"category": "AdvPL"
+				"title": "X-Polio: Build standalone executable",
+				"category": "X-Polio"
 			},
 			{
 				"command": "advpl.serve",
-				"title": "AdvPL: Serve current file (web / PO-UI)",
-				"category": "AdvPL"
+				"title": "X-Polio: Serve current file (web)",
+				"category": "X-Polio"
 			},
 			{
 				"command": "advpl.attachServeDebug",
-				"title": "AdvPL: Attach debugger to running serve session",
-				"category": "AdvPL"
+				"title": "X-Polio: Attach debugger to running serve session",
+				"category": "X-Polio"
 			}
 		],
 		"keybindings": [
@@ -109,7 +109,7 @@
 		"debuggers": [
 			{
 				"type": "advpl",
-				"label": "AdvPL/TLPP Debug",
+				"label": "X-Polio Debug",
 				"languages": [
 					"advpl"
 				],
@@ -150,37 +150,37 @@
 					{
 						"type": "advpl",
 						"request": "launch",
-						"name": "Debug current AdvPL file",
+						"name": "Debug current X-Polio file",
 						"program": "${file}",
 						"stopOnEntry": false
 					},
 					{
 						"type": "advpl",
 						"request": "attach",
-						"name": "Attach to AdvPL serve session (web / PO-UI)",
+						"name": "Attach to X-Polio serve session (web)",
 						"port": 4711,
 						"host": "localhost"
 					}
 				],
 				"configurationSnippets": [
 					{
-						"label": "AdvPL: Debug current file",
+						"label": "X-Polio: Debug current file",
 						"description": "Compile and debug the currently open .prw/.prg/.tlpp file",
 						"body": {
 							"type": "advpl",
 							"request": "launch",
-							"name": "Debug current AdvPL file",
+							"name": "Debug current X-Polio file",
 							"program": "^\"\\${file}\"",
 							"stopOnEntry": false
 						}
 					},
 					{
-						"label": "AdvPL: Attach to serve session (web / PO-UI)",
+						"label": "X-Polio: Attach to serve session (web)",
 						"description": "Attach the debugger to a running 'advplc serve --debug-port' session — breakpoints hit on the next browser page load/reload",
 						"body": {
 							"type": "advpl",
 							"request": "attach",
-							"name": "Attach to AdvPL serve session (web / PO-UI)",
+							"name": "Attach to X-Polio serve session (web)",
 							"port": 4711,
 							"host": "localhost"
 						}
@@ -189,7 +189,7 @@
 			}
 		],
 		"configuration": {
-			"title": "AdvPL/TLPP",
+			"title": "X-Polio",
 			"properties": {
 				"advpl.compilerPath": {
 					"type": "string",
