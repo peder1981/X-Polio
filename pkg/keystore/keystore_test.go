@@ -3,6 +3,7 @@ package keystore
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -72,23 +73,18 @@ func TestOpenDecrypterDelegatesToFileProvider(t *testing.T) {
 	}
 }
 
-func TestFileProviderNotImplementedYet(t *testing.T) {
-	if _, err := OpenSigner("file:///tmp/k.json", nil); !errors.Is(err, errFileNotImplemented) {
-		t.Fatalf("esperava errFileNotImplemented, obtive %v", err)
-	}
-	if _, err := OpenDecrypter("file:///tmp/k.json", nil); !errors.Is(err, errFileNotImplemented) {
-		t.Fatalf("esperava errFileNotImplemented, obtive %v", err)
-	}
-}
-
 func TestSchemeIsCaseInsensitive(t *testing.T) {
-	// FILE:// deve alcançar o backend file (stub), não cair em
-	// "scheme não suportado".
-	if _, err := OpenSigner("FILE://k.json", nil); !errors.Is(err, errFileNotImplemented) {
-		t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
-	}
-	if _, err := OpenDecrypter("File://k.json", nil); !errors.Is(err, errFileNotImplemented) {
-		t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
+	// FILE:// deve alcançar o backend file (que falha lendo arquivo
+	// inexistente), não cair em "scheme não suportado".
+	for _, uri := range []string{"FILE:///nonexistent-xpolio/k.json", "File:///nonexistent-xpolio/k.json"} {
+		_, err := OpenSigner(uri, nil)
+		if err == nil || strings.Contains(err.Error(), "scheme de chave não suportado") {
+			t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
+		}
+		_, err = OpenDecrypter(uri, nil)
+		if err == nil || strings.Contains(err.Error(), "scheme de chave não suportado") {
+			t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
+		}
 	}
 }
 
