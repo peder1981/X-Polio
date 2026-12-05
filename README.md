@@ -1258,7 +1258,7 @@ Ultrapassar esses limites retorna erro capturável via `Try/Catch` ou falha grac
 
 ## Licença
 
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0) — copyleft forte: uso,
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-or-later) — copyleft forte: uso,
 modificação e redistribuição são livres, mas versões modificadas distribuídas ou
 oferecidas como serviço de rede devem publicar o código-fonte completo sob a mesma licença.
 Copyright 2026 Peder Munksgaard.
