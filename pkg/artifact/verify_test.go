@@ -126,15 +126,16 @@ func TestVerifyAssinaturaValida(t *testing.T) {
 func TestVerifySemTrailerPoliticaUnsigned(t *testing.T) {
 	payload := []byte(`{"version":"1.0","code":[]}`)
 	casos := []struct {
-		nome    string
-		policy  string
-		aceita  bool
+		nome   string
+		policy string
+		aceita bool
 	}{
 		{"deny", trust.UnsignedDeny, false},
 		{"warn-allow", trust.UnsignedWarnAllow, true},
 		{"vazio", "", true},
 		{"allow", "allow", true},
 		{"lixo", "permita-tudo", false},
+		{"DENY maiusculo", "DENY", false},
 	}
 	for _, tc := range casos {
 		t.Run(tc.nome, func(t *testing.T) {
@@ -317,6 +318,131 @@ func TestVerifyMinSignatures(t *testing.T) {
 	path2 := marshalToFile(t, dir, "fraca.bytecode", payload, tr)
 	_, _, err = Verify(path2, store, nil, verifyBase)
 	requireVerifyErr(t, err, ErrInsufficientSigs)
+}
+
+func TestVerifyMesmoSignatarioNaoContaDuasVezes(t *testing.T) {
+	// min_signatures conta signatários DISTINTOS: o mesmo signer assinando
+	// 2× verifica nas duas entradas, mas não satisfaz quorum de 2.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+	path := writeLegacy(t, dir, "app.bytecode", payload, 0o644)
+	if err := Sign(path, &testSigner{leafKP}, chain, SignOptions{}); err != nil {
+		t.Fatalf("1ª Sign: %v", err)
+	}
+	if err := Sign(path, &testSigner{leafKP}, chain, SignOptions{Append: true}); err != nil {
+		t.Fatalf("Sign Append: %v", err)
+	}
+
+	store := verifyStore(rootKP)
+	store.Policy.MinSignatures = 2
+	res, got, err := Verify(path, store, nil, verifyBase)
+	requireVerifyErr(t, err, ErrInsufficientSigs)
+	if res != nil || got != nil {
+		t.Fatalf("erro não pode devolver payload/resultado")
+	}
+
+	// Com min=1 o mesmo artefato verifica — as duas entradas são válidas.
+	store.Policy.MinSignatures = 1
+	res, _, err = Verify(path, store, nil, verifyBase)
+	if err != nil {
+		t.Fatalf("min=1 deveria verificar: %v", err)
+	}
+	if len(res.Signers) != 2 {
+		t.Fatalf("esperava 2 SignerInfo, veio %d", len(res.Signers))
+	}
+}
+
+func TestVerifyAlgoritmoDivergeDaFolha(t *testing.T) {
+	// SigEntry declara algoritmo diferente do subject_algorithm da folha:
+	// ErrBadSignature explícito (a entrada de assinatura é quem falhou) —
+	// a divergência quebraria o verify de qualquer forma, mas o check
+	// adianta o diagnóstico.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := &Trailer{
+		PayloadDigest: Digest(payload),
+		PayloadLen:    uint64(len(payload)),
+		Sigs:          []SigEntry{{Algorithm: "ML-DSA-44", Signature: sig, Chain: chain}},
+	}
+	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
+	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
+	requireVerifyErr(t, err, ErrBadSignature)
+}
+
+func TestVerifySubjectPublicKeyInvalida(t *testing.T) {
+	// subject_public_key não-base64 na folha: malformação da cadeia
+	// (ErrBadChain), detectada na extração da chave do signatário.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+
+	broken := append([]*pqc.Certificate(nil), chain...)
+	leaf := *broken[0]
+	leaf.SubjectPublicKey = "!!!não-é-base64!!!"
+	broken[0] = &leaf
+
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := &Trailer{
+		PayloadDigest: Digest(payload),
+		PayloadLen:    uint64(len(payload)),
+		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: broken}},
+	}
+	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
+	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
+	requireVerifyErr(t, err, trust.ErrBadChain)
+}
+
+func TestVerifyFolhaNilNaCadeia(t *testing.T) {
+	// Cadeia serializada como [null]: parseia, mas a folha ausente é
+	// malformação — ErrBadChain.
+	dir := t.TempDir()
+	_, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := &Trailer{
+		PayloadDigest: Digest(payload),
+		PayloadLen:    uint64(len(payload)),
+		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: []*pqc.Certificate{nil}}},
+	}
+	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
+	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
+	requireVerifyErr(t, err, trust.ErrBadChain)
+}
+
+func TestVerifyMinSignaturesZeroViraUm(t *testing.T) {
+	// Store montado sem Validate pode trazer min_signatures=0: o piso
+	// efetivo é 1 (artefato com 1 sig válida verifica) — nunca menos.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+	path := signedArtifact(t, dir, "app.bytecode", payload, leafKP, chain)
+
+	store := verifyStore(rootKP)
+	store.Policy.MinSignatures = 0
+	res, _, err := Verify(path, store, nil, verifyBase)
+	if err != nil {
+		t.Fatalf("min_signatures=0 (piso 1) deveria verificar: %v", err)
+	}
+	if len(res.Signers) != 1 {
+		t.Fatalf("esperava 1 SignerInfo, veio %d", len(res.Signers))
+	}
 }
 
 func TestVerifyMultiSig(t *testing.T) {

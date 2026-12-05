@@ -45,15 +45,22 @@ type VerifyResult struct {
 //     "warn-allow"/"allow"/vazio aceitam com Unsigned=true. Store nil é
 //     tratado como política desconhecida: fail-closed.
 //  3. Com trailer: fail-closed total, independente da política unsigned —
-//     a. len(Sigs) < max(1, policy.min_signatures) → ErrInsufficientSigs.
+//     a. Signatários distintos < max(1, policy.min_signatures) →
+//     ErrInsufficientSigs. min_signatures conta FINGERPRINTS distintos
+//     (pqc.PublicKeyFingerprint da folha): o mesmo signatário assinando
+//     duas vezes continua sendo um só para a política — todas as
+//     entradas verificam, mas a contagem é por identidade. A checagem
+//     barata (len(Sigs) < min) vem antes do loop; a contagem distinta,
+//     depois de verificar — falha de assinatura/cadeia é diagnóstico
+//     melhor que falta de quorum.
 //     b. Cada SigEntry: cadeia vazia → ErrUntrusted (assinatura sem cadeia
-//        não é verificável por trust store — política explícita); a
-//        assinatura é verificada sobre signaturePayload(alg, digest) com a
-//        chave de subject da folha → ErrBadSignature; e a cadeia é
-//        verificada por trust.ChainVerify → erros tipados de pkg/trust
-//        (ErrBadChain/ErrUntrusted/ErrExpired/ErrRevoked/ErrCRLMissing/
-//        ErrInvalidCRL). Política conjuntiva: TODAS as assinaturas devem
-//        verificar; min_signatures só exige quantidade.
+//     não é verificável por trust store — política explícita); a
+//     assinatura é verificada sobre signaturePayload(alg, digest) com a
+//     chave de subject da folha → ErrBadSignature; e a cadeia é
+//     verificada por trust.ChainVerify → erros tipados de pkg/trust
+//     (ErrBadChain/ErrUntrusted/ErrExpired/ErrRevoked/ErrCRLMissing/
+//     ErrInvalidCRL). Política conjuntiva: TODAS as assinaturas devem
+//     verificar; min_signatures só exige quantidade de signatários.
 //  4. flags.encrypted (bit0): checado DEPOIS das assinaturas — autenticidade
 //     antes de decifragem. Set → ErrEncrypted: o caller precisa de um
 //     keystore.Decrypter (caminho de decifragem da Task 12).
@@ -79,17 +86,26 @@ func Verify(path string, store *trust.Store, crls []*trust.CRL, at time.Time) (*
 		minSigs = store.Policy.MinSignatures
 	}
 	if len(trailer.Sigs) < minSigs {
-		return nil, nil, fmt.Errorf("artifact: %d assinatura(s) no trailer, política exige >= %d: %w",
+		return nil, nil, fmt.Errorf("artifact: %d assinatura(s) no trailer, política exige >= %d signatário(s) distinto(s): %w",
 			len(trailer.Sigs), minSigs, ErrInsufficientSigs)
 	}
 
 	res := &VerifyResult{Signers: make([]SignerInfo, 0, len(trailer.Sigs))}
+	distinct := make(map[string]struct{}, len(trailer.Sigs))
 	for i, entry := range trailer.Sigs {
 		info, err := verifySigEntry(i, entry, trailer.PayloadDigest, store, crls, at)
 		if err != nil {
 			return nil, nil, err
 		}
 		res.Signers = append(res.Signers, info)
+		distinct[info.Fingerprint] = struct{}{}
+	}
+	// min_signatures conta signatários DISTINTOS: N entradas do mesmo
+	// signatário verificam, mas não satisfazem quorum de N — a política
+	// exige aprovações independentes, não repetição da mesma chave.
+	if len(distinct) < minSigs {
+		return nil, nil, fmt.Errorf("artifact: %d signatário(s) distinto(s) no trailer, política exige >= %d: %w",
+			len(distinct), minSigs, ErrInsufficientSigs)
 	}
 
 	if trailer.Flags&flagEncrypted != 0 {
@@ -133,6 +149,16 @@ func verifySigEntry(i int, entry SigEntry, digest [32]byte, store *trust.Store, 
 	pub, err := base64.StdEncoding.DecodeString(leaf.SubjectPublicKey)
 	if err != nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: subject_public_key da folha ilegível: %v: %w", i, err, trust.ErrBadChain)
+	}
+	// Defense-in-depth + diagnóstico: o algoritmo declarado na SigEntry
+	// deve casar com o subject_algorithm da folha — o objeto assinado
+	// (signaturePayload) embute o algoritmo, então divergência já quebraria
+	// a verificação; o check explícito devolve um erro mais preciso.
+	// ErrBadSignature (não ErrBadChain): quem falhou é a entrada de
+	// assinatura — a folha pode estar íntegra e servir outra SigEntry.
+	if entry.Algorithm != leaf.SubjectAlgorithm {
+		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: algoritmo %q difere do subject_algorithm %q da folha: %w",
+			i, entry.Algorithm, leaf.SubjectAlgorithm, ErrBadSignature)
 	}
 	if err := pqc.Verify(entry.Algorithm, pub, signaturePayload(entry.Algorithm, digest), entry.Signature); err != nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d (%s) não verifica: %v: %w", i, entry.Algorithm, err, ErrBadSignature)
