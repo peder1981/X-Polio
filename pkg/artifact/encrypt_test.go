@@ -277,6 +277,42 @@ func TestDecryptChaveKemErrada(t *testing.T) {
 	}
 }
 
+func TestDecryptEncblockKemCtBaixaOrdem(t *testing.T) {
+	// Item "chave baixa ordem no ENCBLOCK" da matriz §7: o kem_ciphertext
+	// do ENCBLOCK adulterado para carregar chave efêmera X25519 de baixa
+	// ordem (32 bytes zerados — no composite local o componente ECDH vem
+	// primeiro) deve ser rejeitado pelo decapsulamento antes do KDF, e o
+	// Decrypt propaga a falha sem devolver plaintext.
+	const alg = "ML-KEM-768+X25519"
+	dir := t.TempDir()
+	payload := []byte("segredo do bytecode")
+	path := writeLegacy(t, dir, "app.bytecode", payload, 0o644)
+	d := newTestDecrypter(t, alg)
+	if err := Encrypt(path, d.Algorithm(), d.Public()); err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	ct, tr, err := ExtractPayload(path)
+	if err != nil {
+		t.Fatalf("ExtractPayload: %v", err)
+	}
+	kemCt, err := base64.StdEncoding.DecodeString(tr.Enc.Envelope.KEMCiphertext)
+	if err != nil {
+		t.Fatalf("kem_ciphertext base64 ilegível: %v", err)
+	}
+	for i := 0; i < 32; i++ { // efêmera X25519 = primeiros 32 bytes do ct composite
+		kemCt[i] = 0
+	}
+	env := *tr.Enc.Envelope
+	env.KEMCiphertext = base64.StdEncoding.EncodeToString(kemCt)
+	mutEnc := *tr.Enc
+	mutEnc.Envelope = &env
+	mut := *tr
+	mut.Enc = &mutEnc
+	if plain, err := Decrypt(ct, &mut, d); err == nil {
+		t.Fatalf("Decrypt aceitou kem_ciphertext de baixa ordem e devolveu %d bytes", len(plain))
+	}
+}
+
 func TestDecryptSemEncblock(t *testing.T) {
 	// Decrypt é pós-Verify: chegar aqui sem ENCBLOCK é erro do caller.
 	d := newTestDecrypter(t, testKEMAlg)
