@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const certificateVersion = 1
+const certificateVersion = 2
 
 // Certificate is a compact signed attestation for keys and operational
 // identities. It is intentionally not X.509: the goal is a transparent,
@@ -43,11 +43,25 @@ func canonicalCertificate(cert *Certificate) ([]byte, error) {
 	return json.Marshal(copyCert)
 }
 
-// IssueCertificate creates a certificate signed by issuer. This first version
-// certifies a subject public key using the same algorithm family as the
-// issuing key; cross-algorithm issuance can be added without changing the
-// canonicalization rules.
+// IssueCertificate creates a certificate signed by issuer, with the subject
+// key in the same algorithm as the issuing key. It emits the current format
+// version; to certify a subject in a different algorithm (cross-algorithm
+// chains), use IssueCertificateChain.
 func IssueCertificate(issuer *KeyPair, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
+	if issuer == nil {
+		return nil, errors.New("chave do emissor ausente")
+	}
+	return issueCertificate(issuer, issuer.Algorithm, subject, subjectPublicKey, notBefore, ttl)
+}
+
+// IssueCertificateChain creates a certificate signed by issuer whose subject
+// may use a signature algorithm different from the issuer's, enabling
+// certificate chains that migrate between algorithms link by link.
+func IssueCertificateChain(issuer *KeyPair, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
+	return issueCertificate(issuer, subjectAlg, subject, subjectPublicKey, notBefore, ttl)
+}
+
+func issueCertificate(issuer *KeyPair, subjectAlg, subject string, subjectPublicKey []byte, notBefore time.Time, ttl time.Duration) (*Certificate, error) {
 	if issuer == nil || len(issuer.Private) == 0 || len(issuer.Public) == 0 {
 		return nil, errors.New("chave do emissor ausente")
 	}
@@ -56,6 +70,13 @@ func IssueCertificate(issuer *KeyPair, subject string, subjectPublicKey []byte, 
 	}
 	if ttl <= 0 {
 		return nil, errors.New("ttl deve ser positivo")
+	}
+	wantPK, err := signaturePublicKeySize(subjectAlg)
+	if err != nil {
+		return nil, err
+	}
+	if len(subjectPublicKey) != wantPK {
+		return nil, fmt.Errorf("subject_public_key com tamanho %d, esperado %d", len(subjectPublicKey), wantPK)
 	}
 	idBytes := make([]byte, 16)
 	if _, err := rand.Read(idBytes); err != nil {
@@ -66,7 +87,7 @@ func IssueCertificate(issuer *KeyPair, subject string, subjectPublicKey []byte, 
 		ID:               hex.EncodeToString(idBytes),
 		Issuer:           publicKeyFingerprint(issuer.Algorithm, issuer.Public),
 		Subject:          subject,
-		SubjectAlgorithm: issuer.Algorithm,
+		SubjectAlgorithm: subjectAlg,
 		SubjectPublicKey: base64.StdEncoding.EncodeToString(subjectPublicKey),
 		NotBefore:        notBefore.UTC().Format(time.RFC3339),
 		NotAfter:         notBefore.Add(ttl).UTC().Format(time.RFC3339),
@@ -86,7 +107,8 @@ func IssueCertificate(issuer *KeyPair, subject string, subjectPublicKey []byte, 
 
 // VerifyCertificate validates structure, validity window and issuer signature.
 // The issuer key carries the expected algorithm explicitly; the certificate
-// cannot renegotiate it.
+// cannot renegotiate it. Version 1 keeps the legacy rule requiring subject and
+// issuer in the same algorithm; version 2 allows cross-algorithm subjects.
 func VerifyCertificate(cert *Certificate, issuer *KeyPair, at time.Time) error {
 	if cert == nil {
 		return errors.New("certificado ausente")
@@ -94,7 +116,7 @@ func VerifyCertificate(cert *Certificate, issuer *KeyPair, at time.Time) error {
 	if issuer == nil || issuer.Algorithm == "" || len(issuer.Public) == 0 {
 		return errors.New("chave pública do emissor ausente")
 	}
-	if cert.Version != certificateVersion {
+	if cert.Version != 1 && cert.Version != certificateVersion {
 		return fmt.Errorf("versão de certificado %d não suportada", cert.Version)
 	}
 	if cert.SignatureAlgorithm == "" || cert.Signature == "" {
@@ -120,7 +142,7 @@ func VerifyCertificate(cert *Certificate, issuer *KeyPair, at time.Time) error {
 	if cert.Issuer != publicKeyFingerprint(issuer.Algorithm, issuer.Public) {
 		return errors.New("fingerprint do emissor não corresponde à chave informada")
 	}
-	if cert.SubjectAlgorithm != cert.SignatureAlgorithm {
+	if cert.Version == 1 && cert.SubjectAlgorithm != cert.SignatureAlgorithm {
 		return errors.New("versão 1 exige subject e issuer no mesmo algoritmo")
 	}
 	subjectPK, err := base64.StdEncoding.DecodeString(cert.SubjectPublicKey)

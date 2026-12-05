@@ -133,6 +133,132 @@ func TestSelfSignedCertificateRoundTrip(t *testing.T) {
 	}
 }
 
+func TestChainIssueVerifyCrossAlgorithm(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	at := now.Add(30 * time.Minute)
+
+	issuerComposite, err := GenerateSignatureKeyPair("ML-DSA-65+Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuerPub := &KeyPair{Algorithm: issuerComposite.Algorithm, Public: issuerComposite.Public}
+	leafEd, err := GenerateSignatureKeyPair("Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafPQ, err := GenerateSignatureKeyPair("ML-DSA-65")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	newLegacyCert := func(subjectAlg string, subjectPK []byte) *Certificate {
+		cert := &Certificate{
+			Version:          1,
+			ID:               "0123456789abcdef",
+			Issuer:           publicKeyFingerprint(issuerComposite.Algorithm, issuerComposite.Public),
+			Subject:          "CN=legado",
+			SubjectAlgorithm: subjectAlg,
+			SubjectPublicKey: base64.StdEncoding.EncodeToString(subjectPK),
+			NotBefore:        now.UTC().Format(time.RFC3339),
+			NotAfter:         now.Add(time.Hour).UTC().Format(time.RFC3339),
+		}
+		body, err := canonicalCertificate(cert)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sig, err := Sign(issuerComposite.Algorithm, issuerComposite.Private, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.SignatureAlgorithm = issuerComposite.Algorithm
+		cert.Signature = base64.StdEncoding.EncodeToString(sig)
+		return cert
+	}
+
+	t.Run("emissor composite certifica folha Ed25519", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cert.Version != 2 {
+			t.Fatalf("version=%d, esperado 2", cert.Version)
+		}
+		if cert.SubjectAlgorithm != "Ed25519" || cert.SignatureAlgorithm != issuerComposite.Algorithm {
+			t.Fatalf("algoritmos inesperados: subject=%q signature=%q", cert.SubjectAlgorithm, cert.SignatureAlgorithm)
+		}
+		if err := VerifyCertificate(cert, issuerPub, at); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("emissor Ed25519 certifica folha ML-DSA-65", func(t *testing.T) {
+		issuerEd, err := GenerateSignatureKeyPair("Ed25519")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert, err := IssueCertificateChain(issuerEd, "ML-DSA-65", "CN=folha-pq", leafPQ.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := VerifyCertificate(cert, &KeyPair{Algorithm: issuerEd.Algorithm, Public: issuerEd.Public}, at); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("IssueCertificate emite v2 mesmo algoritmo", func(t *testing.T) {
+		cert, err := IssueCertificate(issuerComposite, "CN=auto", issuerComposite.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cert.Version != 2 || cert.SubjectAlgorithm != issuerComposite.Algorithm {
+			t.Fatalf("version=%d subject_alg=%q", cert.Version, cert.SubjectAlgorithm)
+		}
+		if err := VerifyCertificate(cert, issuerPub, at); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("v1 mesmo algoritmo ainda verifica", func(t *testing.T) {
+		cert := newLegacyCert(issuerComposite.Algorithm, issuerComposite.Public)
+		if err := VerifyCertificate(cert, issuerPub, at); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("v1 cross-algorithm é rejeitado mesmo com assinatura válida", func(t *testing.T) {
+		cert := newLegacyCert("ML-DSA-65", leafPQ.Public)
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado v1 cross-algorithm deveria ser rejeitado")
+		}
+	})
+
+	t.Run("subjectAlg desconhecido falha", func(t *testing.T) {
+		if _, err := IssueCertificateChain(issuerComposite, "Ed666", "CN=x", leafEd.Public, now, time.Hour); err == nil {
+			t.Fatal("algoritmo de subject desconhecido deveria falhar")
+		}
+	})
+
+	t.Run("subject_public_key com tamanho errado falha", func(t *testing.T) {
+		if _, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=x", leafEd.Public[:16], now, time.Hour); err == nil {
+			t.Fatal("chave de subject truncada deveria falhar")
+		}
+		if _, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=x", leafPQ.Public, now, time.Hour); err == nil {
+			t.Fatal("chave de subject de outro algoritmo deveria falhar")
+		}
+	})
+
+	t.Run("subject_algorithm adulterado falha", func(t *testing.T) {
+		cert, err := IssueCertificateChain(issuerComposite, "Ed25519", "CN=folha-ed", leafEd.Public, now, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert.SubjectAlgorithm = "ML-DSA-65"
+		if err := VerifyCertificate(cert, issuerPub, at); err == nil {
+			t.Fatal("certificado v2 com subject_algorithm adulterado passou na verificação")
+		}
+	})
+}
+
 func containsString(xs []string, want string) bool {
 	for _, x := range xs {
 		if x == want {
