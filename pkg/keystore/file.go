@@ -475,3 +475,50 @@ func fileURIPath(uri string) (string, error) {
 	}
 	return rest, nil
 }
+
+// ReadKeyPair abre um key file (v1 ou v2) e devolve o pqc.KeyPair
+// completo — material privado EM CLARO retido na memória do processo.
+// Uso exclusivo de daemons e natives que assinam/decapsulam
+// continuamente (custo de Argon2id pago uma única vez); o caller deve
+// tratar o KeyPair como sensível — não serializar, não logar, zerar com
+// zeroBytes no descarte se aplicável. Para uso pontual, prefira
+// OpenSigner/OpenDecrypter, que não expõem o material privado.
+//
+// A detecção de kind (signature-private/kem-private) vem do próprio
+// arquivo — v1 pelo campo kind, v2 pelo campo kind do envelope.
+func ReadKeyPair(uri string, opts *OpenOptions) (*pqc.KeyPair, error) {
+	body, version, err := probeKeyFile(uri)
+	if err != nil {
+		return nil, err
+	}
+	switch version {
+	case KeyFileV1Version:
+		key, err := parseV1(body)
+		if err != nil {
+			return nil, err
+		}
+		if len(key.private) == 0 {
+			return nil, fmt.Errorf("keystore: key file %q não contém material privado", key.kind)
+		}
+		return &pqc.KeyPair{Algorithm: key.algorithm, Public: key.public, Private: key.private}, nil
+	case keyFileVersion:
+		var kf keyFileV2
+		if err := json.Unmarshal(body, &kf); err != nil {
+			return nil, fmt.Errorf("keystore: key file inválido: %w", err)
+		}
+		if kf.Kind != kindSigPrivate && kf.Kind != kindKEMPrivate {
+			return nil, fmt.Errorf("keystore: kind %q não suportado", kf.Kind)
+		}
+		p, err := openKeyFileV2(body, kf.Kind, opts)
+		if err != nil {
+			return nil, err
+		}
+		priv, err := p.privateKey()
+		if err != nil {
+			return nil, err
+		}
+		return &pqc.KeyPair{Algorithm: p.algorithm, Public: p.public, Private: priv}, nil
+	default:
+		return nil, fmt.Errorf("keystore: versão de key file %d não suportada", version)
+	}
+}
