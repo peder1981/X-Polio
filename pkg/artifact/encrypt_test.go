@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/advpl/compiler/pkg/pqc"
 )
@@ -148,7 +149,7 @@ func TestEncryptSignVerifySemDecrypter(t *testing.T) {
 		t.Fatal("digest do trailer não cobre o ciphertext do payload")
 	}
 	if err := pqc.Verify(tr.Sigs[0].Algorithm, leafKP.Public,
-		signaturePayload(tr.Sigs[0].Algorithm, tr.PayloadDigest), tr.Sigs[0].Signature); err != nil {
+		signaturePayload(tr.Sigs[0].Algorithm, tr.PayloadDigest, mustContextDigest(t, tr)), tr.Sigs[0].Signature); err != nil {
 		t.Fatalf("assinatura sobre o ciphertext não verifica: %v", err)
 	}
 
@@ -194,6 +195,48 @@ func TestSignAppendEmCifradoAssinado(t *testing.T) {
 	if tr.Enc == nil || len(tr.Sigs) != 2 || tr.Flags&flagEncrypted == 0 {
 		t.Fatalf("append quebrou o artefato cifrado: enc=%v sigs=%d flags=0x%02x",
 			tr.Enc != nil, len(tr.Sigs), tr.Flags)
+	}
+}
+
+func TestEncryptSignAppendMesmoContexto(t *testing.T) {
+	// Dois signatários sobre o MESMO contexto (flags + ENCBLOCK): ambas
+	// as sigs verificam — contextDigest não cobre Sigs, só flags+Enc.
+	dir := t.TempDir()
+	chain1, rootKP, interKP, leaf1 := buildVerifyChain(t)
+	leaf2 := verifyKeyPair(t)
+	leaf2Cert := verifyIssue(t, interKP, "CN=folha-2", leaf2.Public, verifyBase.Add(-time.Hour), verifyTTL)
+	chain2 := []*pqc.Certificate{leaf2Cert, chain1[1], chain1[2]}
+
+	payload := []byte("bytecode secreto multi-sig")
+	path := writeLegacy(t, dir, "app.bytecode", payload, 0o644)
+	d := newTestDecrypter(t, testKEMAlg)
+	if err := Encrypt(path, d.Algorithm(), d.Public()); err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if err := Sign(path, &testSigner{leaf1}, chain1, SignOptions{}); err != nil {
+		t.Fatalf("Sign A: %v", err)
+	}
+	if err := Sign(path, &testSigner{leaf2}, chain2, SignOptions{Append: true}); err != nil {
+		t.Fatalf("Sign B (append): %v", err)
+	}
+
+	// Ambas verificam → o gate termina em ErrEncrypted como esperado.
+	if _, _, err := Verify(path, verifyStore(rootKP), nil, verifyBase); !errors.Is(err, ErrEncrypted) {
+		t.Fatalf("esperava ErrEncrypted com as 2 sigs válidas, veio %v", err)
+	}
+	got, tr, err := ExtractPayload(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.Sigs) != 2 {
+		t.Fatalf("esperava 2 sigs, veio %d", len(tr.Sigs))
+	}
+	plain, err := Decrypt(got, tr, d)
+	if err != nil {
+		t.Fatalf("Decrypt: %v", err)
+	}
+	if !reflect.DeepEqual(plain, payload) {
+		t.Fatal("plaintext divergiu")
 	}
 }
 

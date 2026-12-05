@@ -13,8 +13,9 @@ package artifact
 //   - nenhum byte de ct é gravado duas vezes (nem base64 dentro do JSON);
 //   - payload_digest/SHA3-256 cobre o ciphertext: a assinatura do
 //     encrypt-then-sign autentica o corpo cifrado sem decifrar;
-//   - o kem_ciphertext e o nonce não são assinados, mas o AAD do AEAD os
-//     vincula ao ct — trocá-los quebra a autenticação do GCM.
+//   - o ENCBLOCK inteiro (kem_ciphertext, nonce, metadados) é vinculado à
+//     assinatura via contextDigest — e o kem_ciphertext ainda está no AAD
+//     do AEAD, então trocá-lo quebra a autenticação do GCM mesmo sem sig.
 //
 // Composição: Encrypt só opera sobre artefato SEM trailer. Já cifrado →
 // ErrEncrypted; já assinado → ErrAlreadySigned (cifrar mudaria o digest e
@@ -122,7 +123,7 @@ func Decrypt(payload []byte, trailer *Trailer, d keystore.Decrypter) ([]byte, er
 		return nil, fmt.Errorf("artifact: %w", ErrUnsigned)
 	}
 	if trailer.Enc == nil || trailer.Enc.Envelope == nil {
-		return nil, errors.New("artifact: ENCBLOCK ausente — artefato não está cifrado")
+		return nil, fmt.Errorf("artifact: %w — ENCBLOCK ausente, artefato não está cifrado", ErrMalformed)
 	}
 	if d.Algorithm() != trailer.Enc.Algorithm {
 		return nil, fmt.Errorf("artifact: algoritmo do decrypter %q difere do kem_alg %q do artefato: %w",

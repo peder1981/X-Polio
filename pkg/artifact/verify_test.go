@@ -1,6 +1,8 @@
 package artifact
 
 import (
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -232,16 +234,16 @@ func TestVerifyAssinaturaDeOutroSignatario(t *testing.T) {
 	stranger := verifyKeyPair(t)
 	payload := []byte("payload-123")
 
-	sig, err := pqc.Sign(stranger.Algorithm, stranger.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain}},
 	}
+	sig, err := pqc.Sign(stranger.Algorithm, stranger.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain}}
 	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
 	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
 	requireVerifyErr(t, err, ErrBadSignature)
@@ -362,16 +364,16 @@ func TestVerifyAlgoritmoDivergeDaFolha(t *testing.T) {
 	chain, rootKP, _, leafKP := buildVerifyChain(t)
 	payload := []byte("payload-123")
 
-	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs:          []SigEntry{{Algorithm: "ML-DSA-44", Signature: sig, Chain: chain}},
 	}
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{{Algorithm: "ML-DSA-44", Signature: sig, Chain: chain}}
 	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
 	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
 	requireVerifyErr(t, err, ErrBadSignature)
@@ -389,16 +391,16 @@ func TestVerifySubjectPublicKeyInvalida(t *testing.T) {
 	leaf.SubjectPublicKey = "!!!não-é-base64!!!"
 	broken[0] = &leaf
 
-	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: broken}},
 	}
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: broken}}
 	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
 	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
 	requireVerifyErr(t, err, trust.ErrBadChain)
@@ -411,16 +413,16 @@ func TestVerifyFolhaNilNaCadeia(t *testing.T) {
 	_, rootKP, _, leafKP := buildVerifyChain(t)
 	payload := []byte("payload-123")
 
-	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: []*pqc.Certificate{nil}}},
 	}
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: []*pqc.Certificate{nil}}}
 	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
 	_, _, err = Verify(path, verifyStore(rootKP), nil, verifyBase)
 	requireVerifyErr(t, err, trust.ErrBadChain)
@@ -492,18 +494,18 @@ func TestVerifyMultiSigUmaInvalida(t *testing.T) {
 	chain, rootKP, _, leafKP := buildVerifyChain(t)
 	payload := []byte("payload-123")
 
-	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs: []SigEntry{
-			{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain},
-			{Algorithm: leafKP.Algorithm, Signature: make([]byte, 64), Chain: chain},
-		},
+	}
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{
+		{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain},
+		{Algorithm: leafKP.Algorithm, Signature: make([]byte, 64), Chain: chain},
 	}
 	path := marshalToFile(t, dir, "app.bytecode", payload, tr)
 
@@ -542,15 +544,9 @@ func TestVerifyEncryptedAposSigs(t *testing.T) {
 	chain, rootKP, _, leafKP := buildVerifyChain(t)
 	payload := []byte("blob cifrado opaco")
 
-	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
-		signaturePayload(leafKP.Algorithm, Digest(payload)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	tr := &Trailer{
 		PayloadDigest: Digest(payload),
 		PayloadLen:    uint64(len(payload)),
-		Sigs:          []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain}},
 		Enc: &EncBlock{
 			Algorithm: "ML-KEM-768+X25519",
 			Envelope: &pqc.EncryptionEnvelope{
@@ -563,6 +559,12 @@ func TestVerifyEncryptedAposSigs(t *testing.T) {
 			},
 		},
 	}
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), mustContextDigest(t, tr)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr.Sigs = []SigEntry{{Algorithm: leafKP.Algorithm, Signature: sig, Chain: chain}}
 	path := marshalToFile(t, dir, "enc.bytecode", payload, tr)
 
 	res, got, err := Verify(path, verifyStore(rootKP), nil, verifyBase)
@@ -595,6 +597,117 @@ func TestVerifyArquivoInexistente(t *testing.T) {
 	_, _, err := Verify(filepath.Join(t.TempDir(), "nao-existe"), trust.DefaultStore(), nil, verifyBase)
 	if err == nil {
 		t.Fatalf("esperava erro de leitura")
+	}
+}
+
+func TestVerifyStripEncblockEFlag(t *testing.T) {
+	// A assinatura vincula flags + ENCBLOCK canônico via contextDigest:
+	// um artefato cifrado+assinado tem a sig calculada sobre
+	// sha3(flags || ENCBLOCK). Strip do ENCBLOCK com flags.encrypted
+	// desligado produz um trailer ainda íntegro (digest e payload_len
+	// conferem — o payload é o mesmo ct), mas o contextDigest diverge e
+	// a assinatura morre em ErrBadSignature — não é tamper de payload,
+	// é strip de contexto.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("bytecode secreto")
+	path := writeLegacy(t, dir, "app.bytecode", payload, 0o644)
+	d := newTestDecrypter(t, testKEMAlg)
+	if err := Encrypt(path, d.Algorithm(), d.Public()); err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if err := Sign(path, &testSigner{leafKP}, chain, SignOptions{}); err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	// Sanidade: o artefato íntegro verifica (termina em ErrEncrypted).
+	if _, _, err := Verify(path, verifyStore(rootKP), nil, verifyBase); !errors.Is(err, ErrEncrypted) {
+		t.Fatalf("íntegro: esperava ErrEncrypted, veio %v", err)
+	}
+
+	ct, tr, err := ExtractPayload(path)
+	if err != nil {
+		t.Fatalf("ExtractPayload: %v", err)
+	}
+	stripped := *tr
+	stripped.Enc = nil // marshalTrailer desliga flags.encrypted (derivado)
+	bad := marshalToFile(t, dir, "strip.bytecode", ct, &stripped)
+
+	if _, _, err := Verify(bad, verifyStore(rootKP), nil, verifyBase); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("strip ENCBLOCK+flag: esperava ErrBadSignature, veio %v", err)
+	}
+}
+
+func TestVerifyStripFlagRequiresSig(t *testing.T) {
+	// flagRequiresSig (bit7) também está dentro do contextDigest:
+	// desligá-lo num artefato assinado invalida a assinatura.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("payload-123")
+	path := writeLegacy(t, dir, "req.bytecode", payload, 0o644)
+	if err := Sign(path, &testSigner{leafKP}, chain, SignOptions{RequireSig: true}); err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	got, tr, err := ExtractPayload(path)
+	if err != nil {
+		t.Fatalf("ExtractPayload: %v", err)
+	}
+	if tr.Flags&flagRequiresSig == 0 {
+		t.Fatalf("fixture: bit7 deveria estar ligado, flags=0x%02x", tr.Flags)
+	}
+	stripped := *tr
+	stripped.Flags &^= flagRequiresSig
+	bad := marshalToFile(t, dir, "strip.bytecode", got, &stripped)
+
+	if _, _, err := Verify(bad, verifyStore(rootKP), nil, verifyBase); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("strip require-sig: esperava ErrBadSignature, veio %v", err)
+	}
+}
+
+func TestVerifyEncblockJSONNaoCanonico(t *testing.T) {
+	// O contextDigest cobre os bytes CANÔNICOS do ENCBLOCK
+	// (marshalEncBlock), não os crus do arquivo: um produtor que assinou
+	// um ENCBLOCK serializado de forma não-canônica (whitespace no
+	// envelope_json) produz sig sobre ctx ≠ ctx canônico recomputado pelo
+	// Verify → ErrBadSignature. O parse aceita o JSON (whitespace é
+	// válido); quem falha é o vínculo criptográfico. O inverso — injetar
+	// whitespace num artefato já assinado — é semanticamente invisível:
+	// o re-marshal volta ao mesmo canônico assinado.
+	dir := t.TempDir()
+	chain, rootKP, _, leafKP := buildVerifyChain(t)
+	payload := []byte("ct opaco")
+
+	envJSON := []byte(`{ "version": 1, "algorithm": "K", "kem_ciphertext": "a2Vt", "nonce": "bg==", "ciphertext": "", "created_at": "2026-03-01T00:00:00Z" }`)
+	var eb []byte
+	eb = append(eb, 0, 0, 0, 0)
+	eb = append(eb, byte(len("K")))
+	eb = append(eb, "K"...)
+	eb = appendU32(eb, uint32(len(envJSON)))
+	eb = append(eb, envJSON...)
+	binary.LittleEndian.PutUint32(eb[:4], uint32(len(eb)))
+
+	// Sig sobre o contexto NÃO-canônico: sha3(flags || eb crus).
+	ctx := Digest(append([]byte{flagEncrypted}, eb...))
+	sig, err := pqc.Sign(leafKP.Algorithm, leafKP.Private,
+		signaturePayload(leafKP.Algorithm, Digest(payload), ctx))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chainJSON, err := json.Marshal(chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb := buildRawSigblock(flagEncrypted, uint64(len(payload)),
+		rawEntry(leafKP.Algorithm, sig, chainJSON))
+	pd := Digest(payload)
+	copy(sb[5:37], pd[:]) // header: digest real do payload
+	data := append(append(append(append([]byte{}, payload...), eb...), sb...), TrailerMagic...)
+	path := filepath.Join(dir, "naocanonico.bytecode")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := Verify(path, verifyStore(rootKP), nil, verifyBase); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("ENCBLOCK não-canônico: esperava ErrBadSignature, veio %v", err)
 	}
 }
 

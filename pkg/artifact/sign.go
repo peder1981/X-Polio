@@ -35,10 +35,15 @@ type SignOptions struct {
 // rebuild): o arquivo é reescrito como payload + ENCBLOCK? + SIGBLOCK +
 // magic, sem tocar nos bytes do payload.
 //
-// O objeto assinado é signaturePayload(alg, digest) — domínio próprio +
-// algoritmo + SHA3-256 do payload, não o payload inteiro. s.Sign aplica
-// ainda o prehash de domínio de pkg/pqc em cima: os dois domínios compõem
-// sem colisão com outros artefatos JSON.
+// O objeto assinado é signaturePayload(alg, digest, contextDigest) —
+// domínio próprio + algoritmo + SHA3-256 do payload + digest do contexto
+// do trailer (flags efetivos || ENCBLOCK canônico), não o payload
+// inteiro. s.Sign aplica ainda o prehash de domínio de pkg/pqc em cima:
+// os dois domínios compõem sem colisão com outros artefatos JSON. O
+// contexto é montado DEPOIS de aplicar RequireSig e preservar Enc, logo
+// cobre o trailer final; em Append, cada signatário assina o contexto
+// ENCONTRADO com os OR aplicados — virar um flag ou mexer no ENCBLOCK
+// entre assinaturas invalida todas as anteriores (binding correto).
 //
 // chain é a cadeia de certificados do signatário (folha→raiz), embutida
 // como transporte; pode ser nil/vazia — Verify decide se exige.
@@ -62,30 +67,37 @@ func Sign(path string, s keystore.Signer, chain []*pqc.Certificate, opts SignOpt
 
 	digest := Digest(payload)
 	alg := s.Algorithm()
-	sig, err := s.Sign(signaturePayload(alg, digest))
-	if err != nil {
-		return fmt.Errorf("artifact: assinar payload: %w", err)
-	}
-	entry := SigEntry{Algorithm: alg, Signature: sig, Chain: chain}
 
 	var nt *Trailer
 	if trailer == nil {
 		nt = &Trailer{
 			PayloadDigest: digest,
 			PayloadLen:    uint64(len(payload)),
-			Sigs:          []SigEntry{entry},
 		}
 	} else {
-		// Append: digest/len já conferidos por ExtractPayload; reafirmar
-		// os valores canônicos custa nada e blinda contra reuso indevido.
+		// Append/encrypt→sign: digest/len já conferidos por ExtractPayload;
+		// reafirmar os valores canônicos custa nada e blinda contra reuso
+		// indevido.
 		nt = trailer
 		nt.PayloadDigest = digest
 		nt.PayloadLen = uint64(len(payload))
-		nt.Sigs = append(nt.Sigs, entry)
 	}
 	if opts.RequireSig {
 		nt.Flags |= flagRequiresSig
 	}
+
+	// contextDigest cobre os flags FINAIS (RequireSig já OR-adicionado,
+	// bit0 derivado de Enc) + ENCBLOCK canônico — assina-se o contexto do
+	// trailer como ele será gravado.
+	ctx, err := contextDigest(nt)
+	if err != nil {
+		return err
+	}
+	sig, err := s.Sign(signaturePayload(alg, digest, ctx))
+	if err != nil {
+		return fmt.Errorf("artifact: assinar payload: %w", err)
+	}
+	nt.Sigs = append(nt.Sigs, SigEntry{Algorithm: alg, Signature: sig, Chain: chain})
 
 	blob, err := marshalTrailer(nt)
 	if err != nil {
@@ -102,14 +114,17 @@ func Sign(path string, s keystore.Signer, chain []*pqc.Certificate, opts SignOpt
 }
 
 // signaturePayload monta o objeto coberto pela assinatura do trailer:
-// lengthPrefix("XPolio-Artifact-Sig-v1") || lengthPrefix(alg) || digest.
-// Length-prefix big-endian de 8 bytes, mesmo formato de pqc e pkg/trust.
-// O digest tem tamanho fixo (32 bytes) e dispensa prefixo. Verify (Task 10)
-// reconstrói exatamente este buffer — manter em sincronia.
-func signaturePayload(alg string, digest [32]byte) []byte {
+// lengthPrefix("XPolio-Artifact-Sig-v1") || lengthPrefix(alg) ||
+// payloadDigest || contextDigest. Length-prefix big-endian de 8 bytes,
+// mesmo formato de pqc e pkg/trust. Os dois digests têm tamanho fixo
+// (32 bytes) e dispensam prefixo. contextDigest vincula flags efetivos +
+// ENCBLOCK canônico à assinatura (ver trailer.go). Verify reconstrói
+// exatamente este buffer — manter em sincronia.
+func signaturePayload(alg string, payloadDigest, contextDigest [32]byte) []byte {
 	out := appendLengthPrefixed(nil, []byte(sigDomain))
 	out = appendLengthPrefixed(out, []byte(alg))
-	return append(out, digest[:]...)
+	out = append(out, payloadDigest[:]...)
+	return append(out, contextDigest[:]...)
 }
 
 func appendLengthPrefixed(b, p []byte) []byte {
