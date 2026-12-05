@@ -4,7 +4,6 @@
 package keystore
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -104,12 +103,4 @@ func providerFor[T any](providers map[string]T, uri string) (T, error) {
 	return open, nil
 }
 
-var errFileNotImplemented = errors.New("keystore: provider file:// ainda não implementado")
-
-func openFileSigner(uri string, opts *OpenOptions) (Signer, error) {
-	return nil, errFileNotImplemented
-}
-
-func openFileDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
-	return nil, errFileNotImplemented
-}
+// openFileSigner e openFileDecrypter estão em file.go (key file v2).
