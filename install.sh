@@ -17,7 +17,7 @@
 
 # Instala o advplc (compilador/CLI do X-Polio) a partir do último release no GitHub.
 #
-#   curl -fsSL https://raw.githubusercontent.com/peder1981/AdvPP/master/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/peder1981/X-Polio/master/install.sh | sh
 #
 # Variáveis opcionais:
 #   ADVPP_VERSION   versão específica (ex.: 1.21.0), padrão: última release
@@ -25,7 +25,7 @@
 #                      /usr/local/bin se rodando como root)
 set -e
 
-REPO="peder1981/AdvPP"
+REPO="peder1981/X-Polio"
 
 os=$(uname -s)
 arch=$(uname -m)
