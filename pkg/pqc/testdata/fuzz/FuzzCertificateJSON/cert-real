@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"version\":2,\"id\":\"439ee166680a05bc91b3ddeb4ee7745a\",\"issuer\":\"sha3-256:f31f1e833d19150c6bdf3d09a7c2416d9578b8a9ff901b09f26ea3133fc83b9b\",\"subject\":\"CN=folha-fuzz\",\"subject_algorithm\":\"Ed25519\",\"subject_public_key\":\"vpxCcLdLjRGRvlsPbXKQkH6kKIiF1nHVaXRwk6PvDOg=\",\"not_before\":\"2026-01-01T00:00:00Z\",\"not_after\":\"2029-12-31T00:00:00Z\",\"signature_algorithm\":\"Ed25519\",\"signature\":\"HSIDsNGEDmo51GMwEiiHr2FxwPHurHLSNg8O82VaGIRVodYU6Lmziz5x+CUhXMRyzl+6ynUfpXo7KCAsJN50Dw==\"}")
