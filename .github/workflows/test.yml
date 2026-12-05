@@ -65,6 +65,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bytecode-hashes-${{ matrix.os }}
+          retention-days: 1
           path: bytecode-hashes.txt
       - name: Cross-compile (alvos publicados)
         # CLI é Go puro (CGO_ENABLED=0): os alvos da release e da extensão
@@ -131,6 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bridge-windows
+          retention-days: 1
           path: advpp-dbapi-bridge.exe
 
   bridge-windows-symbols:
