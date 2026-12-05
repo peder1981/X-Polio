@@ -210,13 +210,15 @@ func cmdVerify(args []string) int {
 	return exitVerifyOK
 }
 
-// verifyExitCode classifica o erro de artifact.Verify nos códigos
-// documentados no cabeçalho do arquivo. Erros sem sentinela própria —
-// ErrMalformed, ErrBadChain, ErrInvalidCRL, ErrCRLMissing, I/O — caem no
-// genérico 1.
+// verifyExitCode classifica o erro de artifact.Verify e
+// artifact.VerifyManifest nos códigos documentados no cabeçalho do
+// arquivo — ErrManifestMismatch (arquivo diverge/ausente do manifesto de
+// release) mapeia para o mesmo 2 de ErrTampered: ambos são "conteúdo
+// diverge do declarado". Erros sem sentinela própria — ErrMalformed,
+// ErrBadChain, ErrInvalidCRL, ErrCRLMissing, I/O — caem no genérico 1.
 func verifyExitCode(err error) int {
 	switch {
-	case errors.Is(err, artifact.ErrTampered):
+	case errors.Is(err, artifact.ErrTampered), errors.Is(err, artifact.ErrManifestMismatch):
 		return exitVerifyTampered
 	case errors.Is(err, artifact.ErrBadSignature):
 		return exitVerifyBadSignature

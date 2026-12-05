@@ -25,11 +25,17 @@ type SignerInfo struct {
 // artefato legado v0 aceito pela política.
 type VerifyResult struct {
 	Signers []SignerInfo
-	// Unsigned é true quando o artefato não tem trailer e a política o
-	// aceitou (warn-allow/allow/vazio). É O sinal para o caller advertir o
-	// operador (ex.: warning no stderr na CLI) — este pacote é biblioteca
-	// e não faz I/O de console.
+	// Unsigned é true quando o artefato não tem trailer (ou o manifesto
+	// não tem assinaturas) e a política o aceitou (warn-allow/allow/
+	// vazio). É O sinal para o caller advertir o operador (ex.: warning
+	// no stderr na CLI) — este pacote é biblioteca e não faz I/O de
+	// console.
 	Unsigned bool
+	// Extras lista arquivos regulares do diretório verificado que não
+	// constam no manifesto — divergência não-fatal produzida só por
+	// VerifyManifest (o manifesto cobre presença, não exclusividade); o
+	// caller decide se avisa ou falha. Sempre nil em Verify de trailer.
+	Extras []string
 }
 
 // Verify é o gate fail-closed do pipeline de carregamento: autentica o
@@ -77,14 +83,10 @@ func Verify(path string, store *trust.Store, crls []*trust.CRL, at time.Time) (*
 		return verifyUnsigned(payload, store)
 	}
 
-	// min_signatures: o piso é 1 (o parser já garante sig_count >= 1);
-	// valor de política inválido (< 1, possível em store montado sem
-	// Validate) sobe para o piso — falhar fechado pedindo MAIS assinaturas
-	// nunca abre porta.
-	minSigs := 1
-	if store != nil && store.Policy.MinSignatures > minSigs {
-		minSigs = store.Policy.MinSignatures
-	}
+	// min_signatures: minSignaturesResolve sobe o piso de 1 para o valor
+	// da política — falhar fechado pedindo MAIS assinaturas nunca abre
+	// porta.
+	minSigs := minSignaturesResolve(store)
 	if len(trailer.Sigs) < minSigs {
 		return nil, nil, fmt.Errorf("artifact: %d assinatura(s) no trailer, política exige >= %d signatário(s) distinto(s): %w",
 			len(trailer.Sigs), minSigs, ErrInsufficientSigs)
@@ -123,35 +125,70 @@ func Verify(path string, store *trust.Store, crls []*trust.CRL, at time.Time) (*
 	return res, payload, nil
 }
 
-// verifyUnsigned aplica a política de artefatos sem trailer. Só os valores
-// explicitamente permissivos aceitam — qualquer outro (incluindo "deny" e
-// lixo de configuração) fecha a porta. O resultado Unsigned=true é o sinal
-// para o caller advertir; a biblioteca não imprime nada.
+// minSignaturesResolve devolve o quorum efetivo de signatários distintos:
+// o piso é 1; um valor de política inválido (< 1, possível em store
+// montado sem Validate) não desce do piso — falhar fechado pedindo MAIS
+// assinaturas nunca abre porta. Compartilhado por Verify (trailer) e
+// VerifyManifest (release).
+func minSignaturesResolve(store *trust.Store) int {
+	minSigs := 1
+	if store != nil && store.Policy.MinSignatures > minSigs {
+		minSigs = store.Policy.MinSignatures
+	}
+	return minSigs
+}
+
+// verifyUnsigned aplica a política de artefatos sem trailer. O resultado
+// Unsigned=true é o sinal para o caller advertir; a biblioteca não
+// imprime nada.
 func verifyUnsigned(payload []byte, store *trust.Store) (*VerifyResult, []byte, error) {
+	if err := unsignedPolicyError(store); err != nil {
+		return nil, nil, err
+	}
+	return &VerifyResult{Unsigned: true}, payload, nil
+}
+
+// unsignedPolicyError é a política "sem assinatura" compartilhada por
+// artefato sem trailer e manifesto sem assinaturas: só os valores
+// explicitamente permissivos aceitam — qualquer outro (incluindo "deny",
+// lixo de configuração e store nil, sem política avaliável) fecha a
+// porta com ErrUnsigned.
+func unsignedPolicyError(store *trust.Store) error {
 	if store == nil {
 		// Sem store não há política avaliável — fail-closed.
-		return nil, nil, fmt.Errorf("artifact: trust store ausente, artefato sem assinatura rejeitado: %w", ErrUnsigned)
+		return fmt.Errorf("artifact: trust store ausente, artefato sem assinatura rejeitado: %w", ErrUnsigned)
 	}
 	switch store.Policy.Unsigned {
 	case trust.UnsignedWarnAllow, "allow", "":
-		return &VerifyResult{Unsigned: true}, payload, nil
+		return nil
 	default:
-		return nil, nil, fmt.Errorf("artifact: política unsigned=%q rejeita artefato sem assinatura: %w",
+		return fmt.Errorf("artifact: política unsigned=%q rejeita artefato sem assinatura: %w",
 			store.Policy.Unsigned, ErrUnsigned)
 	}
 }
 
-// verifySigEntry autentica uma assinatura do trailer: exige cadeia (a
-// confiança vem do trust store, não da assinatura solta), verifica a
-// assinatura sobre o objeto assinado e só então a cadeia folha→raiz.
-// Ordem: criptografia da assinatura ANTES de ChainVerify — um diagnóstico
-// de "assinatura inválida" é mais específico que "cadeia quebrada" quando
-// os dois falham, e não se gasta verificação de cadeia em sig já morta.
+// verifySigEntry autentica uma assinatura do trailer — o objeto assinado
+// é signaturePayload(alg, digest, contextDigest). A pipeline em si é
+// verifySignedEntry, compartilhada com VerifyManifest.
 func verifySigEntry(i int, entry SigEntry, digest, ctxDigest [32]byte, store *trust.Store, crls []*trust.CRL, at time.Time) (SignerInfo, error) {
-	if len(entry.Chain) == 0 {
+	return verifySignedEntry(i, entry.Algorithm, entry.Signature, entry.Chain,
+		signaturePayload(entry.Algorithm, digest, ctxDigest), store, crls, at)
+}
+
+// verifySignedEntry autentica uma assinatura (alg, sigBytes, chain) sobre
+// o objeto assinado signedPayload: exige cadeia (a confiança vem do trust
+// store, não da assinatura solta), verifica a assinatura e só então a
+// cadeia folha→raiz. Ordem: criptografia da assinatura ANTES de
+// ChainVerify — um diagnóstico de "assinatura inválida" é mais específico
+// que "cadeia quebrada" quando os dois falham, e não se gasta verificação
+// de cadeia em sig já morta. É o núcleo único de verificação do trailer
+// SIGBLOCK (signaturePayload) e do manifesto de release
+// (manifestSignaturePayload) — só o objeto assinado muda.
+func verifySignedEntry(i int, alg string, sigBytes []byte, chain []*pqc.Certificate, signedPayload []byte, store *trust.Store, crls []*trust.CRL, at time.Time) (SignerInfo, error) {
+	if len(chain) == 0 {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d sem cadeia de certificados: %w", i, trust.ErrUntrusted)
 	}
-	leaf := entry.Chain[0]
+	leaf := chain[0]
 	if leaf == nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d com folha ausente na cadeia: %w", i, trust.ErrBadChain)
 	}
@@ -159,24 +196,24 @@ func verifySigEntry(i int, entry SigEntry, digest, ctxDigest [32]byte, store *tr
 	if err != nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: subject_public_key da folha ilegível: %v: %w", i, err, trust.ErrBadChain)
 	}
-	// Defense-in-depth + diagnóstico: o algoritmo declarado na SigEntry
-	// deve casar com o subject_algorithm da folha — o objeto assinado
-	// (signaturePayload) embute o algoritmo, então divergência já quebraria
-	// a verificação; o check explícito devolve um erro mais preciso.
+	// Defense-in-depth + diagnóstico: o algoritmo declarado na entrada de
+	// assinatura deve casar com o subject_algorithm da folha — o objeto
+	// assinado embute o algoritmo, então divergência já quebraria a
+	// verificação; o check explícito devolve um erro mais preciso.
 	// ErrBadSignature (não ErrBadChain): quem falhou é a entrada de
-	// assinatura — a folha pode estar íntegra e servir outra SigEntry.
-	if entry.Algorithm != leaf.SubjectAlgorithm {
+	// assinatura — a folha pode estar íntegra e servir outra entrada.
+	if alg != leaf.SubjectAlgorithm {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: algoritmo %q difere do subject_algorithm %q da folha: %w",
-			i, entry.Algorithm, leaf.SubjectAlgorithm, ErrBadSignature)
+			i, alg, leaf.SubjectAlgorithm, ErrBadSignature)
 	}
-	if err := pqc.Verify(entry.Algorithm, pub, signaturePayload(entry.Algorithm, digest, ctxDigest), entry.Signature); err != nil {
-		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d (%s) não verifica: %v: %w", i, entry.Algorithm, err, ErrBadSignature)
+	if err := pqc.Verify(alg, pub, signedPayload, sigBytes); err != nil {
+		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d (%s) não verifica: %v: %w", i, alg, err, ErrBadSignature)
 	}
-	if err := trust.ChainVerify(entry.Chain, store, crls, at); err != nil {
+	if err := trust.ChainVerify(chain, store, crls, at); err != nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: %w", i, err)
 	}
 	return SignerInfo{
-		Algorithm:   entry.Algorithm,
+		Algorithm:   alg,
 		Fingerprint: pqc.PublicKeyFingerprint(leaf.SubjectAlgorithm, pub),
 		Subject:     leaf.Subject,
 	}, nil
