@@ -599,4 +599,4 @@ func TestCorpusCincoFontesHTTP(t *testing.T) // 5 fontes reais escolhidos no Ste
   `determinism`, depois de autorização para push.
 - [ ] **Step 3:** Commit e PR somente com pedido explícito do operador — `docs: onda
   1 PO-UI (REST de referência)`. Abrir o PR `feat/poui-onda1-rest` → `master`. A release
-  segue a skill `advpp-release`, quando o operador pedir.
+  segue a skill `x-polio-release`, quando o operador pedir.

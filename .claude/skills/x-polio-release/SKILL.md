@@ -1,12 +1,12 @@
 ---
-name: advpp-release
+name: x-polio-release
 description: Passo a passo completo pra publicar uma nova release do compilador X-Polio (CLI advplc + GUIs + extensão VS Code + deploy). Use quando o usuário pedir "nova release", "publicar release", "lançar versão", "release do X-Polio/compilador" ou equivalente, neste repositório.
 metadata:
   author: peder1981
   version: "1.0.0"
 ---
 
-# advpp-release
+# x-polio-release
 
 Processo de release do compilador X-Polio (`~/Projetos/X-Polio`). Seguir
 NA ORDEM — cada passo é um gate pro próximo, nenhum é opcional sem o

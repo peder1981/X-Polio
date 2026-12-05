@@ -10,7 +10,7 @@ nada adicionado ao envio mas arquivos não registrados estão presentes (use "gi
   get-width-fyne                 1e6066b fix(ui): dimensiona os campos de GET do MSDIALOG no Fyne
   master                         e75cdbc release(vscode): extensão AdvPL/TLPP v4.0.1
 * unstable                       e75cdbc release(vscode): extensão AdvPL/TLPP v4.0.1
-+ worktree-advpp-multidb         3179801 docs+chore: corrige spec sobre TCSQLEXEC/TCSQLQUERY; go mod tidy
++ worktree-x-polio-multidb         3179801 docs+chore: corrige spec sobre TCSQLEXEC/TCSQLQUERY; go mod tidy
 e75cdbc release(vscode): extensão AdvPL/TLPP v4.0.1
 7d17e4a feat(rpo): suporte real ao formato RPO do Protheus + tJWT/tAMQP
 e30e528 release(vscode): extensão AdvPL/TLPP v4.0.0
