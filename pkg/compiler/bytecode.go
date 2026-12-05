@@ -51,14 +51,21 @@ func LoadBytecode(filename string) (*Bytecode, error) {
 	if err != nil {
 		return nil, err
 	}
+	return LoadBytecodeBytes(data, filename)
+}
 
+// LoadBytecodeBytes decodifica e valida bytecode de um buffer já lido —
+// o entrypoint de loaders que extraíram o payload de um artefato assinado
+// (artifact.ExtractPayload remove o trailer binário antes do Unmarshal).
+// name entra só na mensagem de erro de validação.
+func LoadBytecodeBytes(data []byte, name string) (*Bytecode, error) {
 	var bf BytecodeFile
 	if err := json.Unmarshal(data, &bf); err != nil {
 		return nil, err
 	}
 
 	if err := bf.validate(); err != nil {
-		return nil, fmt.Errorf("bytecode inválido em %s: %w", filename, err)
+		return nil, fmt.Errorf("bytecode inválido em %s: %w", name, err)
 	}
 
 	return &Bytecode{

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"version\":1,\"issuer_fingerprint\":\"sha3-256:f31f1e833d19150c6bdf3d09a7c2416d9578b8a9ff901b09f26ea3133fc83b9b\",\"issued_at\":\"2026-01-01T01:00:00Z\",\"revoked\":[{\"fingerprint\":\"sha3-256:cc6aa8340609f0d8d94cb15d89c95f0155c32accbad06337fffd94bf377e55ab\",\"reason\":\"fuzz\"}],\"signature\":\"kOLGcqTk6sSshmNASEJ0RTPgmXMmEcw6JjizlTaerL5vs/F6gxZ9RYhBKToScPMsDzJyZGSP2Z+nGOExVBxuBg==\"}")

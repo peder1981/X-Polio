@@ -66,6 +66,22 @@ func SupportedSignatureAlgorithms() []string {
 	return out
 }
 
+// canonicalSignatureAlgorithm resolve um identificador de algoritmo aceito
+// (puro ou composite) para o nome canônico usado nos artefatos serializados.
+func canonicalSignatureAlgorithm(name string) (string, error) {
+	for _, alg := range pureSignatureSchemes {
+		if strings.EqualFold(alg, name) {
+			return alg, nil
+		}
+	}
+	for alg := range compositeSignatureSchemes {
+		if strings.EqualFold(alg, name) {
+			return alg, nil
+		}
+	}
+	return "", fmt.Errorf("esquema de assinatura não suportado: %s", name)
+}
+
 func lookupSignatureScheme(name string) (circlsign.Scheme, error) {
 	scheme := signschemes.ByName(name)
 	if scheme == nil || !containsExact(pureSignatureSchemes, scheme.Name()) {
@@ -91,6 +107,28 @@ func signaturePublicKeySize(algorithm string) (int, error) {
 		return 0, err
 	}
 	return scheme.PublicKeySize(), nil
+}
+
+// SignatureSeedSize devolve o tamanho da chave privada serializada (seed)
+// de algorithm — para composites, a soma das seeds dos dois componentes.
+// Útil para validar material importado antes de usar/gravar.
+func SignatureSeedSize(algorithm string) (int, error) {
+	if parts, ok := compositeSignatureSchemes[algorithm]; ok {
+		tradScheme, err := lookupSignatureScheme(parts[0])
+		if err != nil {
+			return 0, err
+		}
+		pqScheme, err := lookupSignatureScheme(parts[1])
+		if err != nil {
+			return 0, err
+		}
+		return tradScheme.SeedSize() + pqScheme.SeedSize(), nil
+	}
+	scheme, err := lookupSignatureScheme(algorithm)
+	if err != nil {
+		return 0, err
+	}
+	return scheme.SeedSize(), nil
 }
 
 // GenerateSignatureKeyPair generates a key pair for a pure or composite

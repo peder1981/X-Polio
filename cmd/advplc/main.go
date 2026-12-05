@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/advpl/compiler/pkg/artifact"
 	"github.com/advpl/compiler/pkg/ast"
 	"github.com/advpl/compiler/pkg/compiler"
 	"github.com/advpl/compiler/pkg/dap"
@@ -59,9 +60,15 @@ func main() {
 			os.Exit(1)
 		}
 		sourceFile := os.Args[2]
+		// Mesmo scan do `build`: -o vale em qualquer posição, senão flags
+		// novas como --sign/--key antes dele fariam o bytecode sair
+		// calado em ./output.bytecode.
 		outputFile := "output.bytecode"
-		if len(os.Args) >= 4 && os.Args[3] == "-o" && len(os.Args) >= 5 {
-			outputFile = os.Args[4]
+		for i := 3; i+1 < len(os.Args); i++ {
+			if os.Args[i] == "-o" {
+				outputFile = os.Args[i+1]
+				break
+			}
 		}
 		opts := parseOptions(os.Args[3:])
 		if err := compileFile(sourceFile, outputFile, opts); err != nil {
@@ -221,6 +228,27 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "sign":
+		if err := cmdSign(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
+	case "encrypt":
+		if err := cmdEncrypt(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
+	case "verify":
+		// verify tem contrato de exit codes próprio (ver cmd_sign.go).
+		os.Exit(cmdVerify(os.Args[2:]))
+
+	case "release":
+		// release verify compartilha o contrato de exit codes de verify
+		// (ver cmd_release.go).
+		os.Exit(cmdRelease(os.Args[2:]))
+
 	case "inject":
 		if err := cmdRpoInject(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\\n", err)
@@ -254,6 +282,22 @@ type Options struct {
 	apps      string // serve --apps <dir>: vários programas (um por arquivo)
 	home      string // serve --home <nome>: app da página inicial
 	main      string // serve <diretório> --main <Função>: tela do "RPO"
+	// Assinatura/verificação de artefato (Task 11 — ver cmd_sign.go):
+	sign       bool   // compile --sign: assina o .bytecode gerado
+	signKey    string // --key <uri>: signer (file:path ou file:///abs/path)
+	signChain  string // --chain <path>: cadeia JSON de pqc.Certificate
+	requireSig bool   // --require-sig: marca o artefato como exigindo assinatura
+	passEnv    string // --pass-env <var>: passphrase da chave via ambiente
+	passFile   string // --pass-file <path>: passphrase da chave via arquivo
+	trustStore string // exec --trust-store <path> (default ~/.config/xpolio/trust.json)
+	crlDir     string // exec --crl-dir <dir> com CRLs *.json
+	// allowUnsigned é escape hatch explícito: sem ele vale a política do
+	// trust store (warn-allow por default); com ele, unsigned é aceito
+	// mesmo sob policy.unsigned=deny.
+	allowUnsigned bool // exec --allow-unsigned
+	// Cifragem/decifragem de artefato (Task 12 — ver cmd_encrypt.go):
+	encryptFor string // compile --encrypt-for <kem-pub.json>: cifra o .bytecode
+	decryptKey string // exec --decrypt-key <uri>: decrypter (file:path)
 }
 
 func parseOptions(args []string) *Options {
@@ -314,6 +358,52 @@ func parseOptions(args []string) *Options {
 			}
 		case "--gui":
 			opts.gui = true
+		case "--sign":
+			opts.sign = true
+		case "--key":
+			if i+1 < len(args) {
+				opts.signKey = args[i+1]
+				i++
+			}
+		case "--chain":
+			if i+1 < len(args) {
+				opts.signChain = args[i+1]
+				i++
+			}
+		case "--require-sig":
+			opts.requireSig = true
+		case "--pass-env":
+			if i+1 < len(args) {
+				opts.passEnv = args[i+1]
+				i++
+			}
+		case "--pass-file":
+			if i+1 < len(args) {
+				opts.passFile = args[i+1]
+				i++
+			}
+		case "--trust-store":
+			if i+1 < len(args) {
+				opts.trustStore = args[i+1]
+				i++
+			}
+		case "--crl-dir":
+			if i+1 < len(args) {
+				opts.crlDir = args[i+1]
+				i++
+			}
+		case "--allow-unsigned":
+			opts.allowUnsigned = true
+		case "--encrypt-for":
+			if i+1 < len(args) {
+				opts.encryptFor = args[i+1]
+				i++
+			}
+		case "--decrypt-key":
+			if i+1 < len(args) {
+				opts.decryptKey = args[i+1]
+				i++
+			}
 		case "--watch", "-w":
 			opts.watch = true
 		case "--debug-port":
@@ -951,16 +1041,56 @@ func checkFilesParallel(files []string, opts *Options) int {
 }
 
 func compileFile(sourceFile, outputFile string, opts *Options) error {
+	// --sign: resolve signer e cadeia ANTES de compilar/gravar — chave,
+	// URI, cadeia ou passphrase erradas falham cedo em vez de deixar um
+	// .bytecode não-assinado no disco (o prompt TTY também acontece aqui).
+	signer, chain, err := resolveSignOpts(opts)
+	if err != nil {
+		return err
+	}
+	// --encrypt-for: idem — chave KEM pública ilegível falha antes de
+	// compilar/gravar, não depois de deixar um .bytecode em claro no disco.
+	kemAlg, kemPub, err := resolveEncryptFor(opts)
+	if err != nil {
+		return err
+	}
+
 	bc, err := loadAndCompile(sourceFile, opts)
 	if err != nil {
 		return err
 	}
 
-	return compiler.SaveBytecode(bc, outputFile)
+	if err := compiler.SaveBytecode(bc, outputFile); err != nil {
+		return err
+	}
+	// Ordem encrypt-then-sign: a assinatura cobre o digest do CIPHERTEXT
+	// (verificável sem decifrar). Cifrar DEPOIS de assinar invalidaria a
+	// assinatura — por isso Encrypt recusa artefato com trailer.
+	if kemPub != nil {
+		if err := cifraArtefato(outputFile, kemAlg, kemPub); err != nil {
+			return err
+		}
+	}
+	// --sign: mesma assinatura de `advplc sign` (trailer SIGBLOCK sobre o
+	// .bytecode recém-gravado — migração sem rebuild). --require-sig marca
+	// o artefato como exigindo assinatura válida no loader.
+	if opts.sign {
+		return carimbaArtefato(outputFile, signer, chain,
+			artifact.SignOptions{RequireSig: opts.requireSig})
+	}
+	return nil
 }
 
 func execBytecode(bytecodeFile string, opts *Options) error {
-	bc, err := compiler.LoadBytecode(bytecodeFile)
+	// Política de artefato: trailer presente → verify fail-closed; sem
+	// trailer → política unsigned do trust store (warn-allow por default,
+	// --allow-unsigned como escape hatch explícito sob deny). O payload
+	// extraído é o que o loader vê — LoadBytecodeBytes pula o trailer.
+	payload, err := verificaArtefatoExec(bytecodeFile, opts)
+	if err != nil {
+		return err
+	}
+	bc, err := compiler.LoadBytecodeBytes(payload, bytecodeFile)
 	if err != nil {
 		return fmt.Errorf("cannot load bytecode: %v", err)
 	}
@@ -1093,8 +1223,17 @@ Commands:
             editor "Run and Debug" integration (breakpoints, step, locals)
   ast       Print the AST structure
   bytecode  Print the compiled bytecode
-  crypto    Versioned PQ/T cryptographic toolkit: keygen, sign/verify,
-            certify/cert-verify and KEM+AES-256-GCM seal/open
+  crypto    Versioned PQ/T cryptographic toolkit: keygen (v2 encrypted),
+            key-migrate, sign/verify, cert issue, crl issue and
+            KEM+AES-256-GCM seal/open
+  sign      Sign a compiled artifact (.bytecode) with the PQ/T trailer —
+            'advplc sign --help' for details
+  verify    Verify a .bytecode artifact's signatures against the trust
+            store — 'advplc verify --help' for details and exit codes
+  encrypt   Encrypt a .bytecode artifact to a KEM public key (ENCBLOCK) —
+            'advplc encrypt --help' for details
+  release   Release manifest: generate, sign and verify a MANIFEST.xpsig.json
+            over a distribution directory — 'advplc release --help'
 
 Options:
   --include <path>, -I <path>   Add include path (repeatable)
@@ -1127,12 +1266,39 @@ Options:
                                 and on Windows it is linked into the GUI
                                 subsystem (no console window). Required for
                                 any program that uses MSDIALOG.
+  --sign                        compile: sign the generated .bytecode
+                                (requires --key; same flow as 'advplc sign')
+  --key <uri>                   sign/compile --sign: signer key URI
+                                (file:path or file:///abs/path)
+  --chain <path>                sign/compile --sign: JSON array of
+                                certificates (leaf→root) embedded in the trailer
+  --require-sig                 sign/compile --sign: mark the artifact as
+                                requiring a valid signature in the loader
+  --pass-env <var>              key passphrase via environment variable
+  --pass-file <path>            key passphrase via file
+  --trust-store <path>          exec: trust store JSON (default:
+                                ~/.config/xpolio/trust.json)
+  --crl-dir <dir>               exec: directory with *.json CRLs
+  --allow-unsigned              exec: accept unsigned artifacts even under
+                                policy.unsigned=deny (default is the trust
+                                store policy — warn-allow out of the box)
+  --encrypt-for <path>          compile: encrypt the .bytecode to this KEM
+                                public key file ('crypto keygen --public-out');
+                                encrypt BEFORE --sign (encrypt-then-sign)
+  --decrypt-key <uri>           exec: decrypter key URI for encrypted
+                                artifacts (file:path; passphrase via
+                                --pass-env/--pass-file/TTY prompt)
 
 Examples:
   advplc run hello.prw
   advplc run ui_demo.prw --ui
   advplc compile hello.prw -o hello.bytecode
+  advplc compile app.prw -o app.bytecode --sign --key file:build.key.json --chain certs.json
   advplc exec hello.bytecode
+  advplc sign --in app.bytecode --key file:build.key.json
+  advplc verify app.bytecode --trust-store trust.json
+  advplc compile app.prw -o app.bytecode --encrypt-for deploy.kem.pub.json --sign --key file:build.key.json
+  advplc exec app.bytecode --decrypt-key file:deploy.kem.json --pass-env XPLIC_KEY_PASS
   advplc check program.prw --include ./includes
   advplc check a.prw b.prw --format json
   advplc serve program.prw --port 9000 --watch

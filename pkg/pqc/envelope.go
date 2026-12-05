@@ -89,6 +89,16 @@ func Seal(algorithm string, publicKey, plaintext []byte) (*EncryptionEnvelope, e
 // match the envelope algorithm exactly; silent algorithm negotiation is not
 // allowed.
 func Open(algorithm string, privateKey []byte, env *EncryptionEnvelope) ([]byte, error) {
+	return OpenDecapsulator(algorithm, func(kemCiphertext []byte) ([]byte, error) {
+		return Decapsulate(algorithm, privateKey, kemCiphertext)
+	}, env)
+}
+
+// OpenDecapsulator decrypts an envelope produced by Seal using an external
+// decapsulation function — the variant of Open for keystore.Decrypter-style
+// providers where the private key never leaves the provider boundary. The
+// returned shared secret is zeroed after the key derivation, like Open.
+func OpenDecapsulator(algorithm string, decapsulate func(kemCiphertext []byte) ([]byte, error), env *EncryptionEnvelope) ([]byte, error) {
 	if env == nil {
 		return nil, errors.New("envelope ausente")
 	}
@@ -110,7 +120,7 @@ func Open(algorithm string, privateKey []byte, env *EncryptionEnvelope) ([]byte,
 	if err != nil {
 		return nil, fmt.Errorf("ciphertext inválido: %w", err)
 	}
-	ss, err := Decapsulate(algorithm, privateKey, kemCT)
+	ss, err := decapsulate(kemCT)
 	if err != nil {
 		return nil, err
 	}
