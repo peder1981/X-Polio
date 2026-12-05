@@ -66,7 +66,7 @@ User Function CUSTMAINT()
     ConOut("Numeric test: " + Str(nNum1 + nNum2) + ", " + Str(nNum1 - nNum2))
     
     // Test string operations
-    Local cString := "Aquele-Que-NÃ£o-Deve-Ser-Nomeado Protheus"
+    Local cString := "Aquele-Que-Não-Deve-Ser-Nomeado Protheus"
     ConOut("String upper: " + Upper(cString))
     ConOut("String lower: " + Lower(cString))
     ConOut("String length: " + Str(Len(cString)))

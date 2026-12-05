@@ -15,7 +15,7 @@ User Function TestTyping()
 
     // Test 2: Typed variables with initializers
     Local nVal as numeric := 42
-    Local cName as character := "Aquele-Que-NÃ£o-Deve-Ser-Nomeado"
+    Local cName as character := "Aquele-Que-Não-Deve-Ser-Nomeado"
     Local lActive as logical := .T.
 
     ConOut("=== Typed with Initializers ===")

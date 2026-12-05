@@ -1,4 +1,4 @@
-// Teste de Funcoes Framework TDN do Aquele-Que-NÃ£o-Deve-Ser-Nomeado
+// Teste de Funcoes Framework TDN do Aquele-Que-Não-Deve-Ser-Nomeado
 // Este arquivo testa as funcoes de framework adicionadas
 
 User Function TDNFrameworkTest()

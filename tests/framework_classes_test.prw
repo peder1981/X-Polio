@@ -1,4 +1,4 @@
-// Teste de Classes do Framework Aquele-Que-NÃ£o-Deve-Ser-Nomeado
+// Teste de Classes do Framework Aquele-Que-Não-Deve-Ser-Nomeado
 // Este arquivo demonstra as classes de dados do framework
 
 User Function FrameworkClassesTest()
@@ -6,7 +6,7 @@ User Function FrameworkClassesTest()
     Local oView
     
     ConOut("=========================================")
-    ConOut("Teste de Classes do Framework Aquele-Que-NÃ£o-Deve-Ser-Nomeado")
+    ConOut("Teste de Classes do Framework Aquele-Que-Não-Deve-Ser-Nomeado")
     ConOut("=========================================")
     
     // Teste 1: FWFormModel (classe base ja existente)
@@ -38,7 +38,7 @@ User Function FrameworkClassesTest()
     
     ConOut("")
     ConOut("--- Nota sobre Renderizacao ---")
-    ConOut("As classes complexas do framework Aquele-Que-NÃ£o-Deve-Ser-Nomeado foram")
+    ConOut("As classes complexas do framework Aquele-Que-Não-Deve-Ser-Nomeado foram")
     ConOut("implementadas como estruturas de dados em Go.")
     ConOut("Para renderizacao visual completa, e necessario")
     ConOut("integrar com Fyne ou outro framework de UI.")

@@ -16,7 +16,7 @@ User Function RESTTest()
     ConOut("Annotation syntax supported: OK")
     
     // Test JSON support
-    Local jObj := { "name" : "Aquele-Que-NÃ£o-Deve-Ser-Nomeado", "age" : 30 }
+    Local jObj := { "name" : "Aquele-Que-Não-Deve-Ser-Nomeado", "age" : 30 }
     ConOut("JSON inline syntax: OK")
     ConOut("JSON object created: " + cValToChar(jObj:name))
     

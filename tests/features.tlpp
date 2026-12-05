@@ -16,7 +16,7 @@ User Function TestFeatures()
 
     // Test 2: JSON inline
     ConOut("=== JSON Inline ===")
-    Local jObj := { "name" : "Aquele-Que-NÃ£o-Deve-Ser-Nomeado", "age" : 30, "active" : .T. }
+    Local jObj := { "name" : "Aquele-Que-Não-Deve-Ser-Nomeado", "age" : 30, "active" : .T. }
     ConOut("name: " + jObj:name)
     ConOut("age: " + cValToChar(jObj:age))
     ConOut("active: " + cValToChar(jObj:active))

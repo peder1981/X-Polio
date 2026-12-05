@@ -1,4 +1,4 @@
-// Teste de Funcoes TDN do Aquele-Que-NÃ£o-Deve-Ser-Nomeado
+// Teste de Funcoes TDN do Aquele-Que-Não-Deve-Ser-Nomeado
 // Este arquivo testa as funcoes adicionadas do TDN
 
 User Function TDNFunctionsTest()
@@ -8,21 +8,21 @@ User Function TDNFunctionsTest()
     Local aArray
     
     ConOut("=========================================")
-    ConOut("Teste de Funcoes TDN do Aquele-Que-NÃ£o-Deve-Ser-Nomeado")
+    ConOut("Teste de Funcoes TDN do Aquele-Que-Não-Deve-Ser-Nomeado")
     ConOut("=========================================")
     
     // Teste 1: LEFT
     ConOut("")
     ConOut("--- Teste 1: LEFT ---")
-    sTeste := "Aquele-Que-NÃ£o-Deve-Ser-Nomeado Protheus"
+    sTeste := "Aquele-Que-Não-Deve-Ser-Nomeado Protheus"
     nResultado := LEFT(sTeste, 5)
-    ConOut("LEFT('Aquele-Que-NÃ£o-Deve-Ser-Nomeado Protheus', 5) = " + nResultado)
+    ConOut("LEFT('Aquele-Que-Não-Deve-Ser-Nomeado Protheus', 5) = " + nResultado)
     
     // Teste 2: RIGHT
     ConOut("")
     ConOut("--- Teste 2: RIGHT ---")
     nResultado := RIGHT(sTeste, 7)
-    ConOut("RIGHT('Aquele-Que-NÃ£o-Deve-Ser-Nomeado Protheus', 7) = " + nResultado)
+    ConOut("RIGHT('Aquele-Que-Não-Deve-Ser-Nomeado Protheus', 7) = " + nResultado)
     
     // Teste 3: REPLICA
     ConOut("")
@@ -45,26 +45,26 @@ User Function TDNFunctionsTest()
     // Teste 6: ATC
     ConOut("")
     ConOut("--- Teste 6: ATC ---")
-    nResultado := ATC("totvs", "Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS")
-    ConOut("ATC('totvs', 'Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
+    nResultado := ATC("totvs", "Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS")
+    ConOut("ATC('totvs', 'Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
     
     // Teste 7: RATC
     ConOut("")
     ConOut("--- Teste 7: RATC ---")
-    nResultado := RATC("s", "Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS")
-    ConOut("RATC('s', 'Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
+    nResultado := RATC("s", "Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS")
+    ConOut("RATC('s', 'Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
     
     // Teste 8: GETWORDNUM
     ConOut("")
     ConOut("--- Teste 8: GETWORDNUM ---")
-    nResultado := GETWORDNUM("Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS", 2)
-    ConOut("GETWORDNUM('Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS', 2) = " + nResultado)
+    nResultado := GETWORDNUM("Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS", 2)
+    ConOut("GETWORDNUM('Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS', 2) = " + nResultado)
     
     // Teste 9: WORDS
     ConOut("")
     ConOut("--- Teste 9: WORDS ---")
-    nResultado := WORDS("Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS")
-    ConOut("WORDS('Aquele-Que-NÃ£o-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
+    nResultado := WORDS("Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS")
+    ConOut("WORDS('Aquele-Que-Não-Deve-Ser-Nomeado PROTHEUS') = " + Str(nResultado))
     
     // Teste 10: FILENOEXT
     ConOut("")
