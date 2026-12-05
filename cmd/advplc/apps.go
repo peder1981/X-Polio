@@ -149,5 +149,5 @@ func serveApps(opts *Options) error {
 		host = "localhost"
 	}
 	fmt.Printf("AdvPP apps: %s (início: %q)\n", opts.apps, opts.home)
-	return webui.NewApps(filepath.Base(opts.apps), c.resolver()).Serve(host + ":" + port)
+	return serveListen(webui.NewApps(filepath.Base(opts.apps), c.resolver()), host+":"+port, opts)
 }

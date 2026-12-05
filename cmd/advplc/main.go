@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -314,6 +315,10 @@ type Options struct {
 	// Cifragem/decifragem de artefato (Task 12 — ver cmd_encrypt.go):
 	encryptFor string // compile --encrypt-for <kem-pub.json>: cifra o .bytecode
 	decryptKey string // exec --decrypt-key <uri>: decrypter (file:path)
+	// serve --tls-cert/--tls-key: HTTPS com key agreement híbrido
+	// pós-quântico (X25519MLKEM768 — ver pkg/webui.Server.ServeTLS).
+	tlsCert string
+	tlsKey  string
 }
 
 func parseOptions(args []string) *Options {
@@ -418,6 +423,16 @@ func parseOptions(args []string) *Options {
 		case "--decrypt-key":
 			if i+1 < len(args) {
 				opts.decryptKey = args[i+1]
+				i++
+			}
+		case "--tls-cert":
+			if i+1 < len(args) {
+				opts.tlsCert = args[i+1]
+				i++
+			}
+		case "--tls-key":
+			if i+1 < len(args) {
+				opts.tlsKey = args[i+1]
 				i++
 			}
 		case "--watch", "-w":
@@ -812,7 +827,19 @@ func serveFile(sourceFile string, opts *Options) error {
 	if host == "" {
 		host = "localhost"
 	}
-	return srv.Serve(host + ":" + port)
+	return serveListen(srv, host+":"+port, opts)
+}
+
+// serveListen escolhe HTTP ou HTTPS híbrido conforme --tls-cert/--tls-key
+// (ambos ou nenhum — meio par é erro de uso).
+func serveListen(srv *webui.Server, addr string, opts *Options) error {
+	if opts.tlsCert == "" && opts.tlsKey == "" {
+		return srv.Serve(addr)
+	}
+	if opts.tlsCert == "" || opts.tlsKey == "" {
+		return errors.New("--tls-cert e --tls-key devem ser informados juntos")
+	}
+	return srv.ServeTLS(addr, opts.tlsCert, opts.tlsKey)
 }
 
 // serveDebugAttach escuta conexões DAP (attach) numa porta TCP separada da
@@ -1274,6 +1301,11 @@ Options:
   --home <name>                 serve --apps: app shown at "/"
   --main <func>                 serve <dir>: run this function as the UI
                                 (e.g. U_MinhaTela); REST of all sources
+  --tls-cert <path>             serve: HTTPS certificate (X.509). With
+                                --tls-key, negotiates hybrid post-quantum
+                                key agreement X25519MLKEM768 over TLS 1.3
+  --tls-key <path>              serve: private key for --tls-cert
+                                (both flags are required together)
   -w, --watch                   Web mode: recompile on source change and
                                 reload browser sessions (hot reload)
   --gui                         build: mark the program as a desktop app.
