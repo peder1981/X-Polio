@@ -13,6 +13,8 @@ import (
 // Signer assina mensagens com a chave privada mantida pelo provider.
 type Signer interface {
 	Algorithm() string
+	// Public devolve a chave pública; implementações devem retornar uma
+	// cópia, nunca o slice interno.
 	Public() []byte
 	Sign(msg []byte) ([]byte, error)
 }
@@ -20,6 +22,8 @@ type Signer interface {
 // Decrypter decapsula ciphertexts KEM com a chave privada do provider.
 type Decrypter interface {
 	Algorithm() string
+	// Public devolve a chave pública; implementações devem retornar uma
+	// cópia, nunca o slice interno.
 	Public() []byte
 	Decapsulate(ciphertext []byte) ([]byte, error)
 }
@@ -90,17 +94,22 @@ func providerFor[T any](providers map[string]T, uri string) (T, error) {
 	if !found || scheme == "" {
 		return zero, fmt.Errorf("keystore: URI de chave sem scheme: %q", uri)
 	}
-	open, ok := providers[scheme]
+	// Scheme é case-insensitive (RFC 3986); o resto da URI não é tocado.
+	open, ok := providers[strings.ToLower(scheme)]
 	if !ok {
-		return zero, fmt.Errorf("keystore: scheme de chave não suportado: %q", uri)
+		// Reporta só o scheme: a URI pode carregar credenciais
+		// (ex.: pkcs11://token?pin=…) e não deve vazar em logs/erros.
+		return zero, fmt.Errorf("keystore: scheme de chave não suportado: %q", scheme)
 	}
 	return open, nil
 }
 
+var errFileNotImplemented = errors.New("keystore: provider file:// ainda não implementado")
+
 func openFileSigner(uri string, opts *OpenOptions) (Signer, error) {
-	return nil, errors.New("keystore: provider file:// ainda não implementado")
+	return nil, errFileNotImplemented
 }
 
 func openFileDecrypter(uri string, opts *OpenOptions) (Decrypter, error) {
-	return nil, errors.New("keystore: provider file:// ainda não implementado")
+	return nil, errFileNotImplemented
 }
