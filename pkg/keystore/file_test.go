@@ -3,7 +3,6 @@ package keystore
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,14 +102,13 @@ func TestFileProviderRejectsUnsupportedVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, version := range []int{1, 3} {
+	// version==1 abre pelo provider legado (TestV1*); aqui só versões
+	// realmente desconhecidas devem falhar.
+	for _, version := range []int{0, 3} {
 		mutateKeyFile(t, path, func(kf map[string]any) { kf["version"] = version })
 		_, err := OpenSigner("file://"+path, &OpenOptions{Passphrase: []byte("senha")})
 		if err == nil {
 			t.Fatalf("version=%d deveria falhar", version)
-		}
-		if version == 1 && !errors.Is(err, errV1Format) {
-			t.Fatalf("erro de v1 deveria ser o sentinel errV1Format: %v", err)
 		}
 		// restaura arquivo válido para a próxima iteração
 		if err := WriteSigner(path, "signature-private", kp, []byte("senha")); err != nil {
