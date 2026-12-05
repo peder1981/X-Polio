@@ -36,6 +36,15 @@ func publicKeyFingerprint(algorithm string, publicKey []byte) string {
 	return "sha3-256:" + hex.EncodeToString(h.Sum(nil))
 }
 
+// PublicKeyFingerprint devolve o identificador canônico de uma chave
+// pública ("sha3-256:"+hex minúsculo sobre alg||pk com length-prefix) — o
+// mesmo formato gravado em Certificate.Issuer, exigido pelas roots do
+// trust store e usado por CRLs para revogar subjects. Exportada para que
+// pkg/trust compute fingerprints de subjects sem reimplementar o formato.
+func PublicKeyFingerprint(algorithm string, publicKey []byte) string {
+	return publicKeyFingerprint(algorithm, publicKey)
+}
+
 func canonicalCertificate(cert *Certificate) ([]byte, error) {
 	copyCert := *cert
 	// signature_algorithm é unsigned-by-design: verify o pina a
