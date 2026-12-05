@@ -142,7 +142,7 @@ func minSignaturesResolve(store *trust.Store) int {
 // Unsigned=true é o sinal para o caller advertir; a biblioteca não
 // imprime nada.
 func verifyUnsigned(payload []byte, store *trust.Store) (*VerifyResult, []byte, error) {
-	if err := unsignedPolicyError(store); err != nil {
+	if err := unsignedPolicyError(store, "artefato"); err != nil {
 		return nil, nil, err
 	}
 	return &VerifyResult{Unsigned: true}, payload, nil
@@ -152,18 +152,20 @@ func verifyUnsigned(payload []byte, store *trust.Store) (*VerifyResult, []byte, 
 // artefato sem trailer e manifesto sem assinaturas: só os valores
 // explicitamente permissivos aceitam — qualquer outro (incluindo "deny",
 // lixo de configuração e store nil, sem política avaliável) fecha a
-// porta com ErrUnsigned.
-func unsignedPolicyError(store *trust.Store) error {
+// porta com ErrUnsigned. obj é o rótulo do objeto na mensagem
+// ("artefato"/"manifesto") — só cosmética, a sentinela é sempre
+// ErrUnsigned.
+func unsignedPolicyError(store *trust.Store, obj string) error {
 	if store == nil {
 		// Sem store não há política avaliável — fail-closed.
-		return fmt.Errorf("artifact: trust store ausente, artefato sem assinatura rejeitado: %w", ErrUnsigned)
+		return fmt.Errorf("artifact: trust store ausente, %s sem assinatura rejeitado: %w", obj, ErrUnsigned)
 	}
 	switch store.Policy.Unsigned {
 	case trust.UnsignedWarnAllow, "allow", "":
 		return nil
 	default:
-		return fmt.Errorf("artifact: política unsigned=%q rejeita artefato sem assinatura: %w",
-			store.Policy.Unsigned, ErrUnsigned)
+		return fmt.Errorf("artifact: política unsigned=%q rejeita %s sem assinatura: %w",
+			store.Policy.Unsigned, obj, ErrUnsigned)
 	}
 }
 

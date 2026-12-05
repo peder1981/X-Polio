@@ -240,6 +240,20 @@ func VerifyManifest(m *Manifest, dir string, store *trust.Store, crls []*trust.C
 	for _, f := range m.Files {
 		seen[f.Path] = struct{}{}
 		full := filepath.Join(dir, filepath.FromSlash(f.Path))
+		// Defense-in-depth: Lstat antes de Open — o manifesto cobre
+		// arquivos regulares (BuildManifest só grava esses), então um
+		// symlink plantado no lugar do entry é divergência, não conteúdo
+		// a seguir. Sem o check, Open seguiria o link e hashearia um
+		// alvo fora do diretório de release.
+		fi, lerr := os.Lstat(full)
+		if lerr != nil {
+			return nil, fmt.Errorf("artifact: arquivo %q do manifesto não pôde ser lido: %v: %w",
+				f.Path, lerr, ErrManifestMismatch)
+		}
+		if !fi.Mode().IsRegular() {
+			return nil, fmt.Errorf("artifact: arquivo %q do manifesto não é arquivo regular (symlink/outro): %w",
+				f.Path, ErrManifestMismatch)
+		}
 		digest, size, herr := hashFileSHA3(full)
 		if herr != nil {
 			return nil, fmt.Errorf("artifact: arquivo %q do manifesto não pôde ser lido: %v: %w",
@@ -260,7 +274,7 @@ func VerifyManifest(m *Manifest, dir string, store *trust.Store, crls []*trust.C
 	// (b) Assinaturas: sem signer o manifesto é só-integridade — a
 	// política unsigned do store decide, como no trailer ausente.
 	if len(m.Signatures) == 0 {
-		if err := unsignedPolicyError(store); err != nil {
+		if err := unsignedPolicyError(store, "manifesto"); err != nil {
 			return nil, err
 		}
 		res.Unsigned = true
