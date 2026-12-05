@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -46,12 +47,15 @@ func TestCmdRpoTokenMintWritesToken(t *testing.T) {
 	if claims.Subject != "0000-TEST" || claims.Issuer != "xpolio-advpp" {
 		t.Errorf("claims erradas: %+v", claims)
 	}
-	info, err := os.Stat(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("token gravado com permissão %v, esperado 0600", info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		// Windows não honra bits de permissão POSIX (stat retorna -rw-rw-rw-).
+		info, err := os.Stat(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o600 {
+			t.Errorf("token gravado com permissão %v, esperado 0600", info.Mode().Perm())
+		}
 	}
 }
 
