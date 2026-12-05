@@ -30,6 +30,7 @@
 package webui
 
 import (
+	"crypto/tls"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -326,27 +327,50 @@ func (srv *Server) MountREST(prefixo string, h http.Handler) {
 
 // Serve sobe o servidor HTTP e bloqueia.
 func (srv *Server) Serve(addr string) error {
-	fmt.Printf("AdvPP web: http://%s  (fonte: %s)\n", addr, srv.sourceName)
-	hs := &http.Server{
-		Addr:              addr,
-		Handler:           srv.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		MaxHeaderBytes:    1 << 20,
-	}
-	return hs.ListenAndServe()
+	return srv.listen(addr, srv.Handler(), "", "")
 }
 
 // ServeHandler sobe o servidor com um http.Handler externo no lugar do
 // Handler() padrão — ex.: o redirect da raiz do `advplc serve --poui-app`.
 func (srv *Server) ServeHandler(addr string, h http.Handler) error {
-	fmt.Printf("AdvPP web: http://%s  (fonte: %s)\n", addr, srv.sourceName)
+	return srv.listen(addr, h, "", "")
+}
+
+// ServeTLS sobe o servidor com HTTPS e bloqueia. O TLSConfig força
+// TLS 1.3 com preferência pelo key agreement híbrido pós-quântico
+// X25519MLKEM768 (stdlib Go >= 1.24), caindo para X25519/P256 quando o
+// peer não o suporta. O certificado segue X.509 clássico (Ed25519/ECDSA/
+// RSA) — a resistência quântica está no handshake, não no cert.
+func (srv *Server) ServeTLS(addr, certFile, keyFile string) error {
+	return srv.listen(addr, srv.Handler(), certFile, keyFile)
+}
+
+// listen é a espinha comum dos três modos: HTTP (certFile vazio) ou
+// HTTPS híbrido (certFile+keyFile preenchidos).
+func (srv *Server) listen(addr string, h http.Handler, certFile, keyFile string) error {
+	scheme := "http"
+	if certFile != "" {
+		scheme = "https"
+	}
+	fmt.Printf("AdvPP web: %s://%s  (fonte: %s)\n", scheme, addr, srv.sourceName)
 	hs := &http.Server{
 		Addr:              addr,
 		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}
-	return hs.ListenAndServe()
+	if certFile == "" {
+		return hs.ListenAndServe()
+	}
+	hs.TLSConfig = &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{
+			tls.X25519MLKEM768,
+			tls.X25519,
+			tls.CurveP256,
+		},
+	}
+	return hs.ListenAndServeTLS(certFile, keyFile)
 }
 
 // Handler monta as rotas do modo web (com a checagem de origem); Serve o
