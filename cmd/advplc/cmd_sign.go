@@ -455,6 +455,11 @@ func verificaArtefatoExec(path string, opts *Options) ([]byte, error) {
 	}
 	res, payload, err := artifact.Verify(path, store, crls, time.Now())
 	if err != nil {
+		// Artefato cifrado: as assinaturas já verificaram (o erro só sai
+		// depois de autenticar) — falta o decrypter de --decrypt-key.
+		if errors.Is(err, artifact.ErrEncrypted) {
+			return decifraArtefatoExec(path, opts)
+		}
 		return nil, fmt.Errorf("verificação do artefato %s: %w", path, err)
 	}
 	if res.Unsigned {

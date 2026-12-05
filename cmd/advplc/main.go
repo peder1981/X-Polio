@@ -234,6 +234,12 @@ func main() {
 			os.Exit(1)
 		}
 
+	case "encrypt":
+		if err := cmdEncrypt(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
 	case "verify":
 		// verify tem contrato de exit codes próprio (ver cmd_sign.go).
 		os.Exit(cmdVerify(os.Args[2:]))
@@ -284,6 +290,9 @@ type Options struct {
 	// trust store (warn-allow por default); com ele, unsigned é aceito
 	// mesmo sob policy.unsigned=deny.
 	allowUnsigned bool // exec --allow-unsigned
+	// Cifragem/decifragem de artefato (Task 12 — ver cmd_encrypt.go):
+	encryptFor string // compile --encrypt-for <kem-pub.json>: cifra o .bytecode
+	decryptKey string // exec --decrypt-key <uri>: decrypter (file:path)
 }
 
 func parseOptions(args []string) *Options {
@@ -380,6 +389,16 @@ func parseOptions(args []string) *Options {
 			}
 		case "--allow-unsigned":
 			opts.allowUnsigned = true
+		case "--encrypt-for":
+			if i+1 < len(args) {
+				opts.encryptFor = args[i+1]
+				i++
+			}
+		case "--decrypt-key":
+			if i+1 < len(args) {
+				opts.decryptKey = args[i+1]
+				i++
+			}
 		case "--watch", "-w":
 			opts.watch = true
 		case "--debug-port":
@@ -1024,6 +1043,12 @@ func compileFile(sourceFile, outputFile string, opts *Options) error {
 	if err != nil {
 		return err
 	}
+	// --encrypt-for: idem — chave KEM pública ilegível falha antes de
+	// compilar/gravar, não depois de deixar um .bytecode em claro no disco.
+	kemAlg, kemPub, err := resolveEncryptFor(opts)
+	if err != nil {
+		return err
+	}
 
 	bc, err := loadAndCompile(sourceFile, opts)
 	if err != nil {
@@ -1032,6 +1057,14 @@ func compileFile(sourceFile, outputFile string, opts *Options) error {
 
 	if err := compiler.SaveBytecode(bc, outputFile); err != nil {
 		return err
+	}
+	// Ordem encrypt-then-sign: a assinatura cobre o digest do CIPHERTEXT
+	// (verificável sem decifrar). Cifrar DEPOIS de assinar invalidaria a
+	// assinatura — por isso Encrypt recusa artefato com trailer.
+	if kemPub != nil {
+		if err := cifraArtefato(outputFile, kemAlg, kemPub); err != nil {
+			return err
+		}
 	}
 	// --sign: mesma assinatura de `advplc sign` (trailer SIGBLOCK sobre o
 	// .bytecode recém-gravado — migração sem rebuild). --require-sig marca
@@ -1191,6 +1224,8 @@ Commands:
             'advplc sign --help' for details
   verify    Verify a .bytecode artifact's signatures against the trust
             store — 'advplc verify --help' for details and exit codes
+  encrypt   Encrypt a .bytecode artifact to a KEM public key (ENCBLOCK) —
+            'advplc encrypt --help' for details
 
 Options:
   --include <path>, -I <path>   Add include path (repeatable)
@@ -1239,6 +1274,12 @@ Options:
   --allow-unsigned              exec: accept unsigned artifacts even under
                                 policy.unsigned=deny (default is the trust
                                 store policy — warn-allow out of the box)
+  --encrypt-for <path>          compile: encrypt the .bytecode to this KEM
+                                public key file ('crypto keygen --public-out');
+                                encrypt BEFORE --sign (encrypt-then-sign)
+  --decrypt-key <uri>           exec: decrypter key URI for encrypted
+                                artifacts (file:path; passphrase via
+                                --pass-env/--pass-file/TTY prompt)
 
 Examples:
   advplc run hello.prw
@@ -1248,6 +1289,8 @@ Examples:
   advplc exec hello.bytecode
   advplc sign --in app.bytecode --key file:build.key.json
   advplc verify app.bytecode --trust-store trust.json
+  advplc compile app.prw -o app.bytecode --encrypt-for deploy.kem.pub.json --sign --key file:build.key.json
+  advplc exec app.bytecode --decrypt-key file:deploy.kem.json --pass-env XPLIC_KEY_PASS
   advplc check program.prw --include ./includes
   advplc check a.prw b.prw --format json
   advplc serve program.prw --port 9000 --watch

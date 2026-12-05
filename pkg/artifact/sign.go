@@ -20,7 +20,11 @@ const sigDomain = "XPolio-Artifact-Sig-v1"
 // SignOptions controla o carimbo do trailer de assinatura.
 type SignOptions struct {
 	// Append adiciona a assinatura a um artefato já assinado (multi-sig).
-	// Sem Append, Sign rejeita artefato com trailer (ErrAlreadySigned).
+	// Sem Append, Sign rejeita artefato com trailer que já tem sig_count
+	// > 0 (ErrAlreadySigned). Um trailer com sig_count == 0 — gravado por
+	// Encrypt sobre artefato ainda não assinado — NÃO conta como
+	// assinado: Sign o completa com a primeira assinatura sem exigir
+	// Append (fluxo encrypt→sign, Task 12).
 	Append bool
 	// RequireSig seta flags bit7 (requires_sig): o artefato exige
 	// verificação de assinatura na política do loader (não-legacy).
@@ -52,7 +56,7 @@ func Sign(path string, s keystore.Signer, chain []*pqc.Certificate, opts SignOpt
 	if err != nil {
 		return err // leitura, ErrMalformed ou ErrTampered propagam como estão
 	}
-	if trailer != nil && !opts.Append {
+	if trailer != nil && len(trailer.Sigs) > 0 && !opts.Append {
 		return ErrAlreadySigned
 	}
 
