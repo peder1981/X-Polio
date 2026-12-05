@@ -40,6 +40,11 @@ const (
 	kdfMaxMemoryMB  = 4096 // cap anti-DoS: memory_mb vem do arquivo
 )
 
+// ErrNoPassphrase é a sentinela de "key file v2 sem passphrase resolvida":
+// a CLI a usa para distinguir essa falha de um arquivo corrompido e abrir
+// o prompt TTY no retry (errors.Is).
+var ErrNoPassphrase = errors.New("passphrase ausente")
+
 // keyFileAAD vincula o ciphertext aos metadados do arquivo: kind e
 // algorithm alterados no JSON mudam o AAD e falham na autenticação.
 func keyFileAAD(kind, algorithm string) []byte {
@@ -396,7 +401,7 @@ func openKeyFileV2(body []byte, wantKind string, opts *OpenOptions) (*fileProvid
 		return nil, err
 	}
 	if len(pass) == 0 {
-		return nil, errors.New("keystore: passphrase ausente; informe via OpenOptions.Passphrase ou OpenOptions.PassEnv (--pass-env/prompt)")
+		return nil, fmt.Errorf("keystore: %w; informe via OpenOptions.Passphrase ou OpenOptions.PassEnv (--pass-env/prompt)", ErrNoPassphrase)
 	}
 	// Quando a passphrase veio de PassEnv, resolvePassphrase alocou um slice
 	// novo que é nosso: zera ao sair (sucesso ou erro). Quando veio de
