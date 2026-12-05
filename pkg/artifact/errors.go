@@ -2,9 +2,9 @@ package artifact
 
 import "errors"
 
-// Erros sentinela de ParseTrailer/ExtractPayload. Todos os erros retornados
-// pelo parser embrulham um destes via %w — use errors.Is para classificar a
-// falha sem depender do texto da mensagem.
+// Erros sentinela de ParseTrailer/ExtractPayload/Verify. Todos os erros
+// retornados pelo parser e pelo verificador embrulham um destes via %w —
+// use errors.Is para classificar a falha sem depender do texto da mensagem.
 var (
 	// ErrUnsigned é classificação, não falha: o arquivo não termina com o
 	// magic "XPOLIOSIG\x01", logo é um artefato legado v0 sem trailer.
@@ -24,4 +24,14 @@ var (
 	// ErrEncrypted é usado por ExtractPayload com política de decifragem
 	// (Task 12): payload cifrado exige Decrypter; sem ele a extração falha.
 	ErrEncrypted = errors.New("artefato cifrado: decrypter ausente")
+	// ErrInsufficientSigs indica trailer íntegro cujo número de assinaturas
+	// não atinge policy.min_signatures do trust store. É falha de política,
+	// não de formato nem de criptografia — as assinaturas presentes podem
+	// ser todas válidas.
+	ErrInsufficientSigs = errors.New("assinaturas insuficientes para a política do trust store")
+	// ErrBadSignature indica assinatura criptograficamente inválida sobre
+	// signaturePayload(alg, digest) — distinto de ErrTampered (digest do
+	// payload divergente): adulteração de conteúdo e autoria inválida são
+	// diagnósticos diferentes.
+	ErrBadSignature = errors.New("assinatura do artefato inválida")
 )
