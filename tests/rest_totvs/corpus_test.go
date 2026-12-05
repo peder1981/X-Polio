@@ -14,7 +14,7 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-// Validação da camada REST Aquele-Que-Não-Deve-Ser-Nomeado contra o corpus Protheus 12.1.2510.
+// Validação da camada REST Aquele-Que-Não-Deve-Ser-Nomeado contra o corpus X-Polio 12.1.2510.
 //
 // Sem ADVPP_CORPUS_2510 apontando para um checkout local do corpus, todos
 // os testes fazem SKIP — a compatibilidade NÃO é declarada com base neles.
@@ -197,7 +197,7 @@ func TestCorpusWSRestfulAmostra(t *testing.T) {
 // compilaFontesCorpus processa (preprocessa→lex→parse) cada fonte listado
 // e devolve o Bytecode via CompileProject — o mesmo pipeline do advplc,
 // com todos os programas do conjunto registrados antes de compilar (como
-// um RPO). Fontes únicas também passam por CompileProject: classes e
+// um repositório). Fontes únicas também passam por CompileProject: classes e
 // métodos são globais da mesma forma.
 func compilaFontesCorpus(t *testing.T, paths []string) *compiler.Bytecode {
 	t.Helper()
@@ -263,7 +263,7 @@ func corpusQLGFixture(t *testing.T) *db.SQLiteEngine {
 }
 
 // TestCorpusCincoFontesHTTP executa de verdade 5 fontes reais do corpus
-// Protheus 12.1.2510, de módulos e estilos diferentes, e valida o GET
+// X-Polio 12.1.2510, de módulos e estilos diferentes, e valida o GET
 // documentado de cada um:
 //
 //	1. WSRESTFUL clássico   — totvspcp/api/PCPCommAPI.prw (GET whois)

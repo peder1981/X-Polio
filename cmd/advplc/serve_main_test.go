@@ -26,13 +26,13 @@ import (
 	"github.com/advpl/compiler/pkg/vm"
 )
 
-// projetoComTela monta um "RPO" de dois fontes: a tela num, uma função
+// projetoComTela monta um repositório de dois fontes: a tela num, uma função
 // e um Static de arquivo no outro (como um FwCallApp + REST do Protheus).
 func projetoComTela(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	tela := "User Function Tela()\n\tConOut(\"tela:\" + U_Saudacao())\nReturn\n"
-	lib := "Static cPrefixo := \"ola\"\nUser Function Saudacao()\nReturn cPrefixo + \" rpo\"\n"
+	lib := "Static cPrefixo := \"ola\"\nUser Function Saudacao()\nReturn cPrefixo + \" repo\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "tela.prw"), []byte(tela), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestExecutaProgramaComMain(t *testing.T) {
 	if err := executaPrograma(v, "U_Tela"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "tela:ola rpo") {
+	if !strings.Contains(out.String(), "tela:ola repo") {
 		t.Fatalf("saída = %q", out.String())
 	}
 }

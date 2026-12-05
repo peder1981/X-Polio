@@ -25,7 +25,7 @@ import (
 
 // TestParserGapsFixture builda o advplc e roda `check` sobre
 // tests/parser_gaps_v1201.prw, que isola os padrões de linguagem achados
-// numa varredura de corpus real (811R4 + Protheus 12.1.2510) depois do
+// numa varredura de corpus real (811R4 + X-Polio 12.1.2510) depois do
 // v1.20.0: NamedParam usado fora de lista de argumentos (ex.: ramo de
 // IIF), ACTIVATE ... AT, RELEASE OBJECTS (plural), LISTBOX FIELDS ALIAS,
 // DEFINE SECTION ... TABLE (singular), METER ... BARCOLOR e

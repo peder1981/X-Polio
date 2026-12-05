@@ -121,11 +121,11 @@ Cada onda sai como release própria e é utilizável sozinha.
   o corpus usar) passa a existir nos métodos `@Get` etc. O formato atual (um objeto
   JSON de parâmetros) segue funcionando.
 
-**Que fontes viram rotas (decisão do autor).** No ERP de referência, todo fonte compilado no RPO
+**Que fontes viram rotas (decisão do autor).** No ERP de referência, todo fonte compilado no repositório
 expõe suas rotas. No X-Polio:
 
 - `advplc serve <diretório>` carrega todos os `.prw`/`.tlpp` do diretório numa VM, como
-  um RPO.
+  um repositório.
 - `advplc serve <fonte>` carrega só aquele fonte.
 - Em ambos os casos, o REST sobe **na mesma porta e origem do `advplc serve`**, em
   `/rest/...`, com o prefixo configurável em `shared.Config.rest_prefix`.
@@ -321,7 +321,7 @@ Cada componente leva teste Go (operações mount/patch) e uma fixture
   do usuário.
 - Ordem 1 → 2 → 3: a onda 2 depende do contrato da 1, e a 3a (templates dynamic) também.
 - `po-grid` e `po-gauge` ficam fora, pelo estado deles no próprio X-Polio.
-- `advplc serve <diretório>` como "RPO", com REST na mesma porta, em `/rest/`.
+- `advplc serve <diretório>` como "repositório", com REST na mesma porta, em `/rest/`.
 - O app do `FwCallApp` abre em aba nova, ligada pelo `sid`. A rota é `/poui/<cApp>/`.
 - `ERPTOKEN` não é validado: a checagem de origem atual é a proteção.
 - Validação só no SQLite, com fixtures de dados por fonte.

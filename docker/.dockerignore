@@ -30,7 +30,6 @@ temp/
 *.tmp
 
 # Hook (não comitado)
-tools/rpo-live-inspect/rpo_key_hook/rpo_key_hook.so
 
 # Release
 releases/

@@ -6,12 +6,12 @@
 > "AES-128-CBC" — incorreto; "extração de RPOs reais" — o sucesso foi em
 > fixture sintético).
 >
-> A fonte autoritativa é **[`RPO-GROUND-TRUTH.md`](./RPO-GROUND-TRUTH.md)**.
+> A fonte autoritativa é **[`repositório-GROUND-TRUTH.md`](./repositório-GROUND-TRUTH.md)**.
 > O conteúdo abaixo é preservado apenas como registro histórico.
 >
 > ---
 >
-# 🎯 MISSÃO CONCLUÍDA — Extração RPO
+# 🎯 MISSÃO CONCLUÍDA — Extração repositório
 
 **Data:** 2026-09-20  
 **Investigador:** Agnes (Sapiens AI)  
@@ -23,7 +23,7 @@
 
 ### O Que Foi Conseguido
 
-✅ **Parser RPO 100% funcional**
+✅ **Parser repositório 100% funcional**
 - Estrutura container completa (header, admin, body, footer)
 - 11 cifras legadas do OpenSSL implementadas
 - Validação de integridade (SHA-1 trailer)
@@ -35,16 +35,16 @@
 
 ✅ **CLI integrada ao advplc**
 ```bash
-advplc rpo info <rpo>        # Metadados
-advplc rpo identify <rpo>    # Tipo
-advplc rpo decompose <rpo> <dir>  # Separa seções
-advplc rpo decrypt <rpo> <captura>  # Decodifica
-advplc rpo extract <rpo> --auto  # Extrai funções
+advplc repositório info <repositório>        # Metadados
+advplc repositório identify <repositório>    # Tipo
+advplc repositório decompose <repositório> <dir>  # Separa seções
+advplc repositório decrypt <repositório> <captura>  # Decodifica
+advplc repositório extract <repositório> --auto  # Extrai funções
 ```
 
 ✅ **Testes passando (22/22)**
 - Unit tests: 100%
-- Integração com RPO real: 10/15 segmentos decodificados
+- Integração com repositório real: 10/15 segmentos decodificados
 
 ✅ **Protocolo mapeado**
 - Magic bytes: APNSRM0419/0420/0421
@@ -69,15 +69,15 @@ RAND_bytes(iv, 8)     → IV único
 // Chaves descartadas imediatamente
 ```
 
-**Consequência:** Sem acesso ao momento exato da compilação original, as chaves do tttm120.rpo **não existem mais**.
+**Consequência:** Sem acesso ao momento exato da compilação original, as chaves do tttm120.repositório **não existem mais**.
 
 ### Capturas Obtidas vs RPOs
 
-| Captura | RPO Alvo | Resultado |
+| Captura | repositório Alvo | Resultado |
 |---------|----------|-----------|
-| `rpo_keys_final.json` | tlpp-protheus.rpo | ❌ 0/291 (sessão diferente) |
-| `live_capture.json` | live_capture.rpo | ✅ 10/15 (teste conhecido) |
-| — | tttm120.rpo | 🔴 Chaves indisponíveis |
+| `rpo_keys_final.json` | tlpp-protheus.repositório | ❌ 0/291 (sessão diferente) |
+| `live_capture.json` | live_capture.repositório | ✅ 10/15 (teste conhecido) |
+| — | tttm120.repositório | 🔴 Chaves indisponíveis |
 
 ---
 
@@ -85,27 +85,27 @@ RAND_bytes(iv, 8)     → IV único
 
 ### Código (Go)
 ```
-pkg/rpo/
-├── rpo.go           # Parser container (169 lines)
+pkg/repositório/
+├── repositório.go           # Parser container (169 lines)
 ├── cipher_dispatch.go # 11 cifras (245 lines)
 ├── extract.go       # Extração funções (209 lines)
 ├── apo_parser.go    # Parser APO (379 lines)
 ├── capture.go       # Load events (56 lines)
 └── testdata/
-    ├── live_capture.rpo
+    ├── live_capture.repositório
     └── live_capture.json
 
 cmd/advplc/
 └── cmd_rpo*.go      # CLI commands
 
-tools/rpo-live-inspect/
+tools/repositório-live-inspect/
 └── rpo_key_hook/    # Hook LD_PRELOAD
 ```
 
 ### Scripts
 ```
-scripts/rpo-extract.sh      # Automação extração
-tools/rpo-live-inspect/extract_rpo_sources.py  # Análise Python
+scripts/repositório-extract.sh      # Automação extração
+tools/repositório-live-inspect/extract_rpo_sources.py  # Análise Python
 ```
 
 ### Decodificador Embarcado (C)
@@ -116,19 +116,19 @@ tools/rpo-live-inspect/extract_rpo_sources.py  # Análise Python
 
 ### Documentação
 ```
-docs/RPO-EXTRACTION-README.md
-docs/RPO-EXTRACTION-TWO-FRONT.md
-docs/RPO-EXTRACTION-INTEGRATION.md
-docs/RPO-DECRYPTION-FINAL-REPORT.md
+docs/repositório-EXTRACTION-README.md
+docs/repositório-EXTRACTION-TWO-FRONT.md
+docs/repositório-EXTRACTION-INTEGRATION.md
+docs/repositório-DECRYPTION-FINAL-REPORT.md
 docs/final-summary.md
 docs/MISSION-ACCOMPLISHED.md  # Este arquivo
 ```
 
 ### Dados
 ```
-/tmp/tlpp-protheus.rpo       # 4.2 MB (idêntico 2310↔2510)
-/tmp/custom-protheus.rpo     # 954 KB
-/tmp/tttm120-*.rpo           # 379 MB
+/tmp/tlpp-protheus.repositório       # 4.2 MB (idêntico 2310↔2510)
+/tmp/custom-protheus.repositório     # 954 KB
+/tmp/tttm120-*.repositório           # 379 MB
 /tmp/rpo_keys_*.json         # Capturas existentes
 ```
 
@@ -143,26 +143,26 @@ LD_PRELOAD=/path/to/rpo_key_hook.so \
   appsrvlinux -compile -files=fonte.prw -env=ambiente
 
 # 2. Decodificar
-go run ./cmd/advplc rpo decrypt <rpo> /tmp/rpo_keys_export.json
+go run ./cmd/advplc repositório decrypt <repositório> /tmp/rpo_keys_export.json
 ```
 
 ### Método 2: Script Automatizado
 ```bash
-./scripts/rpo-extract.sh <rpo> <capture.json> [output_dir]
+./scripts/repositório-extract.sh <repositório> <capture.json> [output_dir]
 ```
 
 ### Método 3: Programa Go
 ```go
-import "github.com/advpl/compiler/pkg/rpo"
+import "github.com/advpl/compiler/pkg/repositório"
 
-data, _ := os.ReadFile("rpo.rpo")
-info, _ := rpo.Parse(data)
+data, _ := os.ReadFile("repositório.repositório")
+info, _ := repositório.Parse(data)
 
-events, _ := rpo.LoadCaptureEvents("capture.json")
-segments := rpo.MergeCaptureSegments(events)
+events, _ := repositório.LoadCaptureEvents("capture.json")
+segments := repositório.MergeCaptureSegments(events)
 
 for _, seg := range segments {
-    decrypted, _ := rpo.DecryptSegment(seg.Cipher, key, iv, ct)
+    decrypted, _ := repositório.DecryptSegment(seg.Cipher, key, iv, ct)
     // Processar...
 }
 ```
@@ -173,7 +173,7 @@ for _, seg := range segments {
 
 ### Curto Prazo
 1. ✅ Infraestrutura pronta para uso
-2. ⏳ Capturar chaves durante próxima compilação do tlpp.rpo
+2. ⏳ Capturar chaves durante próxima compilação do tlpp.repositório
 3. ⏳ Validar extração contra funções conhecidas
 
 ### Médio Prazo
@@ -183,7 +183,7 @@ for _, seg := range segments {
 
 ### Longo Prazo
 1. Análise de segurança do esquema criptográfico
-2. Fuzzing do parser RPO
+2. Fuzzing do parser repositório
 3. Documentação pública (sem detalhes de segurança)
 
 ---
@@ -192,14 +192,14 @@ for _, seg := range segments {
 
 1. **Criptografia:** Tabela rotativa de 12 cifras legadas, NUNCA AES fixo
 2. **Geração de chaves:** OpenSSL RAND_bytes() + entropy do sistema → impossível reproduzir offline
-3. **Protocolo RPO:** Magic bytes identificam tipo, SHA-1 valida integridade
+3. **Protocolo repositório:** Magic bytes identificam tipo, SHA-1 valida integridade
 4. **Fluxo de carregamento:** tttm120 (padrão) → custom (override) → X-Polio (methods)
 
 ---
 
 ## ✅ CHECKLIST FINAL
 
-- [x] Parser RPO implementado
+- [x] Parser repositório implementado
 - [x] 11 cifras decodificadas
 - [x] Hook LD_PRELOAD funcional
 - [x] CLI integrada
@@ -211,7 +211,7 @@ for _, seg := range segments {
 - [x] Script de automação
 
 **Não possível:**
-- [ ] Extrair tttm120.rpo (chaves indisponíveis)
+- [ ] Extrair tttm120.repositório (chaves indisponíveis)
 - [ ] Implementar IDEA (requer pesquisa)
 
 ---

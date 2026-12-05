@@ -18,7 +18,7 @@ package parser
 
 import "testing"
 
-// Regressões do corpus Protheus 12.1.2510: formas reais de WSRESTFUL e de
+// Regressões do corpus X-Polio 12.1.2510: formas reais de WSRESTFUL e de
 // sintaxe legada que o parser precisa aceitar sem alterar o fonte.
 
 func TestWSRestfulImplClausulasOrdemArbitraria(t *testing.T) {

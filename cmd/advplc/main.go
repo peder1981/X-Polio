@@ -233,12 +233,6 @@ func main() {
 	case "peer":
 		cmdPeer(os.Args[2:])
 
-	case "rpo":
-		if err := cmdRpo(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-			os.Exit(1)
-		}
-
 	case "crypto":
 		if err := cmdCrypto(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -266,12 +260,6 @@ func main() {
 		// (ver cmd_release.go).
 		os.Exit(cmdRelease(os.Args[2:]))
 
-	case "inject":
-		if err := cmdRpoInject(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "Error: %v\\n", err)
-			os.Exit(1)
-		}
-
 	case "version", "--version", "-v":
 		fmt.Printf("advplc %s\n", version)
 
@@ -298,7 +286,7 @@ type Options struct {
 	format    string // check --format: "" (humano) ou "json" (um objeto por linha)
 	apps      string // serve --apps <dir>: vários programas (um por arquivo)
 	home      string // serve --home <nome>: app da página inicial
-	main      string // serve <diretório> --main <Função>: tela do "RPO"
+	main      string // serve <diretório> --main <Função>: tela do repositório
 	// Assinatura/verificação de artefato (Task 11 — ver cmd_sign.go):
 	sign       bool   // compile --sign: assina o .bytecode gerado
 	signKey    string // --key <uri>: signer (file:path ou file:///abs/path)
@@ -530,7 +518,7 @@ func compilaComAvisos(sourceFile string, opts *Options) (*compiler.Bytecode, []p
 	return bc, avisos, nil
 }
 
-// extFonteProjeto: extensões que compilaDiretorio carrega num "RPO".
+// extFonteProjeto: extensões que compilaDiretorio carrega num repositório.
 func extFonteProjeto(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".prw", ".prx", ".tlpp":
@@ -668,7 +656,7 @@ func candidatosIncludes(raizes, includes []string) []string {
 }
 
 // compilaAlvo escolhe o pipeline pelo argumento do serve: diretório vira
-// projeto (vários fontes, como um RPO); arquivo continua fonte único.
+// projeto (vários fontes, como um repositório); arquivo continua fonte único.
 func compilaAlvo(sourceFile string, opts *Options) (*compiler.Bytecode, error) {
 	bc, _, err := compilaAlvoDeps(sourceFile, opts)
 	return bc, err
@@ -748,7 +736,7 @@ func serveFile(sourceFile string, opts *Options) error {
 		}
 	}
 	// Diretório vira projeto (todos os fontes num bytecode só, como um
-	// RPO); arquivo segue fonte único. compilaAlvoDeps decide pelo
+	// repositório); arquivo segue fonte único. compilaAlvoDeps decide pelo
 	// os.Stat e devolve as dependências (#include) para o --watch.
 	var deps atomic.Value // []string — deps do último compile bem-sucedido
 	compile := func() (*compiler.Bytecode, error) {
@@ -1257,7 +1245,7 @@ Commands:
   check     Validate syntax without executing (accepts multiple files)
   serve     Run the program with the UI rendered in the browser (web mode);
             accepts a source file or a directory — a directory loads every
-            .prw/.prx/.tlpp in it as one project (like an RPO), with
+            .prw/.prx/.tlpp in it as one project (a repository), with
             cross-file classes/functions and per-file Static Function
   build     Compile to a standalone desktop executable (Fyne) with embedded
             bytecode (use -o for output; run from within the repo or set
@@ -1362,8 +1350,8 @@ Examples:
 
 // executaPrograma roda o "main" do bytecode e, com --main, a função
 // pedida. No modo diretório (CompileProject) o main só inicializa os
-// Static de arquivo; a tela vem da função indicada, como num RPO do
-// Protheus em que o programa e os fontes REST ficam em arquivos
+// Static de arquivo; a tela vem da função indicada, como num
+// repositório em que o programa e os fontes REST ficam em arquivos
 // separados.
 func executaPrograma(v *vm.VM, main string) error {
 	if _, err := v.Run(); err != nil || main == "" {

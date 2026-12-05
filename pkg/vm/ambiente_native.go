@@ -158,7 +158,7 @@ func (v *VM) registerAmbienteNatives(natives map[string]func(args []advplrt.Valu
 
 	// GetLinesProg([cFile]) -> nLines
 	// Número de linhas executáveis do fonte. O AdvPP não mantém o índice
-	// fonte->bytecode de um RPO, então: sem argumento retorna 0; com um
+	// fonte->bytecode de um repositório, então: sem argumento retorna 0; com um
 	// caminho de arquivo real, conta as linhas do arquivo em disco.
 	natives["GETLINESPROG"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		cFile := getArgString(args, 0, "")
