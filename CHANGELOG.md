@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [5.1.1] - 2026-12-05
+
+### Added
+- **Metadados de requisição no `WSRestServer`** — `Route.Handler` agora
+  recebe, sob chaves reservadas `__` (mesma convenção de sentinela de
+  `__RAW_HTTP__`): `__METHOD`, `__PATH`, `__REMOTE_ADDR` e `__HEADERS`
+  (objeto `nome→valor`, nomes em maiúsculas, primeiro valor por header)
+  e `__BODY_SHA256` (hex do sha256 do corpo cru — handlers não recebem o
+  body original, só os campos JSON mesclados).
+  Viabiliza autenticação por assinatura de requisição (`X-PQ-Sig`),
+  correlação e auditoria direto no handler `.prw` — params de usuário
+  não podem sobrescrevê-los.
+
 ## [5.1.0] - 2026-12-06
 
 ### Added
