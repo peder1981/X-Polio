@@ -48,7 +48,13 @@ var (
 const releaseManifestName = "MANIFEST.xpsig.json"
 
 func printReleaseUsage() {
-	fmt.Println(`uso: advplc release <subcomando>
+	fmt.Print(releaseUsage)
+}
+
+// releaseUsage é o texto de ajuda dos subcomandos release — impresso em
+// stdout via `release --help` e em stderr após erro de uso (subcomando
+// desconhecido), como manda a convenção de CLI.
+const releaseUsage = `uso: advplc release <subcomando>
 
 Manifesto de release assinável: cobre todos os arquivos de um diretório
 por SHA3-256+tamanho, com assinaturas acumuláveis (multi-sig) verificadas
@@ -67,7 +73,8 @@ Subcomandos:
   verify --manifest M --dir dist/ [--trust-store p] [--crl-dir d]
          [--quiet]
        re-hasheia o diretório contra o manifesto e verifica assinaturas,
-       cadeia e revogação no instante atual
+       cadeia e revogação no instante atual.
+       --quiet não lista signatários nem imprime o resumo final
 
 Exit codes de "release verify" (mesmo contrato de "advplc verify"):
   0 ok | 1 genérico | 2 arquivo diverge/ausente | 3 assinatura inválida |
@@ -77,8 +84,8 @@ Exit codes de "release verify" (mesmo contrato de "advplc verify"):
 Exemplos:
   advplc release manifest --dir dist/ --release-id v1.2.3 --exclude "*.sig"
   advplc release sign --in dist/MANIFEST.xpsig.json --key file:release.key.json --chain certs.json
-  advplc release verify --manifest dist/MANIFEST.xpsig.json --dir dist/ --trust-store prod.json`)
-}
+  advplc release verify --manifest dist/MANIFEST.xpsig.json --dir dist/ --trust-store prod.json
+`
 
 // cmdRelease despacha os subcomandos. Devolve exit code (não error):
 // "release verify" tem contrato de códigos próprio e os demais saem 0/1.
@@ -95,8 +102,8 @@ func cmdRelease(args []string) int {
 	case "verify":
 		return cmdReleaseVerify(args[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "release: subcomando desconhecido: %s\n", args[0])
-		printReleaseUsage()
+		fmt.Fprintf(os.Stderr, "release: subcomando desconhecido: %s\n\n", args[0])
+		fmt.Fprint(os.Stderr, releaseUsage)
 		return exitVerifyGeral
 	}
 }
@@ -244,9 +251,9 @@ func cmdReleaseVerify(args []string) int {
 			fmt.Printf("signer[%d]: alg=%s fp=%s subject=%s\n",
 				i, s.Algorithm, fpCurto(s.Fingerprint), s.Subject)
 		}
+		fmt.Printf("verificação OK (release %s, %d arquivo(s), %d assinatura(s))\n",
+			m.ReleaseID, len(m.Files), len(res.Signers))
 	}
-	fmt.Printf("verificação OK (release %s, %d arquivo(s), %d assinatura(s))\n",
-		m.ReleaseID, len(m.Files), len(res.Signers))
 	return exitVerifyOK
 }
 
