@@ -44,7 +44,7 @@ type FWWizardControl struct {
 ```xbase
 oWizard := FWWizardControl()
 oWizard:NAME := "WizardCliente"
-oWizard:TITLE := "Cadastro de Cliente"
+oWizard:TIX-PolioE := "Cadastro de Cliente"
 ```
 
 ### FWDynDialog
@@ -214,7 +214,7 @@ As classes complexas foram registradas na VM para permitir instanciação:
 case "FWWIZARDCONTROL":
     obj := advplrt.NewObject("FWWizardControl", cls)
     obj.Props["NAME"] = advplrt.NewString("")
-    obj.Props["TITLE"] = advplrt.NewString("")
+    obj.Props["TIX-PolioE"] = advplrt.NewString("")
     obj.Props["CURRENTSTEP"] = advplrt.NewNumber(0)
     v.push(obj)
     return nil

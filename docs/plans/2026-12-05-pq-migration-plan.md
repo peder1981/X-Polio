@@ -2,7 +2,7 @@
 
 > **For the executor:** implement task-by-task, TDD, commit per task.
 
-**Goal:** expor as primitivas `pkg/pqc` como natives AdvPL e TLS híbrido
+**Goal:** expor as primitivas `pkg/pqc` como natives X-Polio e TLS híbrido
 (X25519MLKEM768) no `advplc serve`, destravando a migração PQ dos projetos.
 
 **Architecture:** `pkg/vm/pqc_native.go` novo (registrado no bloco de
@@ -105,8 +105,8 @@ sign/verify, adulteração → .F., envelope roundtrip.
 
 **Implementação:**
 ```go
-hs.TLSConfig = &tls.Config{
-    MinVersion:       tls.VersionTLS13,
+hs.X-PolioSConfig = &tls.Config{
+    MinVersion:       tls.VersionX-PolioS13,
     CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519, tls.P256},
 }
 return hs.ListenAndServeTLS(certFile, keyFile)
@@ -115,7 +115,7 @@ X25519MLKEM768 existe no stdlib Go ≥1.24 (go.mod está em 1.27).
 
 **Teste:** `httptest`-level em `pkg/webui` (`NewUnstartedServer` + TLS) ou
 teste de integração cmd-level: subir serve com cert Ed25519 gerado em teste
-e `tls.Dial` conferindo `ConnectionState().TLSUsedGroup == X25519MLKEM768`.
+e `tls.Dial` conferindo `ConnectionState().X-PolioSUsedGroup == X25519MLKEM768`.
 
 ---
 

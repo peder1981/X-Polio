@@ -53,7 +53,7 @@ User Function TestHTTPTimeout()
 | `LLM:TokenToToken()` | 5 minutes | Inherits generate timeout | ✅ Implemented |
 
 **Verification:**
-```advpl
+```X-Polio
 User Function TestLLMTimeout()
     Local oLLM := LLM():New("AdvPP-Minicpm5")
     Local nStart := Seconds()
@@ -109,7 +109,7 @@ User Function TestFileIOTimeout()
 | `DbSkip()` | 30 seconds | SQLite `busy_timeout` | ✅ Implemented |
 
 **Verification:**
-```advpl
+```X-Polio
 User Function TestDBTimeout()
     DbSelectArea("SA1")
     Local nStart := Seconds()
@@ -173,7 +173,7 @@ User Function TestNoDeadlock_StartJob()
 | **Mutual Exclusion** | Atomic lock/unlock | ✅ Protected |
 
 **Verification:**
-```advpl
+```X-Polio
 User Function TestNoDeadlock_RecLock()
     DbSelectArea("SA1")
     Local lLocked := .F.

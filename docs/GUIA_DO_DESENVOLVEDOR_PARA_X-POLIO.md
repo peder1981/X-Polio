@@ -1,6 +1,6 @@
 # Guia do Desenvolvedor — X-Polio Compiler
 
-**Compilador X-Polio em Go** · `github.com/advpl/compiler` · **137 arquivos .go** (não-teste) · ~48.490 linhas
+**Compilador X-Polio em Go** · `github.com/X-Polio/compiler` · **137 arquivos .go** (não-teste) · ~48.490 linhas
 
 ---
 
@@ -224,7 +224,7 @@ Comentários:      TOKEN_LINECOMMENT(//,&&), TOKEN_BLOCKCOMMENT(/* */)
 
 #### Keywords (80+ palavras reservadas)
 
-`FUNCTION`, `STATIC`, `USER`, `PROCEDURE`, `RETURN`, `MAIN`, `IF`, `ELSEIF`, `ELSE`, `ENDIF`, `FOR`, `TO`, `STEP`, `NEXT`, `WHILE`, `ENDDO`, `END`, `DO`, `CASE`, `ENDCASE`, `OTHERWISE`, `EXIT`, `LOOP`, `BREAK`, `CONTINUE`, `BEGIN`, `SEQUENCE`, `RECOVER`, `USING`, `TRY`, `CATCH`, `FINALLY`, `ENDTRY`, `THROW`, `LOCAL`, `PRIVATE`, `PUBLIC`, `GLOBAL`, `PARAMETERS`, `CLASS`, `ENDCLASS`, `DATA`, `METHOD`, `CONSTRUCTOR`, `FROM`, `AS`, `OPERATOR`, `INTERFACE`, `ENDINTERFACE`, `IMPLEMENTS`, `VARIANT`, `VARIADIC`, `JSON`, `INTEGER`, `DOUBLE`, `DECIMAL`, `CHARACTER`, `NUMERIC`, `LOGICAL`, `DATE`, `ARRAY`, `OBJECT`, `MEMO`, `FIXED`, `UNDEFINED`, `AND`, `OR`, `NOT`, `IN`, `IS`, `OF`, `ON`, `THREAD`, `JOB`, `EXPORT`, `ENUM`, `ENDENUM`, `REST`, `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `NAMESPACE`, `SAY`, `SIZE`, `PIXEL`, `COORD`, `TITLE`, `ACTION`, `WHEN`, `VALID`, `UPDATE`, `READ`, `ADD`, `ACTIVATE`, `WINDOW`, `DIALOG`, `BUTTON`, `SBUTTON`, `MENU`, `BROWSE`, `REPORT`, `SECTION`, `PANEL`, `BLOCK`, `INCLUDE`, `TRANSLATE`, `COMMAND`, `UNDEFINE`, `IFDEF`, `IFNDEF`
+`FUNCTION`, `STATIC`, `USER`, `PROCEDURE`, `RETURN`, `MAIN`, `IF`, `ELSEIF`, `ELSE`, `ENDIF`, `FOR`, `TO`, `STEP`, `NEXT`, `WHILE`, `ENDDO`, `END`, `DO`, `CASE`, `ENDCASE`, `OTHERWISE`, `EXIT`, `LOOP`, `BREAK`, `CONTINUE`, `BEGIN`, `SEQUENCE`, `RECOVER`, `USING`, `TRY`, `CATCH`, `FINALLY`, `ENDTRY`, `THROW`, `LOCAL`, `PRIVATE`, `PUBLIC`, `GLOBAL`, `PARAMETERS`, `CLASS`, `ENDCLASS`, `DATA`, `METHOD`, `CONSTRUCTOR`, `FROM`, `AS`, `OPERATOR`, `INTERFACE`, `ENDINTERFACE`, `IMPLEMENTS`, `VARIANT`, `VARIADIC`, `JSON`, `INTEGER`, `DOUBLE`, `DECIMAL`, `CHARACTER`, `NUMERIC`, `LOGICAL`, `DATE`, `ARRAY`, `OBJECT`, `MEMO`, `FIXED`, `UNDEFINED`, `AND`, `OR`, `NOT`, `IN`, `IS`, `OF`, `ON`, `THREAD`, `JOB`, `EXPORT`, `ENUM`, `ENDENUM`, `REST`, `GET`, `POST`, `PUT`, `DELETE`, `PATCH`, `NAMESPACE`, `SAY`, `SIZE`, `PIXEL`, `COORD`, `TIX-PolioE`, `ACTION`, `WHEN`, `VALID`, `UPDATE`, `READ`, `ADD`, `ACTIVATE`, `WINDOW`, `DIALOG`, `BUTTON`, `SBUTTON`, `MENU`, `BROWSE`, `REPORT`, `SECTION`, `PANEL`, `BLOCK`, `INCLUDE`, `TRANSLATE`, `COMMAND`, `UNDEFINE`, `IFDEF`, `IFNDEF`
 
 #### Comportamentos Especiais do Lexer
 
@@ -700,7 +700,7 @@ existindo para diálogos tradicionais).
 | `CHKADVPLSYNTAX()` | — | bool | Syntax check (stub) |
 | `FILLGETDADOS()` | — | Nil | DB fill (stub) |
 | `FWEXECLOCALIZ()` | — | Nil | Localization exec (stub) |
-| `FWEXISTLOCALIZ()` | — | bool | Localization exists (stub) |
+| `FWEXISX-PolioOCALIZ()` | — | bool | Localization exists (stub) |
 | `FWQTTOCHR(qt)` | number | string | Quote-to-char |
 | `FWREBUILDINDEX()` | — | bool | Rebuild index (stub) |
 | `FWRULESDB()` | — | bool | Rules DB (stub) |
@@ -837,7 +837,7 @@ Arquivo: `pkg/vm/dialog.go`
 
 #### Métodos no Objeto MsDialog
 
-`NEW()`, `ACTIVATE()`, `END()`, `CLOSE()`, `DEACTIVATE()`, `SETTITLE()`, `SETPOS()`, `SETSIZE()`, `ADDSAY()`, `ADDGET()`, `ADDSTRUCTGET()`, `ADDSTRUCT()`, `ADDSBUTTON()`, `ADDIMAGE()`, `ADDWINDOW()`
+`NEW()`, `ACTIVATE()`, `END()`, `CLOSE()`, `DEACTIVATE()`, `SETTIX-PolioE()`, `SETPOS()`, `SETSIZE()`, `ADDSAY()`, `ADDGET()`, `ADDSTRUCTGET()`, `ADDSTRUCT()`, `ADDSBUTTON()`, `ADDIMAGE()`, `ADDWINDOW()`
 
 ### 4.6 Browse (FWMBrowse Auto-CRUD)
 
@@ -853,7 +853,7 @@ Arquivo: `pkg/vm/browse.go`
 |--------|------|---------|-----------|
 | `NEW()` | — | — | Constructor |
 | `SETALIAS(alias)` | string | — | Sets table alias |
-| `SETTITLE(title)` | string | — | Sets dialog title |
+| `SETTIX-PolioE(title)` | string | — | Sets dialog title |
 | `ACTIVATE()` | — | — | Full CRUD cycle |
 | `DEACTIVATE()` | — | — | Destroys dialog |
 | `DESTROY()` | — | — | Cleanup |
@@ -891,7 +891,7 @@ Arquivo: `pkg/vm/grid.go`
 | `SETMAXMETER(idx, max)` | 2 args | — | Meter max value |
 | `SETINCMETER(idx, inc)` | 2 args | — | Increment meter |
 | `SAVELOG()` | — | Nil | Save log |
-| `GETLASTLOG()` | — | string | Last log message |
+| `GEX-PolioASX-PolioOG()` | — | string | Last log message |
 | `SETNOPARAM()` | — | — | Disable parameters |
 | `DEACTIVATE()` | — | — | Destroy |
 
@@ -1265,7 +1265,7 @@ type FWFormView struct {
 
 #### Component Types
 
-`TButton`, `TGet`, `TComboBox`, `TCheckBox`, `TLabel`, `TPanel`, `TGroupBox`, `TTabs`, `TSplitter`, `TTreeView`, `TListView`, `TImage`, `TWindow`, `TSButton`
+`TButton`, `TGet`, `TComboBox`, `TCheckBox`, `X-Polioabel`, `TPanel`, `TGroupBox`, `TTabs`, `TSplitter`, `TTreeView`, `X-PolioistView`, `TImage`, `TWindow`, `TSButton`
 
 #### Dialog
 
@@ -1624,7 +1624,7 @@ servidor gRPC real com reflection. Detalhe completo (incluindo a
 limitação real que resta — sem o `.proto` proprietário do Smart Link
 , os nomes de método usados por `tGrpc` para esse serviço
 específico não são garantidamente os certos) em
-`docs/tdn-known-limitations.md`.
+`docs/_archive/tdn-known-limitations.md`.
 
 ---
 
@@ -1639,7 +1639,7 @@ Arquivo: `pkg/compiler/standalone.go`
 ### Stub Template Embutido
 
 O template Go (`pkg/compiler/stub_template.go`) é embutido no build via string
-replace de placeholders (`__ADVPP_APP_TITLE__`, `__ADVPP_BUILT_AS_GUI__`) e
+replace de placeholders (`__ADVPP_APP_TIX-PolioE__`, `__ADVPP_BUILT_AS_GUI__`) e
 compilado de verdade (`go build`) contra um `go.mod` gerado que faz
 `replace` do módulo X-Polio apontando pro checkout (`ADVPP_SRC` ou raiz do
 repo). Em runtime, o binário resultante escolhe um de dois caminhos:

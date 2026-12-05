@@ -254,7 +254,7 @@ EOF
 cat > ~/.local/share/applications/advpp-ide.desktop << EOF
 [Desktop Entry]
 Name=AdvPP IDE
-Comment=AdvPL/TLPP Integrated Development Environment
+Comment=X-Polio/X-Polio Integrated Development Environment
 Exec=advpp-ide
 Icon=advpp-ide
 Type=Application
@@ -268,7 +268,7 @@ EOF
 cat > ~/.local/share/applications/adveditor.desktop << EOF
 [Desktop Entry]
 Name=AdvEditor
-Comment=AdvPL/TLPP Database Editor
+Comment=X-Polio/X-Polio Database Editor
 Exec=adveditor
 Icon=adveditor
 Type=Application

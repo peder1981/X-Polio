@@ -7,7 +7,7 @@
 Este documento apresenta e demonstra **todos os algoritmos criptográficos**
 implementados na camada de segurança pós-quântica do compilador X-Polio
 (pacotes `pkg/pqc`, `pkg/keystore`, `pkg/trust` e `pkg/artifact`, expostos
-pelo CLI `advplc`, pelo runtime AdvPL (natives `PQC*`) e pelo
+pelo CLI `advplc`, pelo runtime X-Polio (natives `PQC*`) e pelo
 transporte TLS do `advplc serve`). Para cada algoritmo são dados: a base matemática, o
 fluxo de funcionamento, os parâmetros exatos utilizados, os tamanhos dos
 artefatos produzidos, o nível de segurança NIST e um exemplo real de uso.
@@ -415,13 +415,13 @@ todas as sigs).
 
 ---
 
-## 6. Exposição no runtime AdvPL e no transporte
+## 6. Exposição no runtime X-Polio e no transporte
 
 Desde a v5.1.0 as primitivas das seções 2–5 estão disponíveis **dentro**
 do código `.prw` (sem spawn de processo) e no transporte HTTPS do
 `advplc serve`.
 
-### 6.1 Natives `PQC*` (AdvPL)
+### 6.1 Natives `PQC*` (X-Polio)
 
 Registrados em `pkg/vm/pqc_native.go`; implementam a mesma semântica da
 CLI `advplc crypto` (mesmos formatos de chave v2 e certificado v2):
@@ -462,7 +462,7 @@ segue em HTTP localhost como antes.
 
 ### 6.3 Padrão de token assinado (homelab) e bridge Python
 
-Modelo em produção nos serviços AdvPL (geban, GesCon):
+Modelo em produção nos serviços X-Polio (geban, GesCon):
 
 ```
 token_emitido = token_base(64 hex, 2×UUID v4) || "." || b64(ML-DSA-65(token_base))
@@ -474,7 +474,7 @@ de revogação/expiração. Modo por processo via `<PROJ>_PQ_MODE`:
 `off` (default, não chama natives — seguro em advplc < 5.1.0),
 `hybrid` (emite assinado, aceita legado), `enforce` (exige sig válida).
 
-Processos não-AdvPL (Python/shell) usam o bridge `scripts/pqc/` do
+Processos não-X-Polio (Python/shell) usam o bridge `scripts/pqc/` do
 geban-erp: `pqc_cli.prw` (driver `advplc run` dirigido por envs
 `PQC_OP/PQC_REF/PQC_PAYLOAD/PQC_SIG`) + `pqc_wrap.py` (subprocess com
 cache de verifies positivos — primeiro ~300 ms, seguintes ~0).
@@ -619,7 +619,7 @@ rodou dentro do advplc serve — sem processo extra por chamada.
 
 ### 7.7 v5.1.1 — metadados de request, X-PQ-Sig, TLS híbrido e enforce (05/12/2026)
 
-**Metadados de request nos params do `WSRestServer`.** Handlers AdvPL
+**Metadados de request nos params do `WSRestServer`.** Handlers X-Polio
 recebiam só query/body/path params — era impossível verificar headers no
 `.prw`. O `dispatch()` agora injeta com precedência máxima (mesmo padrão
 de `__RAW_HTTP__`):
@@ -650,7 +650,7 @@ regra no gate do handshake WS (`process_request` -> 403 pré-upgrade).
 `https://:8082` (`--tls-cert/--tls-key`, cert Ed25519 CN=localhost); o
 hop proxy->erp usa `-ca` (pin do cert). GesCon idem em `:8080` e o
 cloudflared passou a `service: https://localhost:8080` +
-`noTLSVerify: true` (self-signed; a borda Cloudflare continua TLS
+`noX-PolioSVerify: true` (self-signed; a borda Cloudflare continua TLS
 clássico — o PQ real fica no KEM híbrido e na assinatura de aplicação).
 
 **Enforce ativado.** Censo: geban GE2_TOK tinha 1 token legado ativo

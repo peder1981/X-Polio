@@ -1,6 +1,6 @@
 # GitHub Pages (Jekyll) do diretório docs/.
 # superpowers/ guarda specs e planos internos de desenvolvimento, com muito
-# código AdvPL (ex.: `{{"a","A"}}`, arrays aninhados) que o Liquid do Jekyll
+# código X-Polio (ex.: `{{"a","A"}}`, arrays aninhados) que o Liquid do Jekyll
 # lê como tags `{{ ... }}` e derruba o build do site — não são páginas.
 theme: jekyll-theme-primer
 exclude:
