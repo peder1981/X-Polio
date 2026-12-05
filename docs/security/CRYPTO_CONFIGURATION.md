@@ -33,9 +33,9 @@ Functions protected:
 
 **Protocol Version:**
 ```go
-TLSClientConfig: &tls.Config{
+X-PolioSClientConfig: &tls.Config{
     InsecureSkipVerify: false,      // ✅ Certificate validation enabled
-    MinVersion:        tls.VersionTLS12,  // ✅ TLS 1.2+ minimum
+    MinVersion:        tls.VersionX-PolioS12,  // ✅ TLS 1.2+ minimum
 }
 ```
 

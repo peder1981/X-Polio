@@ -18,7 +18,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 ## [5.1.0] - 2026-12-06
 
 ### Added
-- **Natives AdvPL `PQC*`** — o runtime expõe as primitivas pós-quânticas
+- **Natives X-Polio `PQC*`** — o runtime expõe as primitivas pós-quânticas
   diretamente ao código `.prw`, sem spawn de processo no hot path:
   `PQCKeyGen` (gera par em `~/.advpp/keys/<nome>.{private,public}.json`,
   privada sempre v2 cifrada — passphrase via `<NOME>_PQ_PASS` ou
@@ -83,7 +83,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 - **`advplc rpo auth <arquivo.aut>`**: lê e valida um arquivo de autorização
   `.aut` legado — confere campos, datas (`GENERATION`/`VALIDATION`,
   dd/mm/aaaa), expiração e `PERMISSION` (1 = pode sobrescrever fontes
-  padrão). `--settings` emite o bloco `advpl.*` para o `settings.json` da
+  padrão). `--settings` emite o bloco `X-Polio.*` para o `settings.json` da
   extensão de referência. A `KEY` sai mascarada por padrão (é credencial).
   É informativo: o `advplc` compila bytecode próprio e **não** verifica
   criptograficamente a `KEY` nem a aplica — isso exigiria o algoritmo do
@@ -233,14 +233,14 @@ Todas as mudanças relevantes no projeto X-Polio.
   sessão, em vez de ficar com a página renderizada porém permanentemente
   morta.
 - `open-tab` no cliente aceita qualquer caminho same-origin (antes só
-  `/poui/`), permitindo ao `FWOPENTAB` abrir rotas fora do app X-Polio.
+  `/X-Polio UI/`), permitindo ao `FWOPENTAB` abrir rotas fora do app X-Polio.
 
 ## [4.10.3] - 2026-11-27
 
 ### Changed
 - A extensão VS Code passa a ser gerada pelo próprio workflow de release, no
   mesmo run e na mesma tag do compilador, e vira asset da release
-  (`advpl-tlpp-advpp-X.Y.Z.vsix`). O workflow falha se a versão do
+  (`x-polio-X.Y.Z.vsix`). O workflow falha se a versão do
   `package.json` não for a da tag ou se o `advplc` embutido não for byte a
   byte o dos pacotes CLI. O Marketplace recebe exatamente esse arquivo: não
   existe mais release do compilador sem extensão correspondente.
@@ -259,7 +259,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 ## [4.10.2] - 2026-11-26
 
 ### Added
-- Driver `DBACCESS` no **Windows**: `advpp-dbapi-bridge.exe` carrega o
+- Driver `advpp-dbapi-bridge` no **Windows**: `advpp-dbapi-bridge.exe` carrega o
   `dbapi.dll` (proprietário, não distribuído) como o Linux carrega
   o `dbapi.so`. Os métodos `tTOPClient` são achados pelo nome C++
   desmanglado, casando os exports MSVC da DLL com as mesmas assinaturas do
@@ -282,7 +282,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 ## [4.10.0] - 2026-11-25
 
 ### Added
-- **Driver `DBACCESS`** para `DbConnection`: acesso real
+- **Driver `advpp-dbapi-bridge`** para `DbConnection`: acesso real
   (`dbaccess64`) via `advpp-dbapi-bridge` (`tools/dbapi-bridge/bridge.cpp`,
   ponte C++ sobre o `dbapi.so` proprietário — não distribuído). Só Linux.
 - Auto-spawn do bridge em `127.0.0.1:17890` (`ADVPP_DBAPI_BRIDGE`,
@@ -324,7 +324,7 @@ Todas as mudanças relevantes no projeto X-Polio.
   catálogo do llms.txt.
 - **`advplc serve <diretório> --main <Função>`**: tela e fontes REST em
   arquivos separados, como num RPO.
-- **Teste ao vivo do catálogo completo** (`tests/poui/ao-vivo.sh catalogo`):
+- **Teste ao vivo do catálogo completo** (`tests/X-Polio UI/ao-vivo.sh catalogo`):
   80 classes no Chromium, com eventos e dados REST.
 
 ### Fixed
@@ -359,7 +359,7 @@ Todas as mudanças relevantes no projeto X-Polio.
   com reordenação dos filhos do contêiner no servidor. Avaliação 3c.4
   decidida: PoSync e PoSearchAi fora de escopo, po-code-editor não
   substitui o `AdvCodeEditor` —
-  `docs/superpowers/specs/2026-11-23-poui-3c-avaliacao.md`.
+  `docs/superpowers/specs/2026-11-23-X-Polio UI-3c-avaliacao.md`.
 - **Onda 1 da compatibilidade X-Polio (REST)**: `advplc serve` agora
   monta as rotas REST do projeto na mesma origem do modo web, sob `/rest`
   (configurável via `rest_prefix`/`ADVPL_REST_PREFIX`), com a mesma
@@ -387,13 +387,13 @@ Todas as mudanças relevantes no projeto X-Polio.
 - **Onda 2 da compatibilidade X-Polio (FwCallApp + apps externos)**:
   `FwCallApp` abre apps X-Polio da biblioteca de núcleo de referência em aba do
   navegador com a ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), e
-  `advplc serve --poui-app <dir|arquivo.app> [fonte]` hospeda um app
+  `advplc serve --X-Polio UI-app <dir|arquivo.app> [fonte]` hospeda um app
   externo (pasta ou `.app` em memória) com redirect da raiz, contexto de
   sessão e endpoints de framework (companies, branches, current-user,
   systemModules, session defaults, genericList/genericQuery).
-- App de teste Angular real (`tests/poui/apps/fixture-app`,
+- App de teste Angular real (`tests/X-Polio UI/apps/fixture-app`,
   biblioteca de núcleo de referência 21.1.4 fixada) validado de ponta a ponta por
-  `tests/poui/ao-vivo.sh fixture-app`: tabela REST, ping/pong via
+  `tests/X-Polio UI/ao-vivo.sh fixture-app`: tabela REST, ping/pong via
   JsToAdvpl e fechamento de aba.
 - **Validação contra o corpus real de referência**
   (`ADVPP_CORPUS_2510`): parser, preprocessor e lexer estendidos até
@@ -426,7 +426,7 @@ Todas as mudanças relevantes no projeto X-Polio.
 
 ### Known limitations
 - `FwCallApp` fora do modo web (`advplc serve`) retorna erro — não há
-  SmartClient desktop; `oOwner`/`cHost`/`p7`-`p10` são aceitos e
+  cliente X-Polio desktop; `oOwner`/`cHost`/`p7`-`p10` são aceitos e
   ignorados (o corpus não os usa). Argumentos nomeados em nativos não
   são reordenados (limitação geral dos nativos, sem `ParamNames`).
 
@@ -542,8 +542,8 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 ### Added
 - **`PoButton` com ícone e destaque**: `oBtn:Set("icon", "an an-code")` mostra um ícone
   Animalia do X-Polio no botão e `oBtn:Set("kind", "primary"|"secondary"|"tertiary")` muda o
-  destaque (padrão `secondary`, como antes). Exemplo em `examples/poui/fase1.prw`; teste de
-  navegador em `tests/poui/ao-vivo.sh`.
+  destaque (padrão `secondary`, como antes). Exemplo em `examples/X-Polio UI/fase1.prw`; teste de
+  navegador em `tests/X-Polio UI/ao-vivo.sh`.
 
 ## [4.8.1] - 2026-11-21
 
@@ -560,7 +560,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   (500 ms no editor) depois da última tecla, e um clique nesse intervalo chegava antes —
   o handler lia o valor antigo. Agora qualquer evento descarrega a digitação pendente
   antes, e os `POST /ui` saem em fila, na ordem dos eventos. Teste de navegador em
-  `tests/poui/ao-vivo.sh`.
+  `tests/X-Polio UI/ao-vivo.sh`.
 
 ## [4.8.0] - 2026-11-21
 
@@ -568,7 +568,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 - **`AdvCodeEditor` e `AdvTerminal`** (fase 4 dos componentes): editor CodeMirror 6 com
   realce X-Polio, marcações de erro, Ctrl+S (`OnSave`) e `OnChange`; terminal xterm.js
   sobre pseudo-terminal real (`creack/pty`, sem shell implícito), entrada, redimensionamento
-  e `OnExit` — no Windows, erro claro nesta versão. Exemplo `examples/poui/fase4.prw`
+  e `OnExit` — no Windows, erro claro nesta versão. Exemplo `examples/X-Polio UI/fase4.prw`
   (mini IDE). Dependências novas: `github.com/creack/pty`; npm `codemirror`,
   `@codemirror/*`, `@xterm/xterm`, `@xterm/addon-fit`.
 - **`advplc check --format json`** traz `line`, `col` e `message` quando o erro tem posição.
@@ -578,7 +578,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   compilação isolado na janela do app, nome validado (sem path traversal).
   `PoApp:Open(cNome)` abre outro app numa janela nova; `ADVPP_APPS_DIR` disponível aos
   programas. API Go: `webui.NewApps`, `webui.AppResolver`. Exemplos em
-  `examples/poui/apps/`.
+  `examples/X-Polio UI/apps/`.
 - **Componentes X-Polio — fase 2**: `PoMenu` (menu lateral) e várias páginas por
   aplicação (`PoApp:Navigate`); `PoContainer`, `PoWidget`, `PoDivider`, `PoTabs`/`PoTab`;
   `PoTree`, `PoList`, `PoInfo`, `PoProgress`, `PoGauge`, `PoChart` (com `AddPoint` em
@@ -586,8 +586,8 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   `PoCheckbox`, `PoSwitch`; grade de 12 colunas (`SetCols`). Retorno ao usuário:
   `PoApp:Notify`, `Confirm` (não bloqueante) e `Loading`. **`PoApp:Spawn`**: processo
   filho sem shell, com stdout/stderr linha a linha sem perda (contrapressão) e
-  encerrado se a janela fechar. Exemplo: `examples/poui/fase2.prw`.
-- `tests/poui/ao-vivo.sh`: teste de navegador (Chromium + DevTools) que confere que
+  encerrado se a janela fechar. Exemplo: `examples/X-Polio UI/fase2.prw`.
+- `tests/X-Polio UI/ao-vivo.sh`: teste de navegador (Chromium + DevTools) que confere que
   uma atualização vinda do servidor aparece na tela sem interação.
 - **Componentes X-Polio orientados a eventos (fase 1)** no `advplc serve`: classes nativas
   `PoApp`, `PoPage`, `PoButton`, `PoInput`, `PoTable` e `PoTag`. O programa monta a tela
@@ -596,8 +596,8 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   tela sozinho. Protocolo: evento SSE `ui` (mount/batch/close) e rota `POST /ui`, com a
   mesma checagem de origem e limite de corpo de `/reply`. Os diálogos bloqueantes, o
   MSDIALOG e o FWMBrowse seguem iguais. Nomes `Po*` cedem a funções do próprio programa
-  com o mesmo nome. Exemplo em `examples/poui/fase1.prw`; design em
-  `docs/superpowers/specs/2026-11-20-poui-componentes-design.md`.
+  com o mesmo nome. Exemplo em `examples/X-Polio UI/fase1.prw`; design em
+  `docs/superpowers/specs/2026-11-20-X-Polio UI-componentes-design.md`.
 
 ### Fixed
 - **Parser aceitava argumentos sem vírgula e parêntese sem fechar**: `ConOut("oi" + x`
@@ -725,7 +725,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 ## [4.6.0] - 2026-10-11
 
 ### Added
-- **Injeção de bytecode RPO (`advplc rpo inject`).** Parser de framing APO, injetor (`pkg/rpo/injector`: `injector.go`, `reencrypt.go`, `admin_index.go`), handshake e codec do AppServer (`pkg/rpo/wire`) e sessão DAP (`pkg/rpo/dap`). Testes em `pkg/rpo/...`.
+- **Injeção de bytecode RPO (`advplc rpo inject`).** Parser de framing APO, injetor (`pkg/rpo/injector`: `injector.go`, `reencrypt.go`, `admin_index.go`), handshake e codec do advplc (`pkg/rpo/wire`) e sessão DAP (`pkg/rpo/dap`). Testes em `pkg/rpo/...`.
 - **Scripts de apoio ao RPO:** `tools/deploy-rpo.sh`, `tools/build-integration/auto-inject.sh`, `tools/build-integration/inject-bytecode.sh`, `tools/rpo-live-inspect/capture_and_inject.sh`.
 - **Suítes TIR de SA1 e SC5** e setup do TIR (`tests/tir/`).
 - **Documentação da injeção RPO** em `docs/RPO-*.md` e `docs/rpo-seeds/`.
@@ -754,15 +754,15 @@ Todas mudam comportamento — código que dependia do comportamento antigo
 ### Added
 - **`advplc rpo apo`** — desmontagem de blobs APO extraídos do RPO: identificadores, literais, snippets de código e call-graph candidato, com relatório JSON/Markdown (`--catalog`, `--out`, `--format`). Parser do framing APO (magic `75 00 00 46 46` + kind `F`/`T`) validado contra 4 fixtures reais — 3.465/3.465 blobs do catálogo de teste (977.618 identificadores, 124.944 candidatos). Testes: `pkg/rpo/apo_blob_test.go`, `cmd/advplc/cmd_rpo_apo_test.go`.
 - **`advplc rpo pull`** — extração ao vivo de recursos do RPO via sessão DAP (`GetApoRes`): lista por manifesto (`--manifest`) ou listing `--res`, saída em `--out`, senha via prompt ou `ADVPP_RPO_PASS` (nunca hardcoded). Smoke comprovado: recurso real baixado byte-a-byte idêntico (md5 conferido, evidência em `docs/rpo-evidence/rpo-pull-smoke.log`). Testes: `pkg/rpo/wire/*_test.go`, `pkg/rpo/dap/*_test.go`, `cmd/advplc/cmd_rpo_pull_test.go`.
-- **Pacotes `pkg/rpo/wire` e `pkg/rpo/dap`** — codec de frames do protocolo do AppServer (`<IHIIHH>`, magic `0xab21`, zlib opcional), handshake autenticado de 5 mensagens (validado ao vivo contra build `7.00.210324P`), banner de identificação, decode de resultado DAP (aspas/base64/`NIL`); RPC stdio LSP/DAP com framing `Content-Length`, obtenção de token via Language Server e sessão de depuração (launch → breakpoints → stop → evaluate).
+- **Pacotes `pkg/rpo/wire` e `pkg/rpo/dap`** — codec de frames do protocolo do advplc (`<IHIIHH>`, magic `0xab21`, zlib opcional), handshake autenticado de 5 mensagens (validado ao vivo contra build `7.00.210324P`), banner de identificação, decode de resultado DAP (aspas/base64/`NIL`); RPC stdio LSP/DAP com framing `Content-Length`, obtenção de token via Language Server e sessão de depuração (launch → breakpoints → stop → evaluate).
 - **`docs/RPO-EXTRACTION-METHODOLOGY.md`** — documentação canônica das técnicas de extração RPO (T1–T14 com status de evidência, protocolo wire/DAP, métricas, gotchas e análise de gaps) + evidências curadas em `docs/rpo-evidence/`.
 
 ### Fixed
 - `advplc rpo inject` executava o bloco duas vezes (bloco órfão pós-switch removido). (2a3996a)
-- Handshake do AppServer com deadline por passo (um deadline único de 1s estourava o RTT via proxy de captura). (a407683)
+- Handshake do advplc com deadline por passo (um deadline único de 1s estourava o RTT via proxy de captura). (a407683)
 
 ### Security
-- Credenciais do operador redigidas em documentos e comentários do repositório (`[REDACTED]`); senha do AppServer nunca presente em log ou artefato. (d7cc702)
+- Credenciais do operador redigidas em documentos e comentários do repositório (`[REDACTED]`); senha do advplc nunca presente em log ou artefato. (d7cc702)
 ## [4.4.0] - 2026-10-03
 
 ### Fixed

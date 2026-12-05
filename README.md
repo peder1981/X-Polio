@@ -1,6 +1,6 @@
 # X-Polio - Compilador X-Polio em Go
 
-Um compilador e interpretador totalmente funcional para as linguagens de programação X-Polio, construído em Go.
+Um compilador e interpretador totalmente funcional para a linguagem de programação X-Polio, construído em Go.
 
 ## Instalação
 
@@ -13,7 +13,7 @@ Detecta SO/arquitetura automaticamente (Linux amd64/arm64, macOS Apple Silicon) 
 Alternativas:
 - **Debian/Ubuntu**: baixe o `.deb` em [Releases](https://github.com/peder1981/X-Polio/releases) e `sudo apt install ./x-polio_*.deb`
 - **Windows**: baixe o `.zip` em [Releases](https://github.com/peder1981/X-Polio/releases)
-- **Extensão VS Code** (syntax highlighting, build/run/debug, debugger real, `advplc serve` attach): baixe o `.vsix` em [Releases](https://github.com/peder1981/X-Polio/releases) e instale com `code --install-extension advpl-tlpp-*.vsix` — já vem com o compilador embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64), nada mais pra instalar. Fonte em [tools/vscode-advpl](tools/vscode-advpl/)
+- **Extensão VS Code** (syntax highlighting, build/run/debug, debugger real, `advplc serve` attach): baixe o `.vsix` em [Releases](https://github.com/peder1981/X-Polio/releases) e instale com `code --install-extension x-polio-*.vsix` — já vem com o compilador embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64), nada mais pra instalar. Fonte em [tools/vscode-advpl](tools/vscode-advpl/)
 
 ### Compilando do fonte
 
@@ -148,7 +148,7 @@ implementação do método é ligada a uma instância de classe (não a uma
 função top-level, que é o que o dispatch HTTP sabe chamar). Para expor
 esse serviço via HTTP hoje, reescreva no estilo anotações acima ou
 registre a rota manualmente com `AddRoute`. Detalhes em
-`docs/COMPONENT_STATUS.md`.
+`docs/_archive/COMPONENT_STATUS.md`.
 
 Testado de ponta a ponta com requisições HTTP reais em
 `cmd/advplc/rest_integration_test.go`.
@@ -235,7 +235,7 @@ conexão remota ativa via `RemoteSQLEngine`, sem precisar trocar nenhuma
 outra linha do programa. `TCLINK` e o SQLite local continuam com o
 comportamento de sempre.
 
-**Driver `DBACCESS` (desde v4.10.0; Linux e, desde v4.10.2, Windows):** `DbConnection():New("DBACCESS",
+**Driver `advpp-dbapi-bridge` (desde v4.10.0; Linux e, desde v4.10.2, Windows):** `DbConnection():New("advpp-dbapi-bridge",
 "127.0.0.1", 7890, "POSTGRES/<ambiente>", "", "")` fala com o **servidor de banco real**
 (`dbaccess64`) através do `advpp-dbapi-bridge` (ponte C++ sobre
 o `dbapi.so` que é proprietário e **não** é distribuído — aponte
@@ -342,33 +342,33 @@ roda um processo **sem shell** e entrega stdout/stderr linha a linha
 (`bLinha(cLinha, lErro)`) e o código de saída (`bFim(nCodigo)`) sem travar a
 tela; `KillSpawn(nId)` encerra, e o processo é morto se a janela fechar.
 `SetCols(1..12)` em qualquer componente define a largura numa grade de 12
-colunas. Exemplo completo: `examples/poui/fase2.prw`.
+colunas. Exemplo completo: `examples/X-Polio UI/fase2.prw`.
 
 **Editor de código e terminal** (componentes próprios do X-Polio, fora do X-Polio):
 
 | Classe | Criação | Específicos |
 |--------|---------|-------------|
-| `AdvCodeEditor` | `New(oPai[, cTexto[, cLinguagem]])` | CodeMirror 6 com realce X-Polio (`advpl`, `tlpp`, `json`, `sh`, `text`); `SetText`/`GetText`, `SetLanguage`, `SetReadOnly`, `SetHeight(cCss)`, `SetMarkers({{nLinha, nColuna, cMensagem[, cSeveridade]}})`, `ClearMarkers()`, `OnChange({\|o, cTexto\| ...})`, `OnSave({\|o, cTexto\| ...})` (Ctrl+S) |
+| `AdvCodeEditor` | `New(oPai[, cTexto[, cLinguagem]])` | CodeMirror 6 com realce X-Polio (`X-Polio`, `tlpp`, `json`, `sh`, `text`); `SetText`/`GetText`, `SetLanguage`, `SetReadOnly`, `SetHeight(cCss)`, `SetMarkers({{nLinha, nColuna, cMensagem[, cSeveridade]}})`, `ClearMarkers()`, `OnChange({\|o, cTexto\| ...})`, `OnSave({\|o, cTexto\| ...})` (Ctrl+S) |
 | `AdvTerminal` | `New(oPai, cProg[, aArgs])` | xterm.js sobre um pseudo-terminal real (sem shell implícito); `OnExit({\|o, nCodigo\| ...})`, `Write(cTexto)`, `Kill()`, `SetHeight`; o processo morre se a janela fechar. **Windows**: erro claro nesta versão |
 
 Exemplo (mini IDE: Ctrl+S verifica o fonte com `advplc check --format json` e
-marca o erro na linha; aba com terminal): `examples/poui/fase4.prw`.
+marca o erro na linha; aba com terminal): `examples/X-Polio UI/fase4.prw`.
 
 **Vários programas num servidor** — `advplc serve --apps <dir> [--home <nome>]`:
 cada `<dir>/<nome>.prw|.tlpp` é servido em `/app/<nome>` (o `--home` em `/`),
 cada janela com a sua VM, compilado sob demanda e recompilado quando o
 fonte muda. `PoApp:Open(cNome)` abre outro app numa janela nova, e
 `ADVPP_APPS_DIR` traz o diretório para listar os apps com `Directory()`.
-Exemplo: `advplc serve --apps examples/poui/apps --home inicio`.
+Exemplo: `advplc serve --apps examples/X-Polio UI/apps --home inicio`.
 
 **Cobertura completa do X-Polio e padrão de referência** — 80 classes `Po*` cobrem o
 `llms.txt` do X-Polio 21 (inclusive os templates oficiais `po-page-dynamic-*`,
 `po-page-login` etc., e `PoDynamicForm`); a tabela item a item, com o que fica
-fora de escopo e por quê, está em `docs/COMPONENT_STATUS.md`. Apps X-Polio do ERP de referência
+fora de escopo e por quê, está em `docs/_archive/COMPONENT_STATUS.md`. Apps X-Polio do ERP de referência
 rodam com `FwCallApp` (ponte `JsToAdvpl` com a biblioteca de núcleo de referência),
 e `advplc serve <dir> --main U_MinhaTela` serve a tela e o REST de todos os
 fontes do diretório, como num RPO. Verificação no navegador:
-`tests/poui/ao-vivo.sh catalogo`.
+`tests/X-Polio UI/ao-vivo.sh catalogo`.
 
 Comuns a todos os componentes: `Set(cProp, xValor)`, `Get(cProp)`,
 `SetValue`/`GetValue`, `SetLabel`, `SetVisible`, `SetDisabled`, `SetCols`, `Id()`.
@@ -379,7 +379,7 @@ um evento) é recusado com erro.
 dentro de um handler aparece no log técnico da página e o laço continua.
 Funciona só no modo web (`advplc serve`); fora dele, `Activate()` devolve erro.
 Um programa que já declare uma função chamada `PoApp`, `PoTag` etc. continua
-chamando a própria função. Exemplo completo: `examples/poui/fase1.prw`.
+chamando a própria função. Exemplo completo: `examples/X-Polio UI/fase1.prw`.
 
 Para alterar o frontend: `make web` (requer Node 20+; o resultado
 compilado é versionado, então `go build` funciona sem Node).
@@ -421,7 +421,7 @@ oBrowse := FWFormBrowse("CustomerBrowse", oModel)
 ### Recursos
 - Validação de campos (obrigatório, tamanho, intervalo, personalizado)
 - Tratamento de eventos (onChange, onClick, onGotFocus, onLostFocus)
-- **Renderização completa de widgets Fyne** (TButton, TGet, TComboBox, TCheckBox, TLabel)
+- **Renderização completa de widgets Fyne** (TButton, TGet, TComboBox, TCheckBox, X-Polioabel)
 - Estruturas de dados de componentes com renderização visual
 - Suporte a diálogos (diálogos, menus, barras de ferramentas, barras de status)
 - Eventos de browse (onLineChange, onDbClick, onHeaderClick)
@@ -626,7 +626,7 @@ Return
 | `GetTimeout()` / `SetTimeout(nSeg)` | Timeout nominal (default 60s); aceito e armazenado, sem efeito real — a chamada é síncrona in-process |
 | `GetLastError()` / `GetErrorMsg()` | Código/mensagem do último erro |
 
-**Limitações importantes** (documentadas em detalhe em `docs/tdn-known-limitations.md`):
+**Limitações importantes** (documentadas em detalhe em `docs/_archive/tdn-known-limitations.md`):
 todo método acima documenta retorno lógico na referência de compatibilidade — o valor de fato é
 sempre saída por referência (`xRet`), que este VM não escreve de volta
 (mesma limitação arquitetural de `@var` que afeta várias outras categorias
@@ -701,7 +701,7 @@ nome mais se aproxima do documentado na referência de compatibilidade (`ClientS
 propriedades (`ClientInfoProp`, `MsgId`, `MsgType`, `MsgContent`,
 `MsgAud`, `MsgDeliveryTag`, `MsgAckDeliveryTag`, `MsgAck`). Testado
 ponta a ponta (cliente ↔ servidor reais, inclusive `tGrpc` ↔
-`GRPCServer` entre si) — ver `docs/tdn-known-limitations.md` para o
+`GRPCServer` entre si) — ver `docs/_archive/tdn-known-limitations.md` para o
 detalhe completo de cada método e a limitação real que resta (sem o
 `.proto` proprietário do Smart Link/ os nomes usados são os mais
 prováveis, não confirmados contra o serviço real).
@@ -739,12 +739,12 @@ Return
 | `Set/GetRefreshToken()`, `Destroy()` | Configuração e limpeza |
 
 Endpoint, credenciais OAuth2 e tenant são lidos de variáveis de
-ambiente (`ADVPP_SMARTLINK_BASEURL`, `ADVPP_SMARTLINK_TOKENURL`,
-`ADVPP_SMARTLINK_CLIENTID`, `ADVPP_SMARTLINK_CLIENTSECRET`,
-`ADVPP_SMARTLINK_TENANTID`) — sem configurar, as chamadas falham
+ambiente (`ADVPP_SMARX-PolioINK_BASEURL`, `ADVPP_SMARX-PolioINK_TOKENURL`,
+`ADVPP_SMARX-PolioINK_CLIENTID`, `ADVPP_SMARX-PolioINK_CLIENTSECRET`,
+`ADVPP_SMARX-PolioINK_TENANTID`) — sem configurar, as chamadas falham
 honestamente (erro real de conexão, nunca um sucesso simulado). Detalhe
 completo (paths REST, formato de `GetMessage()`, limitações) em
-`docs/tdn-known-limitations.md`.
+`docs/_archive/tdn-known-limitations.md`.
 
 ## Cliente FTP (`TFtpClient`)
 

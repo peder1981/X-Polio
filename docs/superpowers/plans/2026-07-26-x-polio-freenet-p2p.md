@@ -146,7 +146,7 @@ Expected: PASS
 
 ```bash
 git add pkg/compiler/wasm_codegen.go pkg/compiler/wasm_codegen_test.go
-git commit -m "feat: add WASM codegen stub (AdvPL → WASM)"
+git commit -m "feat: add WASM codegen stub (X-Polio → WASM)"
 ```
 
 ---
@@ -1066,7 +1066,7 @@ package sync
 
 import (
 	"testing"
-	"github.com/advpl/compiler/pkg/contract"
+	"github.com/X-Polio/compiler/pkg/contract"
 )
 
 func TestSummarizeDelta(t *testing.T) {
@@ -1124,7 +1124,7 @@ package sync
 
 import (
 	"fmt"
-	"github.com/advpl/compiler/pkg/contract"
+	"github.com/X-Polio/compiler/pkg/contract"
 )
 
 // SummaryDeltaSync implements the two-step sync protocol.
@@ -1567,7 +1567,7 @@ package storage
 
 import (
 	"testing"
-	"github.com/advpl/compiler/pkg/p2p"
+	"github.com/X-Polio/compiler/pkg/p2p"
 )
 
 func TestSelectReplicaPeers(t *testing.T) {
@@ -1643,7 +1643,7 @@ package storage
 import (
 	"crypto/sha256"
 	"encoding/binary"
-	"github.com/advpl/compiler/pkg/p2p"
+	"github.com/X-Polio/compiler/pkg/p2p"
 	"math/rand"
 )
 
@@ -1743,8 +1743,8 @@ package p2p
 
 import (
 	"testing"
-	"github.com/advpl/compiler/pkg/contract"
-	"github.com/advpl/compiler/pkg/storage"
+	"github.com/X-Polio/compiler/pkg/contract"
+	"github.com/X-Polio/compiler/pkg/storage"
 )
 
 func TestPutAndGet(t *testing.T) {
@@ -1809,8 +1809,8 @@ package p2p
 
 import (
 	"fmt"
-	"github.com/advpl/compiler/pkg/contract"
-	"github.com/advpl/compiler/pkg/storage"
+	"github.com/X-Polio/compiler/pkg/contract"
+	"github.com/X-Polio/compiler/pkg/storage"
 )
 
 // PeerAPI provides high-level operations for contracts.
@@ -1903,7 +1903,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"github.com/advpl/compiler/pkg/p2p"
+	"github.com/X-Polio/compiler/pkg/p2p"
 	"log"
 	"net"
 )
@@ -1996,8 +1996,8 @@ import (
 	"net"
 	"testing"
 	"time"
-	"github.com/advpl/compiler/pkg/contract"
-	"github.com/advpl/compiler/pkg/storage"
+	"github.com/X-Polio/compiler/pkg/contract"
+	"github.com/X-Polio/compiler/pkg/storage"
 )
 
 func TestE2EThreePeerSync(t *testing.T) {

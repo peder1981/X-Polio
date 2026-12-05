@@ -33,8 +33,8 @@ package nn
 import (
 	"testing"
 
-	"github.com/advpl/compiler/pkg/autograd"
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/autograd"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 func leaf(data []float32, shape []int) *autograd.Variable {
@@ -97,8 +97,8 @@ func TestEmbeddingForward(t *testing.T) {
 package nn
 
 import (
-	"github.com/advpl/compiler/pkg/autograd"
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/autograd"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 // Linear: camada densa y = x·W + b.
@@ -230,8 +230,8 @@ Em `pkg/vm/vm.go`, `callNativeMethod` (junto de `case "Adam":`):
 - [ ] **Step 4: Adicionar as classes e o `Fit`** — em `pkg/vm/autograd_native.go` (fim do arquivo):
 
 ```go
-import do topo já tem "github.com/advpl/compiler/pkg/nn"? Se não, adicione:
-	"github.com/advpl/compiler/pkg/nn"
+import do topo já tem "github.com/X-Polio/compiler/pkg/nn"? Se não, adicione:
+	"github.com/X-Polio/compiler/pkg/nn"
 ```
 
 ```go

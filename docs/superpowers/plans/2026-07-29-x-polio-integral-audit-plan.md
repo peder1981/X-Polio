@@ -845,9 +845,9 @@ Check:
 // Should have:
 &http.Client{
     Transport: &http.Transport{
-        TLSClientConfig: &tls.Config{
+        X-PolioSClientConfig: &tls.Config{
             InsecureSkipVerify: false,  // MUST be false
-            MinVersion: tls.VersionTLS12,  // MUST be TLS 1.2+
+            MinVersion: tls.VersionX-PolioS12,  // MUST be TLS 1.2+
         },
     },
     Timeout: 30 * time.Second,  // Timeout required

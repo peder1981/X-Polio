@@ -1001,8 +1001,8 @@ Criar `pkg/vm/tensor_native.go`:
 package vm
 
 import (
-	advplrt "github.com/advpl/compiler/pkg/runtime"
-	"github.com/advpl/compiler/pkg/tensor"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 func newTensorObject() *advplrt.ObjectValue {

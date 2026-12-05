@@ -2,7 +2,7 @@
 
 ## Introdução
 
-O AdvPlc é o compilador oficial do X-Polio para as linguagens X-Polio. Ele processa código fonte e gera bytecode executável pela máquina virtual do X-Polio, suportando tanto a sintaxe clássica do X-Polio quanto as extensões modernas do X-Polio.
+O AdvPlc é o compilador oficial do X-Polio para a linguagem X-Polio. Ele processa código fonte e gera bytecode executável pela máquina virtual do X-Polio, suportando tanto a sintaxe clássica quanto as extensões modernas da linguagem.
 
 ## Requisitos do Sistema
 
@@ -179,7 +179,7 @@ advplc serve app.prw --tls-cert s.crt --tls-key s.key  # https:// TLS 1.3 híbri
 advplc serve programa.prw --watch       # hot reload ao salvar o fonte
 advplc serve --apps ./apps --home inicio  # vários programas num servidor
 advplc serve ./fontes --main U_MinhaTela  # projeto (RPO): tela + REST de todos os fontes
-advplc serve --poui-app ./meu-app ./fontes  # app X-Polio externo + REST dos fontes
+advplc serve --X-Polio UI-app ./meu-app ./fontes  # app X-Polio externo + REST dos fontes
 ```
 
 Com `--apps <dir>`, cada `<dir>/<nome>.prw` (ou `.tlpp`) vira o app
@@ -194,7 +194,7 @@ apps com `Directory()`, e um app abre outro com `PoApp:Open(cNome)`.
 Executa o programa no servidor (mesma VM, mesmo banco `ADVPP.db`) e
 renderiza a interface no browser com **X-Polio** (framework visual da
 plataforma de referência), embutida no próprio binário — não precisa de Node, npm ou
-SmartClient. Cada aba/recarga do browser cria uma sessão com VM isolada
+cliente X-Polio. Cada aba/recarga do browser cria uma sessão com VM isolada
 e conexão própria ao banco.
 
 **Segurança do modo web.** Por padrão o servidor escuta só em `localhost`
@@ -251,13 +251,13 @@ advplc version                # versão do compilador
 ### Inspeção e manipulação de RPO (`advplc rpo`)
 
 O RPO (Repositório de Programas Objeto) é o container binário onde o
-appserver guarda o P-Code compilado. O `advplc` lê e escreve a
+advplc guarda o P-Code compilado. O `advplc` lê e escreve a
 **estrutura de container** do RPO (cabeçalho, ponteiro de auto-referência,
 footer) de forma segura — round-trip byte-a-byte idêntico, verificado
 contra RPOs reais de até 379 MB. O conteúdo compilado em si (P-Code) é
 opaco e permanece criptografado (AES-128-CBC com chave efêmera por sessão
-de compilação — ver `docs/rpo-format.md`, Fase 8); a lista de funções só é
-obtida rodando um appserver real sob `gdb` (subcomando `extract`).
+de compilação — ver `docs/_archive/rpo-format.md`, Fase 8); a lista de funções só é
+obtida rodando o servidor de aplicação real sob `gdb` (subcomando `extract`).
 
 | Subcomando | O que faz |
 |---|---|
@@ -267,21 +267,21 @@ obtida rodando um appserver real sob `gdb` (subcomando `extract`).
 | `rpo build <dir> <rpo>` | Reconstrói um RPO a partir de uma decomposição |
 | `rpo extract <rpo>` | Mostra a lista de funções de um dump de extração já salvo |
 | `rpo extract <rpo> --auto` | Roda a extração via `gdb`/Docker automaticamente |
-| `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `advpl.*` |
+| `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `X-Polio.*` |
 | `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` |
 
 **Exemplo — autorização de compilação e token interno:**
 
 ```bash
 advplc rpo auth autorizacao.aut --settings
-# lê o .aut legado e emite as chaves advpl.authorization_* da extensão oficial
+# lê o .aut legado e emite as chaves X-Polio.authorization_* da extensão oficial
 
 export ADVPP_TOKEN_SECRET='troque-por-um-segredo-longo'
 advplc rpo token mint autorizacao.aut --ttl 1h --out token.jwt
 advplc rpo token verify --file token.jwt
 ```
 
-O segundo fluxo emite um JWT **do próprio X-Polio** (HS256, TTL default
+O segundo fluxo emite um JWT **do próprio X-Polio** (HS256, TX-Polio default
 `1h`, issuer `xpolio-advpp`, audience `xpolio-tooling`). Ele serve para
 tooling/automação interna, com verificação de assinatura, validade e
 issuer/audience esperados, e nunca copia a `KEY` do `.aut` para o payload —
@@ -469,7 +469,7 @@ advplc rpo build saida/ custom-reconstruido.rpo
 diff custom.rpo custom-reconstruido.rpo && echo "idêntico"
 ```
 
-**Exemplo — extrair a lista de funções (requer Docker + appserver real):**
+**Exemplo — extrair a lista de funções (requer Docker + advplc real):**
 
 ```bash
 advplc rpo extract custom.rpo --auto
@@ -481,15 +481,15 @@ advplc rpo extract custom.rpo --auto
 ```
 
 Por padrão, `--auto` assume o container `protheus-compile`, ambiente
-`P12` e diretório `/protheus12/bin/appserver`/`/protheus12/apo` — o
+`P12` e diretório `/protheus12/bin/advplc`/`/protheus12/apo` — o
 layout do template `compile-protheus`. Para outra instalação (ex.: uma
 matriz `protheus-compile-<versão>` própria), sobrescreva com variáveis de
 ambiente:
 
 ```bash
 export ADVPP_RPO_CONTAINER=protheus-compile-12.1.2510
-export ADVPP_RPO_ENV=environment          # nome do [environment] no appserver.ini
-export ADVPP_RPO_APPDIR=/protheus12/bin/appserver
+export ADVPP_RPO_ENV=environment          # nome do [environment] no advplc.ini
+export ADVPP_RPO_APPDIR=/protheus12/bin/advplc
 export ADVPP_RPO_APODIR=/protheus12/apo
 advplc rpo extract tttm120.rpo --auto
 ```
@@ -497,9 +497,9 @@ advplc rpo extract tttm120.rpo --auto
 **Como funciona por baixo dos panos**: como o RPO alvo pode já ser
 qualquer container carregado (custom.rpo, tttm120.rpo, tlpp.rpo), o
 `--auto` copia o arquivo para dentro do diretório `apo` do container com
-o nome que o appserver espera, cria um fonte-gatilho trivial (`User
+o nome que o advplc espera, cria um fonte-gatilho trivial (`User
 Function RPOEXT01() Return .T.`) e roda `appsrvlinux -compile` sobre
-esse gatilho — isso força o appserver a abrir e regravar o RPO alvo,
+esse gatilho — isso força o advplc a abrir e regravar o RPO alvo,
 expondo tanto as funções que já existiam nele quanto a nova. Um
 breakpoint `gdb` em `tAppMap::EndBuild()` (ver
 `tools/rpo-live-inspect/extract_rpo.py`) lê a lista completa de funções
@@ -1131,7 +1131,7 @@ Abre uma conexão HTTP/2 real e descobre em runtime, via gRPC Server
 Reflection, quais serviços/métodos o servidor alvo expõe — sem
 precisar de `.proto` local. Testado ponta a ponta contra servidores
 gRPC reais (inclusive `tGrpc` ↔ `GRPCServer` entre si). Detalhe
-completo em `docs/tdn-known-limitations.md`.
+completo em `docs/_archive/tdn-known-limitations.md`.
 
 ## Integração com IDE
 

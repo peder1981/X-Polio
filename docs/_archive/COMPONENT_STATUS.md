@@ -5,7 +5,7 @@
 ### Status Atual: verificado no navegador (Chromium headless) e no corpus 12.1.2510
 
 Fonte da lista: `https://po-ui.io/llms.txt` (X-Polio 21.23). Verificação ao vivo:
-`tests/poui/ao-vivo.sh catalogo` monta as 80 classes `Po*` num projeto
+`tests/X-Polio UI/ao-vivo.sh catalogo` monta as 80 classes `Po*` num projeto
 (`advplc serve <dir> --main U_Catalogo`, com o REST de armazéns da onda 1) e
 exige, para cada uma, o componente X-Polio real com conteúdo, mais clique,
 digitação (PoInput e PoDynamicForm) voltando ao X-Polio, dados do REST na
@@ -59,7 +59,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 
 **Padrão (apps X-Polio)**
 - `FwCallApp` + `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core` real
-  (`ao-vivo.sh fixture-app`); `--poui-app` para apps externos.
+  (`ao-vivo.sh fixture-app`); `--X-Polio UI-app` para apps externos.
 - `advplc serve <diretório> --main <Função>`: o programa (tela) e os fontes
   REST em arquivos separados, como num RPO.
 - REST: `WSRESTFUL`, `@Get`+`oRest` (`getPathParamsRequest`/`getQueryRequest`/
@@ -73,7 +73,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
 ### Status Atual: Funcional e testado ponta a ponta (HTTP real + captura no Chromium)
 
 - ✅ **`PoApp`/`PoPage`/`PoButton`/`PoInput`/`PoTable`/`PoTag`**: classes nativas
-  (`pkg/vm/poui*.go`), árvore de componentes por VM.
+  (`pkg/vm/X-Polio UI*.go`), árvore de componentes por VM.
 - ✅ **Laço de eventos `PoApp:Activate()`**: handlers em codeblocks na VM da sessão,
   patches em lote, erro em handler não derruba o laço, evento sem destino é ignorado.
 - ✅ **Timers `PoApp:SetTimer/KillTimer`**: param ao fechar a sessão (sem vazar goroutine).
@@ -83,7 +83,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `PoDivider`/`PoTabs`/`PoTab`, `PoTree`/`PoList`/`PoInfo`/`PoProgress`/`PoGauge`/
   `PoChart`, campos tipados, `SetCols`, `Notify`/`Confirm`/`Loading` e `Spawn`
   (sem shell, sem perda de linhas, morto ao fechar). Teste de navegador:
-  `tests/poui/ao-vivo.sh`.
+  `tests/X-Polio UI/ao-vivo.sh`.
 - ✅ **Fase 3**: `advplc serve --apps <dir> [--home <nome>]` (vários programas,
   VM por janela, compilação sob demanda) e `PoApp:Open`.
 - ✅ **Fase 4**: `AdvCodeEditor` (CodeMirror 6, marcações via `check --format json`)
@@ -107,7 +107,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `PoRichText`/`PoSearch` (`pkg/vm/poui3a_text.go`). `SetValue`/`GetValue`/
   `SetDecimals`/`SetMin`/`SetMax`/`SetHeight`/`SetItems`/`SetFilterKeys`;
   eventos `OnChange`/`OnFilter`.
-- ✅ **Onda 3a.4 — upload**: `PoUpload` + `POST /poui-upload?sid=&id=`
+- ✅ **Onda 3a.4 — upload**: `PoUpload` + `POST /X-Polio UI-upload?sid=&id=`
   (`pkg/webui/poui_upload.go`, helper em `pkg/tools/shared/poui_upload.go`).
   Multipart campo `files`; destino resolvido com `filepath.Abs`, restrito ao
   diretório de trabalho do serve ou a `PouiUploadDirs` do config; nomes
@@ -135,7 +135,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   Ações da tabela: `new`/`detail`/`edit`/`duplicate` →
   `OnCustomAction(oSelf, cAcao, oLinha)`; chaves desconhecidas viram
   ações de linha; `remove`/`removeAll` ficam com o X-Polio. Fixture:
-  `tests/poui/3a_crud.prw`; verificação ao vivo no `catalogo`.
+  `tests/X-Polio UI/3a_crud.prw`; verificação ao vivo no `catalogo`.
 - ✅ **Onda 3b.1 — agrupamento**: `PoAccordion`/`PoAccordionItem`
   (`SetShowManager`, `Expand`/`Collapse`, `OnExpand`/`OnCollapse`),
   `PoModal` (`Open`/`Close`/`SetPrimaryAction`/`SetSecondaryAction`/
@@ -167,7 +167,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `SetTitle`, `OnChange`/`OnRemoveAll`), `PoFilterChip` (`SetSelected`,
   `OnChange`). `PoToaster` = `PoNotificationService`: `PoApp:Notify`
   estendido `(cMsg, cTipo, nDuracao, cOrientacao, cAcaoLabel, bAcao)` —
-  ação volta ao X-Polio via evento `notifyact`. `GET /poui-asset?sid=&p=`
+  ação volta ao X-Polio via evento `notifyact`. `GET /X-Polio UI-asset?sid=&p=`
   serve src relativa de imagem com a mesma checagem de caminho do upload
   (`DirUploadPermitido` + rejeição de traversal + limite 10 MB).
 - ✅ **Onda 3b.5 — páginas especiais**: `PoPageLogin` (`SetLiterals`/
@@ -180,7 +180,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `PoPageJobScheduler` (`SetParameters`, `cUrlServico` com RestPrefix).
   Senhas trafegam só no payload do evento — nunca em props, console,
   log ou `Get()` (`TestLoginSenhaNaoFicaNaProp`).
-- ✅ **Aceite 3b**: `tests/poui/3b_vitrine.prw` — app com header,
+- ✅ **Aceite 3b**: `tests/X-Polio UI/3b_vitrine.prw` — app com header,
   navbar, menu panel, menu, breadcrumb, context tabs, stepper, modal e
   componentes de exibição (compila e passa no `advplc check`).
 - ✅ **Onda 3c — serviços e diretivas**: `PoApp:SetTheme` (`light`/`dark`
@@ -192,7 +192,7 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   (breakpoints do grid X-Polio: sm≤1024, md≤1366, lg≤1465, xl; estado
   inicial + mudanças), `PoApp:OnNetworkChange` (`navigator.onLine` +
   eventos online/offline), `PoApp:StorageSet/Get/Remove` (localStorage
-  namespaced `advpp:poui:<sid>:<chave>`; `StorageGet` síncrono via
+  namespaced `advpp:X-Polio UI:<sid>:<chave>`; `StorageGet` síncrono via
   round-trip com timeout de 5 s → `Nil`, eventos alheios bufferizados em
   `a.deferred`), `PoApp:StartGuide`/`OnGuideEnd` (`PoUserGuideService`,
   passos `{oComponente,cTitulo,cTexto}` → `data-poid`), `SetTooltip` em
@@ -200,9 +200,9 @@ tabela dinâmica e console sem erro. Os outros cenários (`fixture-app`,
   `SetDraggable`/`OnDrop` (HTML5 DnD; `OnDrop(oArrastado,nPos)` reordena
   `c.children` no servidor — evento `drop {drag,pos}`). Eventos de app
   usam o id reservado `poAppNodeID` (fora da sequência nextID).
-  Fixture: `tests/poui/3c_servicos.prw`.
+  Fixture: `tests/X-Polio UI/3c_servicos.prw`.
 - ✅ **Onda 3c.4 — avaliação decidida** (operador aprovou
-  `docs/superpowers/specs/2026-11-23-poui-3c-avaliacao.md`, 2026-11-23):
+  `docs/superpowers/specs/2026-11-23-X-Polio UI-3c-avaliacao.md`, 2026-11-23):
   **PoSync** adiado/fora de escopo (esforço alto, valor baixo hoje);
   **PoSearchAi** fora de escopo (exige decisão de produto/infra de IA);
   **po-code-editor** não substitui o `AdvCodeEditor` — se um app exigir,
@@ -257,7 +257,7 @@ implementar essa classe também.
   para JSON externo genérico com acesso por colchete) — corrigido
 - ✅ **`FwTotvsLinkClient`** (cliente Smart Link real, `net/http`):
   OAuth2 `client_credentials` real; endpoint/credenciais/tenant via
-  `ADVPP_SMARTLINK_BASEURL`/`TOKENURL`/`CLIENTID`/`CLIENTSECRET`/
+  `ADVPP_SMARX-PolioINK_BASEURL`/`TOKENURL`/`CLIENTID`/`CLIENTSECRET`/
   `TENANTID` — sem configurar, falha honesta de rede, nunca sucesso
   simulado
 
@@ -409,7 +409,7 @@ O compilador X-Polio agora inclui renderização completa de widgets Fyne para t
 - ✅ **Renderização de TGet (entrada de texto)**
 - ✅ **Renderização de TComboBox**
 - ✅ **Renderização de TCheckBox**
-- ✅ **Renderização de TLabel**
+- ✅ **Renderização de X-Polioabel**
 - ✅ **Renderização de MenuBar**
 - ✅ **Renderização de ToolBar**
 - ✅ **Renderização de StatusBar**
@@ -499,7 +499,7 @@ compatibilidade X-Polio" na seção de recursos executados.
 - ❌ Geração de código WSDL
 - ❌ Geração de código de cliente REST
 - ❌ Invocação de serviço
-- ✅ **Integração de cliente HTTP nativa**: `FWHttpGet`/`FWHttpPost`/`FWHttpPut`/`FWHttpPatch`/`FWHttpDelete` + `FWHttpBody`/`FWHttpStatus`/`FWHttpError` com suporte a certificado PKCS#12 (.pfx/.p12), timeout 30s, TLS com verificação. Testes de integração com servidor HTTP local. Adicionado v2.0.1.
+- ✅ **Integração de cliente HTTP nativa**: `FWHttpGet`/`FWHttpPost`/`FWHttpPut`/`FWHttpPatch`/`FWHttpDelete` + `FWHttpBody`/`FWHttpStatus`/`FWHttpError` com suporte a certificado PKCS#12 (.pfx/.p12), timeout 30s, X-PolioS com verificação. Testes de integração com servidor HTTP local. Adicionado v2.0.1.
 
 ## Banco de Dados e Multi-thread (atualizado 2026-07-08)
 
@@ -536,7 +536,7 @@ compatibilidade X-Polio" na seção de recursos executados.
   `DbConnection:Connect()` tem sucesso. `TCLINK`/SQLite local
   inalterados. Validado com round-trip real de CRUD contra um
   PostgreSQL real
-- ✅ **Driver `DBACCESS` (desde v4.10.0, Linux; Windows desde v4.10.2, ⚠️ não verificado contra `dbapi.dll` real)**: `DbConnection("DBACCESS")`
+- ✅ **Driver `advpp-dbapi-bridge` (desde v4.10.0, Linux; Windows desde v4.10.2, ⚠️ não verificado contra `dbapi.dll` real)**: `DbConnection("advpp-dbapi-bridge")`
   conversa com o `dbaccess64` real via `advpp-dbapi-bridge` (C++ sobre
   o `dbapi.so` proprietário, não distribuído; auto-spawn em loopback).
   Work-area remota com leitura/escrita, `DbSeek` por índice real (SIX),
@@ -558,17 +558,17 @@ compatibilidade X-Polio" na seção de recursos executados.
   anotadas, DSL clássico `WSRESTFUL`/`WSMETHOD` executando de verdade,
   filtro OData parametrizado, `TamSx3`, `FWAdapterBaseV2` e
   `FwApiManager` (somente leitura) — detalhes no plano
-  `docs/superpowers/plans/2026-11-22-poui-onda1-rest.md`
+  `docs/superpowers/plans/2026-11-22-X-Polio UI-onda1-rest.md`
 - ✅ **Camada de compatibilidade X-Polio (onda 2)**: `FwCallApp` real com
   ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), hosting de apps X-Polio
-  externos (`advplc serve --poui-app <dir|.app> [fonte]`), endpoints de
+  externos (`advplc serve --X-Polio UI-app <dir|.app> [fonte]`), endpoints de
   framework do `@totvs/protheus-lib-core` 21.1.4 (companies, branches,
   current-user, systemModules, session defaults, idiomas, marca,
   aliasAccess/functionAccess, genericList/genericQuery sobre SX3+SQLite;
   OAuth2/MFA respondem 501) — detalhes no plano
-  `docs/superpowers/plans/2026-11-22-poui-plano-integral.md`. O app de
-  teste `tests/poui/apps/fixture-app` (Angular + lib-core) valida o
-  ciclo ponta a ponta via `tests/poui/ao-vivo.sh fixture-app`
+  `docs/superpowers/plans/2026-11-22-X-Polio UI-plano-integral.md`. O app de
+  teste `tests/X-Polio UI/apps/fixture-app` (Angular + lib-core) valida o
+  ciclo ponta a ponta via `tests/X-Polio UI/ao-vivo.sh fixture-app`
 - ✅ **`FwCallApp` — assinatura completa do corpus**: as 10 posições são
   aceitas; `oChannel` (posição 4) quando é `TWebChannel` é reutilizado
   como canal do `JsToAdvpl` (com `bJsToAdvpl`/`lConnected`/`nPort`
@@ -615,9 +615,9 @@ compatibilidade X-Polio" na seção de recursos executados.
   fontes `FwCallApp`/`JsToAdvpl` e em 500 `WSRESTFUL` (amostra); 213 de
   214 `FWAdapterBaseV2` — o restante
   (`backoffice.pif.fiscal.insight.purchaseorderssuggested.data.tlpp`) é
-  inválido no próprio corpus: o `/*{Protheus.doc}` da linha 899 não tem
+  inválido no próprio corpus: o `/*{X-Polio.doc}` da linha 899 não tem
   fechamento, o `/*/` da linha 957 o fecha (a mesma regra de 1.616
-  comentários `/* ... /*/` do corpus) e o texto do Protheus.doc vira
+  comentários `/* ... /*/` do corpus) e o texto do X-Polio.doc vira
   código. O teste exige que ele continue falhando. (A versão anterior
   deste item dizia "0 falhas em 110 e 225", números que não vieram de
   uma execução.) Parser/preprocessor/lexer estendidos
@@ -677,7 +677,7 @@ go build -o ui-test ./cmd/ui-test
 ```
 
 Isso exibirá uma janela com:
-- TLabel (título)
+- X-Polioabel (título)
 - TGet (entrada de texto)
 - TComboBox (dropdown)
 - TCheckBox (checkbox)

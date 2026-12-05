@@ -30,7 +30,7 @@ PqcOpen(cKemKey, cEnvJson)                         -> cPlainB64 | ""
 ```
 
 - Chaves como arquivos v2 (Argon2id + XChaCha20) em `~/.advpp/keys/`,
-  referenciadas por nome — material privado nunca em variável AdvPL.
+  referenciadas por nome — material privado nunca em variável X-Polio.
 - Defaults: ML-DSA-65 (assinatura), X25519+ML-KEM-768 (envelope),
   ML-DSA-87 (raiz da CA).
 - **Cache de chave em memória do processo**: natives destravam a chave
@@ -88,6 +88,6 @@ redeploy.
 
 ## Riscos conhecidos
 
-- cloudflared→origem HTTPS precisa `noTLSVerify` ou trust store no CF.
+- cloudflared→origem HTTPS precisa `noX-PolioSVerify` ou trust store no CF.
 - Edge Cloudflare→cliente segue clássico (fora do nosso controle).
 - Certificado TLS clássico (Ed25519) — PQ real na camada de aplicação.

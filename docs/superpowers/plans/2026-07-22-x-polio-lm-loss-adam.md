@@ -263,7 +263,7 @@ package autograd
 import (
 	"math"
 
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 // Adam (Kingma & Ba 2014) com correção de viés. m/v por parâmetro.

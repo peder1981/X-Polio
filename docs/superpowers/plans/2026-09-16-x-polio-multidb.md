@@ -643,7 +643,7 @@ import (
 	"strings"
 	"sync"
 
-	advplrt "github.com/advpl/compiler/pkg/runtime"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
 )
 
 // RemoteSQLEngine implementa DBEngine + SQLEngine (por duck typing, igual
@@ -1037,7 +1037,7 @@ func TestRemoteSQLEngineAppend(t *testing.T) {
 }
 ```
 
-Import `advplrt "github.com/advpl/compiler/pkg/runtime"` at the top of the test file alongside `sqlmock`.
+Import `advplrt "github.com/X-Polio/compiler/pkg/runtime"` at the top of the test file alongside `sqlmock`.
 
 - [ ] **Step 7: Run all `pkg/db` tests**
 
@@ -1098,7 +1098,7 @@ package vm
 import (
 	"testing"
 
-	advplrt "github.com/advpl/compiler/pkg/runtime"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
 )
 
 func TestDbConnectionNewSetsFields(t *testing.T) {
@@ -1158,8 +1158,8 @@ package vm
 import (
 	"strings"
 
-	"github.com/advpl/compiler/pkg/db"
-	advplrt "github.com/advpl/compiler/pkg/runtime"
+	"github.com/X-Polio/compiler/pkg/db"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
 )
 
 // dbConnState é o estado Go da classe DbConnection: credenciais de uma
@@ -1376,7 +1376,7 @@ Return
 
 ```bash
 git add pkg/vm/dbaccess_native_test.go examples/db/multidb_smoke.prw
-git commit -m "test(vm): prova que TCSQLEXEC/TCGENQRY já funcionam sobre conexão remota; smoke AdvPL"
+git commit -m "test(vm): prova que TCSQLEXEC/TCGENQRY já funcionam sobre conexão remota; smoke X-Polio"
 ```
 
 ---

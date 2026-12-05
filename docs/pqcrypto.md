@@ -732,7 +732,7 @@ de diagnóstico tão rica quanto verify.
    (encrypt-then-sign); para releases de diretório, `release manifest` →
    `release sign` → `release verify` no destino.
 
-## Natives AdvPL (`PQC*`)
+## Natives X-Polio (`PQC*`)
 
 O runtime expõe as primitivas de `pkg/pqc` diretamente ao código `.prw` —
 mesmo formato de chave v2 e certificado v2 do `advplc crypto`, sem spawn
@@ -759,7 +759,7 @@ cFpr := PQCPubFpr("geban-svc")               // sha3-256 da chave pública
 
 `cPubOuCertRef` aceita nome de chave em `~/.advpp/keys/`, caminho
 `file:` ou o JSON do certificado v2 inline. Falhas retornam `""`/`.F.`
-(nunca disparam erro de runtime) — o código AdvPL decide o que fazer.
+(nunca disparam erro de runtime) — o código X-Polio decide o que fazer.
 
 ## TLS híbrido no `advplc serve`
 

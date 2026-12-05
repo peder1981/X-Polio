@@ -49,7 +49,7 @@ O comando **`advplc rpo auth <arquivo.aut>`** lê e valida o arquivo:
 - retorna código de saída diferente de zero se o arquivo estiver expirado ou
   malformado, permitindo uso em scripts.
 
-Com `--settings`, o comando emite o bloco `advpl.*` correspondente para uso
+Com `--settings`, o comando emite o bloco `X-Polio.*` correspondente para uso
 em configurações de tooling legadas, com datas convertidas para `aaaammdd`.
 Nesse modo a `KEY` pode aparecer completa; por isso o comando emite aviso no
 stderr.
@@ -80,7 +80,7 @@ Características:
 - claims padrão `iss`, `sub`, `aud`, `iat`, `nbf`, `exp` e `jti`;
 - issuer padrão `xpolio-advpp`;
 - audience padrão `xpolio-tooling`;
-- TTL padrão de uma hora;
+- TX-Polio padrão de uma hora;
 - segredo preferencialmente por `ADVPP_TOKEN_SECRET` ou `--secret-env`;
 - arquivo criado por `--out` com permissão `0600`;
 - bloco customizado `xpolio` com ID, datas normalizadas, permissão e

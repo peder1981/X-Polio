@@ -55,7 +55,7 @@ package autograd
 import (
 	"testing"
 
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 func mustT(data []float32, shape []int) *tensor.Tensor {
@@ -117,7 +117,7 @@ Criar `pkg/autograd/variable.go`:
 // Backward propaga gradientes de trás pra frente.
 package autograd
 
-import "github.com/advpl/compiler/pkg/tensor"
+import "github.com/X-Polio/compiler/pkg/tensor"
 
 type Variable struct {
 	Value    *tensor.Tensor
@@ -360,7 +360,7 @@ package autograd
 import (
 	"fmt"
 
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 // MatMul: Y = A·B (2D x 2D). dA = dY·Bᵀ; dB = Aᵀ·dY.
@@ -702,9 +702,9 @@ Criar `pkg/vm/autograd_native.go`:
 package vm
 
 import (
-	"github.com/advpl/compiler/pkg/autograd"
-	advplrt "github.com/advpl/compiler/pkg/runtime"
-	"github.com/advpl/compiler/pkg/tensor"
+	"github.com/X-Polio/compiler/pkg/autograd"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
+	"github.com/X-Polio/compiler/pkg/tensor"
 )
 
 func newVariableObject() *advplrt.ObjectValue {

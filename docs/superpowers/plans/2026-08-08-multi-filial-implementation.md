@@ -46,7 +46,7 @@ package vm
 import (
 	"testing"
 
-	advplrt "github.com/advpl/compiler/pkg/runtime"
+	advplrt "github.com/X-Polio/compiler/pkg/runtime"
 )
 
 func TestRpcSetEnvGravaFilialAtiva(t *testing.T) {
@@ -64,7 +64,7 @@ func TestRpcSetEnvGravaFilialAtiva(t *testing.T) {
 - [ ] **Step 3: Run test to verify it fails**
 
 Run: `go test ./pkg/vm/ -run TestRpcSetEnvGravaFilialAtiva -v`
-Expected: FAIL — `v.natives["RPCSETENV"]` is nil (native doesn't exist yet), so the `.Fn` call panics on a nil pointer. If `NewVM(nil, false)` itself panics on a nil bytecode argument, check `pkg/vm/vm.go`'s `NewVM` for a nil-bytecode guard; if none exists, pass `&compiler.Bytecode{}` instead (empty, valid) — import `"github.com/advpl/compiler/pkg/compiler"` in that case.
+Expected: FAIL — `v.natives["RPCSETENV"]` is nil (native doesn't exist yet), so the `.Fn` call panics on a nil pointer. If `NewVM(nil, false)` itself panics on a nil bytecode argument, check `pkg/vm/vm.go`'s `NewVM` for a nil-bytecode guard; if none exists, pass `&compiler.Bytecode{}` instead (empty, valid) — import `"github.com/X-Polio/compiler/pkg/compiler"` in that case.
 
 - [ ] **Step 4: Add the `RPCSETENV` native**
 
@@ -266,7 +266,7 @@ func TestFWxFilialComNivelConfigurado(t *testing.T) {
 }
 ```
 
-Add `"github.com/advpl/compiler/pkg/db"` to the imports at the top of `filial_test.go`.
+Add `"github.com/X-Polio/compiler/pkg/db"` to the imports at the top of `filial_test.go`.
 
 If `advplrt.StringValue` isn't the exact exported type/field name for a string `Value`, check `pkg/runtime/values.go` for the real type (search `NewString` — its return type's underlying struct) and adjust the assertion accordingly; the important assertion is the returned string content, not the exact Go type spelling.
 
@@ -311,7 +311,7 @@ package vm
 import (
 	"testing"
 
-	"github.com/advpl/compiler/pkg/db"
+	"github.com/X-Polio/compiler/pkg/db"
 )
 
 func TestBrowseFiltraPorFilial(t *testing.T) {
