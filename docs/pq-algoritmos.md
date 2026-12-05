@@ -617,6 +617,57 @@ jurstat-svc, blu-svc, pbs-svc):
 Mesmo resultado no GesCon (CT105, GESCON_PQ_MODE=hybrid). A camada PQ
 rodou dentro do advplc serve — sem processo extra por chamada.
 
+### 7.7 v5.1.1 — metadados de request, X-PQ-Sig, TLS híbrido e enforce (05/12/2026)
+
+**Metadados de request nos params do `WSRestServer`.** Handlers AdvPL
+recebiam só query/body/path params — era impossível verificar headers no
+`.prw`. O `dispatch()` agora injeta com precedência máxima (mesmo padrão
+de `__RAW_HTTP__`):
+
+| Chave | Conteúdo |
+|---|---|
+| `__METHOD` | verbo HTTP |
+| `__PATH` | path sem query string |
+| `__REMOTE_ADDR` | IP do cliente |
+| `__HEADERS` | JsonObject aninhado — `oReq["__HEADERS"]["X-PQ-SIG"]` |
+| `__BODY_SHA256` | hex do corpo cru (vazio -> sha256("") determinístico) |
+
+**X-PQ-Sig — assinatura de origem inter-serviços.** O `geban-proxy` (Go)
+assina cada request proxy->backend com ML-DSA-65 (`geban-proxy-svc`,
+key file v2 destravado 1x via Argon2id):
+
+    payload = METHOD + "\n" + PATH + "\n" + bodySHA256hex + "\n" + TS_UNIX
+    headers: X-PQ-Sig=<sig b64>  X-PQ-TS=<unix>  X-PQ-Alg=ML-DSA-65
+
+Verificação no backend `.prw` (`GEBSECPQSIG`): remonta a string a partir
+dos metadados, exige `|now-ts|<=300s` (anti-replay) e roda `PQCVerify`.
+Modos via `GEBAN_PQSIG_MODE`: `off` / `hybrid` (header presente precisa
+verificar; ausente passa — requests diretos cloudflared->:8090 não
+trazem o header) / `enforce`. O periferico Python (:9100) aplica a mesma
+regra no gate do handshake WS (`process_request` -> 403 pré-upgrade).
+
+**TLS híbrido interno.** `geban.service` serve GEBTUI em
+`https://:8082` (`--tls-cert/--tls-key`, cert Ed25519 CN=localhost); o
+hop proxy->erp usa `-ca` (pin do cert). GesCon idem em `:8080` e o
+cloudflared passou a `service: https://localhost:8080` +
+`noTLSVerify: true` (self-signed; a borda Cloudflare continua TLS
+clássico — o PQ real fica no KEM híbrido e na assinatura de aplicação).
+
+**Enforce ativado.** Censo: geban GE2_TOK tinha 1 token legado ativo
+(1 re-login); GesCon GCT_TOKEN zero -> `GEBAN_PQ_MODE=enforce` e
+`GESCON_PQ_MODE=enforce` sem custo.
+
+Evidência E2E em produção (CT106/CT105, 05/12/2026):
+
+    https://geban.itmix.com.br    -> 200 (edge -> proxy :8081 -> https :8082)
+    https://gescon.itmix.com.br   -> 200 (edge -> cloudflared -> https :8080)
+    WS  /pdv/ws via proxy :8081   -> 426 (sig ML-DSA verificada -> gate passa)
+    WS  /pdv/ws unsigned direto   -> 426 (hybrid: ausente passa)
+    WS  /pdv/ws X-PQ-Sig: AAAA    -> 403 pq_sig_invalid
+    WS  /pdv/ws X-PQ-TS stale     -> 403 (janela 300s)
+    API /api/health via proxy     -> 200 ; direto :8090 -> 200 (hybrid)
+    gebweb journal                -> 0 erros
+
 ---
 ## 8. Tabela-resumo
 
