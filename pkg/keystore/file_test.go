@@ -18,7 +18,9 @@ package keystore
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -408,5 +410,77 @@ func mutateKeyFile(t *testing.T, path string, mutate func(map[string]any)) {
 	}
 	if err := os.WriteFile(path, body, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestReadKeyPairV2 verifica que ReadKeyPair destrava o key file v2 uma
+// única vez e devolve o KeyPair completo (material privado em claro —
+// uso exclusivo de daemons/natives; ver doc da função).
+func TestReadKeyPairV2(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("ML-DSA-65")
+	if err != nil {
+		t.Fatalf("keygen: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "k.private.json")
+	if err := WriteSigner(path, kindSigPrivate, kp, []byte("pw-forte")); err != nil {
+		t.Fatalf("WriteSigner: %v", err)
+	}
+	got, err := ReadKeyPair("file:"+path, &OpenOptions{Passphrase: []byte("pw-forte")})
+	if err != nil {
+		t.Fatalf("ReadKeyPair: %v", err)
+	}
+	if got.Algorithm != kp.Algorithm || !bytes.Equal(got.Public, kp.Public) || !bytes.Equal(got.Private, kp.Private) {
+		t.Fatalf("KeyPair diverge do gravado")
+	}
+	// assina com o material lido — prova que a chave é utilizável
+	msg := []byte("payload")
+	sig, err := pqc.Sign(got.Algorithm, got.Private, msg)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	if err := pqc.Verify(got.Algorithm, got.Public, msg, sig); err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+}
+
+// TestReadKeyPairV1 cobre o formato legado (plaintext, sem passphrase).
+func TestReadKeyPairV1(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("ML-DSA-44")
+	if err != nil {
+		t.Fatalf("keygen: %v", err)
+	}
+	body, _ := json.Marshal(KeyFileV1{
+		Version:   KeyFileV1Version,
+		Kind:      "sig",
+		Algorithm: kp.Algorithm,
+		PublicKey: base64.StdEncoding.EncodeToString(kp.Public),
+		PrivateKey: base64.StdEncoding.EncodeToString(kp.Private),
+	})
+	path := filepath.Join(t.TempDir(), "k.private.json")
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadKeyPair("file:"+path, nil)
+	if err != nil {
+		t.Fatalf("ReadKeyPair v1: %v", err)
+	}
+	if !bytes.Equal(got.Private, kp.Private) {
+		t.Fatalf("private diverge")
+	}
+}
+
+// TestReadKeyPairSemPassphrase: key file v2 sem passphrase resolvida
+// deve falhar com ErrNoPassphrase (fail-closed).
+func TestReadKeyPairSemPassphrase(t *testing.T) {
+	kp, err := pqc.GenerateSignatureKeyPair("ML-DSA-44")
+	if err != nil {
+		t.Fatalf("keygen: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "k.private.json")
+	if err := WriteSigner(path, kindSigPrivate, kp, []byte("pw")); err != nil {
+		t.Fatalf("WriteSigner: %v", err)
+	}
+	if _, err := ReadKeyPair("file:"+path, nil); !errors.Is(err, ErrNoPassphrase) {
+		t.Fatalf("esperava ErrNoPassphrase, veio %v", err)
 	}
 }
