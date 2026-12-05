@@ -5,6 +5,26 @@ Todas as mudanças relevantes no projeto X-Polio.
 ## [Não lançado]
 
 ### Added
+- **DESTAQUE — segurança pós-quântica end-to-end de artefatos**: pipeline
+  completo keystore → trust → artifact sobre a camada `advplc crypto`.
+  Chaves privadas passam a ser gravadas no **key file v2 cifrado**
+  (Argon2id → XChaCha20-Poly1305 sob passphrase via `--pass-env`,
+  `--pass-file` ou prompt TTY); `crypto key-migrate` converte v1→v2 e
+  `--legacy-plaintext` preserva o formato antigo (inseguro). Novo
+  **trust store** (`~/.config/xpolio/trust.json`) com raízes pinned por
+  fingerprint `sha3-256:`, política `unsigned`/`revocation`/
+  `min_signatures` e CRLs v1 assinadas em `crl.d/*.json`. Certificado v2
+  (**identidade xplic**) com claims assinadas `app_id`/`capabilities`/
+  `build` e cadeias folha→raiz de até 3 elos emitidas por
+  `crypto cert issue`; revogação por `crypto crl issue`. Novos comandos
+  **`advplc sign`**, **`verify`**, **`encrypt`** e
+  **`release manifest|sign|verify`**, e flags
+  `compile --sign/--key/--chain/--require-sig/--encrypt-for` e
+  `exec --trust-store/--crl-dir/--allow-unsigned/--decrypt-key`.
+  Artefato com trailer é fail-closed; artefato legado sem trailer segue a
+  política `unsigned` (warn-allow por padrão); a composição de cifragem é
+  encrypt-then-sign. `advplc verify` e `release verify` têm contrato de
+  exit codes 0–9 para CI. Referência completa em `docs/pqcrypto.md`.
 - **DESTAQUE — camada criptográfica PQ/T `advplc crypto`**: nova superfície
   criptográfica versionada do compilador para autenticação/assinatura,
   certificação operacional e cifragem de transações/artefatos. Inclui
@@ -44,6 +64,23 @@ Todas as mudanças relevantes no projeto X-Polio.
   para jogos e telas de ação.
 - **`ConKey`/`INKEY`**: leitura de tecla única no terminal (fallback
   não-UI para o mesmo caso de uso).
+
+### Changed
+- **`advplc crypto keygen` grava key file v2 cifrado por padrão**
+  (*breaking*): a chave privada sai protegida por passphrase
+  (Argon2id + XChaCha20-Poly1305) em vez do v1 em claro. Os subcomandos
+  da camada crua (`crypto sign`, `verify`, `seal`, `open`, `certify`,
+  `cert-verify`) continuam lendo apenas v1 — ao abrir um arquivo v2, a
+  mensagem de erro aponta `crypto key-migrate` (ou regrave com
+  `--legacy-plaintext`, inseguro). Os comandos novos (`advplc sign`,
+  `crypto cert issue`, `crypto crl issue`, `exec --decrypt-key`,
+  `compile --sign`) aceitam v1 e v2 via URI `file:`.
+- **`advplc exec` verifica o artefato antes de carregar** (*breaking*):
+  `.bytecode` com trailer inválido/adulterado/não-confiável é rejeitado
+  (fail-closed) e artefato cifrado exige `--decrypt-key`. Artefatos
+  legados sem trailer continuam carregando com aviso (política
+  `unsigned=warn-allow` padrão; `--allow-unsigned` é o escape hatch sob
+  `deny`).
 
 ### Fixed
 - **Parser rejeita terminador de loop cruzado**: `For...EndDo` e
