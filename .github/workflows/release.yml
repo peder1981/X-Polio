@@ -131,11 +131,11 @@ jobs:
           Section: devel
           Priority: optional
           Architecture: amd64
-          Maintainer: AdvPP Team <peder1981@gmail.com>
+          Maintainer: X-Polio Team <peder1981@gmail.com>
           Depends: libc6, libstdc++6, libgl1, libx11-6
-          Description: AdvPL/TLPP Development Tools
+          Description: X-Polio Development Tools
            Compiler (advplc), IDE (advpp-ide), and database/dictionary
-           editor (adveditor) for the AdvPL/TLPP language. All tools share
+           editor (adveditor) for the X-Polio language. All tools share
            the same SQLite database (~/.advpp/ADVPP.db).
           EOF
           dpkg-deb --build --root-owner-group $PKG "dist/x-polio_${VERSION}_amd64.deb"
