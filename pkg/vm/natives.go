@@ -2119,6 +2119,7 @@ func (v *VM) registerNatives() {
 	v.registerMiscNatives(natives)
 	v.registerSegurancaCriptografiaNatives(natives)
 	v.registerSegurancaGenericaNatives(natives)
+	v.registerPqcNatives(natives)
 	v.registerWSRestfulNatives(natives)
 	v.registerTamSx3Native(natives)
 	v.registerApiManagerNative(natives)
