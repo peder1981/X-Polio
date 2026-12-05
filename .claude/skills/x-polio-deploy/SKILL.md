@@ -82,7 +82,8 @@ Inventário de containers com advplc (probe: `pct list` + caminho absoluto
 | 105 | gescon | `/opt/advpp/*` (4) + `/usr/local/bin/advplc` |
 | 106 | geban | `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
 
-CT102 estava offline; 107/108/109 não têm advplc.
+107/108/109 não têm advplc. (CT102 não existe mais — ignorar
+eventual alias `lxc102` no ssh config.)
 
 Para cada CT: `scp` dos binários p/ `homelab:/tmp/`, então:
 
