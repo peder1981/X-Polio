@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -53,13 +54,16 @@ func TestCmdCryptoSignVerifySealOpenAndCert(t *testing.T) {
 		t.Fatalf("cert-verify: %v", err)
 	}
 
-	for _, p := range []string{sigPriv, kemPriv} {
-		st, err := os.Stat(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if st.Mode().Perm() != 0o600 {
-			t.Errorf("%s com permissão %v, esperado 0600", p, st.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		// Windows não honra bits de permissão POSIX (stat retorna -rw-rw-rw-).
+		for _, p := range []string{sigPriv, kemPriv} {
+			st, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.Mode().Perm() != 0o600 {
+				t.Errorf("%s com permissão %v, esperado 0600", p, st.Mode().Perm())
+			}
 		}
 	}
 }
