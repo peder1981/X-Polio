@@ -55,8 +55,8 @@ type VerifyResult struct {
 //     melhor que falta de quorum.
 //     b. Cada SigEntry: cadeia vazia → ErrUntrusted (assinatura sem cadeia
 //     não é verificável por trust store — política explícita); a
-//     assinatura é verificada sobre signaturePayload(alg, digest) com a
-//     chave de subject da folha → ErrBadSignature; e a cadeia é
+//     assinatura é verificada sobre signaturePayload(alg, digest,
+//     contextDigest) com a chave de subject da folha → ErrBadSignature; e a cadeia é
 //     verificada por trust.ChainVerify → erros tipados de pkg/trust
 //     (ErrBadChain/ErrUntrusted/ErrExpired/ErrRevoked/ErrCRLMissing/
 //     ErrInvalidCRL). Política conjuntiva: TODAS as assinaturas devem
@@ -90,10 +90,19 @@ func Verify(path string, store *trust.Store, crls []*trust.CRL, at time.Time) (*
 			len(trailer.Sigs), minSigs, ErrInsufficientSigs)
 	}
 
+	// contextDigest do trailer parseado: a assinatura vincula flags +
+	// ENCBLOCK canônico — strip de ENCBLOCK ou virada de flag diverge o
+	// digest e a sig morre em ErrBadSignature. Re-serialização de um
+	// trailer já validado não falha; se falhar, propaga o ErrMalformed.
+	ctxDigest, err := contextDigest(trailer)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	res := &VerifyResult{Signers: make([]SignerInfo, 0, len(trailer.Sigs))}
 	distinct := make(map[string]struct{}, len(trailer.Sigs))
 	for i, entry := range trailer.Sigs {
-		info, err := verifySigEntry(i, entry, trailer.PayloadDigest, store, crls, at)
+		info, err := verifySigEntry(i, entry, trailer.PayloadDigest, ctxDigest, store, crls, at)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -138,7 +147,7 @@ func verifyUnsigned(payload []byte, store *trust.Store) (*VerifyResult, []byte, 
 // Ordem: criptografia da assinatura ANTES de ChainVerify — um diagnóstico
 // de "assinatura inválida" é mais específico que "cadeia quebrada" quando
 // os dois falham, e não se gasta verificação de cadeia em sig já morta.
-func verifySigEntry(i int, entry SigEntry, digest [32]byte, store *trust.Store, crls []*trust.CRL, at time.Time) (SignerInfo, error) {
+func verifySigEntry(i int, entry SigEntry, digest, ctxDigest [32]byte, store *trust.Store, crls []*trust.CRL, at time.Time) (SignerInfo, error) {
 	if len(entry.Chain) == 0 {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d sem cadeia de certificados: %w", i, trust.ErrUntrusted)
 	}
@@ -160,7 +169,7 @@ func verifySigEntry(i int, entry SigEntry, digest [32]byte, store *trust.Store, 
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d: algoritmo %q difere do subject_algorithm %q da folha: %w",
 			i, entry.Algorithm, leaf.SubjectAlgorithm, ErrBadSignature)
 	}
-	if err := pqc.Verify(entry.Algorithm, pub, signaturePayload(entry.Algorithm, digest), entry.Signature); err != nil {
+	if err := pqc.Verify(entry.Algorithm, pub, signaturePayload(entry.Algorithm, digest, ctxDigest), entry.Signature); err != nil {
 		return SignerInfo{}, fmt.Errorf("artifact: assinatura %d (%s) não verifica: %v: %w", i, entry.Algorithm, err, ErrBadSignature)
 	}
 	if err := trust.ChainVerify(entry.Chain, store, crls, at); err != nil {

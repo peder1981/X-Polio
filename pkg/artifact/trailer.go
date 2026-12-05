@@ -29,6 +29,13 @@
 //	                             # ciphertext detacado ("") — o corpo cifrado
 //	                             # é a própria região de payload (Task 12)
 //
+// O objeto coberto por cada assinatura é
+// signaturePayload(alg, payload_digest, contextDigest): domínio +
+// algoritmo + digest do payload + contextDigest — SHA3-256 dos flags
+// efetivos concatenados aos bytes canônicos do ENCBLOCK. Flags e ENCBLOCK
+// são portanto vinculados pela sig: strip do ENCBLOCK ou de um flag num
+// artefato assinado invalida a verificação (ErrBadSignature).
+//
 // O parser ancora no magic do EOF e caminha de trás pra frente: sigblock_len
 // é o primeiro campo do bloco, logo o início do SIGBLOCK é um fixpoint — o
 // offset p onde uint32(data[p:p+4]) == (fim_do_sigblock - p). Cada candidato
@@ -343,12 +350,7 @@ func marshalTrailer(t *Trailer) ([]byte, error) {
 	if len(t.Sigs) > 255 {
 		return nil, fmt.Errorf("%w: sig_count %d excede 255", ErrMalformed, len(t.Sigs))
 	}
-	flags := t.Flags
-	if t.Enc != nil {
-		flags |= flagEncrypted
-	} else {
-		flags &^= flagEncrypted
-	}
+	flags := effectiveFlags(t)
 
 	var sb []byte
 	sb = append(sb, 0, 0, 0, 0) // sigblock_len, preenchido ao final
@@ -387,28 +389,85 @@ func marshalTrailer(t *Trailer) ([]byte, error) {
 
 	var out []byte
 	if t.Enc != nil {
-		if len(t.Enc.Algorithm) > 255 {
-			return nil, fmt.Errorf("%w: kem_alg de %d bytes excede 255", ErrMalformed, len(t.Enc.Algorithm))
-		}
-		envJSON, err := json.Marshal(t.Enc.Envelope)
+		eb, err := marshalEncBlock(t.Enc)
 		if err != nil {
-			return nil, fmt.Errorf("%w: envelope não serializável: %v", ErrMalformed, err)
+			return nil, err
 		}
-		if len(envJSON) > math.MaxUint32 {
-			return nil, fmt.Errorf("%w: envelope JSON de %d bytes excede uint32", ErrMalformed, len(envJSON))
-		}
-		var eb []byte
-		eb = append(eb, 0, 0, 0, 0) // encblock_len, preenchido ao final
-		eb = append(eb, byte(len(t.Enc.Algorithm)))
-		eb = append(eb, t.Enc.Algorithm...)
-		eb = appendU32(eb, uint32(len(envJSON)))
-		eb = append(eb, envJSON...)
-		binary.LittleEndian.PutUint32(eb[:4], uint32(len(eb)))
 		out = eb
 	}
 	out = append(out, sb...)
 	out = append(out, TrailerMagic...)
 	return out, nil
+}
+
+// marshalEncBlock serializa o ENCBLOCK na forma canônica gravada no
+// arquivo: encblock_len | kem_alg_len | kem_alg | envelope_len |
+// envelope_json. Determinístico — json.Marshal de struct fixa produz
+// sempre os mesmos bytes para o mesmo Envelope. É a fonte única dos
+// "bytes canônicos do ENCBLOCK" usados por marshalTrailer e por
+// contextDigest (vínculo da assinatura ao contexto de decifragem).
+// Falha (ErrMalformed) se algum campo exceder seu campo de comprimento
+// (u8 para kem_alg, u32 para envelope_json) ou se o envelope não
+// serializar.
+func marshalEncBlock(e *EncBlock) ([]byte, error) {
+	if len(e.Algorithm) > 255 {
+		return nil, fmt.Errorf("%w: kem_alg de %d bytes excede 255", ErrMalformed, len(e.Algorithm))
+	}
+	envJSON, err := json.Marshal(e.Envelope)
+	if err != nil {
+		return nil, fmt.Errorf("%w: envelope não serializável: %v", ErrMalformed, err)
+	}
+	if len(envJSON) > math.MaxUint32 {
+		return nil, fmt.Errorf("%w: envelope JSON de %d bytes excede uint32", ErrMalformed, len(envJSON))
+	}
+	var eb []byte
+	eb = append(eb, 0, 0, 0, 0) // encblock_len, preenchido ao final
+	eb = append(eb, byte(len(e.Algorithm)))
+	eb = append(eb, e.Algorithm...)
+	eb = appendU32(eb, uint32(len(envJSON)))
+	eb = append(eb, envJSON...)
+	binary.LittleEndian.PutUint32(eb[:4], uint32(len(eb)))
+	return eb, nil
+}
+
+// effectiveFlags são os flags efetivos de t no wire: bit0 não é campo
+// independente — é derivado de Enc != nil (marshalTrailer o liga/desliga
+// sempre). contextDigest e marshalTrailer usam a mesma derivação para
+// que o objeto assinado cubra exatamente os flags gravados.
+func effectiveFlags(t *Trailer) uint8 {
+	flags := t.Flags
+	if t.Enc != nil {
+		flags |= flagEncrypted
+	} else {
+		flags &^= flagEncrypted
+	}
+	return flags
+}
+
+// contextDigest é o segundo bloco coberto pela assinatura do trailer:
+// SHA3-256( flags_efetivos || ENCBLOCK_canônico ). Vincula a assinatura ao
+// contexto do trailer — flags (requires_sig, encrypted) e o ENCBLOCK
+// inteiro (kem_alg, kem_ciphertext, nonce, metadados do envelope). Sem
+// ele, um atacante poderia strip o ENCBLOCK ou desligar flags de um
+// artefato assinado mantendo a sig válida sobre o digest do payload: o
+// trailer v1 assina contexto, não só conteúdo.
+//
+// Os bytes digeridos são os canônicos RE-SERIALIZADOS (marshalEncBlock),
+// não os crus do arquivo — o marshal é determinístico e todos os campos
+// de EncryptionEnvelope sobrevivem ao round-trip parse→marshal, então
+// divergência de contexto (flag virado, ENCBLOCK trocado ou assinado em
+// forma não-canônica) invalida a assinatura. Com t.Enc == nil o ENCBLOCK
+// contribui bytes vazios (digest de flags apenas).
+func contextDigest(t *Trailer) ([32]byte, error) {
+	var encBytes []byte
+	if t.Enc != nil {
+		b, err := marshalEncBlock(t.Enc)
+		if err != nil {
+			return [32]byte{}, err
+		}
+		encBytes = b
+	}
+	return sha3.Sum256(append([]byte{effectiveFlags(t)}, encBytes...)), nil
 }
 
 func appendU32(b []byte, v uint32) []byte {

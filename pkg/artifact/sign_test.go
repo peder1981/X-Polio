@@ -72,10 +72,10 @@ func TestSignBytecodeMigraSemRebuild(t *testing.T) {
 	if !reflect.DeepEqual(entry.Chain, sampleChain()) {
 		t.Fatalf("cadeia não sobreviveu ao round-trip")
 	}
-	// A assinatura cobre signaturePayload(alg, digest) — verifica de
+	// A assinatura cobre signaturePayload(alg, digest, ctx) — verifica de
 	// verdade, não só a presença dos bytes.
 	if err := pqc.Verify(entry.Algorithm, s.Public(),
-		signaturePayload(entry.Algorithm, tr.PayloadDigest), entry.Signature); err != nil {
+		signaturePayload(entry.Algorithm, tr.PayloadDigest, mustContextDigest(t, tr)), entry.Signature); err != nil {
 		t.Fatalf("assinatura gravada não verifica: %v", err)
 	}
 }
@@ -135,7 +135,7 @@ func TestSignAppendMultiSig(t *testing.T) {
 		if i == 1 {
 			pub = s2.Public()
 		}
-		if err := pqc.Verify(e.Algorithm, pub, signaturePayload(e.Algorithm, tr.PayloadDigest), e.Signature); err != nil {
+		if err := pqc.Verify(e.Algorithm, pub, signaturePayload(e.Algorithm, tr.PayloadDigest, mustContextDigest(t, tr)), e.Signature); err != nil {
 			t.Fatalf("sig %d não verifica: %v", i, err)
 		}
 	}

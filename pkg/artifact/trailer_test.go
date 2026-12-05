@@ -63,6 +63,18 @@ func sampleTrailer(payload []byte) *Trailer {
 	}
 }
 
+// mustContextDigest devolve o contextDigest de tr — o 2º bloco coberto
+// pela assinatura (flags efetivos || ENCBLOCK canônico). Depende só de
+// Flags/Enc, então pode ser computado antes de preencher tr.Sigs.
+func mustContextDigest(t *testing.T, tr *Trailer) [32]byte {
+	t.Helper()
+	c, err := contextDigest(tr)
+	if err != nil {
+		t.Fatalf("contextDigest: %v", err)
+	}
+	return c
+}
+
 func mustMarshal(t *testing.T, tr *Trailer) []byte {
 	t.Helper()
 	b, err := marshalTrailer(tr)

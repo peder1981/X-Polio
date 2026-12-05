@@ -37,7 +37,8 @@ var (
 	// ser todas válidas.
 	ErrInsufficientSigs = errors.New("assinaturas insuficientes para a política do trust store")
 	// ErrBadSignature indica assinatura criptograficamente inválida sobre
-	// signaturePayload(alg, digest) — distinto de ErrTampered (digest do
+	// signaturePayload(alg, digest, contextDigest) — cobre também strip de
+	// ENCBLOCK/flags (contexto divergente) e é distinto de ErrTampered (digest do
 	// payload divergente): adulteração de conteúdo e autoria inválida são
 	// diagnósticos diferentes.
 	ErrBadSignature = errors.New("assinatura do artefato inválida")
