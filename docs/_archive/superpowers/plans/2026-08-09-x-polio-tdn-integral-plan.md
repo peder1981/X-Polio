@@ -324,7 +324,7 @@ Antes de implementar qualquer nome, cruzar contra `docs/tdn-gap-stubs.md`
 | 14 | Verificacao-dos-tipos-de-variaveis | `verificatipos_native.go` | ContType, Type, ValType, VarRef, VarSetGet, VarUnref (ClearVarSetGet é stub confirmado — pular) |
 | 15 | SAML | `saml_native.go` | getSAMLID, getSAMLSvc, reloadSAML, saveIDPXML, setIDPConf, setSAMLID, setSAMLSvc, setSPCert — **atenção:** levantamento prévio indica que as 8 são stubs; confirme contra a Task 1, provável que esta task feche sem código novo |
 | 16 | Manipulacao-de-classe | `manipclasse_native.go` | AttlsMemberOf (confirme grafia exata — referência técnica tem inconsistência de capitalização "AttlsMemberOf" vs "AttIsMemberOf", use a do H1), ClassDataArr, ClassMethArr, FindClass, GetClassName, MethIsMemberOf (DelClassIntf, FreeObj, GetParentTree são stubs confirmados — pular) |
-| 17 | Manipulacao-de-RPO | `rpo_native.go` | ChkRpoChg, GetAPOInfo, GetApoRes, GetDependency, GetFuncArray, GetRpoLog, GetSrcArray, Resource2File, RetImgType |
+| 17 | Manipulacao-de-repositório | `rpo_native.go` | ChkRpoChg, GetAPOInfo, GetApoRes, GetDependency, GetFuncArray, GetRpoLog, GetSrcArray, Resource2File, RetImgType |
 | 18 | Manipulacao-de-variaveis-numericas | `varnumericas_native.go` | Abs, Int, Max, Min, NAnd, NOr, NXor, Random, Randomize, Round |
 | 19 | Manipulacao-de-matriz-HashMap | `matrizhashmap_native.go` | AToHM, HMAdd, HMClean, HMDel, HMGet, HMGetN, HMKey, HMList, HMNew, HMSet, HMSetN |
 | 20 | Manipulacao-do-arquivo-INI | `arquivoini_native.go` | DeleteKeyINI, DeleteSectionINI, GetINISessions, GetProfInt, GetProfString, GetPvProfileInt, GetPvProfString, GetSrvProfString, WritePProString, WriteProfString, WriteSrvProfString |

@@ -21,7 +21,7 @@ import (
 	"testing"
 )
 
-// Regressões do corpus Protheus 12.1.2510 (avgeral.prw e afins).
+// Regressões do corpus X-Polio 12.1.2510 (avgeral.prw e afins).
 
 // `#define NOME(p1, p2) corpo` — macro função-like. Antes o nome saía
 // como "NOME(" e o corpo era injetado cru em todo identificador.

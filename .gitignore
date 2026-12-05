@@ -67,9 +67,9 @@ cmd/advplc/fuzz*.log
 # Binários compilados pelos scripts de exemplo (BUILD.sh gera chat-peer-N)
 examples/chat/chat-peer-*
 
-# rpo_key_hook.so é gerado por `make` a partir do .cpp — nunca versionar
-# o binário compilado (arquitetura/ambiente-específico).
-tools/rpo-live-inspect/rpo_key_hook/*.so
+# Ferramentas de inspeção de repositório Aquele-Que-Não-Deve-Ser-Nomeado — fora do versionamento
+/rpo-live-inspect/
+/tools/rpo-live-inspect/
 
 # --- Artefatos locais de build e teste (nunca versionar) ---
 /advplc-linux-amd64
@@ -84,15 +84,10 @@ tools/rpo-live-inspect/rpo_key_hook/*.so
 __pycache__/
 *.pyc
 
-# --- Material Aquele-Que-Não-Deve-Ser-Nomeado: fontes, dicionários, containers RPO e mapeamentos ---
+# --- Material Aquele-Que-Não-Deve-Ser-Nomeado: fontes, dicionários e mapeamentos ---
 # GetSx3Cache.prw é o único fonte de src/functions que está versionado.
 /src/functions/*
 !/src/functions/GetSx3Cache.prw
-/pkg/rpo/testdata/*
-!/pkg/rpo/testdata/apo/
-!/pkg/rpo/testdata/catalog_tiny.txt
-!/pkg/rpo/testdata/live_capture.json
-!/pkg/rpo/testdata/live_capture.rpo
 /docs/*MAPPING.csv
 /docs/DIFF-*.csv
 

@@ -9,7 +9,7 @@ ERP de referência. O escopo é `WSRESTFUL` clássico, `@Get`+`oRest`, `FWAdapte
 **Architecture:**
 - O compilador ganha:
   - `_Super:` (chamada à superclasse, inclusive nativa);
-  - compilação de vários fontes num só bytecode (como um RPO), com `Static Function`
+  - compilação de vários fontes num só bytecode (como um repositório), com `Static Function`
     restrita ao arquivo;
   - metadados de `WSMETHOD` (verbo, `PATH`) guardados em `ClassInfo.Annotations`.
 - O `pkg/rest` ganha um handler de baixo nível (`Request`/`Response`), rotas `:param`,

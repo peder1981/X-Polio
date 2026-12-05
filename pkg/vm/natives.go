@@ -2108,7 +2108,7 @@ func (v *VM) registerNatives() {
 	v.registerManipulacaodeDataHoraNatives(natives)
 	v.registerManipulacaodeclasseNatives(natives)
 	v.registerManipulacaodematrizNatives(natives)
-	v.registerManipulacaodeRPONatives(natives)
+	v.registerManipulacaoRepositorioNatives(natives)
 	v.registerManipulacaodematrizHashMapNatives(natives)
 	v.registerManipulacaodoarquivoININatives(natives)
 	v.registerDecimaisdePontoFixoNatives(natives)

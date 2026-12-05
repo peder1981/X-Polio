@@ -93,9 +93,9 @@ que testes automatizados não podem validar a autenticação real de forma
 portável. Portanto, a implementação atual (fail-closed, retorna .F.) é
 apropriada para um compilador standalone.
 
-## Ausência de índice físico de RPO (`ChkRpoChg`, `GetApoRes`, `GetDependency`, `GetRpoLog`, `GetSrcArray`)
+## Ausência de índice físico de repositório (`ChkRpoChg`, `GetApoRes`, `GetDependency`, `GetRpoLog`, `GetSrcArray`)
 
-O ERP de referência compila fontes X-Polio para um RPO binário próprio (formato
+O ERP de referência compila fontes X-Polio para um repositório binário próprio (formato
 proprietário, "Repositório de Programas Objeto"), que retém em disco
 um índice físico com: fonte de origem e linha de cada função, patches
 (.upd/.pak/.ptm) aplicados em sequência com data/build de cada um, e um
@@ -103,7 +103,7 @@ um índice físico com: fonte de origem e linha de cada função, patches
 tempo de execução do Application Server.
 
 X-Polio compila para o seu próprio bytecode Go (`pkg/compiler.Bytecode`), que
-não é um arquivo/container persistente análogo ao RPO: `FunctionInfo`
+não é um arquivo/container persistente análogo ao repositório: `FunctionInfo`
 (`pkg/compiler/opcodes.go`) não guarda o nome do arquivo-fonte de origem
 nem a lista de chamadas de primeiro nível de cada função, não existe
 estrutura de "patch aplicado" em lugar nenhum do compilador/VM, e o
@@ -118,7 +118,7 @@ configurável).
 - `GetApoRes(cRes)` valida o argumento (`cRes` não pode ser vazio) e sempre
   devolve `""`. Diferente das outras três desta seção, o motivo aqui não é
   só "não existe container de resources": `cRes`, no fluxo real da referência técnica, é
-  um identificador de resource INTERNO ao container do RPO, obtido
+  um identificador de resource INTERNO ao container do repositório, obtido
   previamente via `GetResArray("*.per")` — que enumera os nomes válidos e
   que X-Polio também não implementa. Ou seja, nenhum chamador seguindo o
   fluxo documentado pela referência técnica conseguiria alcançar `GetApoRes` com um
@@ -132,7 +132,7 @@ configurável).
   por fonte, fora do escopo desta task.
 - `GetRpoLog([nRPO])` valida `nRPO` (aceita 1 = Padrão ou 3 = Custom,
   conforme referência técnica) e sempre devolve `{% raw %}{{"", <data vazia>}, 0}{% endraw %}` — versão/data de
-  RPO vazias e contagem de patches 0, que é verdadeiro dentro da
+  repositório vazias e contagem de patches 0, que é verdadeiro dentro da
   arquitetura X-Polio (não existe sistema de patches, logo a contagem real é
   sempre zero).
 - `GetSrcArray(cNome, [nRPO])` valida os argumentos (`cNome` não pode ser
@@ -140,7 +140,7 @@ configurável).
   devolve array vazio — não há índice de nomes de arquivo-fonte compilados
   para consultar.
 
-Nenhuma das quatro tenta simular o formato binário do RPO real ou inventar
+Nenhuma das quatro tenta simular o formato binário do repositório real ou inventar
 dados de patch/dependência/resource que não existem. `GetFuncArray`, em
 contraste, tem equivalente real em X-Polio porque não depende de um índice
 físico: o conjunto de funções conhecidas pelo VM em execução
@@ -151,7 +151,7 @@ para a limitação dos parâmetros `@`). **Divergência conhecida de
 `GetFuncArray`:** o casamento inclui também `v.natives` — as funções
 nativas do motor X-Polio (ex: `CONOUT`, `MSGALERT`). No ERP de referência essas
 nativas ficam compiladas dentro do binário do Application Server, e
-nunca residem dentro do RPO — logo `GetFuncArray` real nunca as retornaria.
+nunca residem dentro do repositório — logo `GetFuncArray` real nunca as retornaria.
 X-Polio não tem uma fronteira engine/user-function equivalente à do
 AppServer, então essa divergência é uma escolha defensável (dado que
 "funções conhecidas pelo VM" é a melhor aproximação disponível), mas é
@@ -679,7 +679,7 @@ com campos acessíveis (`oMsg["type"]`/`oMsg["body"]`), `Success`/`Fail`
 
 Cruzamento de 27 documentos da referência técnica (diretivas de
 preprocessador, criptografia, classes "Não Visual"/"X-Polio - Classes
-úteis", família RPO) contra o runtime. Implementadas nesta rodada:
+úteis", família repositório) contra o runtime. Implementadas nesta rodada:
 
 - **Argon2id** (`pkg/vm/argon2_native.go`): função pura via
   `golang.org/x/crypto/argon2.IDKey`. Mapeamento de parâmetros: `nLanes`
@@ -739,7 +739,7 @@ preprocessador, criptografia, classes "Não Visual"/"X-Polio - Classes
   desta categoria.
 - **Resource2File/GetPatchFile/SRCheckSourceSignature**
   (`pkg/vm/rpo_native.go`): mesma categoria arquitetural das demais
-  funções de RPO já documentadas acima (container de resources/patches/
+  funções de repositório já documentadas acima (container de resources/patches/
   assinaturas que não existe no bytecode Go do X-Polio). `Resource2File`
   segue exatamente o precedente já estabelecido por `GetApoRes` (não
   reinterpreta o identificador de resource como caminho de disco
