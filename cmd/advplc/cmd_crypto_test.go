@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,9 +118,12 @@ func TestCmdCryptoKeygenV2Cifrado(t *testing.T) {
 		"--private-out", priv, "--public-out", pub, "--pass-env", "XPLIC_TEST_KEY_PASS"}); err != nil {
 		t.Fatalf("keygen v2: %v", err)
 	}
-	// O privado NÃO é v1: ReadV1 deve recusar o formato cifrado.
+	// O privado NÃO é v1: ReadV1 deve recusar o formato cifrado — e a
+	// mensagem deve sugerir a migração (review T13).
 	if _, _, _, _, err := keystore.ReadV1(priv); err == nil {
 		t.Fatal("key file v2 foi lido como v1 plaintext")
+	} else if !strings.Contains(err.Error(), "key-migrate") {
+		t.Fatalf("erro v1 sem sugestão de migração: %v", err)
 	}
 	signer, err := keystore.OpenSigner("file:"+priv, &keystore.OpenOptions{Passphrase: []byte("senha-secreta")})
 	if err != nil {
@@ -171,6 +175,20 @@ func TestCmdCryptoKeygenV2Cifrado(t *testing.T) {
 		"--private-out", priv3, "--public-out", pub3,
 		"--legacy-plaintext", "--pass-env", "XPLIC_TEST_KEY_PASS"}); err == nil {
 		t.Fatal("--legacy-plaintext com --pass-env deveria falhar")
+	}
+
+	// --private-out == --public-out sobrescreveria a chave recém-gravada:
+	// a guarda por caminho resolvido deve falhar antes de qualquer escrita.
+	if err := cmdCrypto([]string{"keygen", "--sig", "Ed25519",
+		"--private-out", pub3, "--public-out", pub3,
+		"--legacy-plaintext"}); err == nil {
+		t.Fatal("private-out == public-out deveria falhar")
+	}
+	// Idem com grafia distinta que resolve para o mesmo arquivo ("/./").
+	viaDot := filepath.Dir(priv3) + string(os.PathSeparator) + "." + string(os.PathSeparator) + filepath.Base(priv3)
+	if err := cmdCrypto([]string{"keygen", "--sig", "Ed25519",
+		"--private-out", viaDot, "--public-out", priv3, "--legacy-plaintext"}); err == nil {
+		t.Fatal("private-out './x' == public-out 'x' deveria falhar")
 	}
 
 	// KEM: v2 abre como Decrypter.
@@ -251,6 +269,15 @@ func TestCmdCertIssueChain(t *testing.T) {
 		"--build", `{"compiler":"advplc 4.13.0","host":"build-01","commit":"a1b2c3"}`,
 		"--pass-env", "XPLIC_TEST_KEY_PASS"}); err != nil {
 		t.Fatalf("cert issue chain: %v", err)
+	}
+	// --build com dados após o objeto JSON é rejeitado (decode estrito).
+	if err := cmdCrypto([]string{"cert", "issue",
+		"--key", rootURI, "--subject", "app:x",
+		"--subject-key", leafPubPath, "--issuer-cert", rootCertPath,
+		"--ttl", "1h", "--out", filepath.Join(dir, "z.cert.json"),
+		"--build", `{"compiler":"x"} {"host":"y"}`,
+		"--pass-env", "XPLIC_TEST_KEY_PASS"}); err == nil {
+		t.Fatal("--build com trailing data deveria falhar")
 	}
 	rootCert := leCert(t, rootCertPath)
 	leaf := leCert(t, leafCertPath)
