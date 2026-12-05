@@ -20,7 +20,7 @@
 
 ## Resumo Executivo
 
-A extração do código fonte de `GetSx3Cache` dos RPOs Protheus (`tttm120.rpo`) **não é possível de forma offline** devido à natureza efêmera das chaves de criptografia.
+A extração do código fonte de `GetSx3Cache` dos RPOs (`tttm120.rpo`) **não é possível de forma offline** devido à natureza efêmera das chaves de criptografia.
 
 ---
 
@@ -86,7 +86,7 @@ tools/rpo-live-inspect/
 ### 3.1 Fluxo de Criptografia
 
 ```
-[Compilação Original Protheus]
+[Compilação Original]
          ↓
 RAND_bytes() gera chave única
          ↓
@@ -114,7 +114,7 @@ A captura que obtemos é de **outro RPO** (custom.rpo), não do tttm120.
 
 Com base no uso observado:
 
-```advpl
+```xbase
 User Function GetSx3Cache(cCampo, cProperty)
     // Retorna propriedade do campo no dicionário SX3
     // Ex: GetSx3Cache("A1_COD", "X3_PICTURE") -> "99"

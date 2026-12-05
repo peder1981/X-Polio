@@ -24,7 +24,7 @@
    ──────────────
    - Formato exato do timestamp não completamente decodificado
    - '  2' no meio do timestamp permanece misterioso
-   - Código-fonte original não acessível (interno Aquele-Que-Não-Deve-Ser-Nomeado)
+   - Código-fonte original não acessível (interno)
    
 5. PRÓXIMOS PASSOS SUGERIDOS
    ──────────────────────────

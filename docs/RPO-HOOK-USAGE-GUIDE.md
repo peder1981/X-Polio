@@ -1,4 +1,4 @@
-# Guia Completo — Hook LD_PRELOAD para Captura de Chaves RPO Protheus
+# Guia Completo — Hook LD_PRELOAD para Captura de Chaves RPO
 
 **Versão:** 1.0  
 **Data:** 2026-09-25  
@@ -22,7 +22,7 @@
 
 ## 1. Visão Geral
 
-Este guia documenta o uso do hook LD_PRELOAD para captura de chaves criptográficas de RPOs Protheus. O hook intercepta chamadas às funções criptográficas do OpenSSL e exporta key, IV e cipher name para um arquivo JSON.
+Este guia documenta o uso do hook LD_PRELOAD para captura de chaves criptográficas de RPOs. O hook intercepta chamadas às funções criptográficas do OpenSSL e exporta key, IV e cipher name para um arquivo JSON.
 
 ### O Que o Hook Faz
 
@@ -43,7 +43,7 @@ Este guia documenta o uso do hook LD_PRELOAD para captura de chaves criptográfi
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                    APPSERVER PROTHEUS                          │
+│                    APPSERVER                                   │
 │  ┌─────────────────────────────────────────────────────────┐   │
 │  │                 OpenSSL Custom                          │   │
 │  │  (lib_crypto.so - 45MB)                                │   │

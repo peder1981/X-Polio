@@ -1,10 +1,10 @@
-# Sub-projeto 4 — LM neural char-level, treinado 100% em AdvPP
+# Sub-projeto 4 — LM neural char-level, treinado 100% em X-Polio
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design; decisões pelo autor + 3 escolhas do usuário via AskUserQuestion)
 **Contexto maior:** o capstone da missão original — montar e **treinar** um modelo de
-linguagem neural inteiramente em AdvPL, sobre o stack de ML lançado na v1.16.0
-(Tensor S2 + autodiff/treino S3a/b/c). Fecha "um LLM neural completo em AdvPP".
+linguagem neural inteiramente em X-Polio, sobre o stack de ML lançado na v1.16.0
+(Tensor S2 + autodiff/treino S3a/b/c). Fecha "um LLM neural completo em X-Polio".
 
 ## Motivação
 
@@ -52,7 +52,7 @@ func (a *Variable) Reshape(shape []int) (*Variable, error)
 VM (`pkg/vm/autograd_native.go`, método de `Variable`): `case "RESHAPE"` — lê a forma
 via `shapeFromArg(getArg(args,0))`, chama `self.Reshape(shp)`, erro → `verr`.
 
-### Parte 2 — modelo `tests/llm/pt_neural.prw` (AdvPL puro)
+### Parte 2 — modelo `tests/llm/pt_neural.prw` (X-Polio puro)
 
 **Tokenizador char-level:** varre o corpus, coleta chars distintos, ordena (`aSort`),
 monta id↔char (1-based para casar com Embedding/SoftmaxCE). Vocab = V.
@@ -81,7 +81,7 @@ Backward; Step; devolve loss }`; `Fit(bPasso, nEpocas)`. Loss cai.
 
 **Geração:** dado um seed (string), pega os últimos k ids; forward com N=1 → logits
 `[1,V]`; `aLogits := oLog:Value():ToArray()`; aplica temperatura (divide), softmax e
-amostragem (cumulativa com `Random(1e6)/1e6`, com top-k simples) em AdvPL; anexa o
+amostragem (cumulativa com `Random(1e6)/1e6`, com top-k simples) em X-Polio; anexa o
 char; repete por `nGerar` passos. Contexto inicial preenchido com um char de padding
 se o seed for menor que k.
 

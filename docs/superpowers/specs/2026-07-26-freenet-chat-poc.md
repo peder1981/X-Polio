@@ -1,22 +1,22 @@
-# AdvPP Freenet Distributed Chat PoC
+# X-Polio Freenet Distributed Chat PoC
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Demonstrate that AdvPP v2.0 P2P infrastructure works end-to-end with a real application: a distributed chat room where multiple peers sync messages across a Freenet-style network.
+**Goal:** Demonstrate that X-Polio v2.0 P2P infrastructure works end-to-end with a real application: a distributed chat room where multiple peers sync messages across a Freenet-style network.
 
-**Architecture:** AdvPL application deployed as standalone executables (compiled via `advplc build`). Each peer runs the same AdvPL code, joins a local network (ring topology on localhost), subscribes to a shared chat contract, and displays synced messages in real-time.
+**Architecture:** X-Polio application deployed as standalone executables (compiled via `advplc build`). Each peer runs the same X-Polio code, joins a local network (ring topology on localhost), subscribes to a shared chat contract, and displays synced messages in real-time.
 
-**Tech Stack:** AdvPL/TLPP (application), AdvPP v2.0 (compiler + P2P runtime), SQLite (per-peer storage), JSON (contract state), UDP (transport).
+**Tech Stack:** X-Polio (application), X-Polio v2.0 (compiler + P2P runtime), SQLite (per-peer storage), JSON (contract state), UDP (transport).
 
 ## Global Constraints
 
 - **3 peers minimum:** Chat must demonstrate multi-node sync (not a single-peer database)
-- **WASM contracts:** Chat logic lives in a WASM contract deployed to the network, not in the AdvPL app
+- **WASM contracts:** Chat logic lives in a WASM contract deployed to the network, not in the X-Polio app
 - **Eventual consistency:** Messages must converge across all peers within 1 second
 - **No centralized coordination:** Peers discover each other via ring topology, not a bootstrap server
 - **Merge semantics:** Message log uses append-only merge (idempotent + commutative) — duplicates ignored
 - **Persisted state:** Messages survive peer restart (loaded from local store on startup)
-- **Language:** All source code in AdvPL/TLPP; compilation via `advplc`
+- **Language:** All source code in X-Polio; compilation via `advplc`
 
 ---
 
@@ -41,7 +41,7 @@
 - `GetMessages()` → JSON array (read chat history)
 - `AddMessage(cFrom, cText)` → boolean (append new message with current timestamp, triggers merge)
 
-### AdvPL Application (chat.prw)
+### X-Polio Application (chat.prw)
 
 **Startup:**
 1. Parse command-line arguments: `--peer-id p1 --listen 127.0.0.1:9000 --bootstrap 127.0.0.1:9001`
@@ -109,7 +109,7 @@ Main Menu:
 
 ## Files to Create
 
-- `examples/chat/chat.prw` — Main AdvPL application
+- `examples/chat/chat.prw` — Main X-Polio application
 - `examples/chat/chat-contract.prw` — Contract logic (compiled to WASM)
 - `examples/chat/BUILD.sh` — Shell script to compile 3 peers
 - `examples/chat/README.md` — How to run the PoC

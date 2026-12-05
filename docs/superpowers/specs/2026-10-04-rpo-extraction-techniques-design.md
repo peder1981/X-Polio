@@ -8,7 +8,7 @@
 
 ## 1. Contexto
 
-As sessões de engenharia reversa do RPO Protheus (ondas 6–43, todas persistidas em
+As sessões de engenharia reversa do RPO (ondas 6–43, todas persistidas em
 Joplin sob `Agentes > _Mem0 > Fact`) provaram:
 
 - **Canais de texto de fonte esgotados** (DAP `source`, `GETINCLUDE/GETSOURCE`,
@@ -19,10 +19,10 @@ Joplin sob `Agentes > _Mem0 > Fact`) provaram:
   (`mass/apo/`, 37 MB) + **5.634 recursos** (`mass/res/`, 156 MB) + **99.197
   recursos .tres** (`mass/tres/`, 445 MB) + TRP/BIRT (onda 40).
 - **Framing do blob APO parcialmente decifrado** (onda 41–43 + análise empírica):
-  header `75 00 00 46 46` + tipo (`F`=AdvPL, `T`=TLPP — correlação 100% com
+  header `75 00 00 46 46` + tipo (`F`=X-Polio, `T`=X-Polio — correlação 100% com
   extensão nos 3.465), nome, tabelas de strings (identificadores, literais).
 - **Evidência de "trecho de código" mensurada**: literais reais de código em
-  PRW 788/2073, TLPP 723/1347, PRX 22/35, PRG 1/4, APW 0/1 (ex.: SQL com
+  PRW 788/2073, X-Polio 723/1347, PRX 22/35, PRG 1/4, APW 0/1 (ex.: SQL com
   `D_E_L_E_T_`, `RD0->RD0_CODIGO`, codeblocks `{ |x| x:Code == ... }`).
 - O `advplc rpo` atual cobre container (`info/identify/decompose/build`),
   forense (`analyze/regions`), chaves (`extract/decrypt`) e injeção
@@ -44,7 +44,7 @@ extração wire para Go puro, fatiado: parser APO primeiro, wire depois.
   que é heurística).
 - CLI: `advplc rpo apo <arquivo|dir> [--catalog f] [--out dir] [--format json|md]`.
 - Testes Go (`pkg/rpo/apo_blob_test.go`) com fixtures reais: EXTXDEF.PRW
-  (40 B), ABSLOGGER.PRW (292 B), amostra TLPP.
+  (40 B), ABSLOGGER.PRW (292 B), amostra X-Polio.
 - Corrigir bug `cmdRpoInject` duplicado (`cmd/advplc/cmd_rpo.go` linhas 60–63:
   bloco pós-switch reexecuta `cmdRpoInject`).
 

@@ -1,4 +1,4 @@
-# AdvPP — Conectividade Real Multi-Provider (PostgreSQL/Oracle/MSSQL) (Design)
+# X-Polio — Conectividade Real Multi-Provider (PostgreSQL/Oracle/MSSQL) (Design)
 
 ## Objetivo
 
@@ -10,12 +10,12 @@ baixo — o nome do driver fica só armazenado como string em `dbstateConn`
 existe hoje nenhuma conexão de rede real com PostgreSQL, Oracle ou SQL
 Server.
 
-O objetivo deste trabalho é fazer com que programas AdvPL compilados pelo
-AdvPP consigam se conectar de verdade a servidores externos PostgreSQL,
+O objetivo deste trabalho é fazer com que programas X-Polio compilados pelo
+X-Polio consigam se conectar de verdade a servidores externos PostgreSQL,
 Oracle e SQL Server (host/porta/usuário/senha reais, rede real), tanto para
 SQL direto (TCSQLEXEC/TCGENQRY/TCQuery) quanto para acesso a tabelas via
 RDD (DBUseArea/DBSkip/RecLock/... roteado para a tabela física remota, como
-`DBSetDriver("TOPCONN")` faz no Protheus real). SQLite continua sendo o
+`DBSetDriver("TOPCONN")` faz no ERP de referência). SQLite continua sendo o
 motor local/default — nada muda no caminho que já funciona hoje.
 
 ## Estado atual (levantado em 2026-09-16)
@@ -31,7 +31,7 @@ motor local/default — nada muda no caminho que já funciona hoje.
   (SelectArea/Seek/Skip/GoTop/GoBottom/FieldGet/FieldPut/RecLock/
   MsUnlock/RecCount/RecNo/Append/FieldPos) — pequena, já desenhada para
   múltiplas implementações ("SQLite, in-memory ou motores nativos
-  Protheus", conforme o comentário na própria interface).
+  do ERP de referência", conforme o comentário na própria interface).
 - Hoje `v.dbEngine` é **um único** engine por VM (sempre SQLite), setado
   uma vez. `DBUseArea` (`pkg/vm/dbgenericas_native.go:682`) só chama
   `v.dbEngine.SelectArea(cFile)` — não escolhe engine por alias.
@@ -40,7 +40,7 @@ motor local/default — nada muda no caminho que já funciona hoje.
   error)` e `Exec(query, args...) error`. Essa mesma interface serve de
   contrato para os novos drivers remotos.
 - `validRDD()` (`pkg/vm/dbgenericas_native.go:1684`) já reconhece nomes de
-  RDD reais do Protheus (inclui `TOPCONN`), mas não há comportamento
+  RDD reais (inclui `TOPCONN`), mas não há comportamento
   diferente associado a cada um — é só validação de string.
 - Premissa absoluta do projeto (memória compartilhada): nenhuma mudança
   pode quebrar `go build`/`go vet`/`go test` cross-platform
@@ -69,12 +69,12 @@ Cada driver expõe uma função `Open(cfg ConnConfig) (*sql.DB, error)` onde
 (SID/database name conforme o provider). Nenhuma lógica de retry/pool
 própria — `database/sql` já faz pooling; usamos o padrão da lib.
 
-### API AdvPL: classe `DbConnection`
+### API X-Polio: classe `DbConnection`
 
 Nova classe intrínseca (não substitui `TCLINK`, que continua igual para o
 caso local/SQLite):
 
-```advpl
+```xbase
 oConn := DbConnection():New("POSTGRES", "10.0.0.5", 5432, "meubanco", "usuario", cSenhaVindaDeGetEnv)
 If oConn:Connect()
     // conexão real ativa; TCSQLEXEC/TCGENQRY/DBUseArea passam a usá-la
@@ -88,7 +88,7 @@ oConn:Close()
 `dbaccess_native.go`, campo novo `driver db.SQLDriver` no lugar do sempre-
 SQLite) e o marca como conexão ativa da sessão — mesmo papel que `TCLINK`
 já cumpre hoje, só que com um backend de verdade. A senha nunca é
-armazenada em lugar hardcoded pelo AdvPP: é responsabilidade de quem chama
+armazenada em lugar hardcoded pelo X-Polio: é responsabilidade de quem chama
 `New()` obtê-la de `GetEnv()`, um cofre, ou parâmetro externo — igual a
 qualquer outro secret hoje no projeto.
 

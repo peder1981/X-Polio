@@ -21,7 +21,7 @@ ainda não testada · 🔴 testado e refutado por mim.
 > `rpo-format.md`) mostrou key/iv capturados e mostrou magic zlib no
 > buffer de ENTRADA do Encrypt — mas nunca fechou o laço: nunca peguei o
 > texto plano capturado, cifrei com a MESMA chave/iv usando uma
-> implementação AES independente (Go stdlib, nada do binário da Aquele-Que-Não-Deve-Ser-Nomeado),
+> implementação AES independente (Go stdlib, nada do binário),
 > e confirmei que o resultado bate byte a byte com o que está de fato
 > gravado no `body.bin` do RPO real. É isso que vou fazer aqui.
 
@@ -36,7 +36,7 @@ ainda não testada · 🔴 testado e refutado por mim.
    comprovado nesta mesma sessão).
 3. Para cada par (chave, iv, plaintext) capturado: cifrar o plaintext
    com AES-128-CBC (implementação Go stdlib `crypto/aes`+`crypto/cipher`,
-   zero código da Aquele-Que-Não-Deve-Ser-Nomeado) usando essa chave/iv, testando os paddings
+   zero código) usando essa chave/iv, testando os paddings
    plausíveis (PKCS7, sem padding se já múltiplo de 16).
 4. Procurar o resultado como substring literal dentro do `body.bin` real.
 5. **Só declaro H1 provada se achar pelo menos um match byte-a-byte.**
@@ -89,7 +89,7 @@ em toda chamada observada, nos dois objetos. Não é isso.
 ### Passo 3-4: fechamento do laço — cifrar eu mesmo o plaintext capturado com a chave/iv capturados, e procurar o resultado no `body.bin` real
 
 Implementação em Go (`crypto/aes`+`crypto/cipher` da stdlib, **zero
-código da Aquele-Que-Não-Deve-Ser-Nomeado**), validada primeiro contra o vetor de teste oficial
+código**), validada primeiro contra o vetor de teste oficial
 NIST SP800-38A F.2.1 (AES-128-CBC) — bate exatamente, então minha
 implementação de referência está correta:
 
@@ -287,7 +287,7 @@ varia por chamada**, escolhido de uma tabela.
 ### Confirmação ao vivo: qual é a tabela
 
 Hookear `EVP_EncryptInit_ex` diretamente (a função real do libcrypto,
-não a wrapper da Aquele-Que-Não-Deve-Ser-Nomeado) e usar `info symbol` do gdb no ponteiro de
+não a wrapper) e usar `info symbol` do gdb no ponteiro de
 função `do_cipher` dentro da struct `EVP_CIPHER` retornada — sem
 adivinhar nada, deixando o próprio gdb resolver o símbolo — revelou a
 verdade em uma única compilação de teste (15 chamadas de `Encrypt`,
@@ -332,7 +332,7 @@ misterioso, é ECB de verdade.
 Recapturei um conjunto limpo (`tCryptoEVP::Encrypt` + `EVP_EncryptInit_ex`
 no mesmo processo), peguei o `custom.rpo` resultante, e para cada
 chamada **usei o algoritmo CORRETO identificado acima** (via
-`pycryptodome`, biblioteca independente — nenhum código OpenSSL/Aquele-Que-Não-Deve-Ser-Nomeado)
+`pycryptodome`, biblioteca independente — nenhum código OpenSSL)
 com a chave/iv/plaintext exatos capturados ao vivo:
 
 ```
@@ -382,7 +382,7 @@ minhas suposições anteriores levavam a crer — é uma **tabela rotativa
 de cifras legadas do OpenSSL escolhida por chamada** (DES, 3DES, RC4,
 RC5, CAST5, Blowfish, RC2, em vários modos). Fechei o laço byte a byte,
 com controle estatístico, usando uma implementação de criptografia
-100% independente do código da Aquele-Que-Não-Deve-Ser-Nomeado.
+100% independente do código.
 
 **O que isso muda pra Fase 8 do documento principal**: a descoberta do
 magic zlib e da efemeridade da chave continuam corretas. A ATRIBUIÇÃO
@@ -414,7 +414,7 @@ o algoritmo correto identificado para cada um.
 | 2, 3, 4, 7, 8, 11, 12 | IDEA / RC5-32/12/16 (várias) | 🟡 Não testado — `pycryptodome` não implementa IDEA nem RC5. Não é falha do método, é lacuna da biblioteca usada; dado o padrão já confirmado (mesma chave, cipher correto identificado via `info symbol`), não há razão pra esperar que esses falhem se decodificados com uma lib que suporte esses dois algoritmos (ex.: `libtomcrypt`, ou implementação própria de RC5 — RC5 é documentado publicamente, Rivest 1994).
 
 🟢 **`Body` genuinamente decodificado, não só "batido byte a byte" —
-o CONTEÚDO real (nomes de variáveis do fonte AdvPL que eu mesmo
+o CONTEÚDO real (nomes de variáveis do fonte X-Polio que eu mesmo
 escrevi, e a lista de recursos do RPO) saiu em texto legível depois de
 descriptografar+descomprimir corretamente.** Isso é a demonstração
 prática e definitiva de que o mecanismo identificado (tabela rotativa
@@ -430,6 +430,6 @@ H1 provada, mecanismo completo identificado por desmontagem real (não
 suposição), e demonstrado funcionando fim-a-fim: captura ao vivo →
 identificação do cipher real via `info symbol` → descriptografia
 independente (`pycryptodome`) → descompressão zlib → conteúdo legível
-do fonte AdvPL original. Isto fecha, com prova concreta e reproduzível,
+do fonte X-Polio original. Isto fecha, com prova concreta e reproduzível,
 a investigação que abri no início deste arquivo.
 

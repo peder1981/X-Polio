@@ -7,7 +7,7 @@
 ## Resumo Executivo
 
 Sessão concluída com sucesso na implementação completa da infraestrutura
-para injeção de bytecode em RPOs do Protheus, incluindo resolução de
+para injeção de bytecode em RPOs incluindo resolução de
 bugs críticos e desenvolvimento de heurística de identificação de ciphers.
 
 ## Conquistas Principais

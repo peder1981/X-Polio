@@ -1,4 +1,4 @@
-# Sub-projeto 6b — Álgebra linear (float64) no kernel AdvPP
+# Sub-projeto 6b — Álgebra linear (float64) no kernel X-Polio
 
 **Data:** 2026-07-22
 **Status:** Aprovado (design; segue o roadmap do kernel matemático, sobre o S6a)
@@ -53,7 +53,7 @@ converte a f64 (`AsDType(Float64)`) e devolve tensores f64. Algoritmos clássico
 Tolerâncias e limites de iteração como constantes nomeadas. Erros → `error` (Go) /
 `ErrorValue` (VM).
 
-## API AdvPL / VM (`pkg/vm/tensor_native.go`)
+## API X-Polio / VM (`pkg/vm/tensor_native.go`)
 
 - `oA:Det()` → número. `oA:Solve(oB)` → Tensor. `oA:Inv()` → Tensor.
 - `oA:LU()` → array `{oL, oU, oP}` (P como matriz de permutação f64).

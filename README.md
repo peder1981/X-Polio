@@ -1,26 +1,26 @@
-# AdvPP - Compilador AdvPL/TLPP em Go
+# X-Polio - Compilador X-Polio em Go
 
-Um compilador e interpretador totalmente funcional para as linguagens de programação AdvPL e TLPP, construído em Go.
+Um compilador e interpretador totalmente funcional para as linguagens de programação X-Polio, construído em Go.
 
 ## Instalação
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/peder1981/AdvPP/master/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/peder1981/X-Polio/master/install.sh | sh
 ```
 
 Detecta SO/arquitetura automaticamente (Linux amd64/arm64, macOS Apple Silicon) e instala o binário `advplc` mais recente em `~/.local/bin` (ou `/usr/local/bin` como root). Sem Go, sem dependências — o binário é estático.
 
 Alternativas:
-- **Debian/Ubuntu**: baixe o `.deb` em [Releases](https://github.com/peder1981/AdvPP/releases) e `sudo apt install ./advpp_*.deb`
-- **Windows**: baixe o `.zip` em [Releases](https://github.com/peder1981/AdvPP/releases)
-- **Extensão VS Code** (syntax highlighting, build/run/debug, debugger real, `advplc serve` attach): baixe o `.vsix` em [Releases](https://github.com/peder1981/AdvPP/releases) e instale com `code --install-extension advpl-tlpp-*.vsix` — já vem com o compilador embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64), nada mais pra instalar. Fonte em [tools/vscode-advpl](tools/vscode-advpl/)
+- **Debian/Ubuntu**: baixe o `.deb` em [Releases](https://github.com/peder1981/X-Polio/releases) e `sudo apt install ./advpp_*.deb`
+- **Windows**: baixe o `.zip` em [Releases](https://github.com/peder1981/X-Polio/releases)
+- **Extensão VS Code** (syntax highlighting, build/run/debug, debugger real, `advplc serve` attach): baixe o `.vsix` em [Releases](https://github.com/peder1981/X-Polio/releases) e instale com `code --install-extension advpl-tlpp-*.vsix` — já vem com o compilador embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64), nada mais pra instalar. Fonte em [tools/vscode-advpl](tools/vscode-advpl/)
 
 ### Compilando do fonte
 
 Requer Go 1.27+:
 
 ```bash
-git clone https://github.com/peder1981/AdvPP && cd AdvPP
+git clone https://github.com/peder1981/X-Polio && cd X-Polio
 make build   # gera advplc, adveditor, advpp-ide na raiz do repo
 ```
 
@@ -35,7 +35,7 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 
 ## Recursos
 
-- **Lexer**: Tokenizador completo para sintaxe AdvPL/TLPP incluindo palavras-chave, operadores, blocos de código e diretivas de pré-processador
+- **Lexer**: Tokenizador completo para sintaxe X-Polio incluindo palavras-chave, operadores, blocos de código e diretivas de pré-processador
 - **Pré-processador**: Trata `#include`, `#define` (inclusive multi-linha), `#ifdef`/`#ifndef`/`#else`/`#endif`, e `#xCommand`/`#command`/`#xTranslate`/`#translate` com pattern-matching real (marcadores `<nome>`, cláusulas opcionais `[...]`, flags `[<nome:LITERAL>]`, resultado com `<{nome}>`/`<.nome.>`)
 - **Parser**: Parser recursivo descendente completo gerando uma AST
 - **Compilador**: Gera bytecode otimizado com 87 opcodes
@@ -44,7 +44,7 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 - **Máquina Virtual**: VM completa com todos os opcodes implementados
 - **Runtime**: Funções nativas (ConOut, MsgInfo, AllTrim, Str, Val, aAdd, aScan, Len, etc.)
 - **I/O de disco, arquivo e sistema**: `MemoRead`/`MemoWrite`/`FErase`, API de handle para streaming (`FOpen`/`FCreate`/`FReadStr`/`FWrite`/`FSeek`/`FClose`/`FError`), console interativo `ConIn` e chamada de sistema `WaitRun` — ver seção [Funções de I/O, arquivo e sistema](#funções-de-io-arquivo-e-sistema)
-- **BLAS ternária + IA em AdvPL puro**: kernel *multiply-free* `MatVecTern` (produto matriz-vetor ternário estilo BitNet) e três modelos escritos inteiramente em AdvPL — Markov (`pt_llm`), respondedor por recuperação (`pt_chat`) e híbrido Markov+rede neural ternária (`pt_nn`); ver [Exemplos de IA em AdvPL puro](#exemplos-de-ia-em-advpl-puro)
+- **BLAS ternária + IA em X-Polio puro**: kernel *multiply-free* `MatVecTern` (produto matriz-vetor ternário estilo BitNet) e três modelos escritos inteiramente em X-Polio — Markov (`pt_llm`), respondedor por recuperação (`pt_chat`) e híbrido Markov+rede neural ternária (`pt_nn`); ver [Exemplos de IA em X-Polio puro](#exemplos-de-ia-em-x-polio-puro)
 - **IDE Gráfica**: Ambiente de Desenvolvimento Gráfico usando Fyne com editor de código, navegador de arquivos e compilador integrado
 - **Framework UI**: Aplicações gráficas usando Fyne (diálogos, formulários, grids, botões, menus)
 - **Banco de Dados**: Operações de banco de dados baseadas em Workarea (DbSelectArea, DbSeek, DbSkip, RecLock, etc.) sobre SQLite local; desde v4.0.0, também conectividade real a **PostgreSQL/Oracle/SQL Server** via classe `DbConnection` e `DBSetDriver("TOPCONN")` — 100% Go, sem CGO (ver [Conectividade multi-provider](#conectividade-real-multi-provider))
@@ -52,25 +52,25 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 - **Blocos de Código**: Blocos de código executáveis `{|| ... }`
 - **MVC**: Suporte FWFormModel, FWFormView, FWFormBrowse com validação de campos e tratamento de eventos
 - **Multi-thread**: `StartJob()` (execução em VM isolado, semântica de work process) e `FWGridProcess` (pool de threads com `SetThreadGrid`, `CallExecute`, `StopExecute`, `IsFinished`, meters e log); `advplc check arq1 arq2 ...` verifica N arquivos em paralelo
-- **Renderer web (PO-UI)**: `advplc serve programa.prw` executa o programa no servidor e renderiza a interface no browser com PO-UI (embutido no binário): console e diálogos em tempo real, `FWMBrowse`→`po-table` com dicionário SX3, formulários `po-dynamic-form`, MSDIALOG legado (`@ SAY/GET/BUTTON`) como modal por heurística de grade e hot reload com `--watch`
-- **Motor de inferência LLM** (`pkg/llm` + classe `LLM`): carrega modelos GGUF quantizados em I2_S (BitNet/Falcon3-1.58bit) e gera texto direto do AdvPL/TLPP — 100% Go, sem CGO, com kernel SIMD AVX2 em amd64 e fallback escalar em qualquer outra arquitetura
-- **Servidor MCP nativo** (`pkg/mcp` + classe `MCPServer`): expõe funções AdvPL/TLPP como "tools" de um servidor MCP real (JSON-RPC 2.0 sobre stdio) — funciona de verdade, validado com o SDK oficial do MCP
-- **Servidor REST nativo** (`pkg/rest` + classe `WSRestServer`): sobe um servidor HTTP real (`net/http` puro) e expõe `User Function` anotadas com `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` como rotas, com path params (`/clientes/{id}`), corpo JSON e dispatch real para a função AdvPL — o DSL clássico `WSRESTFUL`/`WSMETHOD` continua só reconhecido na sintaxe (ver [Servidor REST](#servidor-rest-wsrestserver))
-- **Núcleo de Tensor (float32)**: classe `Tensor` acelerada em Go (`pkg/tensor`) — `MatMul`, elementwise com broadcast, reduções, ativações, `Softmax`, `Argmax`, `IndexRows` — para construir e rodar modelos float com o AdvPL orquestrando; ver [Núcleo de Tensor](#núcleo-de-tensor)
-- **Autodiff + treino (float32)**: motor de diferenciação reversa (`pkg/autograd`) com a classe `Variable` (tape + `Backward`), ops diferenciáveis (MatMul, Add, Mul, Relu, Sum, Mean, MSE) e otimizador `SGD` — treina modelos float com o AdvPL orquestrando; ver [Autodiff e treino](#autodiff-e-treino)
+- **Renderer web (X-Polio)**: `advplc serve programa.prw` executa o programa no servidor e renderiza a interface no browser com X-Polio (embutido no binário): console e diálogos em tempo real, `FWMBrowse`→`po-table` com dicionário SX3, formulários `po-dynamic-form`, MSDIALOG legado (`@ SAY/GET/BUTTON`) como modal por heurística de grade e hot reload com `--watch`
+- **Motor de inferência LLM** (`pkg/llm` + classe `LLM`): carrega modelos GGUF quantizados em I2_S (BitNet/Falcon3-1.58bit) e gera texto direto do X-Polio — 100% Go, sem CGO, com kernel SIMD AVX2 em amd64 e fallback escalar em qualquer outra arquitetura
+- **Servidor MCP nativo** (`pkg/mcp` + classe `MCPServer`): expõe funções X-Polio como "tools" de um servidor MCP real (JSON-RPC 2.0 sobre stdio) — funciona de verdade, validado com o SDK oficial do MCP
+- **Servidor REST nativo** (`pkg/rest` + classe `WSRestServer`): sobe um servidor HTTP real (`net/http` puro) e expõe `User Function` anotadas com `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` como rotas, com path params (`/clientes/{id}`), corpo JSON e dispatch real para a função X-Polio — o DSL clássico `WSRESTFUL`/`WSMETHOD` continua só reconhecido na sintaxe (ver [Servidor REST](#servidor-rest-wsrestserver))
+- **Núcleo de Tensor (float32)**: classe `Tensor` acelerada em Go (`pkg/tensor`) — `MatMul`, elementwise com broadcast, reduções, ativações, `Softmax`, `Argmax`, `IndexRows` — para construir e rodar modelos float com o X-Polio orquestrando; ver [Núcleo de Tensor](#núcleo-de-tensor)
+- **Autodiff + treino (float32)**: motor de diferenciação reversa (`pkg/autograd`) com a classe `Variable` (tape + `Backward`), ops diferenciáveis (MatMul, Add, Mul, Relu, Sum, Mean, MSE) e otimizador `SGD` — treina modelos float com o X-Polio orquestrando; ver [Autodiff e treino](#autodiff-e-treino)
 - **Cliente HTTP nativo**: `FWHttpGet`/`FWHttpPost`/`FWHttpPut`/`FWHttpPatch`/`FWHttpDelete` + `FWHttpBody`/`FWHttpStatus`/`FWHttpError` — requisições HTTP com suporte a certificados PKCS#12 (.pfx/.p12), timeout 30s e TLS com verificação; ver [Cliente HTTP Nativo](#cliente-http-nativo-fwhttp)
 - **DynCall** (classe `tRunDll`): chama funções/métodos de DLL/SO dinamicamente (C e C++, com mangling Itanium real), sem CGO, via [`purego`](https://github.com/ebitengine/purego); ver [DynCall](#dyncall--chamada-dinâmica-de-dllso-trundll)
 - **gRPC embarcado** (classes `GRPCServer`/`tGrpc`): framework [gRPC](https://grpc.io/) real (`google.golang.org/grpc`) — sobe um servidor gRPC real com Server Reflection a partir de `User Function`, e/ou consome qualquer servidor gRPC como cliente descobrindo o schema em runtime (sem `.proto` gerado em tempo de compilação); ver [Servidor/Cliente gRPC](#servidor-grpc-grpcserver-e-cliente-grpc-tgrpc)
-- **Smart Link Aquele-Que-Não-Deve-Ser-Nomeado** (classe `FwTotvsLinkClient`): cliente HTTP real com OAuth2 `client_credentials` para o mecanismo de mensageria do Smart Link (TechFin, RH Insights); ver [Cliente Aquele-Que-Não-Deve-Ser-Nomeado Smart Link](#cliente-totvs-smart-link-fwtotvslinkclient)
+- **Smart Link** (classe `FwTotvsLinkClient`): cliente HTTP real com OAuth2 `client_credentials` para o mecanismo de mensageria do Smart Link (TechFin, RH Insights); ver [Cliente Smart Link](#cliente-smart-link-fwtotvslinkclient)
 - **Cliente FTP** (classe `TFtpClient`): cliente FTP real (RFC 959, modo passivo) — upload/download/listagem/renomear/apagar; ver [Cliente FTP](#cliente-ftp-tftpclient)
 - **Criptografia** (`Argon2id`, classe `tPBKDF2`): Argon2id (RFC9106) e PBKDF2 (SHA1–SHA3-512) via `golang.org/x/crypto`; ver [Criptografia](#criptografia--argon2id-e-pbkdf2-tpbkdf2)
-- **Criptografia PQ/T do compilador** (`advplc crypto`, `pkg/pqc`): assinaturas Ed25519/Ed448, ML-DSA e SLH-DSA; composites `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`; KEMs ML-KEM, ECDH, X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`; envelopes AES-256-GCM e certificação operacional assinada. Formato próprio versionado — não é `compileToken` Aquele-Que-Não-Deve-Ser-Nomeado/OpenPGP/X.509; ver [`docs/pqcrypto.md`](docs/pqcrypto.md)
-- **Classes utilitárias TLPP** (`tHashMap`, `tJsonParser`, `tUnicode`): formas OOP documentadas pela TDN, interoperando com a API funcional já existente; ver [Classes utilitárias TLPP](#classes-utilitárias-tlpp-thashmap-tjsonparser-tunicode)
-- **Inspeção e manipulação de RPO** (`advplc rpo`, `pkg/rpo`): lê/escreve a estrutura de container do RPO (Repositório de Programas Objeto) do Protheus — `info`, `identify`, `decompose`/`build` com round-trip byte-a-byte comprovado, e `extract [--auto]` para obter a lista de funções rodando um appserver real sob `gdb`; ver [Manual do AdvPlc](docs/MANUAL_ADVPLC.md#inspeção-e-manipulação-de-rpo-advplc-rpo) e a investigação completa em [`docs/rpo-format.md`](docs/rpo-format.md)
+- **Criptografia PQ/T do compilador** (`advplc crypto`, `pkg/pqc`): assinaturas Ed25519/Ed448, ML-DSA e SLH-DSA; composites `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`; KEMs ML-KEM, ECDH, X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`; envelopes AES-256-GCM e certificação operacional assinada. Formato próprio versionado, sem interoperabilidade com formatos externos de autorização de compilação, OpenPGP ou X.509; ver [`docs/pqcrypto.md`](docs/pqcrypto.md)
+- **Classes utilitárias X-Polio** (`tHashMap`, `tJsonParser`, `tUnicode`): formas OOP documentadas na documentação técnica de referência, interoperando com a API funcional já existente; ver [Classes utilitárias X-Polio](#classes-utilitárias-x-polio-thashmap-tjsonparser-tunicode)
+- **Inspeção e manipulação de RPO** (`advplc rpo`, `pkg/rpo`): lê/escreve a estrutura de container do RPO (Repositório de Programas Objeto) — `info`, `identify`, `decompose`/`build` com round-trip byte-a-byte comprovado, e `extract [--auto]` para obter a lista de funções rodando um appserver real sob `gdb`; ver [Manual do AdvPlc](docs/MANUAL_ADVPLC.md#inspeção-e-manipulação-de-rpo-advplc-rpo) e a investigação completa em [`docs/rpo-format.md`](docs/rpo-format.md)
 
 ## Servidor MCP (`MCPServer`)
 
-```advpl
+```xbase
 User Function McpDemo()
     Local oMCP := MCPServer():New("meu-servidor", "1.0.0")
     oMCP:AddTool("soma", "Soma dois números", ;
@@ -87,7 +87,7 @@ Roda com `advplc run meu_programa.prw` normalmente — não precisa de
 comando novo. O `MCPServer` implementa o protocolo MCP (Model Context
 Protocol) via JSON-RPC 2.0 sobre stdio — `initialize`, `tools/list`,
 `tools/call` — em Go puro, sem CGO, sem dependências externas. Cada tool
-chamada roda a função AdvPL correspondente numa VM isolada (mesmo
+chamada roda a função X-Polio correspondente numa VM isolada (mesmo
 mecanismo do `StartJob`).
 
 | Método | Descrição |
@@ -100,7 +100,7 @@ Validado com o SDK oficial em Python do MCP (`cmd/advplc/mcp_integration_test.go
 
 ## Servidor REST (`WSRestServer`)
 
-```advpl
+```xbase
 @Get("/clientes/{id}")
 User Function GetCliente(oParam)
     Local jRet := JsonObject():New()
@@ -156,7 +156,7 @@ Testado de ponta a ponta com requisições HTTP reais em
 
 ## Motor de inferência LLM (`LLM`)
 
-```advpl
+```xbase
 User Function LlmDemo()
     Local oLLM := LLM():New("/caminho/Falcon3-3B-Instruct-1.58bit/ggml-model-i2_s.gguf")
     ConOut(oLLM:Generate("The capital of France is", 6, 0)) // prompt, nMaxTokens, nTemperatura (0=greedy)
@@ -201,7 +201,7 @@ streaming (ver CHANGELOG para a lista completa).
 
 ## Conectividade real multi-provider
 
-```advpl
+```xbase
 User Function DbConnDemo()
     Local oConn := DbConnection():New("POSTGRES", GetEnv("PG_HOST"), 5432, GetEnv("PG_DB"), GetEnv("PG_USER"), GetEnv("PG_PASSWORD"))
     Local aRows
@@ -228,7 +228,7 @@ Return
 Desde v4.0.0, `DbConnection` abre conexões reais a **PostgreSQL**
 (`pgx`), **Oracle** (`go-ora`) e **SQL Server** (`go-mssqldb`) — drivers
 100% Go, sem CGO, sem Oracle Instant Client. Credenciais nunca são
-hardcoded pelo AdvPP: quem chama `New()` decide de onde vêm (`GetEnv()`,
+hardcoded pelo X-Polio: quem chama `New()` decide de onde vêm (`GetEnv()`,
 cofre, etc.). `TCGenQry`/`TCSqlToArr` funcionam contra o banco real assim
 que `Connect()` tem sucesso; `DBSetDriver("TOPCONN")` roteia toda a API
 de work-area (`DBUseArea`/`DBSkip`/`RecLock`/`MsUnlock`/`DbAppend`) para a
@@ -237,9 +237,9 @@ outra linha do programa. `TCLINK` e o SQLite local continuam com o
 comportamento de sempre.
 
 **Driver `DBACCESS` (desde v4.10.0; Linux e, desde v4.10.2, Windows):** `DbConnection():New("DBACCESS",
-"127.0.0.1", 7890, "POSTGRES/<ambiente>", "", "")` fala com o **dbAccess
-Aquele-Que-Não-Deve-Ser-Nomeado real** (`dbaccess64`) através do `advpp-dbapi-bridge` (ponte C++ sobre
-o `dbapi.so` da Aquele-Que-Não-Deve-Ser-Nomeado, que é proprietário e **não** é distribuído — aponte
+"127.0.0.1", 7890, "POSTGRES/<ambiente>", "", "")` fala com o **servidor de banco real**
+(`dbaccess64`) através do `advpp-dbapi-bridge` (ponte C++ sobre
+o `dbapi.so` que é proprietário e **não** é distribuído — aponte
 `ADVPP_DBAPI_SO` ou copie-o ao lado do `advplc`). O `advplc` sobe o bridge
 sozinho em `127.0.0.1:17890` quando precisa (`ADVPP_DBAPI_BRIDGE` muda o
 endereço). Cobre `TCSqlQuery`, work-area remota (`DBUseArea`/`DbSeek` por
@@ -247,7 +247,7 @@ endereço). Cobre `TCSqlQuery`, work-area remota (`DBUseArea`/`DbSeek` por
 `SX2.X2_ARQUIVO`, `FLock`/`FUnLock`, `DBDelete`/`DBRecall` e transação via
 `TCCommit` (1=begin, 2=commit, 3=rollback, 4=end).
 No Windows o bridge é `advpp-dbapi-bridge.exe` (vai no zip e no instalador) e
-carrega o `dbapi.dll` da Aquele-Que-Não-Deve-Ser-Nomeado, também não distribuído: copie-o ao lado do
+carrega o `dbapi.dll` também não distribuído: copie-o ao lado do
 `advplc.exe` ou aponte `ADVPP_DBAPI_SO`. **O suporte Windows ainda não foi
 testado contra um `dbapi.dll` real** — só contra uma DLL de teste compilada com
 MSVC. `advpp-dbapi-bridge --symbols <dbapi>` mostra se todos os métodos foram
@@ -275,20 +275,20 @@ advplc serve tests/mvc_browse_test.prw          # http://localhost:8080
 advplc serve programa.prw --port 9000 --watch   # porta própria + hot reload
 ```
 
-O programa AdvPL/TLPP roda na VM do servidor (mesmo banco `ADVPP.db` de
+O programa X-Polio roda na VM do servidor (mesmo banco `ADVPP.db` de
 todas as ferramentas) e o browser é o terminal de interface — mesmo
-modelo do SmartClient HTML do Protheus. O frontend PO-UI/Angular vai
+modelo do SmartClient HTML. O frontend X-Polio/Angular vai
 embutido no binário (`embed.FS`): nenhuma dependência extra em produção.
 
 - `ConOut` → console em tempo real (SSE)
-- `MsgYesNo`/`MsgInfo`/... → diálogos PO-UI que bloqueiam a VM até a resposta
+- `MsgYesNo`/`MsgInfo`/... → diálogos X-Polio que bloqueiam a VM até a resposta
 - `FWMBrowse` sobre um alias → `po-table` com colunas/títulos do SX3 e
   CRUD completo (`po-dynamic-form` gerado do dicionário, soft-delete padrão)
-- `DEFINE MSDIALOG` + `@ linha,coluna SAY/GET/BUTTON` → modal PO-UI; os
+- `DEFINE MSDIALOG` + `@ linha,coluna SAY/GET/BUTTON` → modal X-Polio; os
   valores digitados voltam para as variáveis do programa
 - `--watch`: salvar o fonte recompila e recarrega o browser
 
-### Componentes PO-UI (`PoApp`)
+### Componentes X-Polio (`PoApp`)
 
 Além dos diálogos bloqueantes, um programa pode montar a tela como objetos e
 tratar os eventos em codeblocks, sem travar: `oApp:Activate()` envia a tela ao
@@ -296,7 +296,7 @@ browser e fica num laço de eventos até `oApp:Close()` ou a janela fechar.
 Alterar uma propriedade (`oTag:SetValue(...)`) atualiza o browser na hora, e
 timers (`oApp:SetTimer`) atualizam a tela sozinhos.
 
-```advpl
+```xbase
 User Function Main()
 	Local oApp  := PoApp():New("Contatos")
 	Local oPg   := PoPage():New(oApp, "Contatos")
@@ -321,7 +321,7 @@ Return
 | `PoInput` | `New(oPai, cRotulo[, cValor])` | `OnChange({\|o, cValor\| ...})` |
 | `PoTable` | `New(oPai)` | `SetColumns({{cProp, cRotulo[, cTipo]}, ...})`, `SetItems(aLinhas)`, `OnSelect({\|o, aLinha\| ...})` |
 | `PoTag` | `New(oPai, cTexto[, cTipo])` | tipos `success`, `warning`, `danger`, `info`, `neutral` |
-| `PoMenu` | `New(oApp)` | `AddItem(cRotulo, cIcone, bAcao)` — menu lateral (um por aplicação); ícone Animalia do PO-UI (`"an an-house"`, `"an-house"` ou `"house"`), e ícone inexistente é erro |
+| `PoMenu` | `New(oApp)` | `AddItem(cRotulo, cIcone, bAcao)` — menu lateral (um por aplicação); ícone Animalia do X-Polio (`"an an-house"`, `"an-house"` ou `"house"`), e ícone inexistente é erro |
 | `PoContainer` / `PoWidget` | `New(oPai[, cTitulo])` | agrupam componentes (cartão com título) |
 | `PoDivider` | `New(oPai[, cRotulo])` | separador |
 | `PoTabs` / `PoTab` | `New(oPai)` / `New(oTabs, cRotulo)` | abas; a primeira começa ativa |
@@ -345,11 +345,11 @@ tela; `KillSpawn(nId)` encerra, e o processo é morto se a janela fechar.
 `SetCols(1..12)` em qualquer componente define a largura numa grade de 12
 colunas. Exemplo completo: `examples/poui/fase2.prw`.
 
-**Editor de código e terminal** (componentes próprios do AdvPP, fora do PO-UI):
+**Editor de código e terminal** (componentes próprios do X-Polio, fora do X-Polio):
 
 | Classe | Criação | Específicos |
 |--------|---------|-------------|
-| `AdvCodeEditor` | `New(oPai[, cTexto[, cLinguagem]])` | CodeMirror 6 com realce AdvPL/TLPP (`advpl`, `tlpp`, `json`, `sh`, `text`); `SetText`/`GetText`, `SetLanguage`, `SetReadOnly`, `SetHeight(cCss)`, `SetMarkers({{nLinha, nColuna, cMensagem[, cSeveridade]}})`, `ClearMarkers()`, `OnChange({\|o, cTexto\| ...})`, `OnSave({\|o, cTexto\| ...})` (Ctrl+S) |
+| `AdvCodeEditor` | `New(oPai[, cTexto[, cLinguagem]])` | CodeMirror 6 com realce X-Polio (`advpl`, `tlpp`, `json`, `sh`, `text`); `SetText`/`GetText`, `SetLanguage`, `SetReadOnly`, `SetHeight(cCss)`, `SetMarkers({{nLinha, nColuna, cMensagem[, cSeveridade]}})`, `ClearMarkers()`, `OnChange({\|o, cTexto\| ...})`, `OnSave({\|o, cTexto\| ...})` (Ctrl+S) |
 | `AdvTerminal` | `New(oPai, cProg[, aArgs])` | xterm.js sobre um pseudo-terminal real (sem shell implícito); `OnExit({\|o, nCodigo\| ...})`, `Write(cTexto)`, `Kill()`, `SetHeight`; o processo morre se a janela fechar. **Windows**: erro claro nesta versão |
 
 Exemplo (mini IDE: Ctrl+S verifica o fonte com `advplc check --format json` e
@@ -362,11 +362,11 @@ fonte muda. `PoApp:Open(cNome)` abre outro app numa janela nova, e
 `ADVPP_APPS_DIR` traz o diretório para listar os apps com `Directory()`.
 Exemplo: `advplc serve --apps examples/poui/apps --home inicio`.
 
-**Cobertura completa do PO-UI e padrão Aquele-Que-Não-Deve-Ser-Nomeado** — 80 classes `Po*` cobrem o
-`llms.txt` do PO-UI 21 (inclusive os templates oficiais `po-page-dynamic-*`,
+**Cobertura completa do X-Polio e padrão de referência** — 80 classes `Po*` cobrem o
+`llms.txt` do X-Polio 21 (inclusive os templates oficiais `po-page-dynamic-*`,
 `po-page-login` etc., e `PoDynamicForm`); a tabela item a item, com o que fica
-fora de escopo e por quê, está em `docs/COMPONENT_STATUS.md`. Apps PO-UI do
-Protheus rodam com `FwCallApp` (ponte `JsToAdvpl` com `@totvs/protheus-lib-core`),
+fora de escopo e por quê, está em `docs/COMPONENT_STATUS.md`. Apps X-Polio do ERP de referência
+rodam com `FwCallApp` (ponte `JsToAdvpl` com `@totvs/protheus-lib-core`),
 e `advplc serve <dir> --main U_MinhaTela` serve a tela e o REST de todos os
 fontes do diretório, como num RPO. Verificação no navegador:
 `tests/poui/ao-vivo.sh catalogo`.
@@ -400,22 +400,22 @@ que mostraria detalhes internos — banco, migrações — a qualquer visitante.
 
 ## Framework MVC
 
-O compilador AdvPP inclui um framework MVC (Model-View-Controller) completo para construir aplicações estruturadas:
+O compilador X-Polio inclui um framework MVC (Model-View-Controller) completo para construir aplicações estruturadas:
 
 ### Componentes MVC
 
 **FWFormModel** - Modelo de dados com definições de campos e validação:
-```advpl
+```xbase
 oModel := FWFormModel("CustomerModel")
 ```
 
 **FWFormView** - View de formulário com componentes e tratamento de eventos:
-```advpl
+```xbase
 oView := FWFormView("CustomerView", oModel)
 ```
 
 **FWFormBrowse** - Componente grid/browse para exibição de dados:
-```advpl
+```xbase
 oBrowse := FWFormBrowse("CustomerBrowse", oModel)
 ```
 
@@ -430,7 +430,7 @@ oBrowse := FWFormBrowse("CustomerBrowse", oModel)
 **Nota:** Componentes MVC renderizam visualmente usando Fyne. Manipuladores de eventos são **parseados e armazenados** no bytecode mas **não conectados à VM** — eventos de clique/foco/seleção do usuário não disparam os callbacks por enquanto. Usar polling ou callbacks manuais para lógica de validação/ação.
 
 ### Exemplo
-```advpl
+```xbase
 User Function MVCTest()
     Local oModel := FWFormModel("CustomerModel")
     Local oView := FWFormView("CustomerView", oModel)
@@ -488,7 +488,7 @@ externas, idêntico em Linux, Windows e macOS.
 ### Compilador de Linha de Comando
 
 ```bash
-# Executar arquivo fonte AdvPL/TLPP (compila em memória e executa)
+# Executar arquivo fonte X-Polio (compila em memória e executa)
 ./advplc run program.prw
 
 # Compilar fonte para arquivo de bytecode
@@ -534,7 +534,7 @@ A IDE gráfica fornece:
 
 ## Suporte de Linguagem
 
-### Recursos AdvPL
+### Recursos X-Polio
 - User Function, Static Function, Function declarations
 - Escopos de variável Local, Private, Public, Static
 - If/ElseIf/Else/EndIf, For/Next (inclusive `Step` negativo/descendente), While/EndDo, Do Case/EndCase
@@ -545,17 +545,17 @@ A IDE gráfica fornece:
 - Implementação de método fora do bloco de classe
 - Acesso a campo de alias `SA1->A1_NOME`
 - Auto-referência `::property`
-- Todos os tipos de dados AdvPL: Character, Numeric, Logical, Date, Array, Code Block, Nil, Object
+- Todos os tipos de dados X-Polio: Character, Numeric, Logical, Date, Array, Code Block, Nil, Object
 - `If()`/`IIF()` com 3 argumentos fazem curto-circuito (avaliam só o ramo escolhido)
 - `.And.`/`.Or.` com curto-circuito: o lado direito só é avaliado quando decide o resultado
 - Passagem por referência `@var` (local, Private/Public, Static, upvalue, métodos, codeblocks; nativas com parâmetro de saída)
 - `Nil` é o nulo: convertido para texto (`cValToChar`, `AllTrim`...) vira `""`; `NULL` do banco (SQLite ou Postgres/Oracle/MSSQL) chega ao `TCSqlQuery` como `""`
 - Aritmética de data: `data + n`/`data - n` dão data, `data - data` dá dias; comparação entre datas
-- `U_Nome()` chama a `User Function Nome` (convenção do Protheus); `#include` aninhado resolve ao lado do arquivo que inclui
+- `U_Nome()` chama a `User Function Nome` (convenção); `#include` aninhado resolve ao lado do arquivo que inclui
 - `Private`/`Public` com escopo dinâmico (visíveis às funções chamadas)
 - Closures aninhadas: codeblocks capturam Locais N níveis acima por referência
 
-### Recursos Adicionais TLPP
+### Recursos Adicionais X-Polio
 - Tipagem estática com palavra-chave `as`
 - Tratamento de erro Try/Catch/EndTry
 - Declarações de namespace
@@ -570,7 +570,7 @@ A IDE gráfica fornece:
 
 ## Cliente HTTP Nativo (FWHttp*)
 
-O AdvPP fornece 8 funções nativas para requisições HTTP com suporte a certificados
+O X-Polio fornece 8 funções nativas para requisições HTTP com suporte a certificados
 digitais PKCS#12 (.pfx/.p12). Útil para integração com REST APIs que exigem
 autenticação TLS mútua (ex.: Emissor Nacional NFS-e, bancos, SEFAZ).
 
@@ -590,13 +590,13 @@ Teste de integração: `cmd/advplc/http_native_test.go` (validado com requisiç�
 
 ## DynCall — chamada dinâmica de DLL/SO (`tRunDll`)
 
-Implementação real do recurso TLPP **DynCall**: carrega uma biblioteca
+Implementação real do recurso X-Polio **DynCall**: carrega uma biblioteca
 dinâmica (`.dll`/`.so`/`.dylib`) em runtime e chama funções C ou métodos
 C++ dela, com marshaling real de tipos (inclusive `double`/`float` no
 registrador correto da ABI) — via [`purego`](https://github.com/ebitengine/purego),
 **sem CGO**, nas 3 plataformas.
 
-```advpl
+```xbase
 #include "tlpp-core.th"
 
 Function U_DynCall()
@@ -633,7 +633,7 @@ sempre saída por referência (`xRet`), que este VM não escreve de volta
 (mesma limitação arquitetural de `@var` que afeta várias outras categorias
 deste compilador), exceto quando `xRet` é um objeto `TRunDllPointer`
 (mutado in-place de verdade). Passagem de parâmetro por referência via
-`@` (`int*`/`int&` do lado C/C++) não é suportada — o compilador AdvPP
+`@` (`int*`/`int&` do lado C/C++) não é suportada — o compilador X-Polio
 descarta o `@` em qualquer posição de chamada, então use a letra `'P'`
 explícita + um `TRunDllPointer` real nesses casos. `CallMethod` só resolve
 mangling Itanium (GCC/Clang/MinGW) — DLLs compiladas com MSVC não são
@@ -648,7 +648,7 @@ Implementação real do framework [gRPC](https://grpc.io/) (`google.golang.org/g
 tanto para consumir quanto para expor serviços gRPC, com HTTP/2 e protobuf
 reais na wire (não simulados).
 
-```advpl
+```xbase
 User Function Ping(oParams)
     Local oResp := JsonObject():New()
     oResp["pong"] := "hello " + oParams["name"]
@@ -656,12 +656,12 @@ Return oResp
 
 User Function StartGrpcServer()
     Local oServer := GRPCServer():New()
-    oServer:AddMethod("Echo", "Ping", "Ping") // serviço, método, função AdvPL
+    oServer:AddMethod("Echo", "Ping", "Ping") // serviço, método, função X-Polio
     oServer:Serve(50051) // bloqueia servindo gRPC na porta 50051
 Return
 ```
 
-AdvPL/TLPP não tem um DSL para declarar tipos `.proto` estaticamente —
+X-Polio não tem um DSL para declarar tipos `.proto` estaticamente —
 por isso, mesmo espírito de `WSRestServer`/`MCPServer` (que serializam
 parâmetros/retorno como JSON), `GRPCServer` define em runtime um único
 tipo de mensagem genérico (`message JsonEnvelope { string json = 1; }`)
@@ -669,7 +669,7 @@ reaproveitado por toda RPC registrada, com **Server Reflection
 habilitada** — qualquer cliente gRPC real (`grpcurl`, um cliente gerado
 por `protoc`, ou o próprio `tGrpc` deste compilador) descobre o serviço
 em runtime e chama sem precisar de arquivo `.proto` nenhum. Os
-parâmetros chegam na função AdvPL como um `JsonObject` real (acesso por
+parâmetros chegam na função X-Polio como um `JsonObject` real (acesso por
 colchete, `oParams["campo"]`, case-sensitive — semântica JSON), e o
 retorno da função vira o corpo JSON da resposta.
 
@@ -680,7 +680,7 @@ retorno da função vira o corpo JSON da resposta.
 | `Serve([nPorta])` | Sobe o servidor gRPC (default `:50051`), bloqueia até `Shutdown()` |
 | `Shutdown()` | Encerra graciosamente (`GracefulStop`), chamada de outra goroutine/job |
 
-```advpl
+```xbase
 User Function GrpcClientDemo()
     Local oClient := tGrpc():New("smartlink.proto", "localhost", 50051)
     If oClient:isRunning() // conexão HTTP/2 real, connectivity.State real
@@ -704,17 +704,17 @@ propriedades (`ClientInfoProp`, `MsgId`, `MsgType`, `MsgContent`,
 ponta a ponta (cliente ↔ servidor reais, inclusive `tGrpc` ↔
 `GRPCServer` entre si) — ver `docs/tdn-known-limitations.md` para o
 detalhe completo de cada método e a limitação real que resta (sem o
-`.proto` proprietário do Smart Link/Aquele-Que-Não-Deve-Ser-Nomeado, os nomes usados são os mais
-prováveis, não confirmados contra o serviço Aquele-Que-Não-Deve-Ser-Nomeado real).
+`.proto` proprietário do Smart Link/ os nomes usados são os mais
+prováveis, não confirmados contra o serviço real).
 
-## Cliente Aquele-Que-Não-Deve-Ser-Nomeado Smart Link (`FwTotvsLinkClient`)
+## Cliente Smart Link (`FwTotvsLinkClient`)
 
 Implementação real (HTTP, `net/http`) da classe TDN `FwTotvsLinkClient`
 — o mecanismo de troca de mensagens do Smart Link (fila via HTTP,
-autenticação OAuth2 `client_credentials`) usado por aplicações Aquele-Que-Não-Deve-Ser-Nomeado
+autenticação OAuth2 `client_credentials`) usado por aplicações
 reais (TechFin, RH Insights) para se comunicar com produtos TotvsApps.
 
-```advpl
+```xbase
 User Function SmartLinkDemo()
     Local oClient := FwTotvsLinkClient():New(.T.) // .T. = refresh do token
     Local lOk      := oClient:SendAudience("PedidoCriado", "Antecipa", '{"valor":100}')
@@ -752,7 +752,7 @@ completo (paths REST, formato de `GetMessage()`, limitações) em
 Cliente FTP real (RFC 959) via `net`/`net/textproto`, com modo passivo
 (PASV) para listagem e transferência de arquivos.
 
-```advpl
+```xbase
 User Function FtpDemo()
     Local oFtp := tFtpClient():New()
     Local nRet := oFtp:FTPConnect("ftp.exemplo.com", 21, "usuario", "senha")
@@ -773,7 +773,7 @@ real.
 
 ## Criptografia — Argon2id e PBKDF2 (`tPBKDF2`)
 
-```advpl
+```xbase
 User Function CryptoDemo()
     Local cHash := Argon2id("minhaSenha", "meuSalt") // RFC9106, defaults TDN
     Local oPBKDF2 := tPBKDF2():New()
@@ -792,9 +792,9 @@ Return
 `getKeyUrl_Base64`, `release`, `getLastError`) via
 `golang.org/x/crypto/pbkdf2` — SHA1 a SHA3-512.
 
-## Classes utilitárias TLPP (`tHashMap`, `tJsonParser`, `tUnicode`)
+## Classes utilitárias X-Polio (`tHashMap`, `tJsonParser`, `tUnicode`)
 
-```advpl
+```xbase
 User Function UtilDemo()
     Local oHash := tHashMap():New()
     oHash:Set("chave", 42)
@@ -814,12 +814,12 @@ histórica (`HMNew`/`HMSet`/`HMGet`/...). `tJsonParser`
 (`New`/`Json_Hash`/`Json_Parser`/`json_ok`) e `tUnicode`
 (`New`/`Normalize`/`ConvertEncoding`, formas normais NFC/NFD/NFKC/NFKD
 via `golang.org/x/text/unicode/norm`) completam a família de classes
-"TLPP - Classes úteis" da TDN.
+"X-Polio - Classes úteis" da TDN.
 
 ## Funções de I/O, arquivo e sistema
 
 O runtime expõe I/O de disco, uma API de handle de arquivo para streaming e uma
-chamada de sistema — todas com semântica AdvPL nativa, em Go puro (sem CGO).
+chamada de sistema — todas com semântica X-Polio nativa, em Go puro (sem CGO).
 
 ### I/O de disco (arquivo inteiro)
 
@@ -849,9 +849,9 @@ chamada de sistema — todas com semântica AdvPL nativa, em Go puro (sem CGO).
 
 > A leitura usa `FReadStr` (retorna a string lida) em vez do `FRead` com buffer
 > por referência — os natives da VM recebem valores, não lvalues, então byref em
-> uma `Local` string não propagaria. `FReadStr` é a forma AdvPL genuína para isso.
+> uma `Local` string não propagaria. `FReadStr` é a forma X-Polio genuína para isso.
 
-```advpl
+```xbase
 // Streaming de um arquivo grande em blocos de 4 KB
 Local nH := FOpen("dados.txt", 0)
 Local cBloco := FReadStr(nH, 4096)
@@ -876,11 +876,11 @@ texto dos argumentos. Isso impede injeção de comando (CWE-78) quando parte da 
 vem do usuário. Para usar shell de verdade, chame-o de forma explícita:
 `WaitRun('sh -c "ls | wc -l > total.txt"')`.
 
-Para **capturar** a saída de um comando, use o padrão AdvPL de redirecionar para
+Para **capturar** a saída de um comando, use o padrão X-Polio de redirecionar para
 arquivo e ler — com a API de handle isso funciona para saída arbitrariamente
 grande, em streaming:
 
-```advpl
+```xbase
 WaitRun("gerar_relatorio.sh > saida.txt")
 Local nH := FOpen("saida.txt", 0)
 Local cSaida := FReadStr(nH, 65536)  // ou em blocos, para arquivos enormes
@@ -893,7 +893,7 @@ FClose(nH)
 |--------|-----------|
 | `MatVecTern(aMat, aVecTern)` | Produto matriz-vetor *multiply-free* onde o vetor é **ternário** (`-1`/`0`/`+1`): `result[i] = Σ_j sign(vec[j])·mat[i][j]` — só soma/subtração, o kernel do BitNet. `aMat` é um array de M linhas (cada uma um array de N números); `aVecTern` tem N entradas |
 
-Base para redes neurais ternárias em AdvPL: peso/ativação em `{-1,0,+1}`
+Base para redes neurais ternárias em X-Polio: peso/ativação em `{-1,0,+1}`
 eliminam a multiplicação, viabilizando treino e inferência sem BLAS de ponto
 flutuante nem GPU (ver `tests/llm/pt_nn.prw`).
 
@@ -918,10 +918,10 @@ estado próprio. Captura em profundidade funciona completamente — bloco-dentro
 ## Núcleo de Tensor
 
 A classe `Tensor` (float32) guarda os dados como `[]float32` plano em Go — fora da
-representação *boxed* de `Value` — e roda kernels de forward em Go puro. O AdvPL
+representação *boxed* de `Value` — e roda kernels de forward em Go puro. O X-Polio
 orquestra; o Go faz a conta.
 
-```advpl
+```xbase
 Local oX  := Tensor():FromArray({1,2}, {1,2})
 Local oW  := Tensor():Rand({2,3}, 0.1)
 Local oH  := oX:MatMul(oW):Relu()          // [1,3]
@@ -940,10 +940,10 @@ Tensor); `Exp`/`Log`/`Sqrt`/`Relu`/`Tanh`/`Sigmoid`/`Gelu`; `Softmax`; `IndexRow
 
 O dtype é escolhível **por tensor**: `float32` é o default (rápido, usado pelo ML) e
 `float64` entra sob demanda para cálculo que exige exatidão (base do kernel de álgebra
-linear/geometria). A precisão escalar do AdvPL já é float64; isto leva a dupla precisão
+linear/geometria). A precisão escalar do X-Polio já é float64; isto leva a dupla precisão
 ao kernel de Tensor.
 
-```advpl
+```xbase
 Local oA := Tensor():New({2,2}, "float64")             // dtype float64
 Local oB := Tensor():FromArray({1,2,3,4}, {2,2}, "float64")
 ConOut(oB:DType())                                      // "float64"
@@ -966,7 +966,7 @@ ciclos seguintes.
 Sobre o Tensor float64, operações de álgebra linear em Go puro (não-diferenciáveis —
 cálculo, não treino):
 
-```advpl
+```xbase
 Local oA := Tensor():FromArray({4,7,2,6}, {2,2}, "float64")
 ConOut(oA:Det())                            // determinante
 Local oX := oA:Solve(oB)                     // resolve A·x = b (b vetor [n] ou [n,k])
@@ -994,7 +994,7 @@ Erros (não-quadrada, singular, não-simétrica em `EigSym`, dims incompatíveis
 
 Funções nativas sobre vetores/pontos como arrays (`{x,y}`/`{x,y,z}`), em float64:
 
-```advpl
+```xbase
 ConOut(VecCross({1,0,0}, {0,1,0}))  // produto vetorial 3D -> {0,0,1}
 ConOut(VecDot({1,2,3}, {4,5,6}))    // produto escalar
 ConOut(VecNorm({3,4}))               // magnitude -> 5
@@ -1020,9 +1020,9 @@ Estatística sobre arrays: `Mean(a)`, `Variance(a)`, `StdDev(a)` (amostrais), `M
 
 Sobre o núcleo de Tensor, a classe `Variable` grava um tape de operações e
 `Backward()` propaga gradientes (reverse-mode autodiff). Otimizadores `SGD` e `Adam`
-permitem treinar modelos float — o AdvPL orquestra o laço; o Go faz forward e backward.
+permitem treinar modelos float — o X-Polio orquestra o laço; o Go faz forward e backward.
 
-```advpl
+```xbase
 Local oW  := Variable():FromArray(aPesos, {nIn, nOut})
 Local oB  := Variable():FromArray(aBias, {nOut})
 Local oOpt := Adam():New({oW, oB}, 0.001)  // Adam optimizer (v1.9.0+)
@@ -1042,9 +1042,9 @@ Corretude validada por verificação numérica de gradiente (diferenças finitas
 
 **Módulos:** `Linear():New(nIn, nOut)` e `Embedding():New(nVocab, nDim)` encapsulam parâmetros + `Forward`; `oMod:Params()` devolve os pesos para o otimizador; `Fit(bPasso, nEpocas)` roda o laço de treino avaliando um codeblock por época (adicionado v1.9.0+).
 
-## Exemplos de IA em AdvPL puro
+## Exemplos de IA em X-Polio puro
 
-**Entregue** (`tests/llm/`). Modelos escritos inteiramente em AdvPL: Markov
+**Entregue** (`tests/llm/`). Modelos escritos inteiramente em X-Polio: Markov
 chains, retrieval-based Q&A, ternary neural networks e LM treinado por
 gradiente — todos rodando de verdade sobre o motor (LLM, Tensor, autodiff)
 e os frameworks de treino deste compilador, não prototipados em Go.
@@ -1053,9 +1053,9 @@ e os frameworks de treino deste compilador, não prototipados em Go.
 
 **Entregue** (`tests/llm/pt_neural.prw`). LM neural char-level treinado de
 verdade por descida de gradiente, montado 100% sobre o stack de ML do
-AdvPP (Tensor + autodiff/treino). Arquitetura NPLM (Bengio 2003):
+X-Polio (Tensor + autodiff/treino). Arquitetura NPLM (Bengio 2003):
 
-```advpl
+```xbase
 oEmb := Embedding():New(V, D)            // tabela de embeddings [V, D]
 oL1  := Linear():New(k*D, H)
 oL2  := Linear():New(H, V)
@@ -1067,11 +1067,11 @@ oLoss := oLog:SoftmaxCE(aAlvo)           // perda
 
 Demonstra ponta a ponta: tokenizar → treinar → gerar, provando que o stack float treina um LM de verdade.
 
-### LM de Código AdvPL Orientado a Desenvolvimento
+### LM de Código X-Polio Orientado a Desenvolvimento
 
 **Entregue** (`tests/llm/dev_nn.prw`). LM treinado em token-level (não
-char-level) sobre código AdvPL do repositório (corpus gerado por
-`tests/llm/build_corpus.sh`). Demonstra como o stack de ML AdvPP pode ser
+char-level) sobre código X-Polio do repositório (corpus gerado por
+`tests/llm/build_corpus.sh`). Demonstra como o stack de ML X-Polio pode ser
 usado para gerar/completar código a partir de um prefixo, com REPL de
 autocomplete.
 
@@ -1084,7 +1084,7 @@ autocomplete.
 **Motivo:** O DSL clássico liga a implementação do método a uma instância de classe (`WSSERVICE`), enquanto o dispatch HTTP via `WSRestServer:Serve()` só pode chamar funções top-level. Reescrever para ambos exigiria cirurgia de parser + mecanismo de dispatch novo sem caso de uso nos corpora validados.
 
 **Solução:** Use anotações ou registre manualmente com `AddRoute`:
-```advpl
+```xbase
 @Get("/clientes/{id}")
 User Function GetCliente(oParam)
     // ...
@@ -1104,13 +1104,13 @@ Return
 
 **Limitação:** Semáforos são **intra-VM** — protegem threads dentro de um único processo `advplc`. Aplicações multi-processo (ex.: múltiplas instâncias de `advplc` num servidor de apps) **não** veem os locks um do outro — o banco SQLite usa `busy_timeout` e WAL mode para evitar contenção, mas sem consenso distribuído, a concorrência inter-processo é arriscada para operações ACID fortes.
 
-**Recomendação:** Para produção multi-processo, implemente locks no próprio banco (ex.: uma tabela de semáforos). **Não** use `GetMV`/`GetNewPar` para isso — no AdvPP são stubs que apenas ecoam o valor default recebido como argumento, sem consultar nenhuma tabela de parâmetros (SX6); não existe leitura real de configuração nem `SuperGetMV`/`Pergunte`.
+**Recomendação:** Para produção multi-processo, implemente locks no próprio banco (ex.: uma tabela de semáforos). **Não** use `GetMV`/`GetNewPar` para isso — no X-Polio são stubs que apenas ecoam o valor default recebido como argumento, sem consultar nenhuma tabela de parâmetros (SX6); não existe leitura real de configuração nem `SuperGetMV`/`Pergunte`.
 
 ### Modo Console Interativo (CLI) vs. App Desktop (`--gui`)
 
 **Status:** `advplc build programa.prw` sobe um executável com **interface interativa de verdade** se detectar operações de terminal (`FWGetText`, `FWMenuSelect`, `ConIn`, formulários `MSDIALOG`, `FWMBrowse`).
 
-**Detecção:** Varre o bytecode em busca de `OP_CALL_NATIVE` a UI natives (`FWGetText`, `FWMenuSelect`) e `OP_NEW_INSTANCE` de componentes (`FWMBrowse`, `MSDIALOG` e afins) ou anotações REST (`@Get`/`@Post`/etc). Se nada disso for encontrado (ex.: programa que só usa `ConOut`/`ConIn`), o binário roda sempre em console, mesmo sem TTY — não há UI para mostrar. Se algo for encontrado **e** stdin **não** for um terminal real (TTY) — executável aberto por duplo-clique num gerenciador de arquivos, por exemplo — ele abre uma **janela Fyne de verdade**; não é o mesmo renderer PO-UI/web do `advplc serve`, standalone e web são dois caminhos de UI independentes, e o binário `build` nunca usa PO-UI. Com TTY presente e algo detectado, roda em console.
+**Detecção:** Varre o bytecode em busca de `OP_CALL_NATIVE` a UI natives (`FWGetText`, `FWMenuSelect`) e `OP_NEW_INSTANCE` de componentes (`FWMBrowse`, `MSDIALOG` e afins) ou anotações REST (`@Get`/`@Post`/etc). Se nada disso for encontrado (ex.: programa que só usa `ConOut`/`ConIn`), o binário roda sempre em console, mesmo sem TTY — não há UI para mostrar. Se algo for encontrado **e** stdin **não** for um terminal real (TTY) — executável aberto por duplo-clique num gerenciador de arquivos, por exemplo — ele abre uma **janela Fyne de verdade**; não é o mesmo renderer X-Polio/web do `advplc serve`, standalone e web são dois caminhos de UI independentes, e o binário `build` nunca usa X-Polio. Com TTY presente e algo detectado, roda em console.
 
 Três formas de decidir esse comportamento, do mais fraco ao mais forte:
 
@@ -1162,7 +1162,7 @@ com thinking (quando a arquitetura entrar no motor).
 **Padrão:** Float32 (rápido, para ML) é o tipo padrão. Float64 entra sob demanda para cálculo exato (álgebra linear, geometria). As operações respeitam dtype e promovem para float64 se qualquer operando for f64.
 
 Exemplo:
-```advpl
+```xbase
 Local oA := Tensor():New({2,2}, "float64")
 Local oB := oA:Add(Tensor():New({2,2}))  // promocão: resultado é f64
 ```
@@ -1179,12 +1179,12 @@ Local oB := oA:Add(Tensor():New({2,2}))  // promocão: resultado é f64
 
 ### Treinamento Neural (pt_neural.prw): Pequeno Modelo
 
-**Status:** LM neural char-level treinado 100% com Autodiff/SGD em AdvPL puro (`pt_neural.prw`).
+**Status:** LM neural char-level treinado 100% com Autodiff/SGD em X-Polio puro (`pt_neural.prw`).
 
 **Limitações:**
 - **Tamanho:** Modelo pequeno (embedding dim 50, hidden 200); em corpus pequeno pode overfitar
 - **Coerência:** Em corpus complexo (e.g., _Dom Casmurro_ em prosa literária), gera morfologia correta mas coerência limitada — n-grama local não captura dependências longas
-- **Velocidade:** VM interpretada + float em AdvPL = lento; treino de 1 época em corpus 72k tokens leva ~30–90s
+- **Velocidade:** VM interpretada + float em X-Polio = lento; treino de 1 época em corpus 72k tokens leva ~30–90s
 - **Sem generalização:** Modelo pequeno em corpus finito tende a decorar + aprender padrão; não generaliza a problemas novos
 
 Ressalva: Prova de conceito que treino real funciona; não é um LLM produção.
@@ -1222,7 +1222,7 @@ Ressalva: Prova de conceito que treino real funciona; não é um LLM produção.
 `pkg/vm/*_native.go` (729 registradas na contagem do `CHANGELOG.md
 [3.0.0]`, crescendo a cada release — não é um número fixo). Muitas são
 stubs/no-ops (ex.: `FWCLEARHLP`, `HELP`, `MSDOCUMENT`) por design, para
-compatibilidade sintática com corpora Protheus reais sem implementar
+compatibilidade sintática com corpora reais sem implementar
 comportamento que nenhum caso de uso exercitou.
 
 ### Tabela de Opcodes
@@ -1235,7 +1235,7 @@ Consulte `./docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` para tabela detalhada e ex
 
 ### Resource Limits (Proteção contra DoS)
 
-**Status:** AdvPP v2.0.3 impõe limites duros de recurso (CWE-400 Uncontrolled Resource Consumption):
+**Status:** X-Polio v2.0.3 impõe limites duros de recurso (CWE-400 Uncontrolled Resource Consumption):
 
 | Limite | Valor | Controle |
 |--------|-------|----------|
@@ -1253,9 +1253,9 @@ Ultrapassar esses limites retorna erro capturável via `Try/Catch` ou falha grac
 
 ### Versão da Extensão VS Code
 
-**Status:** Extensão AdvPL/TLPP (marketplace + `.vsix` em Releases) segue a mesma versão do compilador — confira `tools/vscode-advpl/package.json` para o número exato publicado no momento (atualizado a cada release do `advplc`, não é reafirmado aqui para não ficar desatualizado).
+**Status:** Extensão X-Polio (marketplace + `.vsix` em Releases) segue a mesma versão do compilador — confira `tools/vscode-advpl/package.json` para o número exato publicado no momento (atualizado a cada release do `advplc`, não é reafirmado aqui para não ficar desatualizado).
 
-**Incluída:** Compilador AdvPP embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64); F5 e F9 para run/debug.
+**Incluída:** Compilador X-Polio embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64); F5 e F9 para run/debug.
 
 ## Licença
 

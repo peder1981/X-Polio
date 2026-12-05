@@ -1,4 +1,4 @@
-# AdvPP v2.0.3 Integral Audit — Consolidation Summary
+# X-Polio v2.0.3 Integral Audit — Consolidation Summary
 
 **Date:** 2026-07-29  
 **Status:** Security ✅ + Stability ✅ | Documentation ⏳ | Integration ⏳  

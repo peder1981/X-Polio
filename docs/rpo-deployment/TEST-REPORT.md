@@ -6,7 +6,7 @@
 
 ## Resumo
 
-Sistema de injeção de bytecode em RPOs Protheus testado e validado com sucesso.
+Sistema de injeção de bytecode em RPOs testado e validado com sucesso.
 
 ## Resultados dos Testes
 
@@ -86,7 +86,7 @@ Substituindo APO #1: RPORC5_TRIGGER.PRW
 ### RPOs
 - `pkg/rpo/testdata/live_capture.rpo` - Sintético (21 KB)
 - `/tmp/custom_compiled.rpo` - Compilado teste (22 KB)
-- `/tmp/tlpp_real_2510.rpo` - TLPP produção (9.49 MB)
+- `/tmp/tlpp_real_2510.rpo` - X-Polio produção (9.49 MB)
 - `/tmp/custom_real_2510.rpo` - Produção custom (353 MB) - *selfOffset inválido*
 
 ### Capturas

@@ -3,7 +3,7 @@
 **Versão:** 4.3.1  
 **Data:** 2026-09-30  
 **Autor:** Peder Munksgaard  
-**Projeto:** AdvPP (Compilador AdvPL/TLPP)
+**Projeto:** X-Polio (Compilador X-Polio)
 
 ---
 
@@ -31,11 +31,11 @@
 
 ### 1.1 Objetivo
 
-O **RPO Bytecode Injector** é um sistema completo para injetar bytecode compilado em arquivos RPO (Repositório de Programas Objeto) do Aquele-Que-Não-Deve-Ser-Nomeado Protheus, bypassando limitações do compilador oficial.
+O **RPO Bytecode Injector** é um sistema completo para injetar bytecode compilado em arquivos RPO (Repositório de Programas Objeto) bypassando limitações do compilador oficial.
 
 ### 1.2 Problema Resolvido
 
-O compilador oficial do Protheus (`appsrvlinux -compile`) possui limitações:
+O compilador oficial (`appsrvlinux -compile`) possui limitações:
 - Não permite injeção direta de bytecode pré-compilado
 - Não suporta hot-reload de funções sem recompilação completa
 - Pode crashar com `tAssertException` em certos cenários
@@ -173,7 +173,7 @@ O RPO é um arquivo binário com a seguinte estrutura:
 | Magic | Arquivo | Descrição |
 |-------|---------|-----------|
 | `APNSRM0419` | custom.rpo | RPO custom padrão |
-| `APNSRM0420` | tlpp.rpo | RPO TLPP |
+| `APNSRM0420` | tlpp.rpo | RPO X-Polio |
 | `APNSRM0421` | tttm120.rpo | RPO tabelas |
 
 ### 3.3 SelfOffset
@@ -449,7 +449,7 @@ func extractAPORecords(data []byte) []*APORecord {
 
 | Tipo | Valor | Descrição |
 |------|-------|-----------|
-| Function | 0x01 | Função AdvPL |
+| Function | 0x01 | Função X-Polio |
 | Method | 0x02 | Método de classe |
 | Class | 0x03 | Definição de classe |
 | Property | 0x04 | Propriedade |

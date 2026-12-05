@@ -5,7 +5,7 @@
 
 ## Resumo Executivo
 
-Sessão concluída com sucesso na implementação e teste end-to-end do sistema de injeção de bytecode em RPOs do Protheus. O workflow completo está funcional:
+Sessão concluída com sucesso na implementação e teste end-to-end do sistema de injeção de bytecode em RPOs. O workflow completo está funcional:
 
 ```
 Compilação → Captura de chaves → Parsing RPO → Decodificação → Injeção → Recriptografia → Validação

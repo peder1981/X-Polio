@@ -7,7 +7,7 @@
 ## Conclusão
 
 Após ampla investigação, implementamos uma **abordagem alternativa** para
-injeção de bytecode em RPOs do Protheus, contornando o bug do appserver
+injeção de bytecode em RPOs contornando o bug do appserver
 24.3.1.1 que impede o uso do comando `-compile`.
 
 ## Ambiente Docker Criado
@@ -49,7 +49,7 @@ O appserver 24.3.1.1 falha ao usar o comando `-compile` com o erro:
 - Parâmetro `-rootpath`
 - Variável de ambiente
 - Symlink para INI
-- Diferentes usuários (root, totvs)
+- Diferentes usuários (root, usuário de serviço)
 - Diferentes diretórios de trabalho
 
 **Comportamento observado:**

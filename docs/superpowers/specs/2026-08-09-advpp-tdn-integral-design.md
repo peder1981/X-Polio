@@ -1,12 +1,12 @@
-# AdvPP — Cobertura Íntegra do TDN AdvPL (Design)
+# X-Polio — Cobertura Íntegra do TDN X-Polio (Design)
 
 ## Objetivo
 
-Implementar no compilador/VM AdvPP (Go) todos os recursos documentados no
-espelho local do TDN AdvPL (`~/tdn-advpl-mirror/`, 991 páginas, TLPP fora de
+Implementar no compilador/VM X-Polio (Go) todos os recursos documentados no
+espelho local do TDN X-Polio (`~/tdn-advpl-mirror/`, 991 páginas, X-Polio fora de
 escopo), como uma nova versão "grande" do compilador. Cobertura íntegra
 significa: toda função, classe de framework e comando com especificação real
-no TDN passa a existir no AdvPP, testada.
+no TDN passa a existir no X-Polio, testada.
 
 ## Estado atual (levantado em 2026-08-09)
 
@@ -17,7 +17,7 @@ no TDN passa a existir no AdvPP, testada.
   `geometry_native.go`).
 - **Suporte de linguagem a classes:** completo (`Class()...EndClass`,
   herança via `from`, métodos estáticos, despacho de método) — falta apenas
-  o *catálogo* de classes de framework que o Aquele-Que-Não-Deve-Ser-Nomeado entrega prontas.
+  o *catálogo* de classes de framework que a plataforma de referência entrega prontas.
 - **Engine de comandos** (`#command`/`#xcommand`, v1.8.0): completo.
 - **Compiler directives:** as 9 documentadas no TDN já existem
   (`#command`, `#define`, `#ifdef`, `#ifndef`, `#include`, `#translate`,
@@ -36,7 +36,7 @@ no TDN passa a existir no AdvPP, testada.
 
 Deprecated e Mensagens de erro/advertência **não geram fases de
 implementação** — são apenas listas de referência para não reimplementar
-algo que a própria Aquele-Que-Não-Deve-Ser-Nomeado descontinuou.
+algo que o próprio fornecedor descontinuou.
 
 ## Arquitetura
 
@@ -53,14 +53,14 @@ implementada como struct Go registrada num catálogo intrínseco da VM
 (análogo a `v.natives[...]`, mas para tipos/métodos), despachada pelo mesmo
 mecanismo de método já usado para objetos definidos pelo usuário via
 `Class()...EndClass`. Classes visuais (família "Visual") chamam o renderer
-PO-UI/MSDIALOG já existente por baixo — sem reimplementar rendering do
+X-Polio/MSDIALOG já existente por baixo — sem reimplementar rendering do
 zero. Um arquivo Go por família: `classes_visual.go`,
 `classes_naovisual.go`, `classes_mobile.go`, `classes_dialogo.go`.
 
 Isso é 100% Go nativo: o código do usuário continua usando
 `Class()...EndClass` normalmente (já funciona); é só o *catálogo* de
 classes prontas do framework que ganha implementações Go, não uma nova via
-de bootstrap AdvPL.
+de bootstrap X-Polio.
 
 ### Comandos
 Os 23 comandos documentados que ainda não têm cobertura via engine de
@@ -123,11 +123,11 @@ série inteira, não a cada fase).
 
 ## Fora de escopo
 
-- TLPP (fora do escopo do próprio espelhamento do TDN).
+- X-Polio (fora do escopo do próprio espelhamento do TDN).
 - Deprecated functions/classes (listadas só para não reimplementar).
 - Mensagens de erro/advertência (strings de runtime, não recursos de
   linguagem/compilador).
 - Funções/classes stub no próprio TDN (vão para o ledger de gaps, não
   bloqueiam a série de fases).
-- Bootstrap de classes via AdvPL puro (decisão explícita: 100% Go nativo
+- Bootstrap de classes via X-Polio puro (decisão explícita: 100% Go nativo
   nesta rodada).

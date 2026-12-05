@@ -130,7 +130,7 @@
 **Test File:** `tests/readme_examples_test.prw`
 
 **Structure:**
-```advpl
+```xbase
 // --- Servidor MCP ---
 User Function TestMCPServerExample()
     // Example from README, lines X–Y

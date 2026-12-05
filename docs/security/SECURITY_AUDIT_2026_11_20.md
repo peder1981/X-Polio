@@ -37,7 +37,7 @@ todas terminam com erro limpo ou sucesso, sem pânico nem travamento.
 
 ## Revisado e mantido (por design)
 
-- `WaitRun`, I/O de arquivo, SQL e DynCall do AdvPL: capacidades da
+- `WaitRun`, I/O de arquivo, SQL e DynCall do X-Polio: capacidades da
   linguagem, executam com os privilégios de quem roda o programa.
 - `WSRestServer`/`GRPCServer` escutando em todas as interfaces: é o
   servidor da aplicação do usuário (endereço definido no fonte). REST já

@@ -19,7 +19,7 @@
 
 ## Resumo Executivo
 
-A descriptografia **offline** do RPO (Repositório de Programas Objeto) do Protheus
+A descriptografia **offline** do RPO (Repositório de Programas Objeto)
 **não foi alcançada**, mas o mecanismo completo foi **identificado e documentado**.
 A chave AES é **gerada por sessão** e armazenada internamente no objeto `tCryptoEVP`,
 inacessível via APIs padrão do OpenSSL.

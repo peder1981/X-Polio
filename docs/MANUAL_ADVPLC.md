@@ -1,8 +1,8 @@
-# Manual do Usuário - AdvPlc (Compilador AdvPL/TLPP)
+# Manual do Usuário - AdvPlc (Compilador X-Polio)
 
 ## Introdução
 
-O AdvPlc é o compilador oficial do AdvPP para as linguagens AdvPL e TLPP. Ele processa código fonte e gera bytecode executável pela máquina virtual do AdvPP, suportando tanto a sintaxe clássica do AdvPL quanto as extensões modernas do TLPP.
+O AdvPlc é o compilador oficial do X-Polio para as linguagens X-Polio. Ele processa código fonte e gera bytecode executável pela máquina virtual do X-Polio, suportando tanto a sintaxe clássica do X-Polio quanto as extensões modernas do X-Polio.
 
 ## Requisitos do Sistema
 
@@ -14,7 +14,7 @@ O AdvPlc é o compilador oficial do AdvPP para as linguagens AdvPL e TLPP. Ele p
 
 ### Via Release do GitHub (recomendado)
 
-Baixe o pacote da sua plataforma em https://github.com/peder1981/AdvPP/releases:
+Baixe o pacote da sua plataforma em https://github.com/peder1981/X-Polio/releases:
 
 - `advpp-cli-<versão>-linux-amd64.tar.gz` / `linux-arm64`
 - `advpp-cli-<versão>-windows-amd64.zip`
@@ -33,8 +33,8 @@ sudo dpkg -i advpp_*_amd64.deb
 
 ```bash
 # Clonar repositório
-git clone https://github.com/peder1981/AdvPP.git
-cd AdvPP
+git clone https://github.com/peder1981/X-Polio.git
+cd X-Polio
 
 # Compilar todas as ferramentas
 make build
@@ -49,7 +49,7 @@ make cross
 
 O AdvPlc é um compilador que:
 
-- **Processa código fonte** AdvPL/TLPP
+- **Processa código fonte** X-Polio
 - **Gera bytecode** para a máquina virtual
 - **Valida sintaxe** e semântica
 - **Otimiza código** para melhor performance
@@ -124,7 +124,7 @@ Quando o erro tem posição, `line`/`col` trazem linha e coluna e `message` traz
 texto sem o sufixo de arquivo (é o que o `AdvCodeEditor` usa para marcar o erro).
 Sem posição reconhecível, só `message`.
 
-Avisos não reprovam o arquivo: o código compila (como no Protheus), mas merece
+Avisos não reprovam o arquivo: o código compila (como no ERP de referência), mas merece
 atenção. Hoje o caso é o terminador de bloco órfão (`EndIf`, `Next`, `End`,
 `EndDo`... sem bloco aberto). No modo humano saem no stderr como
 `Aviso: b.prw:4:2: EndIf sem bloco aberto (ignorado)`; no JSON, em
@@ -150,7 +150,7 @@ Embute bytecode e runtime num executável independente (requer Go instalado,
 ou a variável `ADVPP_SRC` apontando para um checkout deste repositório).
 
 O binário resultante detecta sozinho se deve rodar em console ou abrir uma
-janela **Fyne** (GUI desktop nativa, não é PO-UI/web): varre o bytecode em
+janela **Fyne** (GUI desktop nativa, não é X-Polio/web): varre o bytecode em
 busca de UI natives (`FWGetText`, `FWMenuSelect`), instanciação de
 componentes (`FWMBrowse`, `MSDIALOG` e afins) ou anotações REST
 (`@Get`/`@Post`/etc). Se nada disso for encontrado, roda sempre em console
@@ -178,7 +178,7 @@ advplc serve programa.prw --port 9000
 advplc serve programa.prw --watch       # hot reload ao salvar o fonte
 advplc serve --apps ./apps --home inicio  # vários programas num servidor
 advplc serve ./fontes --main U_MinhaTela  # projeto (RPO): tela + REST de todos os fontes
-advplc serve --poui-app ./meu-app ./fontes  # app PO-UI externo + REST dos fontes
+advplc serve --poui-app ./meu-app ./fontes  # app X-Polio externo + REST dos fontes
 ```
 
 Com `--apps <dir>`, cada `<dir>/<nome>.prw` (ou `.tlpp`) vira o app
@@ -191,8 +191,8 @@ recebem `ADVPP_APPS_DIR` (caminho absoluto do diretório) para listar os
 apps com `Directory()`, e um app abre outro com `PoApp:Open(cNome)`.
 
 Executa o programa no servidor (mesma VM, mesmo banco `ADVPP.db`) e
-renderiza a interface no browser com **PO-UI** (framework visual da
-Aquele-Que-Não-Deve-Ser-Nomeado), embutida no próprio binário — não precisa de Node, npm ou
+renderiza a interface no browser com **X-Polio** (framework visual da
+plataforma de referência), embutida no próprio binário — não precisa de Node, npm ou
 SmartClient. Cada aba/recarga do browser cria uma sessão com VM isolada
 e conexão própria ao banco.
 
@@ -211,12 +211,12 @@ que mostraria detalhes internos — banco, migrações — a qualquer visitante.
 
 O que é renderizado:
 
-| Recurso AdvPL | No browser |
+| Recurso X-Polio | No browser |
 |---------------|------------|
 | `ConOut(...)` | Console em tempo real |
-| `MsgInfo`/`MsgStop`/`MsgAlert`/`MsgYesNo`/`Alert` | Diálogos PO-UI que bloqueiam a execução até a resposta |
+| `MsgInfo`/`MsgStop`/`MsgAlert`/`MsgYesNo`/`Alert` | Diálogos X-Polio que bloqueiam a execução até a resposta |
 | `FWMBrowse():New()` + `SetAlias("SA1")` + `SetDescription(...)` + `Activate()` | **`po-table`** com colunas e títulos do dicionário SX3; Incluir/Editar abrem **`po-dynamic-form`** gerado do dicionário; Excluir faz soft-delete (`D_E_L_E_T_='*'`) |
-| `DEFINE MSDIALOG` + `@ linha,coluna SAY/GET/BUTTON` + `ACTIVATE MSDIALOG` | Modal PO-UI montado por heurística de grade; o que o usuário digita nos `GET`s **volta para as variáveis** do programa |
+| `DEFINE MSDIALOG` + `@ linha,coluna SAY/GET/BUTTON` + `ACTIVATE MSDIALOG` | Modal X-Polio montado por heurística de grade; o que o usuário digita nos `GET`s **volta para as variáveis** do programa |
 
 Com `--watch` (ou `-w`), o fonte é recompilado a cada alteração e todas
 as sessões do browser recarregam automaticamente; erro de compilação
@@ -224,7 +224,7 @@ aparece no console do browser sem recarregar.
 
 A porta padrão pode ser fixada em `~/.advpp/advpp_config.json`
 (`"webui_port": "9000"`) — configuração compartilhada entre todas as
-ferramentas AdvPP.
+ferramentas X-Polio.
 
 Limitações atuais do MSDIALOG web: codeblocks não capturam variáveis
 locais (`ACTION {|| oDlg:End()}` não fecha o diálogo — qualquer clique
@@ -242,7 +242,7 @@ advplc version                # versão do compilador
 ### Inspeção e manipulação de RPO (`advplc rpo`)
 
 O RPO (Repositório de Programas Objeto) é o container binário onde o
-appserver Protheus guarda o P-Code compilado. O `advplc` lê e escreve a
+appserver guarda o P-Code compilado. O `advplc` lê e escreve a
 **estrutura de container** do RPO (cabeçalho, ponteiro de auto-referência,
 footer) de forma segura — round-trip byte-a-byte idêntico, verificado
 contra RPOs reais de até 379 MB. O conteúdo compilado em si (P-Code) é
@@ -417,7 +417,7 @@ advplc rpo extract custom.rpo   # agora lê custom.rpo.extract.json
 ### Banco de dados compartilhado
 
 Sem `--db-path`, o runtime resolve o banco na mesma ordem de todas as
-ferramentas AdvPP: variável `ADVPP_DB` → config `~/.advpp/advpp_config.json`
+ferramentas X-Polio: variável `ADVPP_DB` → config `~/.advpp/advpp_config.json`
 (só se esse arquivo já existir) → banco local `./advpp.db` no diretório de
 trabalho atual, criado automaticamente. Assim `DBSelectArea`/`DBSeek`/
 `RecCount`/`RetSqlName` etc. já funcionam sem nenhuma configuração prévia,
@@ -426,15 +426,15 @@ diretório) usa para criar/editar tabelas.
 
 ### Encoding CP-1252
 
-Fontes em CP-1252 (padrão Protheus) são detectados e convertidos
+Fontes em CP-1252 (padrão) são detectados e convertidos
 automaticamente para UTF-8 por conversor interno 100% Go — não há
 dependência do `iconv` e o comportamento é idêntico em Linux, Windows e macOS.
 
-## Sintaxe AdvPL
+## Sintaxe X-Polio
 
 ### Estrutura Básica
 
-```advpl
+```xbase
 // Comentário de linha
 /* Comentário de bloco */
 
@@ -452,7 +452,7 @@ return nVar1
 
 ### User Functions
 
-```advpl
+```xbase
 user function NomeUF(param1)
     local nResult := 0
     
@@ -464,7 +464,7 @@ return nResult
 
 ### Variáveis
 
-```advpl
+```xbase
 // Variáveis locais
 local nNumero := 0
 local cTexto := "Hello"
@@ -481,7 +481,7 @@ public nPublico := 0
 
 ### Estruturas de Controle
 
-```advpl
+```xbase
 // If/Else
 if nValor > 10
     Alert("Maior que 10")
@@ -512,7 +512,7 @@ endcase
 
 ### Funções de Manipulação de Dados
 
-```advpl
+```xbase
 // Database
 dbSelectArea("SA1")
 dbSeek("001")
@@ -530,7 +530,7 @@ O pré-processador expande de verdade comandos customizados definidos em
 headers `.ch`, no estilo do pré-processador do Clipper — não é só
 sintaxe reconhecida e descartada.
 
-```advpl
+```xbase
 #command STORE HEADER <cA> TO <aH> [FOR <for>] ;
       => SX3->(dbSetOrder(1)) ;
        ; SX3->(DBEval({|| AaDd(<aH>,{SX3->X3_CAMPO})}, {|| PLSCHKNIV(<for>) }))
@@ -569,11 +569,11 @@ com `;` no final — mesma convenção do código comum.
   reais mais comuns, mas construções muito incomuns dentro dos
   argumentos capturados podem não ser preservadas perfeitamente.
 
-## Sintaxe TLPP
+## Sintaxe X-Polio
 
 ### Classes
 
-```tlpp
+```xbase
 class MinhaClasse
     private:
         nValor := 0
@@ -602,7 +602,7 @@ return
 
 ### Interfaces
 
-```tlpp
+```xbase
 interface IMinhaInterface
     method Metodo1()
     method Metodo2()
@@ -617,13 +617,13 @@ endclass
 
 **Limitação conhecida:** `interface...endinterface` é parseado como declaração
 real (`InterfaceDecl`, com seus métodos). Já a cláusula `implements` na
-`class` é aceita apenas sintaticamente — o AdvPP **não** valida que a classe
+`class` é aceita apenas sintaticamente — o X-Polio **não** valida que a classe
 de fato implementa os métodos da interface, nem falha a compilação se algum
 método faltar.
 
 ### Operadores
 
-```tlpp
+```xbase
 class Numero
     private:
         nValor := 0
@@ -642,7 +642,7 @@ return nResult
 
 ### Try/Catch
 
-```tlpp
+```xbase
 try
     // Código que pode gerar erro
     nResult := 10 / 0
@@ -657,7 +657,7 @@ endtry
 
 ### JSON Inline
 
-```tlpp
+```xbase
 local jData := {
     "nome": "João",
     "idade": 30,
@@ -670,7 +670,7 @@ local nIdade := jData["idade"]
 
 ### Namespaces
 
-```tlpp
+```xbase
 namespace MeuNamespace
 
 class MinhaClasse
@@ -685,7 +685,7 @@ local obj := MeuNamespace.MinhaClasse()
 
 ### Tipagem
 
-```tlpp
+```xbase
 // Tipos explícitos
 function Soma(n1: numeric, n2: numeric): numeric
 return n1 + n2
@@ -697,7 +697,7 @@ local cTexto := "Hello" // character
 
 ### Parâmetros Nomeados
 
-```tlpp
+```xbase
 function MinhaFuncao(p1, p2, p3)
     // ...
 return
@@ -711,7 +711,7 @@ MinhaFuncao(p3=10, p1=20, p2=30)
 ### Erros de Sintaxe
 
 **Erro: Esperado ';'**
-```advpl
+```xbase
 // Errado
 local nVar := 0
 
@@ -720,7 +720,7 @@ local nVar := 0;
 ```
 
 **Erro: Parênteses não fechados**
-```advpl
+```xbase
 // Errado
 if nValor > 10
     Alert("Maior"
@@ -734,7 +734,7 @@ endif
 ### Erros de Tipo
 
 **Erro: Tipo incompatível**
-```advpl
+```xbase
 // Errado
 local nNumero := "texto" // string em vez de número
 
@@ -746,7 +746,7 @@ local cTexto := "texto"
 ### Erros de Escopo
 
 **Erro: Variável não declarada**
-```advpl
+```xbase
 // Errado
 nValor := 10 // variável não declarada
 
@@ -757,7 +757,7 @@ local nValor := 10
 ### Erros de Include
 
 **Erro: Arquivo não encontrado**
-```advpl
+```xbase
 // Errado
 #include "arquivo_inexistente.ch"
 
@@ -767,7 +767,7 @@ local nValor := 10
 
 ## Performance
 
-O compilador é otimizado para fontes reais do Protheus: um arquivo de
+O compilador é otimizado para fontes reais: um arquivo de
 ~574KB compila em ~0,1s e um lote de 300 fontes reais é verificado em
 ~1,2s com `advplc check` paralelo (1 worker por CPU).
 
@@ -777,21 +777,21 @@ Não há níveis de otimização configuráveis — o bytecode gerado é único.
 
 ### StartJob
 
-```advpl
+```xbase
 // StartJob(cFunc, cEnv, lWait, params...)
 StartJob("U_Worker", "ENV", .F., "parametro")   // assíncrono
 StartJob("U_Worker", "ENV", .T., "parametro")   // síncrono (bloqueia)
 ```
 
 Cada job roda em uma VM isolada (memória própria, como um work process
-do Protheus) com sua própria conexão ao banco SQLite compartilhado.
+do servidor de aplicação) com sua própria conexão ao banco SQLite compartilhado.
 Jobs assíncronos pendentes são aguardados antes de o processo encerrar.
 
 ### FWGridProcess
 
 Processamento em grid com pool de threads (ver documentação TDN):
 
-```advpl
+```xbase
 oGrid := FWGridProcess():New("ROTINA", "Titulo", "Descricao", Nil, "", "U_GridWk", .T.)
 oGrid:SetThreadGrid(4)              // pool de 4 threads
 For nX := 1 To 100
@@ -809,12 +809,12 @@ Métodos suportados: `New`, `Activate`, `Execute`, `DeActivate`,
 `SetThreadGrid`, `SetMaxThreadGrid`, `CallExecute`, `StopExecute`,
 `IsFinished`, `SetAbort`, `SetAfterExecute`, `SetMeters`, `SetMaxMeter`,
 `SetIncMeter`, `SetNoParam`, `SaveLog`, `GetLastLog`.
-A interface gráfica de configuração do Protheus não é reproduzida
+A interface gráfica de configuração não é reproduzida
 (runtime headless); a semântica de processamento é completa.
 
 ## Motor de inferência LLM (classe `LLM`)
 
-O AdvPP embute um motor de inferência para modelos de linguagem
+O X-Polio embute um motor de inferência para modelos de linguagem
 quantizados em **I2_S** (pesos ternários -1/0/+1, formato BitNet) ou,
 desde v4.0.0, em **Q4_K/Q6_K** (ex.: conversões `Q4_K_M` como MiniCPM),
 escrito inteiramente em Go — sem CGO, sem `llama.cpp`, sem
@@ -823,7 +823,7 @@ Windows e macOS (amd64/arm64).
 
 ### Exemplo
 
-```advpl
+```xbase
 User Function LlmDemo()
     Local oLLM
     Local cModelo := "/caminho/Falcon3-3B-Instruct-1.58bit/ggml-model-i2_s.gguf"
@@ -888,17 +888,17 @@ referência (mesmo algoritmo do BitNet oficial) — ver
 
 ## Servidor MCP (classe `MCPServer`)
 
-O AdvPP fala **MCP (Model Context Protocol)** nativamente — um servidor
-que expõe funções AdvPL/TLPP como "tools" que qualquer cliente MCP
+O X-Polio fala **MCP (Model Context Protocol)** nativamente — um servidor
+que expõe funções X-Polio como "tools" que qualquer cliente MCP
 (Claude, outros agentes de IA) pode listar e chamar via JSON-RPC 2.0
 sobre stdio. Diferente do suporte a REST (`WSRESTFUL`/`WSSERVICE`/
 `@Get`/`@Post`), que hoje só **reconhece a sintaxe** e a descarta (sem
-subir servidor HTTP nem despachar nada — ver seção de Sintaxe TLPP), o
+subir servidor HTTP nem despachar nada — ver seção de Sintaxe X-Polio), o
 `MCPServer` **executa de verdade**.
 
 ### Exemplo
 
-```advpl
+```xbase
 User Function McpDemo()
     Local oMCP := MCPServer():New("meu-servidor", "1.0.0")
 
@@ -949,13 +949,13 @@ Testado com o **SDK oficial em Python do MCP** (`stdio_client` +
 
 ## gRPC embarcado (classes `GRPCServer` e `tGrpc`)
 
-O AdvPP embarca o framework [gRPC](https://grpc.io/) real
+O X-Polio embarca o framework [gRPC](https://grpc.io/) real
 (`google.golang.org/grpc`) — tanto para **expor** quanto para
 **consumir** serviços gRPC, com HTTP/2 e protobuf reais na wire.
 
 ### Servidor — `GRPCServer`
 
-```advpl
+```xbase
 User Function Ping(oParams)
     Local oResp := JsonObject():New()
     oResp["pong"] := "hello " + oParams["name"]
@@ -968,7 +968,7 @@ User Function GrpcDemo()
 Return
 ```
 
-AdvPL/TLPP não tem como declarar tipos `.proto` estaticamente — por
+X-Polio não tem como declarar tipos `.proto` estaticamente — por
 isso `GRPCServer` define em runtime um único tipo de mensagem genérico
 (`message JsonEnvelope { string json = 1; }`) reaproveitado por toda
 RPC, com **Server Reflection habilitada**: qualquer cliente gRPC real
@@ -987,7 +987,7 @@ JSON) e o retorno da função vira o corpo JSON da resposta.
 
 ### Cliente — `tGrpc`
 
-```advpl
+```xbase
 User Function GrpcClientDemo()
     Local oClient := tGrpc():New("smartlink.proto", "localhost", 50051)
     If oClient:isRunning()
@@ -1007,7 +1007,7 @@ completo em `docs/tdn-known-limitations.md`.
 
 ### Compilação via IDE
 
-O AdvPP IDE integra o AdvPlc automaticamente:
+O X-Polio IDE integra o AdvPlc automaticamente:
 
 1. Abra o arquivo no editor
 2. Pressione **F5** para compilar
@@ -1080,7 +1080,7 @@ projeto/
 
 ### Comentários
 
-```advpl
+```xbase
 // Comentário de linha - use para explicações curtas
 
 /*
@@ -1100,7 +1100,7 @@ return
 
 ### Validação
 
-```advpl
+```xbase
 // Valide entradas
 if Empty(cNome)
     Alert("Nome obrigatório")
@@ -1187,7 +1187,7 @@ advplc -v arquivo.prw
 
 ### Exemplo 1: Hello World
 
-```advpl
+```xbase
 #include "totvs.ch"
 
 function Hello()
@@ -1197,7 +1197,7 @@ return
 
 ### Exemplo 2: Função Matemática
 
-```advpl
+```xbase
 function Soma(n1, n2)
     local nResult := 0
     
@@ -1208,7 +1208,7 @@ return nResult
 
 ### Exemplo 3: Manipulação de Banco
 
-```advpl
+```xbase
 function ConsultaCliente(cCod)
     local cNome := ""
     
@@ -1222,9 +1222,9 @@ function ConsultaCliente(cCod)
 return cNome
 ```
 
-### Exemplo 4: Classe TLPP
+### Exemplo 4: Classe X-Polio
 
-```tlpp
+```xbase
 class Pessoa
     private:
         cNome := ""
@@ -1283,6 +1283,6 @@ advplc --help
 
 ## Conclusão
 
-O AdvPlc é um compilador poderoso e flexível para AdvPL/TLPP, suportando tanto a sintaxe clássica quanto as extensões modernas. Com este manual, você deve ser capaz de compilar código fonte, otimizar performance e resolver problemas comuns de compilação.
+O AdvPlc é um compilador poderoso e flexível para X-Polio, suportando tanto a sintaxe clássica quanto as extensões modernas. Com este manual, você deve ser capaz de compilar código fonte, otimizar performance e resolver problemas comuns de compilação.
 
-Para mais informações, visite a documentação oficial em https://github.com/peder1981/AdvPP.
+Para mais informações, visite a documentação oficial em https://github.com/peder1981/X-Polio.

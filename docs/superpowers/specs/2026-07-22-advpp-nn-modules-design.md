@@ -8,16 +8,16 @@ Constrói sobre `pkg/autograd` (S3a/S3b) e `pkg/tensor` (S2).
 
 ## Motivação
 
-O S3a/S3b já treinam, mas o código AdvPL gerencia pesos/bias e o laço à mão. Este
+O S3a/S3b já treinam, mas o código X-Polio gerencia pesos/bias e o laço à mão. Este
 ciclo encapsula camadas em **módulos** (`Linear`, `Embedding`) que carregam seus
 próprios parâmetros e um `Forward`, e um helper **`Fit`** para o laço de treino —
-para **definir e treinar um modelo em poucas linhas** de AdvPL.
+para **definir e treinar um modelo em poucas linhas** de X-Polio.
 
 ## Objetivos (escopo)
 
 - Pacote `pkg/nn`: **`Linear`** (W,b) e **`Embedding`** (tabela) — cada um com
   `Forward` (constrói o grafo via autograd) e `Params()` (para o otimizador).
-- Classes AdvPL `Linear` e `Embedding`; native **`Fit(bPasso, nEpocas)`** que roda
+- Classes X-Polio `Linear` e `Embedding`; native **`Fit(bPasso, nEpocas)`** que roda
   o laço avaliando um codeblock por época (usa closures do S1).
 - Testes: `go test` dos módulos (formas, grafo/grad); aceite treinando um MLP
   definido com módulos, conciso.
@@ -49,7 +49,7 @@ type Embedding struct { Table *autograd.Variable }
 - `(*Embedding).Forward(idx []int) (*autograd.Variable, error)` = `Table.IndexRows(idx)`.
 - `(*Embedding).Params()` = `{Table}`.
 
-## API AdvPL + ligação na VM
+## API X-Polio + ligação na VM
 
 - `Linear():New(nIn, nOut [, nScale])` (scale default 0.1). `oLin:Forward(oX)` →
   `Variable`. `oLin:Params()` → array de objetos `Variable` (`{W, b}`).
