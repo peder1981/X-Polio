@@ -1,0 +1,25 @@
+package trust
+
+import "errors"
+
+// Erros sentinela de ChainVerify. Todos os erros retornados pela
+// verificação de cadeia embrulham um destes via %w — use errors.Is para
+// classificar a falha sem depender do texto da mensagem.
+var (
+	// ErrBadChain indica cadeia malformada ou criptograficamente quebrada:
+	// tamanho fora de [1,3], elo ausente, chave do emissor ilegível,
+	// assinatura de um elo inválida ou raiz que não é autoassinada.
+	ErrBadChain = errors.New("cadeia de certificados inválida")
+	// ErrUntrusted indica cadeia íntegra cuja raiz não está ancorada no
+	// trust store (fingerprint ausente ou not_after da root vencido).
+	ErrUntrusted = errors.New("raiz fora do trust store")
+	// ErrExpired indica elo fora da janela de validade no instante de
+	// verificação. Not-yet-valid e expirado compartilham o sentinel.
+	ErrExpired = errors.New("certificado fora da janela de validade")
+	// ErrRevoked indica elo cujo fingerprint de subject consta em uma CRL.
+	// Revogar a raiz equivale a distrust — aplica-se a todos os elos.
+	ErrRevoked = errors.New("certificado revogado")
+	// ErrCRLMissing indica política revocation=required sem CRL aplicável
+	// cobrindo algum elo da cadeia.
+	ErrCRLMissing = errors.New("crl exigida pela política ausente")
+)
