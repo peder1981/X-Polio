@@ -19,7 +19,7 @@ func TestOpenDecrypterRejectsUnknownScheme(t *testing.T) {
 }
 
 func TestOpenRejectsURIWithoutScheme(t *testing.T) {
-	for _, uri := range []string{"", "build.key.json", "/tmp/build.key.json", "file"} {
+	for _, uri := range []string{"", ":x", "build.key.json", "/tmp/build.key.json", "file"} {
 		if _, err := OpenSigner(uri, nil); err == nil {
 			t.Fatalf("OpenSigner(%q) deveria falhar", uri)
 		}
@@ -73,11 +73,22 @@ func TestOpenDecrypterDelegatesToFileProvider(t *testing.T) {
 }
 
 func TestFileProviderNotImplementedYet(t *testing.T) {
-	if _, err := OpenSigner("file:///tmp/k.json", nil); err == nil {
-		t.Fatal("provider file:// deveria retornar erro de não implementado")
+	if _, err := OpenSigner("file:///tmp/k.json", nil); !errors.Is(err, errFileNotImplemented) {
+		t.Fatalf("esperava errFileNotImplemented, obtive %v", err)
 	}
-	if _, err := OpenDecrypter("file:///tmp/k.json", nil); err == nil {
-		t.Fatal("provider file:// deveria retornar erro de não implementado")
+	if _, err := OpenDecrypter("file:///tmp/k.json", nil); !errors.Is(err, errFileNotImplemented) {
+		t.Fatalf("esperava errFileNotImplemented, obtive %v", err)
+	}
+}
+
+func TestSchemeIsCaseInsensitive(t *testing.T) {
+	// FILE:// deve alcançar o backend file (stub), não cair em
+	// "scheme não suportado".
+	if _, err := OpenSigner("FILE://k.json", nil); !errors.Is(err, errFileNotImplemented) {
+		t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
+	}
+	if _, err := OpenDecrypter("File://k.json", nil); !errors.Is(err, errFileNotImplemented) {
+		t.Fatalf("scheme maiúsculo deveria despachar para file: %v", err)
 	}
 }
 
