@@ -159,6 +159,9 @@ func parseSigblock(data []byte, p, end int) (*Trailer, bool) {
 	l := len(b) // == sigblock_len, já conferido pelo fixpoint
 
 	flags := b[4]
+	if flags&^(flagEncrypted|flagRequiresSig) != 0 {
+		return nil, false // flags desconhecidos: fail-closed, como DisallowUnknownFields
+	}
 	var digest [32]byte
 	copy(digest[:], b[5:37])
 	payloadLen := binary.LittleEndian.Uint64(b[37:45])
@@ -210,6 +213,9 @@ func parseSigblock(data []byte, p, end int) (*Trailer, bool) {
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&e.Chain); err != nil {
 			return nil, false
+		}
+		if dec.More() {
+			return nil, false // trailing data após o JSON da cadeia
 		}
 		sigs = append(sigs, e)
 	}
@@ -277,6 +283,9 @@ func parseEncBlock(b []byte) (*EncBlock, bool) {
 	if err := dec.Decode(env); err != nil {
 		return nil, false
 	}
+	if dec.More() {
+		return nil, false // trailing data após o JSON do envelope
+	}
 	enc.Envelope = env
 	return enc, true
 }
@@ -289,6 +298,12 @@ func parseEncBlock(b []byte) (*EncBlock, bool) {
 // payload é conferido — divergência é ErrTampered (adulteração), não
 // ErrMalformed (formato). O payload devolvido compartilha o backing array do
 // arquivo lido; não o modifique.
+//
+// NOTA DE SEGURANÇA: este pacote verifica apenas FORMATO e digest. A
+// autenticidade do trailer vem exclusivamente da verificação de assinaturas
+// (Verify, Task 10): um SIGBLOCK forjado embutido no arquivo pode sequestrar
+// o parse, mas nunca passa na verificação criptográfica. Não confie em
+// Trailer.Sigs antes de Verify.
 func ExtractPayload(path string) (payload []byte, trailer *Trailer, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -312,7 +327,13 @@ func ExtractPayload(path string) (payload []byte, trailer *Trailer, err error) {
 // Determinístico: usado por Sign (Task 9) para carimbar o trailer e pelos
 // testes para gerar fixtures. Se t.Enc != nil, o bit flags.encrypted é
 // ligado; se t.Enc == nil, é desligado — marshal nunca emite flag órfão.
-func marshalTrailer(t *Trailer) []byte {
+// Falha (ErrMalformed) se algum campo exceder o espaço do seu campo de
+// comprimento (u8 para sig_count/alg_id/kem_alg, u32 para sig/JSON) ou se a
+// serialização JSON de chain/envelope falhar.
+func marshalTrailer(t *Trailer) ([]byte, error) {
+	if len(t.Sigs) > 255 {
+		return nil, fmt.Errorf("%w: sig_count %d excede 255", ErrMalformed, len(t.Sigs))
+	}
 	flags := t.Flags
 	if t.Enc != nil {
 		flags |= flagEncrypted
@@ -327,8 +348,14 @@ func marshalTrailer(t *Trailer) []byte {
 	var num [8]byte
 	binary.LittleEndian.PutUint64(num[:], t.PayloadLen)
 	sb = append(sb, num[:]...)
-	sb = append(sb, byte(len(t.Sigs))) // sig_count: chamador (Sign) garante <= 255
+	sb = append(sb, byte(len(t.Sigs)))
 	for _, s := range t.Sigs {
+		if len(s.Algorithm) > 255 {
+			return nil, fmt.Errorf("%w: alg_id de %d bytes excede 255", ErrMalformed, len(s.Algorithm))
+		}
+		if len(s.Signature) > math.MaxUint32 {
+			return nil, fmt.Errorf("%w: assinatura de %d bytes excede uint32", ErrMalformed, len(s.Signature))
+		}
 		sb = append(sb, byte(len(s.Algorithm)))
 		sb = append(sb, s.Algorithm...)
 		sb = appendU32(sb, uint32(len(s.Signature)))
@@ -337,7 +364,13 @@ func marshalTrailer(t *Trailer) []byte {
 		if len(chain) == 0 {
 			chain = []*pqc.Certificate{} // serializa "[]" e não "null"
 		}
-		chainJSON, _ := json.Marshal(chain)
+		chainJSON, err := json.Marshal(chain)
+		if err != nil {
+			return nil, fmt.Errorf("%w: cadeia não serializável: %v", ErrMalformed, err)
+		}
+		if len(chainJSON) > math.MaxUint32 {
+			return nil, fmt.Errorf("%w: cadeia JSON de %d bytes excede uint32", ErrMalformed, len(chainJSON))
+		}
 		sb = appendU32(sb, uint32(len(chainJSON)))
 		sb = append(sb, chainJSON...)
 	}
@@ -345,7 +378,16 @@ func marshalTrailer(t *Trailer) []byte {
 
 	var out []byte
 	if t.Enc != nil {
-		envJSON, _ := json.Marshal(t.Enc.Envelope)
+		if len(t.Enc.Algorithm) > 255 {
+			return nil, fmt.Errorf("%w: kem_alg de %d bytes excede 255", ErrMalformed, len(t.Enc.Algorithm))
+		}
+		envJSON, err := json.Marshal(t.Enc.Envelope)
+		if err != nil {
+			return nil, fmt.Errorf("%w: envelope não serializável: %v", ErrMalformed, err)
+		}
+		if len(envJSON) > math.MaxUint32 {
+			return nil, fmt.Errorf("%w: envelope JSON de %d bytes excede uint32", ErrMalformed, len(envJSON))
+		}
 		var eb []byte
 		eb = append(eb, 0, 0, 0, 0) // encblock_len, preenchido ao final
 		eb = append(eb, byte(len(t.Enc.Algorithm)))
@@ -357,7 +399,7 @@ func marshalTrailer(t *Trailer) []byte {
 	}
 	out = append(out, sb...)
 	out = append(out, TrailerMagic...)
-	return out
+	return out, nil
 }
 
 func appendU32(b []byte, v uint32) []byte {

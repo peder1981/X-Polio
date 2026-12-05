@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/advpl/compiler/pkg/pqc"
@@ -62,6 +63,15 @@ func sampleTrailer(payload []byte) *Trailer {
 	}
 }
 
+func mustMarshal(t *testing.T, tr *Trailer) []byte {
+	t.Helper()
+	b, err := marshalTrailer(tr)
+	if err != nil {
+		t.Fatalf("marshalTrailer: %v", err)
+	}
+	return b
+}
+
 // sigblockStart devolve o offset onde o SIGBLOCK começa num arquivo sem
 // ENCBLOCK: exatamente payload_len bytes após o início.
 func sigblockStart(t *testing.T, data []byte, payloadLen uint64) int {
@@ -76,7 +86,7 @@ func sigblockStart(t *testing.T, data []byte, payloadLen uint64) int {
 func marshalToFile(t *testing.T, dir, name string, payload []byte, tr *Trailer) string {
 	t.Helper()
 	path := filepath.Join(dir, name)
-	if err := os.WriteFile(path, append(append([]byte{}, payload...), marshalTrailer(tr)...), 0644); err != nil {
+	if err := os.WriteFile(path, append(append([]byte{}, payload...), mustMarshal(t, tr)...), 0644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 	return path
@@ -134,7 +144,7 @@ func TestParseTrailerMagicSemSigblock(t *testing.T) {
 func TestParseTrailerSigblockLenMentiroso(t *testing.T) {
 	payload := []byte("payload-123")
 	tr := sampleTrailer(payload)
-	data := append(append([]byte{}, payload...), marshalTrailer(tr)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
 
 	p := sigblockStart(t, data, tr.PayloadLen)
 	data[p] ^= 0xFF // corrompe o byte baixo de sigblock_len
@@ -146,7 +156,7 @@ func TestParseTrailerSigblockLenMentiroso(t *testing.T) {
 func TestParseTrailerPayloadLenDivergente(t *testing.T) {
 	payload := []byte("payload-123")
 	tr := sampleTrailer(payload)
-	data := append(append([]byte{}, payload...), marshalTrailer(tr)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
 
 	// payload_len está no offset 37 dentro do SIGBLOCK.
 	p := sigblockStart(t, data, tr.PayloadLen)
@@ -160,7 +170,7 @@ func TestParseTrailerSigCountZero(t *testing.T) {
 	payload := []byte("payload-123")
 	tr := sampleTrailer(payload)
 	tr.Sigs = nil // decisão de formato: sig_count == 0 não é trailer válido
-	data := append(append([]byte{}, payload...), marshalTrailer(tr)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
 	if _, err := ParseTrailer(data); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("esperava ErrMalformed para sig_count=0, veio %v", err)
 	}
@@ -169,7 +179,7 @@ func TestParseTrailerSigCountZero(t *testing.T) {
 func TestParseTrailerEncryptedSemEncblock(t *testing.T) {
 	payload := []byte("payload-123")
 	tr := sampleTrailer(payload)
-	data := append(append([]byte{}, payload...), marshalTrailer(tr)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
 
 	// Liga flags.encrypted à força sem inserir ENCBLOCK.
 	p := sigblockStart(t, data, tr.PayloadLen)
@@ -182,7 +192,7 @@ func TestParseTrailerEncryptedSemEncblock(t *testing.T) {
 func TestParseTrailerBoundsHostis(t *testing.T) {
 	payload := []byte("payload-123")
 	tr := sampleTrailer(payload)
-	base := append(append([]byte{}, payload...), marshalTrailer(tr)...)
+	base := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
 	p := sigblockStart(t, base, tr.PayloadLen)
 
 	casos := []struct {
@@ -235,7 +245,7 @@ func TestRoundTripMarshalParse(t *testing.T) {
 			CreatedAt:     "2026-12-04T00:00:00Z",
 		},
 	}
-	data := append(append([]byte{}, payload...), marshalTrailer(want)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, want)...)
 	got, err := ParseTrailer(data)
 	if err != nil {
 		t.Fatalf("ParseTrailer: %v", err)
@@ -248,7 +258,7 @@ func TestRoundTripMarshalParse(t *testing.T) {
 func TestRoundTripSemEncblock(t *testing.T) {
 	payload := []byte("abc")
 	want := sampleTrailer(payload)
-	data := append(append([]byte{}, payload...), marshalTrailer(want)...)
+	data := append(append([]byte{}, payload...), mustMarshal(t, want)...)
 	got, err := ParseTrailer(data)
 	if err != nil {
 		t.Fatalf("ParseTrailer: %v", err)
@@ -346,5 +356,156 @@ func TestExtractPayloadArquivoInexistente(t *testing.T) {
 func TestDigestSHA3(t *testing.T) {
 	if got := Digest(nil); got != sha3.Sum256(nil) {
 		t.Fatalf("Digest não é SHA3-256")
+	}
+}
+
+func TestParseTrailerFlagsDesconhecidos(t *testing.T) {
+	payload := []byte("payload-123")
+	tr := sampleTrailer(payload)
+	base := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
+	p := sigblockStart(t, base, tr.PayloadLen)
+
+	for _, flag := range []byte{0x02, 0x40} {
+		d := append([]byte{}, base...)
+		d[p+4] = flag // bit1 e bit6 não existem no formato: fail-closed
+		if _, err := ParseTrailer(d); !errors.Is(err, ErrMalformed) {
+			t.Fatalf("flag 0x%02x: esperava ErrMalformed, veio %v", flag, err)
+		}
+	}
+
+	// flagRequiresSig (bit7) é flag conhecido: aceito e preservado.
+	tr.Flags = flagRequiresSig
+	data := append(append([]byte{}, payload...), mustMarshal(t, tr)...)
+	got, err := ParseTrailer(data)
+	if err != nil {
+		t.Fatalf("flagRequiresSig rejeitado: %v", err)
+	}
+	if got.Flags != flagRequiresSig {
+		t.Fatalf("flags 0x%02x, esperado 0x%02x", got.Flags, flagRequiresSig)
+	}
+}
+
+func TestMarshalTrailerGuardasOverflow(t *testing.T) {
+	payload := []byte("payload-123")
+	tr := sampleTrailer(payload)
+
+	muitos := *tr
+	muitos.Sigs = make([]SigEntry, 256)
+	for i := range muitos.Sigs {
+		muitos.Sigs[i] = SigEntry{Algorithm: "A", Signature: []byte{1}}
+	}
+	if _, err := marshalTrailer(&muitos); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("sig_count>255: esperava ErrMalformed, veio %v", err)
+	}
+
+	algLongo := *tr
+	algLongo.Sigs = []SigEntry{{Algorithm: strings.Repeat("A", 256), Signature: []byte{1}}}
+	if _, err := marshalTrailer(&algLongo); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("alg_id>255: esperava ErrMalformed, veio %v", err)
+	}
+
+	kemLongo := *tr
+	kemLongo.Enc = &EncBlock{
+		Algorithm: strings.Repeat("K", 256),
+		Envelope:  &pqc.EncryptionEnvelope{Version: 1},
+	}
+	if _, err := marshalTrailer(&kemLongo); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("kem_alg>255: esperava ErrMalformed, veio %v", err)
+	}
+}
+
+// buildRawSigblock monta um SIGBLOCK à mão (header fixo + sig_count=1 +
+// entry crua) para exercitar caminhos que marshalTrailer nunca geraria.
+func buildRawSigblock(flags byte, payloadLen uint64, entry []byte) []byte {
+	sb := []byte{0, 0, 0, 0, flags}
+	sb = append(sb, make([]byte, 32)...)
+	var num [8]byte
+	binary.LittleEndian.PutUint64(num[:], payloadLen)
+	sb = append(sb, num[:]...)
+	sb = append(sb, 1) // sig_count
+	sb = append(sb, entry...)
+	binary.LittleEndian.PutUint32(sb[:4], uint32(len(sb)))
+	return sb
+}
+
+func rawEntry(alg string, sig, chainJSON []byte) []byte {
+	e := []byte{byte(len(alg))}
+	e = append(e, alg...)
+	e = appendU32(e, uint32(len(sig)))
+	e = append(e, sig...)
+	e = appendU32(e, uint32(len(chainJSON)))
+	e = append(e, chainJSON...)
+	return e
+}
+
+func TestParseTrailerChainJSONComTrailing(t *testing.T) {
+	payload := []byte("payload-123")
+	chain := []byte(`[{"version":2,"id":"x","issuer":"a","subject":"s","subject_algorithm":"ML-DSA-65","subject_public_key":"eA==","not_before":"2026-01-01T00:00:00Z","not_after":"2027-01-01T00:00:00Z"}] null`)
+	entry := rawEntry("A", []byte{1, 2}, chain)
+	sb := buildRawSigblock(0, uint64(len(payload)), entry)
+	data := append(append(append([]byte{}, payload...), sb...), TrailerMagic...)
+	if _, err := ParseTrailer(data); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("chain_json com trailing data: esperava ErrMalformed, veio %v", err)
+	}
+}
+
+func TestParseTrailerEnvelopeJSONComTrailing(t *testing.T) {
+	payload := []byte("payload-123")
+	envJSON := []byte(`{"version":1,"algorithm":"K","kem_ciphertext":"a2Vt","nonce":"bg==","ciphertext":"Yw==","created_at":"2026-12-04T00:00:00Z"} junk`)
+	var eb []byte
+	eb = append(eb, 0, 0, 0, 0)
+	eb = append(eb, byte(len("K")))
+	eb = append(eb, "K"...)
+	eb = appendU32(eb, uint32(len(envJSON)))
+	eb = append(eb, envJSON...)
+	binary.LittleEndian.PutUint32(eb[:4], uint32(len(eb)))
+
+	chain := []byte(`[]`)
+	entry := rawEntry("A", []byte{1}, chain)
+	sb := buildRawSigblock(flagEncrypted, uint64(len(payload)), entry)
+	data := append(append(append(append([]byte{}, payload...), eb...), sb...), TrailerMagic...)
+	if _, err := ParseTrailer(data); !errors.Is(err, ErrMalformed) {
+		t.Fatalf("envelope_json com trailing data: esperava ErrMalformed, veio %v", err)
+	}
+}
+
+func TestParseTrailerFalsoEmbutidoNoPayload(t *testing.T) {
+	// Um trailer completo e válido embutido no payload nunca vence: não é
+	// fixpoint (seu sigblock_len não aponta o bloco até o magic real) e,
+	// mesmo que fosse, o trailer mais interno — adjacente ao magic — é
+	// testado primeiro. Autenticidade é trabalho do Verify (Task 10).
+	fake := &Trailer{
+		Flags:         0,
+		PayloadDigest: Digest([]byte("FALSO")),
+		PayloadLen:    3,
+		Sigs:          []SigEntry{{Algorithm: "FAKE", Signature: []byte{9}, Chain: sampleChain()[:1]}},
+	}
+	payload := append(append([]byte("início-"), mustMarshal(t, fake)...), []byte("-fim")...)
+
+	real := sampleTrailer(payload)
+	data := append(append([]byte{}, payload...), mustMarshal(t, real)...)
+	got, err := ParseTrailer(data)
+	if err != nil {
+		t.Fatalf("ParseTrailer: %v", err)
+	}
+	if got.PayloadLen != uint64(len(payload)) || got.PayloadDigest != real.PayloadDigest {
+		t.Fatalf("parser devolveu trailer errado: len=%d digest=%x", got.PayloadLen, got.PayloadDigest)
+	}
+
+	// Variante: fixpoint forjado no fim do payload (u32 == tamanho até o
+	// magic), com bloco inválido — a validação estrita o descarta e o
+	// trailer real continua vencendo.
+	sbReal := mustMarshal(t, real)
+	payload2 := append([]byte{}, payload[:len(payload)-4]...)
+	var num [4]byte
+	binary.LittleEndian.PutUint32(num[:], uint32(len(sbReal)+4))
+	payload2 = append(payload2, num[:]...)
+	data2 := append(append([]byte{}, payload2...), sbReal...)
+	got, err = ParseTrailer(data2)
+	if err != nil {
+		t.Fatalf("ParseTrailer com fixpoint forjado: %v", err)
+	}
+	if got.PayloadDigest != real.PayloadDigest {
+		t.Fatalf("fixpoint forjado sequestrou o parse: %x", got.PayloadDigest)
 	}
 }
