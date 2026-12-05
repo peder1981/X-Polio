@@ -320,6 +320,12 @@ func resolvePassphraseEscrita(popts *keystore.OpenOptions) ([]byte, error) {
 // normalizaKeyURI aceita tanto URI com scheme (file:path, file:///abs)
 // quanto caminho simples — caminho sem ':' vira file:<path>.
 func normalizaKeyURI(key string) string {
+	// Caminho com volume Windows (C:\..., \\server\...) é caminho, não
+	// URI: sem este caso o ':' do drive letter faria "c" ser lido como
+	// scheme e o caminho seria rejeitado. Em Unix VolumeName é sempre "".
+	if filepath.VolumeName(key) != "" {
+		return "file:" + key
+	}
 	if strings.Contains(key, ":") {
 		return key
 	}
