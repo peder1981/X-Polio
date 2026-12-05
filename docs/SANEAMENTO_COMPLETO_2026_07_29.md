@@ -32,7 +32,7 @@ Todas as **12 inconsistências** identificadas no README.md foram **PERFEITAMENT
 - [x] Remover referência a tests/http_native_test.prw
 - [x] Fixar contradição MVC (remover "100% funciona")
 - [x] Atualizar autodiff docs (Adam, SoftmaxCE, módulos)
-- [x] Fixar paths para GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md
+- [x] Fixar paths para GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md
 
 **Resultado:** README reflete realidade do código. Sem false promises.
 
@@ -125,8 +125,8 @@ fixtures: 90 pass, 0 fail
 ### 🟠 MÉDIOS (5):
 
 8. **Path Reference**
-   - ❌ Antes: `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`
-   - ✅ Depois: `./GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`
+   - ❌ Antes: `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`
+   - ✅ Depois: `./GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`
    - Linhas: 823, 831, 750
 
 9. **tests/classifier_demo.prw Reference**

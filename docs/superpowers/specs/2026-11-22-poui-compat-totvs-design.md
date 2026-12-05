@@ -187,7 +187,7 @@ levantamento.
 1. `advplc check` em todos os 214 arquivos do corpus que usam o adapter: 0 erros.
 2. Pelo menos 5 fontes reais do corpus (de módulos diferentes, um deles com `oRest` e
    um com `WSRESTFUL` clássico) respondendo via HTTP contra o SQLite com fixture. A
-   resposta é comparada ao contrato documentado no TDN e no código do fonte.
+   resposta é comparada ao contrato documentado na referência técnica e no código do fonte.
 3. Testes de injeção (`filter` com aspas, `;`, `--`, campo não mapeado). Campo não
    mapeado devolve 400.
 
@@ -337,7 +337,7 @@ Cada componente leva teste Go (operações mount/patch) e uma fixture
 ## 11. Para quem implementa
 
 - Assinatura exata e semântica dos 3º e 4º argumentos de `AddMapFields` (provavelmente
-  "filtrável" e "ordenável"): confirmar no TDN ou nos fontes do corpus.
+  "filtrável" e "ordenável"): confirmar na referência técnica ou nos fontes do corpus.
 - API do `FwApiManager`.
 - Formato exato do evento X-Polio→JS que a lib escuta (linhas ~100-130 do
   `fesm2022/totvs-protheus-lib-core.mjs`).

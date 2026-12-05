@@ -1,12 +1,12 @@
 ---
-name: advpp-release
+name: x-polio-release
 description: Passo a passo completo pra publicar uma nova release do compilador X-Polio (CLI advplc + GUIs + extensão VS Code + deploy). Use quando o usuário pedir "nova release", "publicar release", "lançar versão", "release do X-Polio/compilador" ou equivalente, neste repositório.
 metadata:
   author: peder1981
   version: "1.0.0"
 ---
 
-# advpp-release
+# x-polio-release
 
 Processo de release do compilador X-Polio (`~/Projetos/X-Polio`). Seguir
 NA ORDEM — cada passo é um gate pro próximo, nenhum é opcional sem o
@@ -16,7 +16,7 @@ usuário dizer explicitamente pra pular.
 
 - `git log <última-tag>..HEAD --oneline` e `git diff --stat` — o que
   realmente mudou desde a última release.
-- SemVer: gap TDN novo/feature nova → `MINOR`; só fix/doc → `PATCH`;
+- SemVer: gap de compatibilidade novo/feature nova → `MINOR`; só fix/doc → `PATCH`;
   breaking change (raro, projeto valoriza compatibilidade) → `MAJOR`.
 - **Regra permanente do operador: nunca versão ≤ à última já
   publicada.** Conferir com `git tag --sort=-v:refname | head -1`
@@ -48,9 +48,9 @@ sem prosa de marketing, sem inflar.
 ## 3. Documentação afetada
 
 Atualizar só o que a mudança realmente toca, entre:
-`README.md`, `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md`,
+`README.md`, `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`,
 `docs/COMPONENT_STATUS.md`, `docs/PROTHEUS_COMPATIBILITY.md`,
-`docs/MANUAL_ADVPLC.md`, `docs/tdn-known-limitations.md`,
+`docs/MANUAL_X-POLIO.md`, `docs/tdn-known-limitations.md`,
 `docs/tdn-pendencias.md`, `ROADMAP.md` (fechar item se a release
 resolveu algo que estava lá).
 

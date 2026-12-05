@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give the X-Polio VM session-level "filial ativa" state (`RpcSetEnv`/`FWxFilial`, Protheus-style multi-empresa/filial) and teach `FWMBrowse` to auto-filter/auto-stamp by a `FILIAL` column, exactly like it already does for `D_E_L_E_T_`.
+**Goal:** Give the X-Polio VM session-level "filial ativa" state (`RpcSetEnv`/`FWxFilial`, multi-empresa/filial no estilo da plataforma de referência) and teach `FWMBrowse` to auto-filter/auto-stamp by a `FILIAL` column, exactly like it already does for `D_E_L_E_T_`.
 
 **Architecture:** One new VM field (`filialAtiva string`) plus two new natives (`RPCSETENV` setter, `FWXFILIAL` getter with per-table truncation via a `X2_FILIAL_COMPART` config table read through the existing `SQLEngine` interface). `pkg/vm/browse.go` gains a `hasFilial` flag parallel to the existing `hasDelete` one, threaded through `browseColumns` → `browseItems`/`browseSave`.
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-29  
 **Auditor:** Claude Code (Agent)  
-**Scope:** README.md, COMPONENT_STATUS.md, GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md
+**Scope:** README.md, COMPONENT_STATUS.md, GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md
 
 ---
 
@@ -12,7 +12,7 @@
 |----------|-----------------|----------|--------------|----------|
 | README.md | 52+ claimed features | 92% | 5 major, 8 medium | HIGH/MEDIUM |
 | COMPONENT_STATUS.md | 15 component statuses | 95% | 1 major, 2 medium | HIGH |
-| GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md | Technical sections | 88% | 3 major, 4 medium | MEDIUM |
+| GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md | Technical sections | 88% | 3 major, 4 medium | MEDIUM |
 
 **Total Discrepancies Found: 23** (7 major, 14 medium, 2 minor)
 
@@ -149,7 +149,7 @@
 
 ---
 
-## Part 3: GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md Audit
+## Part 3: GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md Audit
 
 ### Major Discrepancies
 
@@ -261,7 +261,7 @@
 |----------|-----------------|-------------|-----------|--------|
 | README.md | 47 | 52 | 92% | ⚠️ GOOD (needs sync) |
 | COMPONENT_STATUS.md | 19 | 20 | 95% | ✅ GOOD (minor fixes) |
-| GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md | 35 | 40 | 88% | ⚠️ FAIR (incomplete tables) |
+| GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md | 35 | 40 | 88% | ⚠️ FAIR (incomplete tables) |
 | **Overall** | **101** | **112** | **90%** | **⚠️ ACCEPTABLE (major gaps to fix)** |
 
 ---

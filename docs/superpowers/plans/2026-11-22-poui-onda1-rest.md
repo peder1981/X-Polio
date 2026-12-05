@@ -543,7 +543,7 @@ func TestServeSemRestInalterado(t *testing.T)      // serve de tests/webui_test.
   `./advplc serve tests/rest_totvs --port 8099` e
   `curl -s localhost:8099/rest/api/est/v1/armazens | head -c 200`. Esperado: JSON com
   `items` e `hasNext`.
-- [X] **Step 5: Commit** — `feat(serve): REST Aquele-Que-Não-Deve-Ser-Nomeado na mesma origem do advplc serve`
+- [X] **Step 5: Commit** — `feat(serve): REST de referência na mesma origem do advplc serve`
 
 ---
 
@@ -579,7 +579,7 @@ func TestCorpusCincoFontesHTTP(t *testing.T) // 5 fontes reais escolhidos no Ste
   com a lista de pendências.
 - [ ] **Step 5:** Rodar `go test ./...` sem a variável. Esperado: PASS, com os testes
   de corpus em `SKIP` quando a variável estiver ausente.
-- [ ] **Step 6: Commit** — `test: validação REST Aquele-Que-Não-Deve-Ser-Nomeado no corpus 12.1.2510 (local)`
+- [ ] **Step 6: Commit** — `test: validação REST de referência no corpus 12.1.2510 (local)`
 
 ---
 
@@ -598,5 +598,5 @@ func TestCorpusCincoFontesHTTP(t *testing.T) // 5 fontes reais escolhidos no Ste
 - [ ] **Step 2:** Confirmar a CI verde nos 3 SOs (Linux, Windows, macOS) e no job
   `determinism`, depois de autorização para push.
 - [ ] **Step 3:** Commit e PR somente com pedido explícito do operador — `docs: onda
-  1 PO-UI (REST Aquele-Que-Não-Deve-Ser-Nomeado)`. Abrir o PR `feat/poui-onda1-rest` → `master`. A release
-  segue a skill `advpp-release`, quando o operador pedir.
+  1 PO-UI (REST de referência)`. Abrir o PR `feat/poui-onda1-rest` → `master`. A release
+  segue a skill `x-polio-release`, quando o operador pedir.

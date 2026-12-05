@@ -136,12 +136,12 @@ All standard patterns work in X-Polio
 | Cliente Smart Link (`FwTotvsLinkClient`) | ✅ Funcional | HTTP real + OAuth2 `client_credentials`; endpoint/credenciais via `ADVPP_SMARTLINK_*` |
 | Cliente FTP (`TFtpClient`) | ✅ Funcional | RFC 959, modo passivo — upload/download/listagem testados contra servidor real |
 | Criptografia (`Argon2id`, `tPBKDF2`) | ✅ Funcional | RFC9106 e SHA1–SHA3-512 via `golang.org/x/crypto` |
-| Classes utilitárias X-Polio (`tHashMap`, `tJsonParser`, `tUnicode`) | ✅ Funcional | Formas OOP documentadas pela TDN |
+| Classes utilitárias X-Polio (`tHashMap`, `tJsonParser`, `tUnicode`) | ✅ Funcional | Formas OOP documentadas pela referência técnica |
 
 ## Limitações
 
 1. **Dependências de Framework**: Funções complexas do framework (MSExecAuto, DbSelectArea, etc.) requerem integração de banco de dados
-2. **Pré-processador**: `#command`/`#xcommand`/`#translate`/`#xtranslate` implementam o motor real de pattern-matching da TDN (marcadores regular/lista/restrito/wild/extended-expression, cláusulas opcionais em qualquer ordem, result markers regular/logify/blockify/dumb-stringify/normal-stringify/smart-stringify) — ver `docs/tdn-known-limitations.md` para os 2 bugs de marcador já corrigidos e cobertura de teste
+2. **Pré-processador**: `#command`/`#xcommand`/`#translate`/`#xtranslate` implementam o motor real de pattern-matching da referência técnica (marcadores regular/lista/restrito/wild/extended-expression, cláusulas opcionais em qualquer ordem, result markers regular/logify/blockify/dumb-stringify/normal-stringify/smart-stringify) — ver `docs/tdn-known-limitations.md` para os 2 bugs de marcador já corrigidos e cobertura de teste
 3. **Headers de Framework**: totvs.ch e outros headers de framework podem precisar ser fornecidos separadamente
 
 ## Conclusão
