@@ -1,19 +1,19 @@
-# X-Polio — Cobertura Íntegra do TDN X-Polio Implementation Plan
+# X-Polio — Cobertura Íntegra da referência técnica X-Polio Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implementar no compilador X-Polio (Go) toda função, classe de framework e comando com especificação real no espelho local do TDN X-Polio (`~/tdn-advpl-mirror/`), como uma nova versão grande do compilador.
+**Goal:** Implementar no compilador X-Polio (Go) toda função, classe de framework e comando com especificação real no espelho local da referência técnica X-Polio (`~/tdn-advpl-mirror/`), como uma nova versão grande do compilador.
 
 **Architecture:** Um arquivo Go novo por categoria/família (`<categoria>_native.go` para Functions, `classes_<familia>.go` para Classes), registrado no hook central `registerNatives()` / catálogo de classes intrínsecas. Classes de framework são structs Go despachadas pelo mesmo mecanismo de método já usado para `Class()...EndClass` de usuário; classes visuais chamam o renderer X-Polio/MSDIALOG já existente.
 
 **Tech Stack:** Go, `pkg/vm` (VM/natives), `pkg/runtime` (`advplrt.Value`), `pkg/compiler` (bytecode), Go `testing`.
 
-**Spec:** `docs/superpowers/specs/2026-08-09-advpp-tdn-integral-design.md`
+**Spec:** `docs/superpowers/specs/2026-08-09-x-polio-tdn-integral-design.md`
 
 ## Global Constraints
 
-- Fonte de requisitos por função/classe: os arquivos `.md` já commitados em `~/tdn-advpl-mirror/`, um por função/classe, cada um com Sintaxe/Parâmetros/Retorno/Exemplo extraídos do TDN. Cada task aponta o arquivo/pasta exata — leia-o antes de implementar, ele é a fonte da verdade sobre assinatura e comportamento, não este plano.
-- **Nunca implementar funções marcadas como stub no `_progress.log`/relatórios do crawl** (páginas TDN sem corpo real) sem antes checar `docs/tdn-gap-stubs.md` (criado na Task 1) — se o nome está lá, pule, não invente assinatura.
+- Fonte de requisitos por função/classe: os arquivos `.md` já commitados em `~/tdn-advpl-mirror/`, um por função/classe, cada um com Sintaxe/Parâmetros/Retorno/Exemplo extraídos da referência técnica. Cada task aponta o arquivo/pasta exata — leia-o antes de implementar, ele é a fonte da verdade sobre assinatura e comportamento, não este plano.
+- **Nunca implementar funções marcadas como stub no `_progress.log`/relatórios do crawl** (páginas da referência técnica sem corpo real) sem antes checar `docs/tdn-gap-stubs.md` (criado na Task 1) — se o nome está lá, pule, não invente assinatura.
 - X-Polio está fora de escopo (não mexer).
 - Deprecated functions/classes (listadas em `~/tdn-advpl-mirror/Deprecated/`) não entram em nenhuma task — não implementar.
 - Toda native nova segue exatamente o padrão de assinatura já usado no repositório: `func(args []advplrt.Value) (advplrt.Value, error)`, registrada num `map[string]func(args []advplrt.Value) (advplrt.Value, error)` passado para uma função `func (v *VM) register<Categoria>Natives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error))` (ou `func register<Categoria>Natives(...)` sem receiver se a native não precisar de estado da VM — siga o padrão de `registerGeometryNatives`/`registerMathStatNatives`, que são funções soltas, vs. `v.registerHttpNatives`, que usa o VM).
@@ -30,7 +30,7 @@ lista da task (pule qualquer nome presente em `docs/tdn-gap-stubs.md`):
 1. **Ler a fonte**: abrir `~/tdn-advpl-mirror/Functions/<Categoria>/<Nome>.md`
    — extrair Sintaxe, Parâmetros, Retorno e o Exemplo de código X-Polio.
 2. **Escrever o teste primeiro** (`pkg/vm/<categoria>_native_test.go`), um
-   `func Test<Nome>(t *testing.T)` cobrindo o caso do Exemplo do TDN +
+   `func Test<Nome>(t *testing.T)` cobrindo o caso do Exemplo da referência técnica +
    pelo menos 1 edge case óbvio (arg ausente, tipo errado quando a doc for
    explícita sobre isso). Usar exatamente o padrão de
    `pkg/vm/filial_test.go` (mostrado no exemplo completo de cada task).
@@ -41,7 +41,7 @@ lista da task (pule qualquer nome presente em `docs/tdn-gap-stubs.md`):
    comentário de uma linha acima da native com a assinatura X-Polio exata
    (ex. `// ALLTRIM(cString) -> cString`) — sem docstring multi-parágrafo.
 5. **Rodar o teste e confirmar que passa.**
-6. **Commit** (`git add pkg/vm/<categoria>_native.go pkg/vm/<categoria>_native_test.go && git commit -m "feat(vm): implementa <Nome> (TDN: <Categoria>)"`).
+6. **Commit** (`git add pkg/vm/<categoria>_native.go pkg/vm/<categoria>_native_test.go && git commit -m "feat(vm): implementa <Nome> (referência técnica: <Categoria>)"`).
 
 Repita para cada função da lista. A task só fecha quando todas (menos as
 já excluídas pelo ledger) estiverem implementadas, testadas e commitadas, e
@@ -49,14 +49,14 @@ já excluídas pelo ledger) estiverem implementadas, testadas e commitadas, e
 
 ---
 
-### Task 1: Ledger de gaps (stubs sem spec no TDN)
+### Task 1: Ledger de gaps (stubs sem spec na referência técnica)
 
 **Files:**
 - Create: `docs/tdn-gap-stubs.md`
 - Create: `scripts/find-tdn-stubs.sh` (script auxiliar, reaproveitável se o mirror for atualizado no futuro)
 
 **Interfaces:**
-- Produces: `docs/tdn-gap-stubs.md` — lista markdown de `- NOME (categoria, url TDN)` para toda função/classe/comando cujo `.md` no mirror não tem conteúdo real (foi salvo com nota de "stub"/"página vazia"/"sem conteúdo" pelos crawlers, ou corpo com menos de ~15 linhas úteis). Todas as tasks seguintes leem este arquivo antes de implementar qualquer função da sua categoria.
+- Produces: `docs/tdn-gap-stubs.md` — lista markdown de `- NOME (categoria, url referência técnica)` para toda função/classe/comando cujo `.md` no mirror não tem conteúdo real (foi salvo com nota de "stub"/"página vazia"/"sem conteúdo" pelos crawlers, ou corpo com menos de ~15 linhas úteis). Todas as tasks seguintes leem este arquivo antes de implementar qualquer função da sua categoria.
 
 - [ ] **Step 1: Escrever o script de varredura**
 
@@ -64,15 +64,15 @@ já excluídas pelo ledger) estiverem implementadas, testadas e commitadas, e
 #!/usr/bin/env bash
 # scripts/find-tdn-stubs.sh
 # Varre ~/tdn-advpl-mirror/ e lista toda página que os crawlers marcaram
-# como stub genuíno do TDN (sem Sintaxe/Parâmetros/Retorno reais).
+# como stub genuíno da referência técnica (sem Sintaxe/Parâmetros/Retorno reais).
 set -euo pipefail
 MIRROR="$HOME/tdn-advpl-mirror"
 OUT="docs/tdn-gap-stubs.md"
 
-echo "# TDN — Gaps sem especificação real" > "$OUT"
+echo "# referência técnica — Gaps sem especificação real" > "$OUT"
 echo "" >> "$OUT"
 echo "Gerado por \`scripts/find-tdn-stubs.sh\` a partir de \`~/tdn-advpl-mirror/\`." >> "$OUT"
-echo "Páginas do TDN sem corpo real (stub) — não implementar sem spec." >> "$OUT"
+echo "Páginas da referência técnica sem corpo real (stub) — não implementar sem spec." >> "$OUT"
 echo "" >> "$OUT"
 
 find "$MIRROR" -name "*.md" | while read -r f; do
@@ -108,7 +108,7 @@ e regerar se houver falsos positivos.
 
 ```bash
 git add scripts/find-tdn-stubs.sh docs/tdn-gap-stubs.md
-git commit -m "chore: gera ledger de gaps TDN (funções/classes sem spec real)"
+git commit -m "chore: gera ledger de gaps referência técnica (funções/classes sem spec real)"
 ```
 
 ---
@@ -308,13 +308,13 @@ Fonte de cada função: `~/tdn-advpl-mirror/Functions/<Pasta>/<Nome>.md`.
 Antes de implementar qualquer nome, cruzar contra `docs/tdn-gap-stubs.md`
 (Task 1) e pular os que estiverem lá.
 
-| Task | Categoria TDN (pasta) | Arquivo Go | Funções (fonte: mirror, confirme stubs contra a Task 1) |
+| Task | Categoria referência técnica (pasta) | Arquivo Go | Funções (fonte: mirror, confirme stubs contra a Task 1) |
 |---|---|---|---|
 | 3 | Sincronismo-de-dados | `sincronismo_native.go` | GlbLock, GlbNmLock, GlbNmUnlock, GlbUnlock |
-| 4 | Web-Services | `webservices_native.go` | WSClassNew, WSDescData, WSDL2Parser, WSDLParser — **atenção:** levantamento prévio indica que as 4 são stubs no TDN; se a Task 1 confirmar, esta task vira só a entrada no ledger, sem código novo — feche-a como "sem trabalho, confirmado via ledger" e siga para a próxima |
+| 4 | Web-Services | `webservices_native.go` | WSClassNew, WSDescData, WSDL2Parser, WSDLParser — **atenção:** levantamento prévio indica que as 4 são stubs na referência técnica; se a Task 1 confirmar, esta task vira só a entrada no ledger, sem código novo — feche-a como "sem trabalho, confirmado via ledger" e siga para a próxima |
 | 5 | Execucao-entre-processos | `execucaoprocessos_native.go` | IPCCount, IPCGo, IPCWaitEx |
 | 6 | Integracao-Excel | `integracaoexcel_native.go` | MsGetArray, SIGA |
-| 7 | Manipulacao-do-bloco-de-codigo | `blococodigo_native.go` | AEVal, DBEVal, Eval, GetCbSource (confira grafia exata do símbolo no `.md` — TDN usa "AEval"/"DBEval"/"GetCBSource" com capitalização diferente do nome de arquivo em alguns casos, use a grafia do H1 da página, não do nome de arquivo) |
+| 7 | Manipulacao-do-bloco-de-codigo | `blococodigo_native.go` | AEVal, DBEVal, Eval, GetCbSource (confira grafia exata do símbolo no `.md` — referência técnica usa "AEval"/"DBEval"/"GetCBSource" com capitalização diferente do nome de arquivo em alguns casos, use a grafia do H1 da página, não do nome de arquivo) |
 | 8 | Tratamento-de-email | `email_native.go` | GetMailObj, SetMailObj (MailVersion é stub confirmado — pular) |
 | 9 | Interface-SFTP | `sftp_native.go` | SFTPDirLs, SFTPDwld1, SFTPDwld2, SFTPUpld1, SFTPUpld2 |
 | 10 | Manipulacao-de-memoria | `memoria_native.go` | __DeleteRmt, __ListRmt, __LoadRmt, __SaveRmt (__ClearRmt é stub confirmado — pular; note o prefixo `__` faz parte do nome real da native) |
@@ -323,7 +323,7 @@ Antes de implementar qualquer nome, cruzar contra `docs/tdn-gap-stubs.md`
 | 13 | Manipulacao-de-variaveis-globais | `varglobais_native.go` | ClearGlbValue, GetGlbValue, GetGlbVars, MemGlbSize, PutGlbValue, PutGlbVars, TimeGlbValue |
 | 14 | Verificacao-dos-tipos-de-variaveis | `verificatipos_native.go` | ContType, Type, ValType, VarRef, VarSetGet, VarUnref (ClearVarSetGet é stub confirmado — pular) |
 | 15 | SAML | `saml_native.go` | getSAMLID, getSAMLSvc, reloadSAML, saveIDPXML, setIDPConf, setSAMLID, setSAMLSvc, setSPCert — **atenção:** levantamento prévio indica que as 8 são stubs; confirme contra a Task 1, provável que esta task feche sem código novo |
-| 16 | Manipulacao-de-classe | `manipclasse_native.go` | AttlsMemberOf (confirme grafia exata — TDN tem inconsistência de capitalização "AttlsMemberOf" vs "AttIsMemberOf", use a do H1), ClassDataArr, ClassMethArr, FindClass, GetClassName, MethIsMemberOf (DelClassIntf, FreeObj, GetParentTree são stubs confirmados — pular) |
+| 16 | Manipulacao-de-classe | `manipclasse_native.go` | AttlsMemberOf (confirme grafia exata — referência técnica tem inconsistência de capitalização "AttlsMemberOf" vs "AttIsMemberOf", use a do H1), ClassDataArr, ClassMethArr, FindClass, GetClassName, MethIsMemberOf (DelClassIntf, FreeObj, GetParentTree são stubs confirmados — pular) |
 | 17 | Manipulacao-de-RPO | `rpo_native.go` | ChkRpoChg, GetAPOInfo, GetApoRes, GetDependency, GetFuncArray, GetRpoLog, GetSrcArray, Resource2File, RetImgType |
 | 18 | Manipulacao-de-variaveis-numericas | `varnumericas_native.go` | Abs, Int, Max, Min, NAnd, NOr, NXor, Random, Randomize, Round |
 | 19 | Manipulacao-de-matriz-HashMap | `matrizhashmap_native.go` | AToHM, HMAdd, HMClean, HMDel, HMGet, HMGetN, HMKey, HMList, HMNew, HMSet, HMSetN |
@@ -338,7 +338,7 @@ Antes de implementar qualquer nome, cruzar contra `docs/tdn-gap-stubs.md`
 | 28 | Manipulacao-de-variaveis-globais-HashMap | `varglobaishashmap_native.go` | VarBeginT, VarClean, VarCleanA, VarCleanX, VarDel, VarDelA, VarDelX, VarEndT, VarGet, VarGetA, VarGet_A, VarGetAA, VarGetAD, VarGetD, VarGetX, VarGetXA, VarGetXD, VarIsUID, VarSet, VarSetA, VarSetAD, VarSetD, VarSetUID, VarSetX, VarSetXD |
 | 29 | Interface-HTTP | `interfacehttp_native.go` | HTTPCGet, HTTPCPost, HTTPGet, HTTPGetStatus, HTTPPost, HTTPQuote, HTTPSGet, HTTPSPost, HTTPSQuote, SetNoProxyFor, SetProxy, mais os valores de "Valores de Content-Types" (ver `~/tdn-advpl-mirror/Functions/Interface-HTTP/Valores-de-Content-Types.md` — pode ser só uma tabela de constantes, não funções; avaliar se vira native ou constante de compilador). **Atenção:** ~20 outras páginas desta categoria são stub confirmadas (HttpCache, HttpCountSession, HTTPCTDisp, etc.) — cruzar com Task 1 e pular. Nota: `FWHTTPGET`/`FWHTTPPOST`/etc já existem (`httpclient_native.go`) — essas são funções `HTTP*`/`HTTPS*` **sem** o prefixo `FW`, uma API mais antiga/paralela, não duplicata |
 | 30 | Manipulacao-de-string | `string_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-string/Manipulacao-de-string.md` pra lista completa (51 funções) — cruzar cada uma contra `impl_natives` atual (`ALLTRIM`/`AT`/`LEFT`/`RIGHT`/`UPPER`/`LOWER` já existem em `natives.go`, não duplicar; as ~45 restantes — ANSIToOEM, Asc, BitOn, Chr, Compress, Decode64, DecodeUTF8, DecodeUTF16, Descend, Encode64, EncodeUTF8, EncodeUTF16, GetDToVal, GzStrComp, GzStrDecomp, IsAlpha, IsDigit, IsLower, IsUpper, Len, Look4Bit, LTrim, Match, MathC, MLCount, NotBit, OEMToANSI, Pad, PadC, PadL, PadR, RAt, Replicate, RTrim, Space, STRICONV, StrTokArr, StrTokArr2, StrTran, Stuff, StuffBit, SubStr, Transform (stub confirmado — pular), UnCompress, UnStuff — são as novas) |
-| 31 | Manipulacao-de-arquivos-discos-IO | `arquivosdiscosio_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-arquivos-discos-IO/Manipulacao-de-arquivos-discos-IO.md` pra lista completa (52 funções, ~12 stub confirmadas — cruzar com Task 1). Cuidado com `FT_FEOF` — o crawl encontrou um bug real de conteúdo no próprio TDN (título diz FT_FEOF, corpo documenta FT_FGoto) — implemente `FT_FEOF` e `FT_FGoto` como funções DIFERENTES mesmo assim (o nome da native é o que importa, não o conteúdo cruzado da doc — mas verifique com testes reais de X-Polio se sua semântica realmente diverge, e documente a discrepância num comentário se implementar `FT_FEOF` com base em análise própria em vez do texto capturado) |
+| 31 | Manipulacao-de-arquivos-discos-IO | `arquivosdiscosio_native.go` | ler índice `~/tdn-advpl-mirror/Functions/Manipulacao-de-arquivos-discos-IO/Manipulacao-de-arquivos-discos-IO.md` pra lista completa (52 funções, ~12 stub confirmadas — cruzar com Task 1). Cuidado com `FT_FEOF` — o crawl encontrou um bug real de conteúdo na própria referência técnica (título diz FT_FEOF, corpo documenta FT_FGoto) — implemente `FT_FEOF` e `FT_FGoto` como funções DIFERENTES mesmo assim (o nome da native é o que importa, não o conteúdo cruzado da doc — mas verifique com testes reais de X-Polio se sua semântica realmente diverge, e documente a discrepância num comentário se implementar `FT_FEOF` com base em análise própria em vez do texto capturado) |
 | 32 | Ambiente | `ambiente_native.go` (subpasta `Funcoes-genericas`) | ler índice `~/tdn-advpl-mirror/Functions/Ambiente/Funcoes-genericas/Funcoes-genericas.md` pra lista completa (57 funções, ~15 stub confirmadas) |
 | 33 | Banco-de-Dados | 3 arquivos: `bancodedados_ctree_native.go`, `bancodedados_dbaccess_native.go`, `bancodedados_generico_native.go` (3 subcategorias — 3 registros separados no hook, mas pode ser 1 task só cobrindo as 3, dado que juntas somam ~130 funções reais é grande demais pra deixar fora de fase própria — **decisão de execução:** se o implementador achar as 3 subcategorias juntas grandes demais pra 1 task só, dividir esta task em 3 sub-tasks 33a/33b/33c no momento da execução, seguindo o mesmo padrão) | ler os 3 índices em `~/tdn-advpl-mirror/Functions/Banco-de-Dados/{Funcoes-cTree,Funcoes-DBAccess,Funcoes-genericas}/*.md` |
 | 34 | Componentes-de-interface-visual + Seguranca | `componentesui_native.go` + `seguranca_criptografia_native.go` + `seguranca_generica_native.go` | ler índices em `~/tdn-advpl-mirror/Functions/Componentes-de-interface-visual/{Funcoes-genericas,Remote}/*.md` e `~/tdn-advpl-mirror/Functions/Seguranca/{Criptografia,Generica}/*.md` — muitas stub confirmadas em Componentes, cruzar com Task 1 |
@@ -372,7 +372,7 @@ package vm
 
 import advplrt "github.com/advpl/compiler/pkg/runtime"
 
-// <nome>State é o estado Go da classe T<Nome> (TDN: <descrição curta>).
+// <nome>State é o estado Go da classe T<Nome> (referência técnica: <descrição curta>).
 type tDialogState struct {
 	// campos conforme as Propriedades documentadas no .md da classe
 }
@@ -520,12 +520,12 @@ descobrir isso numa classe do que em 59.
 ### Task 39: Comandos restantes
 
 **Files:**
-- Modify: arquivo(s) onde comandos já existentes estão registrados (localizar via `grep -rln "#command\|#xcommand\|registerCommand" pkg/compiler/*.go pkg/vm/*.go` — os 23 comandos documentados no TDN podem já estar parcialmente cobertos pela engine de `#command`/`#xcommand` v1.8.0; esta task cobre só o que faltar)
+- Modify: arquivo(s) onde comandos já existentes estão registrados (localizar via `grep -rln "#command\|#xcommand\|registerCommand" pkg/compiler/*.go pkg/vm/*.go` — os 23 comandos documentados na referência técnica podem já estar parcialmente cobertos pela engine de `#command`/`#xcommand` v1.8.0; esta task cobre só o que faltar)
 - Create: testes correspondentes
 
 **Interfaces:**
 - Consumes: engine de `#command`/`#xcommand` (v1.8.0, já implementada — ver `docs/superpowers/specs/` de sessões anteriores para o desenho dessa engine antes de mexer nela).
-- Produces: os comandos do TDN (`~/tdn-advpl-mirror/Comandos/`, 23 entradas — lista completa em `~/tdn-advpl-mirror/Comandos/AdvPL-Comandos.md` e nos arquivos individuais) que ainda não têm definição de `#xcommand` equivalente no compilador.
+- Produces: os comandos da referência técnica (`~/tdn-advpl-mirror/Comandos/`, 23 entradas — lista completa em `~/tdn-advpl-mirror/Comandos/AdvPL-Comandos.md` e nos arquivos individuais) que ainda não têm definição de `#xcommand` equivalente no compilador.
 
 - [ ] **Step 1: Mapear o que já existe**
 
@@ -550,7 +550,7 @@ Run: `go build ./... && go test ./...`
 
 ```bash
 git add <arquivos modificados>
-git commit -m "feat(compiler): comandos TDN restantes"
+git commit -m "feat(compiler): comandos referência técnica restantes"
 ```
 
 ---

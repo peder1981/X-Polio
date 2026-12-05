@@ -1,0 +1,231 @@
+package pqc
+
+import (
+	"bytes"
+	"encoding/base64"
+	"testing"
+	"time"
+)
+
+func TestSignatureRoundTripRepresentativeAlgorithms(t *testing.T) {
+	for _, alg := range []string{"Ed25519", "ML-DSA-65", "ML-DSA-65+Ed25519"} {
+		t.Run(alg, func(t *testing.T) {
+			kp, err := GenerateSignatureKeyPair(alg)
+			if err != nil {
+				t.Fatalf("GenerateSignatureKeyPair: %v", err)
+			}
+			msg := []byte("transação de teste do compilador")
+			sig, err := Sign(alg, kp.Private, msg)
+			if err != nil {
+				t.Fatalf("Sign: %v", err)
+			}
+			if err := Verify(alg, kp.Public, msg, sig); err != nil {
+				t.Fatalf("Verify: %v", err)
+			}
+			if err := Verify(alg, kp.Public, []byte("mensagem adulterada"), sig); err == nil {
+				t.Fatal("assinatura deveria falhar para mensagem adulterada")
+			}
+		})
+	}
+}
+
+func TestCompositeSignatureRequiresBothComponents(t *testing.T) {
+	kp, err := GenerateSignatureKeyPair("ML-DSA-65+Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := []byte("documento")
+	sig, err := Sign("ML-DSA-65+Ed25519", kp.Private, msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ed25519 é o primeiro componente e tem 64 bytes: corromper só ele deve
+	// invalidar o composite mesmo com a parte ML-DSA intacta.
+	sig[0] ^= 1
+	if err := Verify("ML-DSA-65+Ed25519", kp.Public, msg, sig); err == nil {
+		t.Fatal("composite aceitou componente Ed25519 adulterado")
+	}
+}
+
+func TestSLHDSAIsRegisteredAndRoundTrips(t *testing.T) {
+	alg := "SLH-DSA-SHAKE-128f"
+	if !containsString(SupportedSignatureAlgorithms(), alg) {
+		t.Fatalf("%s não registrado", alg)
+	}
+	kp, err := GenerateSignatureKeyPair(alg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := Sign(alg, kp.Private, []byte("hash-based"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(alg, kp.Public, []byte("hash-based"), sig); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestKEMRoundTripRepresentativeAlgorithms(t *testing.T) {
+	for _, alg := range []string{"ML-KEM-768", "X-Wing", "ML-KEM-768+X25519", "ML-KEM-1024+X448"} {
+		t.Run(alg, func(t *testing.T) {
+			kp, err := GenerateKEMKeyPair(alg)
+			if err != nil {
+				t.Fatalf("GenerateKEMKeyPair: %v", err)
+			}
+			ct, ss1, err := Encapsulate(alg, kp.Public)
+			if err != nil {
+				t.Fatalf("Encapsulate: %v", err)
+			}
+			ss2, err := Decapsulate(alg, kp.Private, ct)
+			if err != nil {
+				t.Fatalf("Decapsulate: %v", err)
+			}
+			if !bytes.Equal(ss1, ss2) {
+				t.Fatal("shared secrets divergem")
+			}
+		})
+	}
+}
+
+func TestEnvelopeRoundTripAndTamper(t *testing.T) {
+	kp, err := GenerateKEMKeyPair("X-Wing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := []byte("segredo da transação")
+	env, err := Seal("X-Wing", kp.Public, plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Open("X-Wing", kp.Private, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, plain) {
+		t.Fatalf("plaintext diverge: %q", got)
+	}
+	raw, err := base64.StdEncoding.DecodeString(env.Ciphertext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw[0] ^= 1
+	env.Ciphertext = base64.StdEncoding.EncodeToString(raw)
+	if _, err := Open("X-Wing", kp.Private, env); err == nil {
+		t.Fatal("envelope adulterado deveria falhar")
+	}
+}
+
+func TestSelfSignedCertificateRoundTrip(t *testing.T) {
+	kp, err := GenerateSignatureKeyPair("ML-DSA-65+Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	cert, err := IssueCertificate(kp, "CN=lab-xpolio", kp.Public, now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyCertificate(cert, &KeyPair{Algorithm: kp.Algorithm, Public: kp.Public}, now.Add(30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyCertificate(cert, &KeyPair{Algorithm: kp.Algorithm, Public: kp.Public}, now.Add(2*time.Hour)); err == nil {
+		t.Fatal("certificado expirado deveria falhar")
+	}
+}
+
+func containsString(xs []string, want string) bool {
+	for _, x := range xs {
+		if x == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestCompositeKEMRejectsLowOrderEphemeralPublicKey(t *testing.T) {
+	alg := "ML-KEM-768+X25519"
+	kp, err := GenerateKEMKeyPair(alg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct, _, err := Encapsulate(alg, kp.Public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Os primeiros 32 bytes são a chave pública efêmera X25519. Zero é um
+	// ponto de baixa ordem e deve ser rejeitado antes de qualquer KDF.
+	for i := 0; i < 32; i++ {
+		ct[i] = 0
+	}
+	if _, err := Decapsulate(alg, kp.Private, ct); err == nil {
+		t.Fatal("decapsulamento aceitou chave efêmera de baixa ordem")
+	}
+}
+
+func TestEnvelopeRejectsAlgorithmMismatch(t *testing.T) {
+	kp, err := GenerateKEMKeyPair("X-Wing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, err := Seal("X-Wing", kp.Public, []byte("dado"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open("ML-KEM-768", kp.Private, env); err == nil {
+		t.Fatal("Open aceitou algoritmo divergente do envelope")
+	}
+}
+
+func TestCertificateRejectsTampering(t *testing.T) {
+	kp, err := GenerateSignatureKeyPair("ML-DSA-65+Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	cert, err := IssueCertificate(kp, "CN=original", kp.Public, now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert.Subject = "CN=adulterado"
+	if err := VerifyCertificate(cert, &KeyPair{Algorithm: kp.Algorithm, Public: kp.Public}, now.Add(time.Minute)); err == nil {
+		t.Fatal("certificado adulterado passou na verificação")
+	}
+}
+
+func TestCompositeSizesMatchRFC9980Artifacts(t *testing.T) {
+	sigKP, err := GenerateSignatureKeyPair("ML-DSA-65+Ed25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(sigKP.Public), 32+1952; got != want {
+		t.Errorf("composite public size=%d, want %d", got, want)
+	}
+	if got, want := len(sigKP.Private), 32+32; got != want {
+		t.Errorf("composite private seed size=%d, want %d", got, want)
+	}
+	sig, err := Sign("ML-DSA-65+Ed25519", sigKP.Private, []byte("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(sig), 64+3309; got != want {
+		t.Errorf("composite signature size=%d, want %d", got, want)
+	}
+
+	kemKP, err := GenerateKEMKeyPair("ML-KEM-768+X25519")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(kemKP.Public), 32+1184; got != want {
+		t.Errorf("composite KEM public size=%d, want %d", got, want)
+	}
+	ct, ss, err := Encapsulate("ML-KEM-768+X25519", kemKP.Public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(ct), 32+1088; got != want {
+		t.Errorf("composite KEM ciphertext size=%d, want %d", got, want)
+	}
+	if got, want := len(ss), 32; got != want {
+		t.Errorf("composite shared secret size=%d, want %d", got, want)
+	}
+}

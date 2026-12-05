@@ -98,7 +98,7 @@ touch "$OUT"
 # "apo" da instalação — sem isso o compile falha com "Invalid
 # Environment" antes de tocar em qualquer cripto (nada pra capturar).
 # Ajuste ENV/APO_DIR se sua instalação usar outro nome de ambiente
-# (ex.: "environment" em builds 12.1.2510+, ver docs/MANUAL_ADVPLC.md).
+# (ex.: "environment" em builds 12.1.2510+, ver docs/MANUAL_X-POLIO.md).
 ENV_NAME="${RPO_HOOK_ENV:-P12}"
 APO_DIR="${RPO_HOOK_APODIR:-$(dirname "$APPSRV")/../../apo}"
 

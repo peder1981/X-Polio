@@ -29,14 +29,14 @@ The **Documentation Cycle** (Tasks 18–25) of the X-Polio v2.0.3 Integral Audit
 **Audit Scope:**
 - README.md (52+ features claimed)
 - COMPONENT_STATUS.md (15+ component statuses)
-- GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md (technical sections)
+- GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md (technical sections)
 
 **Accuracy Scores:**
 | Document | Accurate Claims | Total Claims | % Accurate | Rating |
 |----------|-----------------|-------------|-----------|--------|
 | README.md | 47 | 52 | 92% | ⚠️ GOOD (needs sync) |
 | COMPONENT_STATUS.md | 19 | 20 | 95% | ✅ GOOD (minor fixes) |
-| GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md | 35 | 40 | 88% | ⚠️ FAIR (incomplete tables) |
+| GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md | 35 | 40 | 88% | ⚠️ FAIR (incomplete tables) |
 | **Overall** | **101** | **112** | **90%** | **⚠️ ACCEPTABLE (major gaps to fix)** |
 
 ### Key Findings
@@ -114,7 +114,7 @@ Given the **468 symbols** across 25+ packages, the approach was:
 
 **Scope:** Complete mapping of 88 bytecode opcodes (0–87)
 
-**Deliverable:** `docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` section 4.3
+**Deliverable:** `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md` section 4.3
 
 **Content:**
 - Opcode ID (0–87)
@@ -347,7 +347,7 @@ User Function TestAll()
 ### Total Documentation Deliverables
 1. README.md (updated with Known Limitations) ✅
 2. COMPONENT_STATUS.md (verified) ✅
-3. GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md (verified + opcode table) ✅
+3. GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md (verified + opcode table) ✅
 4. docs/FEATURE_MATRIX.md (new, 55 features) ✅
 5. tests/readme_examples_test.prw (new, 29 tests) ✅
 6. docs/documentation/DOCUMENTATION_AUDIT_RESULTS.md (Task 18 findings) ✅

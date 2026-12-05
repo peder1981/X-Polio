@@ -2,9 +2,41 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [4.12.1] - 2026-11-30
+## [Não lançado]
 
 ### Added
+- **DESTAQUE — camada criptográfica PQ/T `advplc crypto`**: nova superfície
+  criptográfica versionada do compilador para autenticação/assinatura,
+  certificação operacional e cifragem de transações/artefatos. Inclui
+  Ed25519/Ed448, ML-DSA (FIPS 204), SLH-DSA (FIPS 205), assinaturas composite
+  `ML-DSA-65+Ed25519`/`ML-DSA-87+Ed448`, ML-KEM (FIPS 203), KEMs ECDH,
+  X-Wing e composites `ML-KEM-768+X25519`/`ML-KEM-1024+X448`. Envelopes usam
+  KEM + SHA3-256 + AES-256-GCM com AAD vinculado ao algoritmo e ao
+  ciphertext KEM; chaves e artefatos carregam `version`/`algorithm` sem
+  negociação implícita. A construção segue a terminologia PQ/T do RFC 9794,
+  as recomendações de engenharia do RFC 9958 e os pares/combinadores do RFC
+  9980, mas serializa em formato próprio do X-Polio — não é um formato
+  externo de autorização de compilação, OpenPGP ou X.509. Documentação
+  completa em `docs/pqcrypto.md`.
+- **`advplc rpo auth <arquivo.aut>`**: lê e valida um arquivo de autorização
+  `.aut` legado — confere campos, datas (`GENERATION`/`VALIDATION`,
+  dd/mm/aaaa), expiração e `PERMISSION` (1 = pode sobrescrever fontes
+  padrão). `--settings` emite o bloco `advpl.*` para o `settings.json` da
+  extensão de referência. A `KEY` sai mascarada por padrão (é credencial).
+  É informativo: o `advplc` compila bytecode próprio e **não** verifica
+  criptograficamente a `KEY` nem a aplica — isso exigiria o algoritmo do
+  servidor de aplicação. Contexto e opções (viáveis e inviáveis) em
+  `docs/chave-compilacao.md`.
+- **`advplc rpo token mint|verify`**: emite e verifica um JWT HS256 próprio
+  do X-Polio a partir dos metadados do `.aut` (`iss`, `sub`, `aud`,
+  `iat`, `nbf`, `exp`, `jti` + bloco `xpolio`). A `KEY` original nunca entra
+  no payload — só o fingerprint SHA-256. `--out` grava com permissão `0600`;
+  segredo via `ADVPP_TOKEN_SECRET` ou `--secret`. Limite explícito: é token
+  de tooling interno, **não** é interoperável com formatos externos de
+  autorização de compilação e nenhum servidor de aplicação o aceita. A
+  investigação da extensão de referência confirmou que ela apenas transporta
+  o token pronto ao bridge de depuração; a emissão real não está no código
+  público.
 - **`PoHtml`**: renderiza HTML cru dentro de uma página X-Polio — base para
   game boards e telas ricas sem componente dedicado.
 - **`OnKeyDown`**: evento de teclado entregue ao X-Polio (teclas
@@ -255,14 +287,14 @@ Todas as mudanças relevantes no projeto X-Polio.
   único bytecode (projeto/RPO) e serve; `--watch` recompila e troca as
   rotas REST atomicamente.
 - **Onda 2 da compatibilidade X-Polio (FwCallApp + apps externos)**:
-  `FwCallApp` abre apps X-Polio do `@totvs/protheus-lib-core` em aba do
+  `FwCallApp` abre apps X-Polio da biblioteca de núcleo de referência em aba do
   navegador com a ponte `JsToAdvpl`/`AdvPLToJS` (`TWebChannel`), e
   `advplc serve --poui-app <dir|arquivo.app> [fonte]` hospeda um app
   externo (pasta ou `.app` em memória) com redirect da raiz, contexto de
   sessão e endpoints de framework (companies, branches, current-user,
   systemModules, session defaults, genericList/genericQuery).
 - App de teste Angular real (`tests/poui/apps/fixture-app`,
-  `@totvs/protheus-lib-core` 21.1.4 fixada) validado de ponta a ponta por
+  biblioteca de núcleo de referência 21.1.4 fixada) validado de ponta a ponta por
   `tests/poui/ao-vivo.sh fixture-app`: tabela REST, ping/pong via
   JsToAdvpl e fechamento de aba.
 - **Validação contra o corpus real de referência**
@@ -523,7 +555,7 @@ Todas mudam comportamento — código que dependia do comportamento antigo
   bytes: a v4.6.1 saiu com "trailing garbage", a v4.7.0 com tar.gz ilegível — com o
   workflow verde. Os pacotes só-CLI agora se chamam `advpp-cli-<versão>-<so>-<arch>`
   (linux-amd64, linux-arm64, darwin-arm64, windows-amd64), como já documentado em
-  `docs/MANUAL_ADVPLC.md`; os pacotes `advpp-<versão>-<plataforma>` são a suíte completa.
+  `docs/MANUAL_X-POLIO.md`; os pacotes `advpp-<versão>-<plataforma>` são a suíte completa.
 - **`install.sh` não funcionava:** baixava `advpp-cli-<versão>-…tar.gz`, nome que nenhuma
   release publicava; no macOS o binário dentro do pacote ainda se chamava `advplc-darwin`.
 - **`make package` apagava o `./advplc` da raiz do repositório** (build e `rm -f` no

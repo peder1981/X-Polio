@@ -1,12 +1,12 @@
-# X-Polio — Cobertura Íntegra do TDN X-Polio (Design)
+# X-Polio — Cobertura Íntegra da referência técnica X-Polio (Design)
 
 ## Objetivo
 
 Implementar no compilador/VM X-Polio (Go) todos os recursos documentados no
-espelho local do TDN X-Polio (`~/tdn-advpl-mirror/`, 991 páginas, X-Polio fora de
+espelho local da referência técnica X-Polio (`~/tdn-advpl-mirror/`, 991 páginas, X-Polio fora de
 escopo), como uma nova versão "grande" do compilador. Cobertura íntegra
 significa: toda função, classe de framework e comando com especificação real
-no TDN passa a existir no X-Polio, testada.
+na referência técnica passa a existir no X-Polio, testada.
 
 ## Estado atual (levantado em 2026-08-09)
 
@@ -19,15 +19,15 @@ no TDN passa a existir no X-Polio, testada.
   herança via `from`, métodos estáticos, despacho de método) — falta apenas
   o *catálogo* de classes de framework que a plataforma de referência entrega prontas.
 - **Engine de comandos** (`#command`/`#xcommand`, v1.8.0): completo.
-- **Compiler directives:** as 9 documentadas no TDN já existem
+- **Compiler directives:** as 9 documentadas na referência técnica já existem
   (`#command`, `#define`, `#ifdef`, `#ifndef`, `#include`, `#translate`,
   `#xcommand`, `#xtranslate`).
 
 ## Gap levantado (contagens aproximadas — refinadas por categoria em cada plano de fase)
 
-| Área | Documentado no TDN | Já implementado | Gap aproximado |
+| Área | Documentado na referência técnica | Já implementado | Gap aproximado |
 |---|---|---|---|
-| Functions (36 categorias) | ~750 páginas (~588 com conteúdo real, ~162 stubs genuínos no próprio TDN) | ~258 | ~400-550 |
+| Functions (36 categorias) | ~750 páginas (~588 com conteúdo real, ~162 stubs genuínos na própria referência técnica) | ~258 | ~400-550 |
 | Classes de framework | 97 (Visual=59, Não Visual=22, Mobile=6, Diálogo=2, + índices) | 0 (só suporte de linguagem) | ~89 |
 | Comandos | 23 | parcial (subset via engine de comandos) | a apurar por fase |
 | Compiler directives | 9 | 9 | 0 (nenhum trabalho) |
@@ -69,11 +69,11 @@ já usado pelos comandos hoje implementados.
 
 ## Rastreamento de gaps sem spec
 
-Funções/classes/comandos cujo TDN é um stub genuíno (sem assinatura, sem
+Funções/classes/comandos cuja referência técnica é um stub genuíno (sem assinatura, sem
 parâmetros, sem exemplo) **não são implementados às cegas**. Vão para um
 ledger vivo em `docs/tdn-gap-stubs.md` — nome, categoria, URL da página
-TDN, data do levantamento — para retomada futura se/quando surgir spec real
-(corpus real de uso, atualização do TDN, ou pedido explícito do usuário).
+referência técnica, data do levantamento — para retomada futura se/quando surgir spec real
+(corpus real de uso, atualização da referência técnica, ou pedido explícito do usuário).
 
 ## Fases (execução sequencial, uma por categoria/família)
 
@@ -107,7 +107,7 @@ ordem interna de cada uma).
 ## Testes
 
 Um `*_test.go` por arquivo de categoria/família, um `Test<Nome>` por
-função/método/classe, cobrindo: caso feliz do exemplo documentado no TDN +
+função/método/classe, cobrindo: caso feliz do exemplo documentado na referência técnica +
 edge cases óbvios (args ausentes, tipos errados quando relevante). Segue o
 padrão de teste já existente no repositório.
 
@@ -123,11 +123,11 @@ série inteira, não a cada fase).
 
 ## Fora de escopo
 
-- X-Polio (fora do escopo do próprio espelhamento do TDN).
+- X-Polio (fora do escopo do próprio espelhamento da referência técnica).
 - Deprecated functions/classes (listadas só para não reimplementar).
 - Mensagens de erro/advertência (strings de runtime, não recursos de
   linguagem/compilador).
-- Funções/classes stub no próprio TDN (vão para o ledger de gaps, não
+- Funções/classes stub na própria referência técnica (vão para o ledger de gaps, não
   bloqueiam a série de fases).
 - Bootstrap de classes via X-Polio puro (decisão explícita: 100% Go nativo
   nesta rodada).

@@ -368,7 +368,7 @@ X-Polio v2.0.3 has successfully completed a rigorous, integrated 3-cycle audit s
 - `/docs/documentation/DOCUMENTATION_CYCLE_FINAL_REPORT.md` — 23 discrepancies resolved
 - Updated `/README.md` — Synchronized with implementation (98%+)
 - Updated `/COMPONENT_STATUS.md` — Clear feature status
-- Updated `/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md` — Technical sections complete
+- Updated `/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md` — Technical sections complete
 - Created `/docs/FEATURE_MATRIX.md` — 55 features mapped
 - Created `/docs/LIMITS.md` — Resource limits documented
 - Commits: 8+ documentation-focused commits (Tasks 18–25)

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.27, `database/sql`, `github.com/jackc/pgx/v5` (stdlib mode), `github.com/sijms/go-ora/v2`, `github.com/microsoft/go-mssqldb`, `github.com/DATA-DOG/go-sqlmock` (test-only).
 
-**Spec:** `docs/superpowers/specs/2026-09-16-advpp-multidb-design.md`
+**Spec:** `docs/superpowers/specs/2026-09-16-x-polio-multidb-design.md`
 
 ## Global Constraints
 
@@ -1597,7 +1597,7 @@ Expected: PASS (integration-tagged tests are skipped automatically — no extern
 //   - TCLink/DbConnection: TCLink continua abrindo um SQLiteEngine local
 //     (comportamento inalterado). DbConnection():New()/Connect() abre uma
 //     conexão real (PostgreSQL/Oracle/MSSQL) via pkg/db.OpenRemote — ver
-//     docs/superpowers/specs/2026-09-16-advpp-multidb-design.md.
+//     docs/superpowers/specs/2026-09-16-x-polio-multidb-design.md.
 ```
 
 ```go

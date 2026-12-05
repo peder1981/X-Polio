@@ -258,6 +258,66 @@ obtida rodando um appserver real sob `gdb` (subcomando `extract`).
 | `rpo build <dir> <rpo>` | Reconstrói um RPO a partir de uma decomposição |
 | `rpo extract <rpo>` | Mostra a lista de funções de um dump de extração já salvo |
 | `rpo extract <rpo> --auto` | Roda a extração via `gdb`/Docker automaticamente |
+| `rpo auth <arquivo.aut>` | Lê/valida chave de compilação legada `.aut`; `--settings` emite bloco `advpl.*` |
+| `rpo token mint|verify` | Emite/verifica JWT interno do X-Polio a partir do `.aut` |
+
+**Exemplo — autorização de compilação e token interno:**
+
+```bash
+advplc rpo auth autorizacao.aut --settings
+# lê o .aut legado e emite as chaves advpl.authorization_* da extensão oficial
+
+export ADVPP_TOKEN_SECRET='troque-por-um-segredo-longo'
+advplc rpo token mint autorizacao.aut --ttl 1h --out token.jwt
+advplc rpo token verify --file token.jwt
+```
+
+O segundo fluxo emite um JWT **do próprio X-Polio** (HS256, TTL default
+`1h`, issuer `xpolio-advpp`, audience `xpolio-tooling`). Ele serve para
+tooling/automação interna, com verificação de assinatura, validade e
+issuer/audience esperados, e nunca copia a `KEY` do `.aut` para o payload —
+somente o fingerprint SHA-256. Ele não é interoperável com formatos
+externos de autorização de compilação. Prefira variável de ambiente a `--secret`
+na linha de comando. Detalhes e evidências em `docs/chave-compilacao.md`.
+
+### Criptografia PQ/T (`advplc crypto`)
+
+O `advplc crypto` é a camada criptográfica versionada do X-Polio para
+assinatura/autenticação, certificação operacional e cifragem de artefatos ou
+transações. Ele expõe algoritmos tradicionais, pós-quânticos e híbridos PQ/T
+sem negociação implícita: todo artefato declara `version` e `algorithm`.
+
+- assinaturas: Ed25519/Ed448, ML-DSA-44/65/87, variantes SLH-DSA SHA2/SHAKE
+- assinaturas composite: `ML-DSA-65+Ed25519`, `ML-DSA-87+Ed448`
+- KEMs: ML-KEM-512/768/1024, X-Wing, X25519/X448/P-256/P-384/P-521
+- KEMs composite: `ML-KEM-768+X25519`, `ML-KEM-1024+X448`
+- envelope: KEM + SHA3-256 + AES-256-GCM
+
+```bash
+advplc crypto list
+
+advplc crypto keygen --sig ML-DSA-65+Ed25519 \
+  --private-out sig.private.json --public-out sig.public.json
+advplc crypto sign --key sig.private.json --in transacao.bin --out transacao.sig
+advplc crypto verify --key sig.public.json --in transacao.bin --sig transacao.sig
+
+advplc crypto keygen --kem X-Wing \
+  --private-out kem.private.json --public-out kem.public.json
+advplc crypto seal --key kem.public.json --in segredo.bin --out segredo.envelope.json
+advplc crypto open --key kem.private.json --in segredo.envelope.json --out segredo.bin
+
+advplc crypto certify --key sig.private.json \
+  --subject 'CN=automacao-xpolio' --subject-key sig.public.json \
+  --ttl 720h --out cert.json
+advplc crypto cert-verify --key sig.public.json --cert cert.json
+```
+
+Chaves privadas são gravadas com permissão `0600`. Os formatos são próprios
+do X-Polio e **não** são OpenPGP ou X.509. A seleção de
+pares híbridos e o combinador seguem os RFCs 9794/9958/9980 como referência,
+com serialização explícita e versionada. Chaves composite devem ser usadas
+somente como composite completo, nunca separadas em componentes individuais.
+Detalhes, ameaças cobertas e limites em `docs/pqcrypto.md`.
 
 **Exemplo — inspecionar um RPO:**
 
@@ -729,7 +789,7 @@ Jobs assíncronos pendentes são aguardados antes de o processo encerrar.
 
 ### FWGridProcess
 
-Processamento em grid com pool de threads (ver documentação TDN):
+Processamento em grid com pool de threads (ver documentação técnica de referência):
 
 ```xbase
 oGrid := FWGridProcess():New("ROTINA", "Titulo", "Descricao", Nil, "", "U_GridWk", .T.)

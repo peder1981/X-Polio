@@ -30,7 +30,7 @@
 |-----------|--------|--------|
 | `/home/peder/Projetos/X-Polio` | `master` | `e75cdbc` |
 | `/home/peder/Projetos/AdvPP-unstable` | `unstable` | `e75cdbc` |
-| `.claude/worktrees/advpp-multidb` | `worktree-advpp-multidb` | `3179801` |
+| `.claude/worktrees/x-polio-multidb` | `worktree-x-polio-multidb` | `3179801` |
 
 ---
 

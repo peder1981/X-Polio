@@ -67,7 +67,7 @@ Ou via o wrapper (mesma coisa, com relatório de sucesso/falha):
 
 Alternativa sem compilar o hook (mais lenta, mas sem precisar de
 `g++`): `advplc rpo extract <rpo> --auto`, que roda um script `gdb`
-equivalente — ver `docs/MANUAL_ADVPLC.md`.
+equivalente — ver `docs/MANUAL_X-POLIO.md`.
 
 ### 2. Decodificar o RPO com a captura
 

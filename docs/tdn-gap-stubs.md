@@ -1,7 +1,7 @@
-# TDN — Gaps sem especificação real
+# Gaps sem especificação real na referência técnica
 
 Gerado por `scripts/find-tdn-stubs.sh` a partir de `~/tdn-advpl-mirror/`.
-Páginas do TDN sem corpo real (stub) — não implementar sem spec.
+Páginas da referência técnica sem corpo real (stub) — não implementar sem spec.
 
 - AdvPL-Classes (Classes) —
 - tSktSslSrv (Classes/Componentes/Nao-Visual) —
@@ -156,7 +156,7 @@ Páginas do TDN sem corpo real (stub) — não implementar sem spec.
 - setSPCert (Functions/SAML) —
 - setSAMLID (Functions/SAML) —
 - getSAMLID (Functions/SAML) —
-- Transform (Functions/Manipulacao-de-string) — página TDN stub (sem corpo), mas já implementado: `applyTransform` (pkg/vm/natives.go:2021) cobre máscaras básicas (@E, 9/#); fora do escopo da Task 30
+- Transform (Functions/Manipulacao-de-string) — página da referência técnica stub (sem corpo), mas já implementado: `applyTransform` (pkg/vm/natives.go:2021) cobre máscaras básicas (@E, 9/#); fora do escopo da Task 30
 - ctreeDelIdxs (Functions/Banco-de-Dados/Funcoes-cTree) — ?
 - ctreeDelInt (Functions/Banco-de-Dados/Funcoes-cTree) — ?
 - CTUpdateIntName (Functions/Banco-de-Dados/Funcoes-cTree) — ?
@@ -270,4 +270,4 @@ lista. Verificado ao tentar avançar o backlog de `docs/tdn-pendencias.md`:
   HTTPGetPart, HTTPIsAPW, HTTPIsConnected, HTTPLeaveSession, HTTPLogonUser,
   HTTPOtherContent, HTTPPostXml, HTTPPragma, HTTPRCTDisp, HTTPRCTLen,
   HTTPRCTType, HTTPSend, HTTPSetPart, HttpCache, HttpCountSession
-  (Functions/Interface-HTTP) — todas com página TDN confirmada vazia.
+  (Functions/Interface-HTTP) — todas com páginas da referência técnica confirmadas vazias.

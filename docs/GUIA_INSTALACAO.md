@@ -530,10 +530,10 @@ Após a instalação:
 
 ## Recursos Adicionais
 
-- **Guia do Desenvolvedor** (arquitetura, VM, opcodes): docs/GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md
+- **Guia do Desenvolvedor** (arquitetura, VM, opcodes): docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md
 - **Manual do X-Polio IDE**: docs/MANUAL_IDE.md
 - **Manual do AdvEditor**: docs/MANUAL_ADVEDITOR.md
-- **Manual do AdvPlc**: docs/MANUAL_ADVPLC.md
+- **Manual do AdvPlc**: docs/MANUAL_X-POLIO.md
 
 ## Conclusão
 

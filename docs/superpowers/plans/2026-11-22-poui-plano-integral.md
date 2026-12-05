@@ -66,7 +66,7 @@ Uma onda só está pronta para revisão de merge quando:
 | 4 | Fim da onda: revisão do branch inteiro (corretude, segurança, compatibilidade) | subagente novo |
 | 5 | Push do branch e CI verde nos 3 SOs e no job `determinism`, somente após autorização | orquestrador |
 | 6 | PR para `master` (sem linhas de atribuição), somente após autorização | orquestrador, **só com pedido do operador** |
-| 7 | Release com a skill `advpp-release` (compilador + extensão VS Code + deploy) | orquestrador, **só com pedido do operador** |
+| 7 | Release com a skill `x-polio-release` (compilador + extensão VS Code + deploy) | orquestrador, **só com pedido do operador** |
 
 **Paradas obrigatórias para o operador:**
 - antes do primeiro push de cada onda;

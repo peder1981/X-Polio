@@ -236,7 +236,7 @@ After Tasks 19–24 complete:
 
 1. **README.md (updated)** — feature claims match code; Known Limitations disclosed
 2. **COMPONENT_STATUS.md (verified)** — status markers accurate (post-Task-11 updates)
-3. **GUIA_DO_DESENVOLVEDOR_PARA_ADVPP.md (verified)** — API tables complete; opcodes mapped
+3. **GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md (verified)** — API tables complete; opcodes mapped
 4. **docs/FEATURE_MATRIX.md (new)** — 55+ features × status
 5. **docs/documentation/DOCUMENTATION_AUDIT_RESULTS.md (this file)** — findings
 6. **docs/documentation/DISCREPANCY_ROADMAP.md (this file)** — fix tracking

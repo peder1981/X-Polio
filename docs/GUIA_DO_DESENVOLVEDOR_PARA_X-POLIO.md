@@ -1789,7 +1789,7 @@ batch/CI que não podem depender de um display disponível.
 | **Native Fns (FwTotvsLinkClient)** | ✅ Full | Cliente HTTP real + OAuth2 client_credentials para o Smart Link |
 | **Native Fns (TFtpClient)** | ✅ Full | Cliente FTP real (RFC 959, PASV) |
 | **Native Fns (Argon2id / tPBKDF2)** | ✅ Full | RFC9106 e SHA1–SHA3-512 |
-| **Native Fns (tHashMap OOP / tJsonParser / tUnicode)** | ✅ Full | Formas OOP das classes TDN "Não Visual"/"X-Polio - Classes úteis" |
+| **Native Fns (tHashMap OOP / tJsonParser / tUnicode)** | ✅ Full | Formas OOP das classes de referência "Não Visual"/"X-Polio - Classes úteis" |
 | **SQLite Engine** | ✅ Full | Workarea emulation, field get/put, append, unlock (msunlock commit) |
 | **MsDialog renderer** | ✅ Full (web + desktop) | SAY/GET/BUTTON/BOX layout grid heuristic |
 | **FWMBrowse renderer** | ✅ Full (web + desktop) | Auto-CRUD from SX3 + PRAGMA |
