@@ -34,12 +34,21 @@ type cryptoFlags struct {
 }
 
 func parseCryptoFlags(args []string) (*cryptoFlags, error) {
-	f := &cryptoFlags{values: map[string]string{}}
-	known := map[string]bool{
+	return parseFlagArgs(args, map[string]bool{
 		"sig": true, "kem": true, "private-out": true, "public-out": true,
 		"key": true, "in": true, "out": true, "subject": true, "subject-key": true,
 		"ttl": true, "cert": true,
-	}
+	}, nil)
+}
+
+// parseFlagArgs é o parser de flags --nome valor / --nome=valor /
+// --booleana compartilhado pelos comandos do advplc (crypto, sign,
+// verify). values lista as flags que exigem valor; bools as que se
+// ativam pela presença (guardadas como "true"; --bool=v também aceita).
+// Flag repetida guarda o último valor; o que não é --flag vira
+// posicional na ordem de entrada.
+func parseFlagArgs(args []string, values, bools map[string]bool) (*cryptoFlags, error) {
+	f := &cryptoFlags{values: map[string]string{}}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if !strings.HasPrefix(a, "--") {
@@ -47,24 +56,27 @@ func parseCryptoFlags(args []string) (*cryptoFlags, error) {
 			continue
 		}
 		name := strings.TrimPrefix(a, "--")
-		value := ""
 		if j := strings.IndexByte(name, '='); j >= 0 {
-			value = name[j+1:]
+			value := name[j+1:]
 			name = name[:j]
-		} else {
-			if !known[name] {
+			if !values[name] && !bools[name] {
 				return nil, fmt.Errorf("flag desconhecida: --%s", name)
 			}
-			if i+1 >= len(args) {
-				return nil, fmt.Errorf("flag --%s sem valor", name)
-			}
-			i++
-			value = args[i]
+			f.values[name] = value
+			continue
 		}
-		if !known[name] {
+		if bools[name] {
+			f.values[name] = "true"
+			continue
+		}
+		if !values[name] {
 			return nil, fmt.Errorf("flag desconhecida: --%s", name)
 		}
-		f.values[name] = value
+		if i+1 >= len(args) {
+			return nil, fmt.Errorf("flag --%s sem valor", name)
+		}
+		i++
+		f.values[name] = args[i]
 	}
 	return f, nil
 }
