@@ -7,7 +7,7 @@ X-Polio, com highlight de sintaxe e comandos de compilar/rodar
 integrados ao compilador `advplc`. Não é um IDE completo no sentido
 VS Code/IntelliJ — para debugger real, autocompletar, "ir para definição"
 e integração Git, use a [extensão VS Code](../tools/vscode-advpl/README.md)
-(`advpl-tlpp-advpp`), que é a ferramenta que de fato implementa isso.
+(`x-polio`), que é a ferramenta que de fato implementa isso.
 
 ## Requisitos do Sistema
 
@@ -22,7 +22,7 @@ e integração Git, use a [extensão VS Code](../tools/vscode-advpl/README.md)
 ```bash
 curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 sudo apt-get install -f
 ```
 

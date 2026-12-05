@@ -25,7 +25,7 @@ dado real por trás.
 ```bash
 curl -sL https://api.github.com/repos/peder1981/X-Polio/releases/latest \
   | grep browser_download_url | grep amd64.deb | cut -d'"' -f4 | xargs wget
-sudo dpkg -i advpp_*_amd64.deb
+sudo dpkg -i x-polio_*_amd64.deb
 sudo apt-get install -f
 ```
 

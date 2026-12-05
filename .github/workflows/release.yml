@@ -32,8 +32,8 @@ jobs:
           name: cli-packages
           retention-days: 1
           path: |
-            dist/advpp-cli-*.tar.gz
-            dist/advpp-cli-*.zip
+            dist/x-polio-cli-*.tar.gz
+            dist/x-polio-cli-*.zip
 
   # advpp-dbapi-bridge.exe: cross-compilado com MinGW (o bridge usa o
   # demangler da libstdc++ para casar os exports MSVC do dbapi.dll), -static
@@ -111,7 +111,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          NAME="advpp-$VERSION-${{ matrix.platform }}"
+          NAME="x-polio-$VERSION-${{ matrix.platform }}"
           mkdir -p dist
           if [ "${{ runner.os }}" = "Windows" ]; then
             (cd out && 7z a "../dist/$NAME.zip" .) > /dev/null
@@ -126,7 +126,7 @@ jobs:
           mkdir -p $PKG/DEBIAN $PKG/usr/bin
           cp out/advplc out/adveditor out/advpp-ide out/advpp-dbapi-bridge $PKG/usr/bin/
           cat > $PKG/DEBIAN/control <<EOF
-          Package: advpp
+          Package: x-polio
           Version: $VERSION
           Section: devel
           Priority: optional
@@ -138,7 +138,7 @@ jobs:
            editor (adveditor) for the AdvPL/TLPP language. All tools share
            the same SQLite database (~/.advpp/ADVPP.db).
           EOF
-          dpkg-deb --build --root-owner-group $PKG "dist/advpp_${VERSION}_amd64.deb"
+          dpkg-deb --build --root-owner-group $PKG "dist/x-polio_${VERSION}_amd64.deb"
       # Depois do zip, de proposito: o Mesa entra so no instalador, nao no
       # pacote solto. As duas GUIs (advpp-ide, adveditor) sao Fyne e morrem
       # em maquina sem driver de video; o instalador oferece a renderizacao
@@ -162,13 +162,13 @@ jobs:
           du -sh out/advpp-src
           # Os .bat vao para out/ junto do .iss: o ISCC resolve Source
           # relativo ao diretorio do proprio .iss, e aqui ele roda de out/.
-          cp installer/advpp.iss installer/*.bat out/
+          cp installer/x-polio.iss installer/*.bat out/
           choco install innosetup --no-progress -y
           # // e o escape do MSYS: com /D simples o bash converteria o
           # argumento num caminho do Windows antes do ISCC ver.
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" \
-            //DAppVersion="$VERSION" out/advpp.iss
-          mkdir -p dist && mv out/AdvPP-Setup-*.exe dist/
+            //DAppVersion="$VERSION" out/x-polio.iss
+          mkdir -p dist && mv out/X-Polio-Setup-*.exe dist/
           ls -la dist/
 
       - uses: actions/upload-artifact@v4
@@ -205,15 +205,15 @@ jobs:
           B=tools/vscode-advpl/bin
           same() { a=$(sha256sum < "$2" | cut -d' ' -f1); b=$(eval "$3" | sha256sum | cut -d' ' -f1)
                    [ "$a" = "$b" ] && echo "ok $1 $a" || { echo "DIFERE $1: vsix=$a release=$b"; exit 1; }; }
-          same linux-amd64  $B/linux-x64/advplc      "tar xzf cli/advpp-cli-$V-linux-amd64.tar.gz -O advplc"
-          same linux-arm64  $B/linux-arm64/advplc    "tar xzf cli/advpp-cli-$V-linux-arm64.tar.gz -O advplc"
-          same darwin-arm64 $B/darwin-arm64/advplc   "tar xzf cli/advpp-cli-$V-darwin-arm64.tar.gz -O advplc"
-          same windows-amd64 $B/win32-x64/advplc.exe "unzip -p cli/advpp-cli-$V-windows-amd64.zip advplc.exe"
+          same linux-amd64  $B/linux-x64/advplc      "tar xzf cli/x-polio-cli-$V-linux-amd64.tar.gz -O advplc"
+          same linux-arm64  $B/linux-arm64/advplc    "tar xzf cli/x-polio-cli-$V-linux-arm64.tar.gz -O advplc"
+          same darwin-arm64 $B/darwin-arm64/advplc   "tar xzf cli/x-polio-cli-$V-darwin-arm64.tar.gz -O advplc"
+          same windows-amd64 $B/win32-x64/advplc.exe "unzip -p cli/x-polio-cli-$V-windows-amd64.zip advplc.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
           retention-days: 1
-          path: tools/vscode-advpl/advpl-tlpp-advpp-*.vsix
+          path: tools/vscode-advpl/x-polio-*.vsix
 
   release:
     needs: [cli-cross, native, vsix]

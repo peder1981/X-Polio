@@ -66,6 +66,6 @@ else
     npx --yes @vscode/vsce package
 fi
 
-VSIX="advpl-tlpp-advpp-$VERSION.vsix"
+VSIX="x-polio-$VERSION.vsix"
 [ -f "$VSIX" ] || { echo "ERRO: $VSIX não foi gerado" >&2; exit 1; }
 echo "Pronto: $VSIX (advplc v$VERSION nas 4 plataformas)"

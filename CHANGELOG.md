@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [5.0.0] - 2026-12-05
 
 ### Added
 - **DESTAQUE — segurança pós-quântica end-to-end de artefatos**: pipeline
@@ -66,6 +66,22 @@ Todas as mudanças relevantes no projeto X-Polio.
   não-UI para o mesmo caso de uso).
 
 ### Changed
+- **Licença do projeto migrada para GNU AGPL-3.0** (*breaking* de
+  licenciamento): `LICENSE` agora carrega o texto canônico da Affero
+  General Public License v3.0 (antes Apache License 2.0) e todos os
+  fontes trazem o boilerplate AGPL no topo. Uso, modificação e
+  redistribuição continuam livres, mas versões modificadas distribuídas
+  ou oferecidas como serviço de rede devem publicar o código-fonte
+  completo sob a mesma licença (seção 13).
+- **Nova nomenclatura de artefatos `x-polio-*`**: pacotes CLI viram
+  `x-polio-cli-<versão>-<so>-<arch>.tar.gz/.zip`, o pacote nativo vira
+  `x-polio-<versão>-<plataforma>`, o `.deb` passa a se chamar
+  `x-polio_<versão>_amd64.deb` (pacote `x-polio`), o instalador Windows
+  sai como `X-Polio-Setup-<versão>.exe` (AppName/DefaultDirName/Start
+  Menu `X-Polio`) e a extensão VS Code passa a ser `x-polio-<versão>.vsix`
+  (`name`=`"x-polio"` no `package.json`). Binários internos (`advplc`,
+  `adveditor`, `advpp-ide`, `advpp-dbapi-bridge`) e caminhos de runtime
+  (`~/.advpp/`) não mudam. `install.sh` acompanha os nomes novos.
 - **`advplc crypto keygen` grava key file v2 cifrado por padrão**
   (*breaking*): a chave privada sai protegida por passphrase
   (Argon2id + XChaCha20-Poly1305) em vez do v1 em claro. Os subcomandos
@@ -83,6 +99,9 @@ Todas as mudanças relevantes no projeto X-Polio.
   `deny`).
 
 ### Fixed
+- **Portabilidade Windows da suíte e do keystore**: `fileURIPath`
+  não removia o `/` inicial de volume (`file:///C:/...`), e os testes
+  pq-security normalizam paths com drive letter.
 - **Parser rejeita terminador de loop cruzado**: `For...EndDo` e
   `While...Next` compilavam silenciosamente errado — o terminador
   estranho era engolido como statement e o loop capturava o resto do

@@ -123,7 +123,7 @@ dev: build
 run: build
 	./$(BINARY) $(ARGS)
 
-# Package (usado pelo workflow de release): só o CLI, nomes advpp-cli-* —
+# Package (usado pelo workflow de release): só o CLI, nomes x-polio-cli-* —
 # os pacotes advpp-<versão>-<plataforma> (suíte completa com as GUIs) vêm
 # do job `native`. Mesmo nome nos dois jobs fazia o merge dos artifacts
 # misturar os bytes dos dois arquivos (tar.gz corrompido até a v4.7.0).
@@ -140,9 +140,9 @@ package:
 		mkdir -p $$dir; \
 		GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=v$(VERSION)" -o $$dir/advplc$$ext ./cmd/advplc; \
 		if [ "$$os" = windows ]; then \
-			(cd $$dir && zip -q "../advpp-cli-$(VERSION)-$$os-$$arch.zip" advplc.exe); \
+			(cd $$dir && zip -q "../x-polio-cli-$(VERSION)-$$os-$$arch.zip" advplc.exe); \
 		else \
-			tar czf "dist/advpp-cli-$(VERSION)-$$os-$$arch.tar.gz" -C $$dir advplc; \
+			tar czf "dist/x-polio-cli-$(VERSION)-$$os-$$arch.tar.gz" -C $$dir advplc; \
 		fi; \
 		rm -rf $$dir; \
 	done
