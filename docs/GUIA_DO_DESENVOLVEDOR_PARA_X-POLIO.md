@@ -630,7 +630,7 @@ existindo para diálogos tradicionais).
 | `ADEL(array, idx)` | 2 args | Nil | Delete por índice |
 | `AINS(array, idx)` | 2 args | Nil | Insert NIL shift-right |
 | `ALEN(array)` | 1 arg | number | Length |
-| `ACLONE(array)` | 1 arg | array | Shallow copy |
+| `ACLONE(array)` | 1 arg | array | Cópia profunda (subarrays copiados; objetos compartilhados) |
 | `AFILL(array, val)` | 2 args | Nil | Preenche array |
 | `ASORT(array [,start,count,block])` | variadic | array | Ordenação (com comparator opcional) |
 | `AEVAL(array, block[,start,count])` | variadic | array | Avalia bloco para cada elemento |

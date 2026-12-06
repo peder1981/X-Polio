@@ -18,6 +18,7 @@ package vm
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/advpl/compiler/pkg/db"
@@ -181,11 +182,15 @@ type VM struct {
 	mailObjectsMu         sync.Mutex                    // proteção das operações sobre mailObjects
 	remoteMemory          map[string][]advplrt.Value    // armazenamento remoto: identificador -> array de valores (__SaveRmt/__DeleteRmt/__LoadRmt)
 	globalVarsSingle      map[string]string             // variáveis globais string (PutGlbValue/GetGlbValue)
-	globalVarsSingleMu    sync.Mutex                    // proteção das operações sobre globalVarsSingle
+	globalVarsSingleMu    *sync.Mutex                   // proteção das operações sobre globalVarsSingle
 	globalVarsMulti       map[string][]advplrt.Value    // variáveis globais múltiplas (PutGlbVars/GetGlbVars)
-	globalVarsMultiMu     sync.Mutex                    // proteção das operações sobre globalVarsMulti
+	globalVarsMultiMu     *sync.Mutex                   // proteção das operações sobre globalVarsMulti
 	varSessions           map[string]*varSession        // sessões nomeadas de Variáveis Globais HashMap (VarSetUID/VarIsUID/...)
-	varSessionsMu         sync.Mutex                    // proteção das operações sobre varSessions
+	varSessionsMu         *sync.Mutex                   // proteção das operações sobre varSessions
+	qryPendente           *qryPendente                  // último TCGenQry no banco local, à espera do DbUseArea (qryarea_native.go)
+	qryTabelas            map[string]string             // alias -> tabela de trabalho XPQ_* aberta sobre query
+	entryArgs             []advplrt.Value               // argumentos da função de entrada (`advplc run arq -- a b`), consumidos na 1ª chamada
+	entryIP               int                           // IP do CALL_FUNC da função de entrada no main
 }
 
 type ipcSemaphoreState struct {
@@ -289,6 +294,11 @@ func NewVM(bc *compiler.Bytecode, uiEnabled bool) *VM {
 		globalVarsSingle: make(map[string]string),
 		globalVarsMulti:  make(map[string][]advplrt.Value),
 		varSessions:      make(map[string]*varSession),
+		// Ponteiros: as VMs filhas (StartJob, requisições REST) apontam
+		// para os MESMOS mutexes e mapas do pai — ver compartilhaGlobais.
+		globalVarsSingleMu: &sync.Mutex{},
+		globalVarsMultiMu:  &sync.Mutex{},
+		varSessionsMu:      &sync.Mutex{},
 	}
 	v.registerClasses()
 	v.registerNatives()
@@ -368,8 +378,39 @@ var cloneRemote = func(e DBEngine) (DBEngine, bool, error) {
 // nasce no search_path padrão e nunca compartilha a do pai nem a de outra
 // requisição concorrente. O func() devolvido fecha as conexões da filha —
 // chamar sempre ao terminar.
+// SetEntryArgs passa argumentos (texto) para a função de entrada do
+// programa — a que o compilador chama sem argumentos no fim do main
+// (CALL_FUNC, POP, HALT). Erro se o fonte não tem função de entrada (corpo
+// de script).
+func (v *VM) SetEntryArgs(args []string) error {
+	code := v.bc.Code
+	h := v.bc.MainOffset
+	for h < len(code) && code[h].Op != compiler.OP_HALT {
+		h++
+	}
+	if h < 2 || h >= len(code) || code[h-2].Op != compiler.OP_CALL_FUNC || code[h-2].Arg2 != 0 || code[h-1].Op != compiler.OP_POP {
+		return fmt.Errorf("argumentos exigem um fonte com função de entrada (User Function)")
+	}
+	v.entryIP = h - 2
+	v.entryArgs = make([]advplrt.Value, len(args))
+	for i, a := range args {
+		v.entryArgs[i] = advplrt.NewString(a)
+	}
+	return nil
+}
+
+// compartilhaGlobais faz a filha usar as variáveis globais do pai
+// (PutGlbValue/PutGlbVars/VarSetUID): no xBase elas existem justamente para
+// trocar dados entre threads do mesmo servidor.
+func (v *VM) compartilhaGlobais(job *VM) {
+	job.globalVarsSingle, job.globalVarsSingleMu = v.globalVarsSingle, v.globalVarsSingleMu
+	job.globalVarsMulti, job.globalVarsMultiMu = v.globalVarsMulti, v.globalVarsMultiMu
+	job.varSessions, job.varSessionsMu = v.varSessions, v.varSessionsMu
+}
+
 func (v *VM) newChildVM() (*VM, func(), error) {
 	job := NewVM(v.bc, false)
+	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory
 	job.dbGenStateFor().defaultRDD = v.dbGenStateFor().defaultRDD
 	clone, remote, err := cloneRemote(v.dbEngine)
@@ -398,6 +439,7 @@ func (v *VM) newChildVM() (*VM, func(), error) {
 // engine e a conexão do pai em vez de abrir uma conexão por avaliação.
 func (v *VM) newChildVMShared() (*VM, func()) {
 	job := NewVM(v.bc, false)
+	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory
 	job.dbGenStateFor().defaultRDD = v.dbGenStateFor().defaultRDD
 	job.dbEngine = v.dbEngine
@@ -684,8 +726,13 @@ func (v *VM) Run() (advplrt.Value, error) {
 	}
 
 	// Espera jobs em background (StartJob lWait=.F.) antes de encerrar —
-	// num processo CLI, sair da main mataria os jobs silenciosamente.
-	v.jobs.Wait()
+	// num processo CLI, sair da main mataria os jobs silenciosamente. Se a
+	// main FALHOU, não espera: um job infinito prenderia o processo vivo e
+	// calado (ex.: WSRestServer:Serve com a porta ocupada); o erro sobe e o
+	// processo sai com código ≠ 0, levando os jobs junto.
+	if err == nil {
+		v.jobs.Wait()
+	}
 
 	return result, err
 }
@@ -1199,6 +1246,14 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.argCounter = 0
 		return v.newInstance(className, args)
 	case compiler.OP_CALL_FUNC:
+		if v.entryArgs != nil && len(v.frames) == 1 && v.current.IP-1 == v.entryIP {
+			args := v.entryArgs
+			v.entryArgs = nil
+			for _, a := range args {
+				v.push(a)
+			}
+			return v.callFunc(instr.Str, len(args))
+		}
 		return v.callFunc(instr.Str, instr.Arg2)
 	case compiler.OP_CALL_NATIVE:
 		return v.callNative(instr.Str, instr.Arg2)
@@ -2512,16 +2567,7 @@ func (v *VM) callJsonObjectMethod(obj *advplrt.ObjectValue, method string, args 
 	switch method {
 	case "TOSTRING", "TOJSON":
 		var sb strings.Builder
-		sb.WriteString("{")
-		first := true
-		for k, val := range obj.Props {
-			if !first {
-				sb.WriteString(", ")
-			}
-			sb.WriteString(fmt.Sprintf("\"%s\": %s", k, jsonValueString(val)))
-			first = false
-		}
-		sb.WriteString("}")
+		jsonTexto(&sb, obj)
 		v.push(advplrt.NewString(sb.String()))
 		return nil
 	case "HASPROPERTY":
@@ -2617,22 +2663,49 @@ func (v *VM) callJsonObjectMethod(obj *advplrt.ObjectValue, method string, args 
 	}
 }
 
-func jsonValueString(val advplrt.Value) string {
-	switch v := val.(type) {
-	case *advplrt.StringValue:
-		return fmt.Sprintf("\"%s\"", v.Val)
-	case *advplrt.NumberValue:
-		return fmt.Sprintf("%g", v.Val)
-	case *advplrt.BoolValue:
-		if v.Val {
-			return "true"
+// jsonTexto serializa um valor X-Polio como JSON compacto: objetos na ordem
+// de inserção das chaves, arrays e objetos aninhados de verdade, texto
+// escapado e números sem notação científica até 1e21.
+func jsonTexto(sb *strings.Builder, val advplrt.Value) {
+	switch x := val.(type) {
+	case nil, *advplrt.NilValue:
+		sb.WriteString("null")
+	case *advplrt.ObjectValue:
+		sb.WriteByte('{')
+		for i, k := range x.Keys {
+			if i > 0 {
+				sb.WriteByte(',')
+			}
+			jsonEscalar(sb, k)
+			sb.WriteByte(':')
+			jsonTexto(sb, x.Props[k])
 		}
-		return "false"
-	case *advplrt.NilValue:
-		return "null"
+		sb.WriteByte('}')
+	case *advplrt.ArrayValue:
+		sb.WriteByte('[')
+		for i, e := range x.Elements {
+			if i > 0 {
+				sb.WriteByte(',')
+			}
+			jsonTexto(sb, e)
+		}
+		sb.WriteByte(']')
 	default:
-		return fmt.Sprintf("\"%s\"", advplrt.ToString(val))
+		jsonEscalar(sb, advplValueToJSON(val))
 	}
+}
+
+// jsonEscalar escreve um escalar em JSON sem escapar <, > e & (o ToJson do
+// xBase não escapa). NaN/Inf não existem em JSON e saem null.
+func jsonEscalar(sb *strings.Builder, x any) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if enc.Encode(x) != nil {
+		sb.WriteString("null")
+		return
+	}
+	sb.Write(bytes.TrimSuffix(b.Bytes(), []byte("\n")))
 }
 
 // args não é usado por design: a convenção deste VM é sempre construir com

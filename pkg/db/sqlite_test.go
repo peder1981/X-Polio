@@ -17,6 +17,7 @@
 package db
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -117,5 +118,27 @@ func TestConvertDBValueTimeRoundTrip(t *testing.T) {
 	}
 	if !tv.Equal(when) {
 		t.Errorf("valueToSQL(DateValue) = %v, want %v", tv, when)
+	}
+}
+
+// REAL vem em notação decimal: "%v" dava "1.048576e+06", que o Val() do
+// Val() lê como 1.048576 (achado na XOTVS).
+func TestQueryRowsRealSemNotacaoCientifica(t *testing.T) {
+	e, err := NewSQLiteEngine(filepath.Join(t.TempDir(), "r.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Exec("CREATE TABLE t (r REAL)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Exec("INSERT INTO t VALUES (1048576), (0.5)"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := e.QueryRows("SELECT r FROM t ORDER BY r DESC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[0]["R"] != "1048576" || rows[1]["R"] != "0.5" {
+		t.Fatalf("REAL formatado errado: %v", rows)
 	}
 }

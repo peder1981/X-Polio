@@ -870,9 +870,7 @@ func (v *VM) registerNatives() {
 		},
 		"ACLONE": func(args []advplrt.Value) (advplrt.Value, error) {
 			if a, ok := getArg(args, 0).(*advplrt.ArrayValue); ok {
-				elems := make([]advplrt.Value, len(a.Elements))
-				copy(elems, a.Elements)
-				return advplrt.NewArray(elems), nil
+				return aCloneProfundo(a), nil
 			}
 			return advplrt.NewArray([]advplrt.Value{}), nil
 		},
@@ -2116,6 +2114,7 @@ func (v *VM) registerNatives() {
 	v.registerArquivosioNatives(natives)
 	v.registerDbaccessNatives(natives)
 	v.registerDbgenericasNatives(natives)
+	v.registerAreaQueryNatives(natives)
 	v.registerMiscNatives(natives)
 	v.registerSegurancaCriptografiaNatives(natives)
 	v.registerSegurancaGenericaNatives(natives)
@@ -2180,6 +2179,20 @@ func getArg(args []advplrt.Value, idx int) advplrt.Value {
 // e lê sinal, dígitos e um ponto decimal até o primeiro caractere inválido
 // ("2.88 3.11" -> 2.88, "12abc" -> 12). Sem número, 0. Ao contrário de
 // strconv.ParseFloat, não aceita expoente, NaN, Inf nem hexadecimal.
+// aCloneProfundo copia o array e, recursivamente, os subarrays (semântica
+// do AClone do xBase); objetos e demais valores são compartilhados.
+func aCloneProfundo(a *advplrt.ArrayValue) *advplrt.ArrayValue {
+	elems := make([]advplrt.Value, len(a.Elements))
+	for i, e := range a.Elements {
+		if sub, ok := e.(*advplrt.ArrayValue); ok {
+			elems[i] = aCloneProfundo(sub)
+		} else {
+			elems[i] = e
+		}
+	}
+	return advplrt.NewArray(elems)
+}
+
 func valPrefixo(s string) float64 {
 	s = strings.TrimLeft(s, " \t\r\n")
 	fim, digitos, ponto := 0, false, false

@@ -87,6 +87,7 @@ advplc <comando> <arquivo(s)> [opções]
 advplc run programa.prw
 advplc run programa.prw --ui              # com diálogos gráficos (Fyne)
 advplc run programa.prw --db-path meu.db  # conectado a um banco específico
+advplc run programa.prw -- a b            # "a" e "b" viram parâmetros da User Function de entrada
 ```
 
 ### Compilar para bytecode
@@ -531,7 +532,21 @@ dbGoBottom()
 
 // Queries
 TCQuery("SELECT * FROM SA1 WHERE A1_FILIAL = '01'")
+
+// Área de trabalho sobre query (banco local --db-path, sem DbConnection)
+cAlias := GetNextAlias()
+DbUseArea(.T., "TOPCONN", TCGenQry(,, "SELECT A1_COD, A1_NOME FROM SA1"), cAlias, .F., .T.)
+While !(cAlias)->(Eof())
+    ConOut((cAlias)->A1_NOME)
+    (cAlias)->(DbSkip())
+EndDo
+(cAlias)->(DbCloseArea())
 ```
+
+No banco local, `TCGenQry` materializa o resultado numa tabela de trabalho
+`XPQ_<pid>_<n>`, apagada pelo `DbCloseArea`. Usado sozinho, `TCGenQry`
+continua devolvendo o array de linhas. `DbUseArea` de uma tabela que não
+existe é erro de execução.
 
 ## Comandos customizados (`#xcommand`/`#command`/`#xtranslate`/`#translate`)
 
@@ -794,7 +809,12 @@ StartJob("U_Worker", "ENV", .T., "parametro")   // síncrono (bloqueia)
 
 Cada job roda em uma VM isolada (memória própria, como um work process
 do servidor de aplicação) com sua própria conexão ao banco SQLite compartilhado.
-Jobs assíncronos pendentes são aguardados antes de o processo encerrar.
+As variáveis globais (`PutGlbValue`/`GetGlbValue`, `PutGlbVars`/`GetGlbVars`,
+`VarSetUID` e família) são compartilhadas entre o processo, os jobs e as
+requisições REST — é por elas que threads trocam dados.
+Jobs assíncronos pendentes são aguardados antes de o processo encerrar,
+exceto quando a função principal termina com erro: aí o processo sai na hora
+com código ≠ 0 (um job infinito não o prende vivo).
 
 ### FWGridProcess
 
