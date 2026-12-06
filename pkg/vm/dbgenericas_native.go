@@ -758,7 +758,9 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		cRDD := strings.ToUpper(strings.TrimSpace(getArgString(args, 1, "")))
 		if v.dbEngine != nil {
 			if err := v.dbEngine.SelectArea(cFile); err != nil {
-				return advplrt.Nil, nil
+				// Como no xBase: falha ao abrir é erro. Seguir calado
+				// deixava a área sem tabela e While !Eof() sem fim.
+				return advplrt.Nil, fmt.Errorf("DbUseArea: nao abriu %q: %w", cFile, err)
 			}
 		}
 		s := v.dbGenStateFor()

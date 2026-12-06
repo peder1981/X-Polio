@@ -950,8 +950,10 @@ func (c *Compiler) compileVarDecl(s *ast.VarDecl) error {
 		} else {
 			c.emit(OP_STORE_LOCAL, idx, 0, s.Name, s.Loc.Line)
 		}
-	} else if s.Type != "" {
-		// Initialize with default value based on type
+	} else if s.Type != "" || scope == "local" {
+		// Valor default do tipo; Local sem tipo nem valor começa Nil. Sem
+		// isto o Local não ganhava slot e o nome caía no escopo dinâmico,
+		// visível (e gravável) pelas funções chamadas.
 		emitDefaultValue(c, s.Type, s.Name, s.Loc.Line)
 	}
 	return nil

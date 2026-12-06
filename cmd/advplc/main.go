@@ -18,10 +18,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
-	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -65,7 +65,17 @@ func main() {
 			os.Exit(1)
 		}
 		sourceFile := os.Args[2]
-		opts := parseOptions(os.Args[3:])
+		// `advplc run arq.prw [opções] -- a b`: o que vem depois de "--"
+		// vira parâmetro (texto) da função de entrada.
+		rest, entryArgs := os.Args[3:], []string(nil)
+		for i, a := range rest {
+			if a == "--" {
+				rest, entryArgs = rest[:i], rest[i+1:]
+				break
+			}
+		}
+		opts := parseOptions(rest)
+		opts.entryArgs = entryArgs
 		if err := runFile(sourceFile, opts); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 			os.Exit(1)
@@ -281,12 +291,13 @@ type Options struct {
 	dbBackend string
 	port      string
 	watch     bool
-	gui       bool   // advplc build --gui: app desktop (janela sempre, subsistema GUI no Windows)
-	debugPort string // advplc serve --debug-port: liga um listener DAP TCP (attach)
-	format    string // check --format: "" (humano) ou "json" (um objeto por linha)
-	apps      string // serve --apps <dir>: vários programas (um por arquivo)
-	home      string // serve --home <nome>: app da página inicial
-	main      string // serve <diretório> --main <Função>: tela do repositório
+	gui       bool     // advplc build --gui: app desktop (janela sempre, subsistema GUI no Windows)
+	debugPort string   // advplc serve --debug-port: liga um listener DAP TCP (attach)
+	format    string   // check --format: "" (humano) ou "json" (um objeto por linha)
+	apps      string   // serve --apps <dir>: vários programas (um por arquivo)
+	home      string   // serve --home <nome>: app da página inicial
+	main      string   // serve <diretório> --main <Função>: tela do repositório
+	entryArgs []string // run arq -- a b: parâmetros da função de entrada
 	// Assinatura/verificação de artefato (Task 11 — ver cmd_sign.go):
 	sign       bool   // compile --sign: assina o .bytecode gerado
 	signKey    string // --key <uri>: signer (file:path ou file:///abs/path)
@@ -688,6 +699,11 @@ func runFile(sourceFile string, opts *Options) error {
 		v.SetUIProvider(ui.NewTerminalUIProvider())
 	}
 	attachDatabase(v, opts)
+	if opts.entryArgs != nil {
+		if err := v.SetEntryArgs(opts.entryArgs); err != nil {
+			return err
+		}
+	}
 	_, err = v.Run()
 	return err
 }
@@ -1136,6 +1152,11 @@ func execBytecode(bytecodeFile string, opts *Options) error {
 		v.SetUIProvider(ui.NewTerminalUIProvider())
 	}
 	attachDatabase(v, opts)
+	if opts.entryArgs != nil {
+		if err := v.SetEntryArgs(opts.entryArgs); err != nil {
+			return err
+		}
+	}
 	_, err = v.Run()
 	return err
 }
@@ -1240,6 +1261,8 @@ Usage:
 
 Commands:
   run       Compile and execute an AdvPL/TLPP source file
+            (run <src> [options] -- a b: "a", "b" become parameters
+            of the entry User Function)
   compile   Compile source to bytecode file (use -o for output)
   exec      Execute a compiled bytecode file
   check     Validate syntax without executing (accepts multiple files)

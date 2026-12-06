@@ -20,6 +20,7 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -552,7 +553,7 @@ func (e *SQLiteEngine) QueryRows(query string, args ...any) ([]map[string]string
 			if values[i] == nil {
 				record[strings.ToUpper(col)] = ""
 			} else {
-				record[strings.ToUpper(col)] = fmt.Sprintf("%v", values[i])
+				record[strings.ToUpper(col)] = celulaTexto(values[i])
 			}
 		}
 		result = append(result, record)
@@ -597,7 +598,7 @@ func (e *SQLiteEngine) QueryRowsOrdered(query string, args ...any) ([]string, []
 			if values[i] == nil {
 				record[strings.ToUpper(col)] = ""
 			} else {
-				record[strings.ToUpper(col)] = fmt.Sprintf("%v", values[i])
+				record[strings.ToUpper(col)] = celulaTexto(values[i])
 			}
 		}
 		result = append(result, record)
@@ -610,6 +611,19 @@ func (e *SQLiteEngine) Close() error {
 		return e.db.Close()
 	}
 	return nil
+}
+
+// celulaTexto converte uma célula escaneada em texto. REAL sai em notação
+// decimal (1048576, não "1.048576e+06" do %v, que o Val() lê
+// como 1.048576).
+func celulaTexto(v interface{}) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	if b, ok := v.([]byte); ok {
+		return string(b)
+	}
+	return fmt.Sprintf("%v", v)
 }
 
 func convertDBValue(value interface{}) advplrt.Value {

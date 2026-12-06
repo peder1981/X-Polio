@@ -63,7 +63,9 @@ guarda duas chaves paralelas por unidade (`"<CHAVE>"` e
 `"<CHAVE>_LATENCIA"`) em vez de aninhar um objeto `{status, latenciaMs}`
 por chave.
 
-**Status:** não iniciado.
+**Status:** resolvido na 6.1.0 — `ToJson` reescrito (`jsonTexto`,
+`pkg/vm/vm.go`): objetos e arrays aninhados de verdade, ordem de inserção
+das chaves, texto escapado, inteiros grandes sem notação científica.
 
 ## Gap: `FWMBrowse` sem forma de restringir CRUD (somente leitura)
 

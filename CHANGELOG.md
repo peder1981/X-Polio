@@ -2,6 +2,45 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.1.0] - 2026-12-06
+
+Correções e recursos vindos do primeiro projeto grande escrito em X-Polio
+(XOTVS, blockchain de estudo: nó REST + job minerador + SQLite).
+
+### Fixed
+- **Erro na função principal não fica mais preso esperando jobs** — `Run`
+  só aguarda os jobs do `StartJob(..., .F.)` quando a main termina bem. Antes,
+  um `WSRestServer:Serve` com a porta ocupada deixava o processo vivo, calado
+  e sem servir, enquanto o job seguia rodando.
+- **`Local` sem inicializador nem tipo não vaza mais para a função chamada** —
+  o compilador não reservava slot local e o nome caía no escopo dinâmico,
+  visível e gravável pelas funções chamadas com `Local` homônimo. Agora é
+  local de verdade e começa `Nil`. Código que dependia do vazamento (macro
+  `&("x")` lendo um `Local`) deixa de ver a variável.
+- **`AClone` copia em profundidade** — subarrays são copiados; objetos
+  continuam compartilhados.
+- **`JsonObject:ToJson()` reescrito** — arrays e objetos aninhados de verdade
+  (antes `"{a, b}"` e `"Object:JsonObject"`), ordem de inserção das chaves
+  (antes aleatória), texto escapado, inteiros grandes sem notação científica
+  (antes `5e+09`), sem escapar `<`, `>` e `&`.
+- **`TCSqlQuery` devolve coluna `REAL` em notação decimal** (`1048576`, não
+  `1.048576e+06`, que o `Val()` lia como 1,048576); coluna `BLOB` vira texto.
+- **Variáveis globais compartilhadas entre processo, jobs e requisições
+  REST** — `PutGlbValue`/`GetGlbValue`, `PutGlbVars`/`GetGlbVars` e
+  `VarSetUID` e família; antes cada VM filha nascia com as suas vazias.
+- **`DbUseArea` de tabela inexistente é erro de execução** — antes seguia
+  calado e `While !Eof()` não terminava.
+
+### Added
+- **Área de trabalho sobre query no banco local** — sem `DbConnection`,
+  `DbUseArea(.T., "TOPCONN", TCGenQry(,, cQuery), cAlias, ...)` abre a área
+  sobre o resultado (tabela de trabalho `XPQ_<pid>_<n>`, apagada no
+  `DbCloseArea`). `TCGenQry`/`TCGenQry2` no banco local também devolvem as
+  linhas como array (antes `{}` sem `DbConnection`).
+- **`GetNextAlias()`** — alias único no processo (`XPA00001`, ...).
+- **`advplc run arq.prw [opções] -- a b`** — o que vem depois de `--` vira
+  parâmetro (texto) da `User Function` de entrada.
+
 ## [6.0.0] - 2026-12-05
 
 ### Removed
