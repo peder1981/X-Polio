@@ -128,6 +128,7 @@ func TestQueryRowsRealSemNotacaoCientifica(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer e.Close() // Windows não apaga o TempDir com o arquivo aberto
 	if err := e.Exec("CREATE TABLE t (r REAL)"); err != nil {
 		t.Fatal(err)
 	}
