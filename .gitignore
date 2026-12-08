@@ -70,6 +70,9 @@ examples/chat/chat-peer-*
 # Ferramentas de inspeção de repositório Aquele-Que-Não-Deve-Ser-Nomeado — fora do versionamento
 /rpo-live-inspect/
 /tools/rpo-live-inspect/
+/docs/posts/
+/tools/vscode-advpl/
+/tests/rest_totvs/
 
 # --- Artefatos locais de build e teste (nunca versionar) ---
 /advplc-linux-amd64
