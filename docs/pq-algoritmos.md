@@ -628,7 +628,7 @@ de `__RAW_HTTP__`):
 |---|---|
 | `__METHOD` | verbo HTTP |
 | `__PATH` | path sem query string |
-| `__REMOTE_ADDR` | IP do cliente |
+| `__REMOTE_ADDR` | `IP:porta` da conexão; desde a v6.1.3 também nas rotas anotadas (`oParam["__REMOTE_ADDR"]`), sem poder ser sobrescrito pelo corpo |
 | `__HEADERS` | JsonObject aninhado — `oReq["__HEADERS"]["X-PQ-SIG"]` |
 | `__BODY_SHA256` | hex do corpo cru (vazio -> sha256("") determinístico) |
 

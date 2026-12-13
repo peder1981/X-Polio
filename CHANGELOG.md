@@ -2,6 +2,17 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.1.3] - 2026-12-13
+
+### Security
+- **`__REMOTE_ADDR` nas rotas anotadas (`@Get`/`@Post`...)** — o handler
+  passa a receber em `oParam["__REMOTE_ADDR"]` o endereço da conexão
+  (`IP:porta`), como o `WSRestServer` clássico já fazia. A chave entra por
+  último no merge de parâmetros: antes, um corpo JSON com `"__REMOTE_ADDR"`
+  aparecia ao handler como se fosse o endereço do cliente. Permite a um
+  serviço exposto direto (sem proxy que injete header de IP) decidir pela
+  origem real da requisição. Teste `TestORestRemoteAddrNaoForjavel`.
+
 ## [6.1.2] - 2026-12-13
 
 ### Fixed

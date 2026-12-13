@@ -32,3 +32,8 @@ Return Nil
 User Function ORestEco(oParam)
 oRest:setResponse(oRest:getBodyRequest())
 Return Nil
+
+// __REMOTE_ADDR: endereço da conexão, que o corpo não consegue sobrescrever.
+@Post("/api/t/v1/origem")
+User Function ORestOrigem(oParam)
+Return {"origem": oParam["__REMOTE_ADDR"], "peer": oParam:PEER}
