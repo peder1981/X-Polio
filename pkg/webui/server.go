@@ -85,6 +85,8 @@ type session struct {
 	ui chan uiEvent
 	// sid é a chave desta sessão no mapa sessions (preenchida na criação).
 	sid string
+	// cliente: visitante que criou a sessão (clienteDaSessao); "" = sem limite.
+	cliente string
 	// origin é o esquema+host da primeira conexão da sessão — base do
 	// api_baseUrl entregue ao app PO-UI.
 	origin string
@@ -427,11 +429,17 @@ func (srv *Server) Handler() http.Handler {
 			return
 		}
 
+		cliente := clienteDaSessao(r)
 		mu.Lock()
 		s, resumed := sessions[sid]
 		if !resumed && len(sessions) >= maxSessions {
 			mu.Unlock()
 			http.Error(w, "too many sessions", http.StatusServiceUnavailable)
+			return
+		}
+		if !resumed && cliente != "" && sessoesDoCliente(sessions, cliente) >= maxSessoesPorCliente {
+			mu.Unlock()
+			http.Error(w, "too many sessions", http.StatusTooManyRequests)
 			return
 		}
 		var run RunFunc
@@ -450,6 +458,7 @@ func (srv *Server) Handler() http.Handler {
 		if !resumed {
 			s = newSession()
 			s.sid = sid
+			s.cliente = cliente
 			s.origin = "http://" + r.Host
 			sessions[sid] = s
 		}
@@ -607,6 +616,42 @@ const (
 	maxSessions   = 64
 	maxReplyBytes = 8 << 20
 )
+
+// maxSessoesPorCliente: sessões novas por visitante. Sem isto um único
+// cliente abria as maxSessions vagas (cada /events?s=<novo> é uma VM) e o
+// site respondia 503 para todo mundo. ADVPP_WEBUI_MAX_SESSIONS_PER_CLIENT.
+var maxSessoesPorCliente = func() int {
+	if n, err := strconv.Atoi(os.Getenv("ADVPP_WEBUI_MAX_SESSIONS_PER_CLIENT")); err == nil && n > 0 {
+		return n
+	}
+	return 8
+}()
+
+// clienteDaSessao identifica o visitante para o limite por cliente. Atrás
+// do túnel Cloudflare a conexão vem do loopback e o IP real está em
+// CF-Connecting-IP — header só aceito de conexão loopback (de fora seria
+// forjável). Loopback sem o header (dev local, testes) volta "": sem limite.
+func clienteDaSessao(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))
+	}
+	return host
+}
+
+// sessoesDoCliente conta as sessões vivas de um cliente (chamar com mu).
+func sessoesDoCliente(sessions map[string]*session, cliente string) int {
+	n := 0
+	for _, s := range sessions {
+		if s.cliente == cliente {
+			n++
+		}
+	}
+	return n
+}
 
 // sameOrigin barra requisições vindas de outro site. Sem isso, qualquer
 // página aberta no browser do usuário podia disparar GET /events (o

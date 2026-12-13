@@ -35,6 +35,12 @@ import (
 
 const pouiAssetMaxBytes = 10 << 20 // 10 MB por asset
 
+// pouiAssetExtImagem: extensões que /poui-asset serve (whitelist).
+var pouiAssetExtImagem = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true,
+	".webp": true, ".svg": true, ".ico": true, ".bmp": true,
+}
+
 func (srv *Server) handlePouiAsset(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method", http.StatusMethodNotAllowed)
@@ -52,6 +58,13 @@ func (srv *Server) handlePouiAsset(w http.ResponseWriter, r *http.Request) {
 	rel := filepath.FromSlash(r.URL.Query().Get("p"))
 	if rel == "" || strings.Contains(rel, "\x00") {
 		http.Error(w, "caminho inválido", http.StatusBadRequest)
+		return
+	}
+	// Qualquer visitante tem sessão (a tela de login já é o programa), então
+	// sid não autentica nada: sem esta lista, /poui-asset lia banco, fontes e
+	// .git do diretório do serviço. Só imagens, que é o uso do PoAvatar/PoImage.
+	if !pouiAssetExtImagem[strings.ToLower(filepath.Ext(rel))] {
+		http.Error(w, "tipo de asset não permitido", http.StatusForbidden)
 		return
 	}
 	cwd, err := os.Getwd()

@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.1.1] - 2026-12-13
+
+Correções de segurança do `advplc serve` (UI web), achadas na auditoria dos
+serviços públicos.
+
+### Security
+- **`/poui-asset` lia qualquer arquivo do diretório do serviço sem login** —
+  a rota só exigia uma sessão existente, e todo visitante ganha sessão (a
+  tela de login já é o programa). Com isso dava para baixar banco SQLite,
+  fontes e `.git` do diretório de trabalho. Agora só serve imagens (`.png`,
+  `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.ico`, `.bmp`), que é o uso do
+  `PoAvatar`/`PoImage`; o resto recebe 403.
+- **Limite de sessões por visitante** — um único cliente abria as 64 vagas
+  de sessão e o site respondia 503 para todos. Agora são 8 sessões novas por
+  visitante (`ADVPP_WEBUI_MAX_SESSIONS_PER_CLIENT`), 429 acima disso. Atrás
+  do túnel Cloudflare o visitante é o `CF-Connecting-IP`, aceito só de
+  conexão loopback; loopback sem o header (dev local) fica sem limite.
+- **ID de sessão da UI web com gerador criptográfico** — era
+  `Math.random()`; agora 128 bits de `crypto.getRandomValues`.
+- **Build com Go 1.27.5** (`toolchain` no `go.mod` e CI) — correções de
+  segurança da biblioteca padrão em `net/http`, HTTP/2, `crypto/tls`,
+  `mime/multipart` e `encoding/json` desde o Go 1.27.1.
+
 ## [6.1.0] - 2026-12-06
 
 Correções e recursos vindos do primeiro projeto grande escrito em X-Polio

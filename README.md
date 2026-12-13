@@ -391,7 +391,10 @@ checagem de origem que bloqueia CSRF e DNS rebinding: o `Host` precisa ser
 `ADVPP_WEBUI_ALLOWED_HOSTS`, separados por vírgula) e o `Origin`, quando
 presente, o mesmo host:porta. Acessando pela LAN por **nome** de máquina,
 inclua-o: `ADVPP_WEBUI_ALLOWED_HOSTS=meu-servidor advplc serve x.prw`.
-Limites: 64 sessões simultâneas, `/reply` só POST com até 8 MB. A porta
+Limites: 64 sessões simultâneas e 8 novas por visitante
+(`ADVPP_WEBUI_MAX_SESSIONS_PER_CLIENT`; atrás do túnel Cloudflare o visitante
+é o `CF-Connecting-IP`), `/reply` só POST com até 8 MB, `/poui-asset` só
+serve imagens. A porta
 `--debug-port` (DAP) aceita só frames DAP puros — requisição HTTP vinda de
 browser é recusada. Em produção exposta, `ADVPP_WEBUI_HIDE_LOG=1` tira do
 browser o painel "Log técnico" (o `ConOut` vai só para o stdout do processo),

@@ -52,3 +52,12 @@ A validação do `.bc` é estrutural, não semântica por opcode: um operando
 dentro do teto mas inválido para o opcode ainda vira pânico Go (seguro em
 memória, sem OOM). Validação por opcode fica para quando `.bc` de terceiros
 virar caso de uso real.
+
+## Adendo — 2026-12-13 (v6.1.1)
+
+| # | Severidade | Componente | Problema | Correção | Teste |
+|---|---|---|---|---|---|
+| A1 | Crítica | `pkg/webui/poui_asset.go` | `/poui-asset` só exigia sessão existente, e todo visitante tem sessão: leitura sem login de qualquer arquivo do diretório de trabalho (banco, fontes, `.git`). Confirmado em dois serviços públicos. | Whitelist de extensões de imagem; resto 403. | `TestAssetSoImagem403` |
+| A2 | Média | `pkg/webui/server.go` | Um cliente ocupava as 64 sessões e o site dava 503 para todos. | 8 sessões novas por visitante (`CF-Connecting-IP` só de loopback), 429. | `TestLimiteSessoesPorCliente429`, `TestClienteDaSessao` |
+| A3 | Baixa | `web/src/app/app.ts` | `sid` (credencial da sessão) vinha de `Math.random()`. | 128 bits de `crypto.getRandomValues`. | — |
+| A4 | Média | toolchain | Binários com Go 1.27.1, sem as correções de `net/http`/HTTP/2/`crypto/tls` do 1.27.2–1.27.5. | `toolchain go1.27.5`, CI fixado em 1.27.5. | CI |

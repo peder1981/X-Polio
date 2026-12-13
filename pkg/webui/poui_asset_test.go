@@ -99,3 +99,34 @@ func TestAssetOkServeArquivo(t *testing.T) {
 		t.Fatalf("content-type = %q", ct)
 	}
 }
+
+func TestAssetSoImagem403(t *testing.T) {
+	dir := t.TempDir()
+	cwd, _ := os.Getwd()
+	defer os.Chdir(cwd)
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"advpp.db", "README.md", "app.prw", ".env", "logo.PNG.db"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("segredo"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := New("t.prw", nil)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	srv.mu.Lock()
+	srv.sessions["s1"] = &session{sid: "s1"}
+	srv.mu.Unlock()
+	for _, p := range []string{"advpp.db", "README.md", "app.prw", ".env", "logo.PNG.db"} {
+		resp, err := http.Get(ts.URL + "/poui-asset?sid=s1&p=" + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden || string(body) == "segredo" {
+			t.Fatalf("p=%q code=%d (deveria ser 403)", p, resp.StatusCode)
+		}
+	}
+}
