@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.1.2] - 2026-12-13
+
+### Fixed
+- **Página do `advplc serve` sem nome de autor** — a 6.1.1 passou a servir,
+  no HTML de toda página, o comentário de licença do `web/src/index.html`
+  (com o nome do autor), que o `dist` da 6.1.0 não tinha. O `make web` agora
+  remove esse comentário do `index.html` gerado; a fonte continua com o
+  aviso. Teste `TestDistIndexSemCabecalhoDeLicenca` impede a volta.
+
 ## [6.1.1] - 2026-12-13
 
 Correções de segurança do `advplc serve` (UI web), achadas na auditoria dos

@@ -41,6 +41,9 @@ web:
 	cd web && (test -d node_modules || npm ci) && npx ng build
 	rm -rf pkg/webui/dist && mkdir -p pkg/webui/dist
 	cp -r web/dist/advpp-web/browser/. pkg/webui/dist/
+	# O aviso de licença do web/src/index.html fica na fonte; a página servida
+	# a visitantes sai sem ele (sem nome de autor no HTML público).
+	sed -i '/^<!--$$/,/^-->$$/d' pkg/webui/dist/index.html
 
 # App PO-UI de teste (plano onda 2, Task 2.7): compila
 # tests/poui/fixture-app-src (Angular + @totvs/protheus-lib-core 21.1.4)
