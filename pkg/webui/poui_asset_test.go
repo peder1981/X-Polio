@@ -22,6 +22,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -128,5 +129,17 @@ func TestAssetSoImagem403(t *testing.T) {
 		if resp.StatusCode != http.StatusForbidden || string(body) == "segredo" {
 			t.Fatalf("p=%q code=%d (deveria ser 403)", p, resp.StatusCode)
 		}
+	}
+}
+
+// A página servida a visitantes não leva o aviso de licença com nome de
+// autor (fica só em web/src/index.html): `make web` o remove do dist.
+func TestDistIndexSemCabecalhoDeLicenca(t *testing.T) {
+	b, err := distFS.ReadFile("dist/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "Copyright") || strings.Contains(string(b), "<!--") {
+		t.Fatal("dist/index.html ainda tem o comentário de licença; rode `make web`")
 	}
 }
