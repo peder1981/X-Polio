@@ -250,7 +250,10 @@ export class App {
   protected menuIcon = menuItemIcon;
   protected menuLabel = menuItemLabel;
 
-  protected sid = Math.random().toString(36).slice(2);
+  // sid é a credencial da sessão (quem o tem responde aos diálogos dela):
+  // gerador criptográfico. getRandomValues, não randomUUID, porque este
+  // também existe em HTTP fora de localhost (serve na LAN).
+  protected sid = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   private browseId = 0;
   private editingRecno = 0;
   private dlgId = 0;

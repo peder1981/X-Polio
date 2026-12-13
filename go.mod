@@ -2,7 +2,7 @@ module github.com/advpl/compiler
 
 go 1.27.0
 
-toolchain go1.27.1
+toolchain go1.27.5
 
 require (
 	fyne.io/fyne/v2 v2.4.4
