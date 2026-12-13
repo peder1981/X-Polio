@@ -299,3 +299,23 @@ Return Nil
 		t.Fatalf("corpo = %v", m)
 	}
 }
+
+// Rota anotada recebe o endereço da conexão em __REMOTE_ADDR, e o corpo não
+// consegue forjá-lo (base da recusa de peer interno anunciado da internet).
+func TestORestRemoteAddrNaoForjavel(t *testing.T) {
+	srv := orestServer(t)
+	code, _, body := orestDo(t, "POST", srv.URL+"/api/t/v1/origem",
+		`{"peer":"a:1","__remote_addr":"8.8.8.8:1","__REMOTE_ADDR":"8.8.8.8:1"}`,
+		map[string]string{"Content-Type": "application/json"})
+	if code != 200 {
+		t.Fatalf("status = %d (body %q)", code, body)
+	}
+	m := orestJSON(t, body)
+	origem, _ := m["origem"].(string)
+	if !strings.HasPrefix(origem, "127.0.0.1:") {
+		t.Fatalf("origem = %q, quer o endereço da conexão 127.0.0.1:<porta>", origem)
+	}
+	if m["peer"] != "a:1" {
+		t.Fatalf("peer = %v, quer a:1", m["peer"])
+	}
+}

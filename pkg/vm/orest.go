@@ -173,6 +173,12 @@ func orestParams(req *rest.Request) (map[string]any, *rest.Response) {
 	for k, val := range req.PathParams {
 		params[strings.ToUpper(k)] = val
 	}
+	// Endereço da conexão ("IP:porta"), sob a mesma chave reservada do
+	// dispatch clássico (pkg/rest). Fica por último: query, corpo e path não
+	// conseguem forjá-lo.
+	if req.RemoteAddr != "" {
+		params["__REMOTE_ADDR"] = req.RemoteAddr
+	}
 	return params, nil
 }
 
