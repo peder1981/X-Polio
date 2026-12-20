@@ -164,6 +164,40 @@ func Compile(program *ast.Program) (*Bytecode, error) {
 	return c.bc, nil
 }
 
+// CompileInto compila prog acrescentando ao bytecode base (macro `&` em
+// tempo de execução): o código novo enxerga as funções e classes do
+// programa, e os codeblocks criados nele continuam chamáveis depois.
+// inPlace=false trabalha sobre uma cópia (o base pode estar compartilhado
+// com outras VMs); inPlace=true acrescenta no próprio base (só quem é dono
+// exclusivo dele). funcIdx é a base dos nomes __codeblock_N, para não
+// colidir com os do programa.
+func CompileInto(base *Bytecode, prog *ast.Program, funcIdx int, inPlace bool) (*Bytecode, error) {
+	nb := base
+	if !inPlace {
+		cp := *base
+		cp.Constants = append(make([]Constant, 0, len(base.Constants)+64), base.Constants...)
+		cp.Code = append(make([]Instruction, 0, len(base.Code)+256), base.Code...)
+		cp.Functions = make(map[string]*FunctionInfo, len(base.Functions)+8)
+		for k, f := range base.Functions {
+			cp.Functions[k] = f
+		}
+		nb = &cp
+	}
+	mainOff, numGlobals, projStatics := nb.MainOffset, nb.NumGlobals, nb.ProjectStatics
+	c := New()
+	c.bc = nb
+	c.nextFuncIdx = funcIdx
+	err := c.compileProgram(prog)
+	nb.MainOffset, nb.ProjectStatics = mainOff, projStatics
+	if nb.NumGlobals < numGlobals {
+		nb.NumGlobals = numGlobals
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nb, nil
+}
+
 // CompileProject compila vários programas num único bytecode, como um repositório:
 // mesmo pool de constantes e mesmo Code, sem relocação. User Function e
 // classes são globais — nome duplicado entre arquivos é erro citando os

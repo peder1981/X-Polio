@@ -32,37 +32,48 @@ import (
 // enxergue variáveis Private/Public correntes — Locals não são visíveis,
 // igual ao Clipper real, já que Locals não existem por nome em runtime).
 //
-// A expressão roda com seu próprio array de bytecode (não é injetada em
-// v.bc), então uma chamada a uma função de usuário de dentro da macro não
-// resolve (mesma limitação documentada de MacroExp para invocação
-// dinâmica por nome) — cobre o caso comum: literais, operadores,
-// composição de nome via `ident&macro` (`K2&cSuf` já chega aqui como a
-// string concatenada, ex. "K2A", e uma referência a identificador puro
-// vira um lookup de variável dinâmica normal).
+// A expressão compila acrescentada ao bytecode do programa (CompileInto):
+// chama as funções do programa e os codeblocks criados nela seguem
+// chamáveis depois que a macro termina.
 func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
-	const fnName = "__AdvppMacroEval"
-	wrapped := "Function " + fnName + "()\nReturn (" + src + ")\n"
-
-	tokens, err := lexer.Tokenize(wrapped, "&macro")
-	if err != nil {
-		return advplrt.Nil, err
+	fnName, ok := v.macroCache[src]
+	if _, still := v.bc.Functions[fnName]; !ok || !still {
+		v.macroSeq++
+		fnName = fmt.Sprintf("__ADVPPMACROEVAL_%d", v.macroSeq)
+		wrapped := "Function " + fnName + "()\nReturn (" + src + ")\n"
+		tokens, err := lexer.Tokenize(wrapped, "&macro")
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		prog, err := parser.NewParser(tokens, "&macro", nil).Parse()
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		// A macro compila acrescentada ao bytecode do programa: chama as
+		// funções dele (U_X() num X3_VLDUSER) e os codeblocks que cria
+		// continuam chamáveis depois. Na 1ª macro a VM faz a sua cópia do
+		// bytecode (o original pode estar compartilhado com outras VMs);
+		// depois acrescenta nela mesma.
+		// ponytail: a cópia é do bytecode inteiro, uma vez por VM que usa
+		// macro; bytecode com cópia sob demanda por função se pesar.
+		nb, err := compiler.CompileInto(v.bc, prog, 1_000_000_000+v.macroSeq*10_000, v.bcOwned)
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		v.bc, v.bcOwned = nb, true
+		if v.macroCache == nil {
+			v.macroCache = map[string]string{}
+		}
+		v.macroCache[src] = fnName
 	}
-	prog, err := parser.NewParser(tokens, "&macro", nil).Parse()
-	if err != nil {
-		return advplrt.Nil, err
-	}
-	macroBc, err := compiler.Compile(prog)
-	if err != nil {
-		return advplrt.Nil, err
-	}
-	info, ok := macroBc.Functions[fnName]
+	info, ok := v.bc.Functions[fnName]
 	if !ok {
 		return advplrt.Nil, fmt.Errorf("macro: função de avaliação não gerada")
 	}
 
 	frame := &CallFrame{
-		FuncName:  "&macro",
-		Code:      macroBc.Code,
+		FuncName:  fnName,
+		Code:      v.bc.Code,
 		IP:        info.Offset,
 		Locals:    make([]advplrt.Value, info.NumLocals),
 		StackBase: len(v.stack),
@@ -70,29 +81,12 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 
 	// runLoop() é reentrante em v.frames/v.current: ele roda até v.current
 	// virar nil, o que só acontece quando TODOS os frames empilhados
-	// retornam. Chamá-lo de novo por cima de frames já em execução (o
-	// próprio programa que está avaliando esta macro) faria o loop
-	// aninhado continuar executando o programa CHAMADOR inteiro assim que
-	// o frame da macro retornasse, em vez de parar ali — bug real
-	// encontrado testando esta função (saída duplicada/embaralhada).
-	// Isola a macro numa pilha de frames própria (só ela), roda até
-	// esvaziar, e restaura a pilha do chamador depois.
+	// retornam. Isola a macro numa pilha de frames própria (só ela), roda
+	// até esvaziar, e restaura a pilha do chamador depois.
 	savedFrames, savedCurrent := v.frames, v.current
 	v.frames = []*CallFrame{frame}
 	v.current = frame
-
-	// OP_NUMBER/OP_STRING/OP_DATE resolvem constantes via v.bc.Constants
-	// (não por frame) — sem trocar v.bc pro bytecode recém-compilado da
-	// macro, os índices de constante caem por acidente nas constantes do
-	// PROGRAMA PRINCIPAL, não nas da macro (bug real encontrado testando
-	// esta função: `&"42"` avaliava para 0).
-	prevBc := v.bc
-	v.bc = macroBc
-
 	result, err := v.runLoop()
-
-	v.bc = prevBc
 	v.frames, v.current = savedFrames, savedCurrent
-
 	return result, err
 }
