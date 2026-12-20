@@ -72,7 +72,7 @@ func (v *VM) fwFormStruct(alias string, bAval advplrt.Value) (*advplrt.ObjectVal
 	if _, ok := bAval.(*advplrt.CodeBlockValue); ok {
 		kept := st.Fields[:0]
 		for _, f := range st.Fields {
-			r, err := v.evalBlock(bAval, advplrt.NewString(f.ID))
+			r, err := v.callBlockSync(bAval, advplrt.NewString(f.ID))
 			if err != nil {
 				return nil, err
 			}

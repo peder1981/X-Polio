@@ -80,6 +80,7 @@ func getAppendLock(table string) *sync.Mutex {
 // "-race safe" para o tipo inteiro.
 type RemoteSQLEngine struct {
 	db           *sql.DB
+	tx           txState // transação explícita aberta (BeginTx)
 	dialect      Dialect
 	alias        string
 	columns      []columnInfo
@@ -123,7 +124,7 @@ func (e *RemoteSQLEngine) SelectArea(alias string) error {
 		return fmt.Errorf("invalid table name: %q", e.alias)
 	}
 
-	rows, err := e.db.Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
 	if err != nil {
 		return fmt.Errorf("table %s not found: %v", e.alias, err)
 	}
@@ -152,7 +153,7 @@ func (e *RemoteSQLEngine) SelectArea(alias string) error {
 		e.columns = append(e.columns, columnInfo{name: strings.ToUpper(c), sqlType: sqlType})
 	}
 
-	rows, err = e.db.Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
+	rows, err = e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
 	if err != nil {
 		return err
 	}
@@ -307,7 +308,7 @@ func (e *RemoteSQLEngine) MsUnlock() error {
 	vals = append(vals, valueToSQL(recno))
 	query := fmt.Sprintf("UPDATE %s SET %s WHERE R_E_C_N_O_ = %s",
 		e.alias, strings.Join(setClauses, ", "), e.dialect.Placeholder(pos))
-	_, err := e.db.Exec(query, vals...)
+	_, err := e.tx.runner(e.db).Exec(query, vals...)
 	return err
 }
 
@@ -349,10 +350,10 @@ func (e *RemoteSQLEngine) Append() error {
 	// (e um INSERT por SQL antes deixava a cópia em memória desatualizada).
 	if e.dialect != nil && e.dialect.Name() == "POSTGRES" {
 		var seq sql.NullString
-		if err := e.db.QueryRow("SELECT pg_get_serial_sequence($1, 'r_e_c_n_o_')", strings.ToLower(e.alias)).Scan(&seq); err == nil && seq.Valid {
+		if err := e.tx.runner(e.db).QueryRow("SELECT pg_get_serial_sequence($1, 'r_e_c_n_o_')", strings.ToLower(e.alias)).Scan(&seq); err == nil && seq.Valid {
 			var n int64
 			q := fmt.Sprintf("SELECT setval($1, GREATEST(nextval($1), (SELECT COALESCE(MAX(R_E_C_N_O_), 0) FROM %s) + 1))", e.alias)
-			if err := e.db.QueryRow(q, seq.String).Scan(&n); err == nil {
+			if err := e.tx.runner(e.db).QueryRow(q, seq.String).Scan(&n); err == nil {
 				newRecno = float64(n)
 			}
 		}
@@ -404,7 +405,7 @@ func (e *RemoteSQLEngine) Append() error {
 	}
 
 	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", e.alias, strings.Join(cols, ","), strings.Join(placeholders, ","))
-	if _, err := e.db.Exec(query, vals...); err != nil {
+	if _, err := e.tx.runner(e.db).Exec(query, vals...); err != nil {
 		return err
 	}
 
@@ -460,7 +461,7 @@ func (e *RemoteSQLEngine) QueryRows(query string, args ...any) ([]map[string]str
 	if m := pragmaTableInfoRe.FindStringSubmatch(query); m != nil {
 		return e.pragmaTableInfo(m[1])
 	}
-	rows, err := e.db.Query(e.rebind(query, len(args)), args...)
+	rows, err := e.tx.runner(e.db).Query(e.rebind(query, len(args)), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -503,7 +504,7 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 	if !identRe.MatchString(table) {
 		return nil, fmt.Errorf("invalid table name: %q", table)
 	}
-	rows, err := e.db.Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
 	if err != nil {
 		return nil, fmt.Errorf("table %s not found: %v", table, err)
 	}
@@ -536,7 +537,7 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 }
 
 func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
-	return execDesfazendoEmErro(e.db, e.rebind(query, len(args)), args...)
+	return e.tx.exec(e.db, e.rebind(query, len(args)), args...)
 }
 
 // rebind traduz placeholders "?" (estilo SQLite, que o código chamador
@@ -597,6 +598,7 @@ func (e *RemoteSQLEngine) Close() error {
 	var err error
 	e.closeOnce.Do(func() {
 		if e.db != nil {
+			_ = e.tx.end(false) // tx esquecida aberta: desfaz, não confirma
 			err = e.db.Close()
 		}
 		if e.driver != "" {

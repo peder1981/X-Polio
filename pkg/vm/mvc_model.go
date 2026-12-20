@@ -229,7 +229,7 @@ func (v *VM) runVld(b advplrt.Value, args ...advplrt.Value) (bool, error) {
 	if !isBlock(b) {
 		return true, nil
 	}
-	r, err := v.evalBlock(b, args...)
+	r, err := v.callBlockSync(b, args...)
 	if err != nil {
 		return false, err
 	}
@@ -279,7 +279,7 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 	m.Active = true
 	v.mvcActive = m
 	if isBlock(m.bActivate) {
-		if _, err := v.evalBlock(m.bActivate, m.obj); err != nil {
+		if _, err := v.callBlockSync(m.bActivate, m.obj); err != nil {
 			return false, err
 		}
 	}
@@ -295,7 +295,7 @@ func (v *VM) mvcLoadFields(m *mvcModel) (bool, error) {
 			continue
 		}
 		if isBlock(s.bLoad) {
-			r, err := v.evalBlock(s.bLoad, s.obj, advplrt.False)
+			r, err := v.callBlockSync(s.bLoad, s.obj, advplrt.False)
 			if err != nil {
 				return false, err
 			}
@@ -454,7 +454,7 @@ func mvcOrderBy(st *mvcStruct, order string) string {
 func (v *VM) mvcLoadGrid(s *mvcSub) error {
 	s.Lines, s.Cur = nil, 0
 	if isBlock(s.bLoad) {
-		r, err := v.evalBlock(s.bLoad, s.obj, advplrt.False)
+		r, err := v.callBlockSync(s.bLoad, s.obj, advplrt.False)
 		if err != nil {
 			return err
 		}
@@ -612,7 +612,7 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 
 func (v *VM) mvcDeActivate(m *mvcModel) {
 	if isBlock(m.bDeActivate) {
-		_, _ = v.evalBlock(m.bDeActivate, m.obj)
+		_, _ = v.callBlockSync(m.bDeActivate, m.obj)
 	}
 	m.Active = false
 	for _, s := range m.Subs {
@@ -773,6 +773,15 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 			return v.push(advplrt.False)
 		}
 		return v.callMvcSubMethod(s, method, args[1:])
+	case "VLDDATA":
+		ok, err := v.mvcVld(m)
+		return ret(advplrt.NewBool(ok), err)
+	case "COMMITDATA":
+		ok, err := v.mvcCommit(m)
+		return ret(advplrt.NewBool(ok), err)
+	case "CANCELDATA":
+		ok, err := v.runVld(m.bCancel, m.obj)
+		return ret(advplrt.NewBool(ok), err)
 	case "GETERRORMESSAGE":
 		return v.push(m.errArray())
 	case "SETERRORMESSAGE":
@@ -839,4 +848,19 @@ func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) er
 		return v.push(s.model.errArray())
 	}
 	return fmt.Errorf("unknown method %s on object %s", method, s.obj.ClassName)
+}
+
+// mvcModelOf extrai o modelo de um objeto MPFormModel/FWFormModel (ou de um submodelo).
+func mvcModelOf(x advplrt.Value) (*mvcModel, bool) {
+	o, ok := x.(*advplrt.ObjectValue)
+	if !ok {
+		return nil, false
+	}
+	switch n := o.Native.(type) {
+	case *mvcModel:
+		return n, true
+	case *mvcSub:
+		return n.model, true
+	}
+	return nil, false
 }

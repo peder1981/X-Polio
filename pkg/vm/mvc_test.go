@@ -130,3 +130,82 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+func TestMVCCommit(t *testing.T) {
+	out := rodaComBanco(t, mvcFixture+mvcFixtureGrid+`
+Static Function Q(cSql)
+Return TCSqlQuery(cSql)[1]:N
+
+User Function T()
+    Local oM, oG, oM2
+    Prep()
+    PrepG()
+    // INSERT: mestre + 2 itens; o item herda ZZ2_NUM do pai
+    oM := ModelG()
+    oM:SetOperation(3)
+    oM:Activate()
+    oM:SetValue("ZZ1MASTER", "ZZ1_COD", "000009")
+    oM:SetValue("ZZ1MASTER", "ZZ1_QTD", 7)
+    oG := oM:GetModel("ZZ2DETAIL")
+    oG:SetValue("ZZ2_ITEM", "01")
+    oG:SetValue("ZZ2_VAL", 1.5)
+    oG:AddLine()
+    oG:SetValue("ZZ2_ITEM", "02")
+    oG:AddLine()
+    ConOut(cValToChar(oM:VldData()) + cValToChar(oM:CommitData()))
+    ConOut(Q("SELECT COUNT(*) AS N FROM ZZ1 WHERE ZZ1_COD = '000009' AND ZZ1_QTD = 7") + Q("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_NUM = '000009' AND D_E_L_E_T_ = ' '") + Q("SELECT SUM(ZZ2_VAL) AS N FROM ZZ2 WHERE ZZ2_NUM = '000009'"))
+    oM:DeActivate()
+
+    // UPDATE: altera mestre, altera item 1, apaga item 2, inclui item 3, inclui e apaga item 4
+    DbSelectArea("ZZ1")
+    DbGoTop()
+    oM:SetOperation(4)
+    oM:Activate()
+    oM:SetValue("ZZ1MASTER", "ZZ1_QTD", 8)
+    oG := oM:GetModel("ZZ2DETAIL")
+    oG:GoLine(1)
+    oG:SetValue("ZZ2_VAL", 11)
+    oG:GoLine(2)
+    oG:DeleteLine()
+    oG:AddLine()
+    oG:SetValue("ZZ2_ITEM", "03")
+    oG:SetValue("ZZ2_VAL", 3)
+    oG:AddLine()
+    oG:SetValue("ZZ2_ITEM", "04")
+    oG:DeleteLine()
+    ConOut(cValToChar(oM:VldData()) + cValToChar(oM:CommitData()))
+    ConOut(Q("SELECT ZZ1_QTD AS N FROM ZZ1 WHERE ZZ1_COD = '000001'") + "|" + Q("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_NUM = '000001' AND D_E_L_E_T_ = ' '") + Q("SELECT SUM(ZZ2_VAL) AS N FROM ZZ2 WHERE ZZ2_NUM = '000001' AND D_E_L_E_T_ = ' '") + Q("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_ITEM = '04'") + Q("SELECT COUNT(*) AS N FROM ZZ2 WHERE D_E_L_E_T_ = '*' AND R_E_C_D_E_L_ = R_E_C_N_O_"))
+    oM:DeActivate()
+
+    // DELETE: mestre e itens com D_E_L_E_T_ = '*'
+    DbSelectArea("ZZ1")
+    DbGoTop()
+    oM:SetOperation(5)
+    oM:Activate()
+    ConOut(cValToChar(oM:VldData()) + cValToChar(oM:CommitData()))
+    ConOut(Q("SELECT COUNT(*) AS N FROM ZZ1 WHERE ZZ1_COD = '000001' AND D_E_L_E_T_ = '*'") + Q("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_NUM = '000001' AND D_E_L_E_T_ = ' '"))
+    oM:DeActivate()
+
+    // bPos recusando: nada gravado, mensagem preenchida
+    oM2 := MPFormModel():New("ZZ1R", , {|o| o:SetErrorMessage("ZZ1MASTER", "ZZ1_COD", , , "R1", "recusado pelo bPos"), .F.})
+    oM2:AddFields("ZZ1MASTER", , FWFormStruct(1, "ZZ1"))
+    oM2:SetOperation(3)
+    oM2:Activate()
+    oM2:SetValue("ZZ1MASTER", "ZZ1_COD", "000077")
+    ConOut(cValToChar(oM2:VldData()) + oM2:GetErrorMessage()[6] + Q("SELECT COUNT(*) AS N FROM ZZ1 WHERE ZZ1_COD = '000077'"))
+    oM2:DeActivate()
+
+    // bCommit próprio substitui a gravação padrão
+    oM2 := MPFormModel():New("ZZ1C", , , {|o| ConOut("commit proprio " + o:GetValue("ZZ1MASTER", "ZZ1_COD")), .T.})
+    oM2:AddFields("ZZ1MASTER", , FWFormStruct(1, "ZZ1"))
+    oM2:SetOperation(3)
+    oM2:Activate()
+    oM2:SetValue("ZZ1MASTER", "ZZ1_COD", "000088")
+    ConOut(cValToChar(oM2:CommitData()) + Q("SELECT COUNT(*) AS N FROM ZZ1 WHERE ZZ1_COD = '000088'"))
+Return
+`)
+	want := ".T..T.\n121.5\n.T..T.\n8|21401\n.T..T.\n10\n.F.recusado pelo bPos0\ncommit proprio 000088\n.T.0"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}

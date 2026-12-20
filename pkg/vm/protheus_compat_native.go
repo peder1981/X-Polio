@@ -225,7 +225,7 @@ func (v *VM) registerProtheusCompatNatives(natives map[string]nativeFn) {
 		if _, ok := b.(*advplrt.CodeBlockValue); !ok {
 			return advplrt.Nil, nil
 		}
-		return v.evalBlock(b, extra...)
+		return v.callBlockSync(b, extra...)
 	}
 	// MsgRun(cMsg, cTitulo, bAcao) e MsAguarde(bAcao, cTitulo, cMsg): executam o bloco.
 	natives["MSGRUN"] = func(args []advplrt.Value) (advplrt.Value, error) {
@@ -241,6 +241,15 @@ func (v *VM) registerProtheusCompatNatives(natives map[string]nativeFn) {
 	natives["FWMSGRUN"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		v.writeOut("[MSGRUN] " + getArgString(args, 3, ""))
 		return runBlock(getArg(args, 1), advplrt.Nil)
+	}
+	// FWFormCommit(oModel): gravação padrão do modelo MVC (transacional).
+	natives["FWFORMCOMMIT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		m, ok := mvcModelOf(getArg(args, 0))
+		if !ok {
+			return advplrt.False, fmt.Errorf("FWFormCommit: o 1º argumento deve ser um modelo MVC")
+		}
+		r, err := v.fwFormCommit(m)
+		return advplrt.NewBool(r), err
 	}
 	// Régua e teclas de atalho: sem tela, não há o que desenhar/capturar.
 	natives["PROCREGUA"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
