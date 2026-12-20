@@ -924,12 +924,12 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 func (c *Compiler) compileVarDecl(s *ast.VarDecl) error {
 	scope := strings.ToLower(s.Scope)
 	if scope == "private" || scope == "public" {
-		c.emit(OP_DECL_DYN, 0, 0, s.Name, s.Loc.Line)
+		c.emit(OP_DECL_DYN, 0, 0, strings.ToUpper(s.Name), s.Loc.Line)
 		if s.Value != nil {
 			if err := c.compileExpr(s.Value); err != nil {
 				return err
 			}
-			c.emit(OP_STORE_DYN, 0, 0, s.Name, s.Loc.Line)
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(s.Name), s.Loc.Line)
 		}
 		return nil
 	}
@@ -1018,7 +1018,7 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 				c.emit(OP_STORE_LOCAL, idx, 0, target.Name, line)
 			}
 		} else {
-			c.emit(OP_STORE_DYN, 0, 0, target.Name, line)
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Name), line)
 		}
 	case *ast.PropertyAccess:
 		if err := c.compileExpr(target.Object); err != nil {
@@ -1037,6 +1037,11 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		c.emit(OP_LOAD_SELF, 0, 0, "", line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)
 	case *ast.FieldAccess:
+		// M->X / MEMVAR->X: variável de memória (Private/Public), não campo.
+		if isMemVarAlias(target.Alias) {
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Field), line)
+			break
+		}
 		c.emit(OP_FIELD_PUT, 0, 0, target.Field, line)
 	case *ast.MacroExp:
 		// Macro/dynamic assignment (&cVar := x) has no addressable storage
@@ -1405,7 +1410,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 				c.emit(OP_LOAD_LOCAL, idx, 0, e.Name, e.Loc.Line)
 			}
 		} else {
-			c.emit(OP_LOAD_DYN, 0, 0, e.Name, e.Loc.Line)
+			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Name), e.Loc.Line)
 		}
 	case *ast.RefArg:
 		// `@nome`: mesma resolução do Ident (local, upvalue, Static de arquivo,
@@ -1424,7 +1429,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 				c.emit(OP_REF_LOCAL, idx, 0, e.Name, e.Loc.Line)
 			}
 		} else {
-			c.emit(OP_REF_DYN, 0, 0, e.Name, e.Loc.Line)
+			c.emit(OP_REF_DYN, 0, 0, strings.ToUpper(e.Name), e.Loc.Line)
 		}
 	case *ast.BinaryOp:
 		return c.compileBinaryOp(e)
@@ -1451,6 +1456,10 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_CALL_METHOD, 0, len(e.Args), e.Method, e.Loc.Line)
 	case *ast.FieldAccess:
+		if isMemVarAlias(e.Alias) {
+			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Field), e.Loc.Line)
+			break
+		}
 		c.emit(OP_FIELD_GET, 0, 0, e.Field, e.Loc.Line)
 	case *ast.ArrayLit:
 		for _, elem := range e.Elements {
@@ -1944,4 +1953,10 @@ func (c *Compiler) Compile(source string) (*Bytecode, error) {
 	}
 
 	return c.bc, nil
+}
+
+// isMemVarAlias: M-> e MEMVAR-> qualificam variável de memória (AdvPL não
+// diferencia maiúsculas; o dynEnv guarda os nomes em maiúsculas).
+func isMemVarAlias(a string) bool {
+	return strings.EqualFold(a, "M") || strings.EqualFold(a, "MEMVAR")
 }

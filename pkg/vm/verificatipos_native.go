@@ -71,7 +71,11 @@ func (v *VM) registerVerificacaodostiposdevariaveisNatives(natives map[string]fu
 		}
 
 		// Fall back to lookup in dynEnv (PRIVATE/PUBLIC variables)
-		if val, ok := v.dynEnv[expr]; ok {
+		name := strings.ToUpper(expr)
+		if i := strings.Index(name, "->"); i > 0 && (name[:i] == "M" || name[:i] == "MEMVAR") {
+			name = strings.TrimSpace(name[i+2:])
+		}
+		if val, ok := v.dynEnv[name]; ok {
 			return advplrt.NewString(advplrt.ValType(val)), nil
 		}
 

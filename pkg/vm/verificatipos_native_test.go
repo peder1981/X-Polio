@@ -87,7 +87,7 @@ func TestValTypeNil(t *testing.T) {
 func TestTypePublicVariable(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
 	// Set up a PUBLIC variable in dynEnv
-	v.dynEnv["myvar"] = advplrt.NewString("test")
+	v.dynEnv["MYVAR"] = advplrt.NewString("test")
 
 	result, err := v.natives["TYPE"].Fn([]advplrt.Value{advplrt.NewString("myvar")})
 	if err != nil {
@@ -101,7 +101,7 @@ func TestTypePublicVariable(t *testing.T) {
 func TestTypePublicNumericVariable(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
 	// Set up a PUBLIC numeric variable
-	v.dynEnv["nValue"] = advplrt.NewNumber(42.5)
+	v.dynEnv["NVALUE"] = advplrt.NewNumber(42.5)
 
 	result, err := v.natives["TYPE"].Fn([]advplrt.Value{advplrt.NewString("nValue")})
 	if err != nil {
@@ -175,7 +175,7 @@ func TestTypePublicVariableWithAliasOpen(t *testing.T) {
 
 	// Set a PRIVATE/PUBLIC variable with a name that is NOT a column in UNI
 	// (existing columns are: R_E_C_N_O_, D_E_L_E_T_, UNI_CODIGO, FILIAL)
-	v.dynEnv["myPublicVar"] = advplrt.NewString("test_value")
+	v.dynEnv["MYPUBLICVAR"] = advplrt.NewString("test_value")
 
 	// TYPE("myPublicVar") should return "C" (character), not "U" (undefined)
 	// This would fail with the old implementation which returned "U" because
