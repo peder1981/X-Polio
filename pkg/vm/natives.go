@@ -1434,8 +1434,7 @@ func (v *VM) registerNatives() {
 			return obj, nil
 		},
 		"FWFORMSTRUCT": func(args []advplrt.Value) (advplrt.Value, error) {
-			obj := advplrt.NewObject("FWFormStruct", nil)
-			return obj, nil
+			return v.fwFormStruct(getArgString(args, 1, ""), getArg(args, 2))
 		},
 		"FWMBROWSE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return newBrowseObject(), nil

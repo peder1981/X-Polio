@@ -2445,6 +2445,9 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 	if st, ok := obj.Native.(*oRestState); ok {
 		return v.callORestMethod(obj, st, upperMethod, args)
 	}
+	if st, ok := obj.Native.(*mvcStruct); ok {
+		return v.callMvcStructMethod(st, upperMethod, args)
+	}
 	if isPoClass(className) {
 		return v.callPoMethod(obj, upperMethod, args)
 	}
