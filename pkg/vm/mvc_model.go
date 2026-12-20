@@ -367,8 +367,248 @@ func (v *VM) mvcLineFromArea(s *mvcSub) (*mvcLine, error) {
 	return l, nil
 }
 
-// mvcLoadGrid é completado na Task 4 (SetRelation).
-func (v *VM) mvcLoadGrid(s *mvcSub) error { return nil }
+// mvcRelValues resolve os valores da relação do grid a partir da linha
+// corrente do dono: campo do dono ou expressão AdvPL (macro). O valor
+// ganha PadR ao tamanho do campo filho (o banco guarda char com padding).
+func (v *VM) mvcRelValues(s *mvcSub) ([]string, []any, error) {
+	owner := s.model.sub(s.Owner)
+	var cols []string
+	var vals []any
+	for _, r := range s.Rel {
+		child := s.St.field(r[0])
+		if child == nil {
+			return nil, nil, fmt.Errorf("%s: campo de relação %s não existe", s.ID, r[0])
+		}
+		var x advplrt.Value
+		if owner != nil && owner.St.field(r[1]) != nil {
+			x = owner.getValue(r[1])
+		} else {
+			var err error
+			if x, err = v.evalMacroString(r[1]); err != nil {
+				return nil, nil, fmt.Errorf("%s: relação %s: %w", s.ID, r[1], err)
+			}
+		}
+		x = mvcConv(child, x)
+		cols = append(cols, child.ID)
+		vals = append(vals, mvcSQLValue(child, x))
+	}
+	return cols, vals, nil
+}
+
+// mvcSQLValue converte para o formato gravado no banco: data AAAAMMDD,
+// lógico T/F, número como número, char como está.
+func mvcSQLValue(f *mvcField, x advplrt.Value) any {
+	switch t := x.(type) {
+	case *advplrt.DateValue:
+		if t.Val.IsZero() {
+			return strings.Repeat(" ", 8)
+		}
+		return t.Val.Format("20060102")
+	case *advplrt.BoolValue:
+		if t.Val {
+			return "T"
+		}
+		return "F"
+	case *advplrt.NumberValue:
+		return t.Val
+	}
+	return advplrt.ToString(x)
+}
+
+// mvcPhys devolve o nome físico da tabela do alias (RetSqlName).
+func (v *VM) mvcPhys(alias string) (string, error) {
+	fis := alias
+	if fn, ok := v.natives["RETSQLNAME"]; ok {
+		r, err := fn.Fn([]advplrt.Value{advplrt.NewString(alias)})
+		if err != nil {
+			return "", err
+		}
+		fis = advplrt.ToString(r)
+	}
+	if !identRe.MatchString(fis) {
+		return "", fmt.Errorf("nome de tabela inválido para o alias %s: %q", alias, fis)
+	}
+	return fis, nil
+}
+
+// mvcOrderBy traduz a chave de índice "A+DTOS(B)+C" em "A, B, C" com os
+// campos da estrutura (função em volta do campo é descartada).
+func mvcOrderBy(st *mvcStruct, order string) string {
+	var out []string
+	for _, part := range strings.Split(order, "+") {
+		part = strings.TrimSpace(part)
+		if i := strings.LastIndex(part, "("); i >= 0 {
+			part = strings.TrimSpace(strings.Trim(part[i+1:], ") "))
+			if j := strings.Index(part, ","); j >= 0 {
+				part = strings.TrimSpace(part[:j])
+			}
+		}
+		if f := st.field(part); f != nil {
+			out = append(out, f.ID)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// mvcLoadGrid carrega as linhas do grid pela relação (ou pelo bLoad).
+func (v *VM) mvcLoadGrid(s *mvcSub) error {
+	s.Lines, s.Cur = nil, 0
+	if isBlock(s.bLoad) {
+		r, err := v.evalBlock(s.bLoad, s.obj, advplrt.False)
+		if err != nil {
+			return err
+		}
+		if a, ok := r.(*advplrt.ArrayValue); ok {
+			for _, e := range a.Elements {
+				// formato do bLoad de grid: {nRecno, {valores na ordem da estrutura}}
+				par, ok := e.(*advplrt.ArrayValue)
+				if !ok || len(par.Elements) < 2 {
+					continue
+				}
+				vals, _ := par.Elements[1].(*advplrt.ArrayValue)
+				l := s.blankLine()
+				l.Inserted, l.Recno = false, int(advplrt.ToFloat(par.Elements[0]))
+				for i, f := range s.St.Fields {
+					if vals != nil && i < len(vals.Elements) {
+						l.Vals[f.ID] = mvcConv(f, vals.Elements[i])
+					}
+				}
+				s.Lines = append(s.Lines, l)
+			}
+		}
+		return nil
+	}
+	eng, ok := v.tcSQLEngine()
+	if !ok || s.St.Alias == "" {
+		return nil
+	}
+	fis, err := v.mvcPhys(s.St.Alias)
+	if err != nil {
+		return err
+	}
+	cols, binds, err := v.mvcRelValues(s)
+	if err != nil {
+		return err
+	}
+	sel := make([]string, 0, len(s.St.Fields)+1)
+	for _, f := range s.St.Fields {
+		if !f.Virtual {
+			sel = append(sel, f.ID)
+		}
+	}
+	sel = append(sel, "R_E_C_N_O_")
+	q := "SELECT " + strings.Join(sel, ", ") + " FROM " + fis + " WHERE D_E_L_E_T_ = ' '"
+	for _, c := range cols {
+		q += " AND " + c + " = ?"
+	}
+	if ob := mvcOrderBy(s.St, s.Order); ob != "" {
+		q += " ORDER BY " + ob
+	} else {
+		q += " ORDER BY R_E_C_N_O_"
+	}
+	rows, err := eng.QueryRows(q, binds...)
+	if err != nil {
+		return fmt.Errorf("%s: carga do grid: %w", s.ID, err)
+	}
+	for _, r := range rows {
+		l := s.blankLine()
+		l.Inserted = false
+		l.Recno, _ = strconv.Atoi(strings.TrimSpace(rowGet(r, "R_E_C_N_O_")))
+		for _, f := range s.St.Fields {
+			if !f.Virtual {
+				l.Vals[f.ID] = mvcConv(f, advplrt.NewString(rowGet(r, f.ID)))
+			}
+		}
+		s.Lines = append(s.Lines, l)
+	}
+	return nil
+}
+
+func (s *mvcSub) lineAt(args []advplrt.Value) *mvcLine {
+	n := s.Cur
+	if x := getArg(args, 0); !advplrt.IsNil(x) {
+		n = int(advplrt.ToFloat(x)) - 1
+	}
+	if n < 0 || n >= len(s.Lines) {
+		return nil
+	}
+	return s.Lines[n]
+}
+
+func (s *mvcSub) length(noDeleted bool) int {
+	if !noDeleted {
+		return len(s.Lines)
+	}
+	n := 0
+	for _, l := range s.Lines {
+		if !l.Deleted {
+			n++
+		}
+	}
+	return n
+}
+
+// callMvcGridMethod trata os métodos exclusivos de grid; ok=false se não for um deles.
+func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (bool, error) {
+	num := func(n int) (bool, error) { return true, v.push(advplrt.NewNumber(float64(n))) }
+	boolean := func(b bool) (bool, error) { return true, v.push(advplrt.NewBool(b)) }
+	edit := s.model.Active && s.model.Op != mvcOpView && s.model.Op != mvcOpDelete && !s.OnlyView
+	switch method {
+	case "LENGTH":
+		return num(s.length(advplrt.ToBool(getArg(args, 0))))
+	case "GETQTDLINE":
+		return num(len(s.Lines))
+	case "GOLINE", "SETLINE":
+		if n := int(advplrt.ToFloat(getArg(args, 0))) - 1; n >= 0 && n < len(s.Lines) {
+			s.Cur = n
+		}
+		return num(s.Cur + 1)
+	case "GETLINE":
+		return num(s.Cur + 1)
+	case "ADDLINE":
+		if !edit || s.NoInsert {
+			s.model.setErr(s.ID, "", s.ID+": grid não permite incluir linhas")
+			return num(0)
+		}
+		s.Lines = append(s.Lines, s.blankLine())
+		s.Cur = len(s.Lines) - 1
+		return num(len(s.Lines))
+	case "DELETELINE", "UNDELETELINE":
+		l := s.line()
+		if l == nil || !edit || s.NoDelete {
+			s.model.setErr(s.ID, "", s.ID+": grid não permite apagar linhas")
+			return boolean(false)
+		}
+		l.Deleted = method == "DELETELINE"
+		return boolean(true)
+	case "ISDELETED":
+		l := s.lineAt(args)
+		return boolean(l != nil && l.Deleted)
+	case "ISINSERTED":
+		l := s.lineAt(args)
+		return boolean(l != nil && l.Inserted)
+	case "ISUPDATED":
+		l := s.lineAt(args)
+		return boolean(l != nil && len(l.Upd) > 0)
+	case "SETNOINSERTLINE":
+		s.NoInsert = len(args) == 0 || advplrt.ToBool(getArg(args, 0))
+		return true, v.push(advplrt.Nil)
+	case "SETNOUPDATELINE":
+		s.NoUpdate = len(args) == 0 || advplrt.ToBool(getArg(args, 0))
+		return true, v.push(advplrt.Nil)
+	case "SETNODELETELINE":
+		s.NoDelete = len(args) == 0 || advplrt.ToBool(getArg(args, 0))
+		return true, v.push(advplrt.Nil)
+	case "CANINSERTLINE":
+		return boolean(edit && !s.NoInsert)
+	case "CANDELETELINE":
+		return boolean(edit && !s.NoDelete)
+	case "CANUPDATELINE":
+		l := s.line()
+		return boolean(edit && l != nil && !l.Deleted && (!s.NoUpdate || l.Inserted))
+	}
+	return false, nil
+}
 
 func (v *VM) mvcDeActivate(m *mvcModel) {
 	if isBlock(m.bDeActivate) {
@@ -462,6 +702,21 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 	case "ADDFIELDS", "ADDGRID":
 		_, err := v.newMvcSub(m, method == "ADDGRID", args)
 		return ret(advplrt.Nil, err)
+	case "SETRELATION":
+		s := m.sub(getArgString(args, 0, ""))
+		if s == nil {
+			return fmt.Errorf("SetRelation: submodelo %s não existe", getArgString(args, 0, ""))
+		}
+		s.Rel = nil
+		if a, ok := getArg(args, 1).(*advplrt.ArrayValue); ok {
+			for _, e := range a.Elements {
+				if p, ok := e.(*advplrt.ArrayValue); ok && len(p.Elements) >= 2 {
+					s.Rel = append(s.Rel, [2]string{strings.TrimSpace(advplrt.ToString(p.Elements[0])), strings.TrimSpace(advplrt.ToString(p.Elements[1]))})
+				}
+			}
+		}
+		s.Order = getArgString(args, 2, "")
+		return v.push(advplrt.Nil)
 	case "SETPRIMARYKEY":
 		m.PK = nil
 		if a, ok := getArg(args, 0).(*advplrt.ArrayValue); ok {
@@ -536,6 +791,11 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 }
 
 func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) error {
+	if s.Grid {
+		if ok, err := v.callMvcGridMethod(s, method, args); ok || err != nil {
+			return err
+		}
+	}
 	switch method {
 	case "GETVALUE":
 		return v.push(s.getValue(getArgString(args, 0, "")))

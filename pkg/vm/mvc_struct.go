@@ -28,6 +28,7 @@ import (
 type mvcField struct {
 	ID, Tipo, Titulo string
 	Tam, Dec         int
+	Virtual          bool // X3_CONTEXT = "V": não existe na tabela, não grava
 }
 
 // mvcStruct é o estado nativo de um objeto FWFormStruct.
