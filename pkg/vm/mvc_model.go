@@ -864,3 +864,31 @@ func mvcModelOf(x advplrt.Value) (*mvcModel, bool) {
 	}
 	return nil, false
 }
+
+// resolveDef acha a Static <def> (MODELDEF/VIEWDEF/MENUDEF) do fonte: em
+// projeto pela chave STATIC:<FONTE>.<EXT>:<DEF>; em fonte único (só um
+// fonte em memória) a Static compila com o nome puro.
+func (v *VM) resolveDef(src, def string) string {
+	base := strings.ToUpper(strings.TrimSpace(src))
+	if base == "" {
+		return ""
+	}
+	for _, ext := range []string{"", ".PRW", ".TLPP", ".PRX", ".PRG"} {
+		k := "STATIC:" + base + ext + ":" + def
+		if _, ok := v.bc.Functions[k]; ok {
+			return k
+		}
+	}
+	if v.bc.ProjectStatics {
+		return ""
+	}
+	if fi, ok := v.bc.Functions[def]; ok && fi.IsStatic {
+		return def
+	}
+	for k, fi := range v.bc.Functions {
+		if fi.IsStatic && strings.EqualFold(k, def) {
+			return k
+		}
+	}
+	return ""
+}

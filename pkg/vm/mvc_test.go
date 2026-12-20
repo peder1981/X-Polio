@@ -1,6 +1,14 @@
 package vm
 
-import "testing"
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/advpl/compiler/pkg/ast"
+	"github.com/advpl/compiler/pkg/compiler"
+	"github.com/advpl/compiler/pkg/db"
+)
 
 func TestFWFormStructFisicoESX3(t *testing.T) {
 	out := rodaComBanco(t, `
@@ -207,5 +215,55 @@ Return
 	want := ".T..T.\n121.5\n.T..T.\n8|21401\n.T..T.\n10\n.F.recusado pelo bPos0\ncommit proprio 000088\n.T.0"
 	if out != want {
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+func TestMVCLoadModelEAtivo(t *testing.T) {
+	progA := compilarArq(t, "ZZ1MVC.prw", mvcFixture+mvcFixtureGrid+`
+User Function PrepAll()
+    Prep()
+    PrepG()
+Return
+`)
+	progB := compilarArq(t, "main.prw", `
+User Function Main()
+    Local oM, oG, aRows, oErr
+    U_PrepAll()
+    DbSelectArea("ZZ1")
+    DbGoTop()
+    oM := FWLoadModel("ZZ1MVC")
+    oM:SetOperation(4)
+    oM:Activate()
+    ConOut(FWModelActive():GetId() + cValToChar(FWFldPut("ZZ1_QTD", 9)) + cValToChar(FWFldGet("ZZ1_QTD")) + cValToChar(FWFldGet("NAOHA") == Nil))
+    oM:DeActivate()
+    ConOut(cValToChar(FWModelActive() == Nil) + cValToChar(FWFldGet("ZZ1_QTD") == Nil))
+    FWModelActive(oM)
+    ConOut(FWModelActive():GetId())
+    Try
+        FWLoadModel("NAOEXISTE")
+    Catch oErr
+        ConOut("erro: " + oErr:Description)
+    EndTry
+Return
+`)
+	bc, err := compiler.CompileProject([]*ast.Program{progA, progB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng, err := db.NewSQLiteEngine(filepath.Join(t.TempDir(), "q.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eng.Close()
+	v := NewVM(bc, false)
+	v.SetDBEngine(eng)
+	var out strings.Builder
+	v.SetOutputWriter(&out)
+	if _, err := v.RunFunction("Main", nil); err != nil {
+		t.Fatalf("Main: %v (saida %q)", err, out.String())
+	}
+	want := "ZZ1M.T.9.T.\n.T..T.\nZZ1M\nerro: FWLoadModel: ModelDef de NAOEXISTE não encontrado"
+	if got := strings.TrimSpace(out.String()); got != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", got, want)
 	}
 }

@@ -251,6 +251,116 @@ func (v *VM) registerProtheusCompatNatives(natives map[string]nativeFn) {
 		r, err := v.fwFormCommit(m)
 		return advplrt.NewBool(r), err
 	}
+	// FWLoadModel(cFonte): executa a Static ModelDef do fonte e devolve o modelo.
+	natives["FWLOADMODEL"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		src := strings.TrimSpace(getArgString(args, 0, ""))
+		key := v.resolveDef(src, "MODELDEF")
+		if key == "" {
+			return advplrt.Nil, advplrt.NewError(fmt.Sprintf("FWLoadModel: ModelDef de %s não encontrado", src))
+		}
+		r, err := v.callFuncSync(key)
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		if _, ok := mvcModelOf(r); !ok {
+			return advplrt.Nil, fmt.Errorf("FWLoadModel: ModelDef de %s não devolveu um modelo", src)
+		}
+		return r, nil
+	}
+	// FWModelActive([oModel]) -> oModel ativo (com argumento, passa a ser o ativo).
+	natives["FWMODELACTIVE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if m, ok := mvcModelOf(getArg(args, 0)); ok {
+			v.mvcActive = m
+		}
+		if v.mvcActive == nil {
+			return advplrt.Nil, nil
+		}
+		return v.mvcActive.obj, nil
+	}
+	// fldSub acha o submodelo que tem o campo (modelo informado ou ativo).
+	fldSub := func(campo string, xModel advplrt.Value) *mvcSub {
+		m, ok := mvcModelOf(xModel)
+		if !ok {
+			m = v.mvcActive
+		}
+		if m == nil {
+			return nil
+		}
+		for _, s := range m.Subs {
+			if s.St.field(campo) != nil {
+				return s
+			}
+		}
+		return nil
+	}
+	// noLinha executa fn com o grid posicionado em nLinha (se informada).
+	noLinha := func(s *mvcSub, nLinha advplrt.Value, fn func()) {
+		cur := s.Cur
+		if n := int(advplrt.ToFloat(nLinha)) - 1; s.Grid && !advplrt.IsNil(nLinha) && n >= 0 && n < len(s.Lines) {
+			s.Cur = n
+		}
+		fn()
+		s.Cur = cur
+	}
+	// FWFldGet(cCampo, [nLinha], [oModel])
+	natives["FWFLDGET"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		s := fldSub(getArgString(args, 0, ""), getArg(args, 2))
+		if s == nil {
+			return advplrt.Nil, nil
+		}
+		var r advplrt.Value = advplrt.Nil
+		noLinha(s, getArg(args, 1), func() { r = s.getValue(getArgString(args, 0, "")) })
+		return r, nil
+	}
+	// FWFldPut(cCampo, xValor, [nLinha], [oModel], [lShowMsg], [lLoad])
+	natives["FWFLDPUT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		s := fldSub(getArgString(args, 0, ""), getArg(args, 3))
+		if s == nil {
+			return advplrt.False, nil
+		}
+		var ok bool
+		var err error
+		noLinha(s, getArg(args, 2), func() {
+			ok, err = v.mvcSetValue(s, getArgString(args, 0, ""), getArg(args, 1), advplrt.ToBool(getArg(args, 5)))
+		})
+		return advplrt.NewBool(ok), err
+	}
+	// FWSaveRows([oModel]) -> {{cIdGrid, nLinha}}; FWRestRows(aRows, [oModel])
+	natives["FWSAVEROWS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		m, ok := mvcModelOf(getArg(args, 0))
+		if !ok {
+			m = v.mvcActive
+		}
+		var el []advplrt.Value
+		if m != nil {
+			for _, s := range m.Subs {
+				if s.Grid {
+					el = append(el, advplrt.NewArray([]advplrt.Value{advplrt.NewString(s.ID), advplrt.NewNumber(float64(s.Cur + 1))}))
+				}
+			}
+		}
+		return advplrt.NewArray(el), nil
+	}
+	natives["FWRESTROWS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		m, ok := mvcModelOf(getArg(args, 1))
+		if !ok {
+			m = v.mvcActive
+		}
+		a, isArr := getArg(args, 0).(*advplrt.ArrayValue)
+		if m == nil || !isArr {
+			return advplrt.Nil, nil
+		}
+		for _, e := range a.Elements {
+			if p, ok := e.(*advplrt.ArrayValue); ok && len(p.Elements) >= 2 {
+				if s := m.sub(advplrt.ToString(p.Elements[0])); s != nil {
+					if n := int(advplrt.ToFloat(p.Elements[1])) - 1; n >= 0 && n < len(s.Lines) {
+						s.Cur = n
+					}
+				}
+			}
+		}
+		return advplrt.Nil, nil
+	}
 	// Régua e teclas de atalho: sem tela, não há o que desenhar/capturar.
 	natives["PROCREGUA"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
 	natives["SETKEY"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
