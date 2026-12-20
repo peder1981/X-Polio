@@ -1042,7 +1042,14 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Field), line)
 			break
 		}
-		c.emit(OP_FIELD_PUT, 0, 0, target.Field, line)
+		if target.AliasExpr != nil {
+			if err := c.compileExpr(target.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_FIELD_PUT, 1, 0, target.Field, line)
+			break
+		}
+		c.emit(OP_FIELD_PUT, 0, 0, fieldRef(target), line)
 	case *ast.MacroExp:
 		// Macro/dynamic assignment (&cVar := x) has no addressable storage
 		// in this VM yet — drop the value rather than fail compilation.
@@ -1460,7 +1467,27 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Field), e.Loc.Line)
 			break
 		}
-		c.emit(OP_FIELD_GET, 0, 0, e.Field, e.Loc.Line)
+		if e.AliasExpr != nil {
+			if err := c.compileExpr(e.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_FIELD_GET, 1, 0, e.Field, e.Loc.Line)
+			break
+		}
+		c.emit(OP_FIELD_GET, 0, 0, fieldRef(e), e.Loc.Line)
+	case *ast.AreaExpr:
+		if e.AliasExpr != nil {
+			if err := c.compileExpr(e.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_AREA_ENTER, 1, 0, "", e.Loc.Line)
+		} else {
+			c.emit(OP_AREA_ENTER, 0, 0, e.Alias, e.Loc.Line)
+		}
+		if err := c.compileExpr(e.Expr); err != nil {
+			return err
+		}
+		c.emit(OP_AREA_LEAVE, 0, 0, "", e.Loc.Line)
 	case *ast.ArrayLit:
 		for _, elem := range e.Elements {
 			if err := c.compileExpr(elem); err != nil {
@@ -1959,4 +1986,13 @@ func (c *Compiler) Compile(source string) (*Bytecode, error) {
 // diferencia maiúsculas; o dynEnv guarda os nomes em maiúsculas).
 func isMemVarAlias(a string) bool {
 	return strings.EqualFold(a, "M") || strings.EqualFold(a, "MEMVAR")
+}
+
+// fieldRef: "ALIAS->CAMPO" quando o alias é explícito (a VM lê/grava na
+// área do alias sem trocar a corrente); só "CAMPO" para a área corrente.
+func fieldRef(f *ast.FieldAccess) string {
+	if f.Alias == "" || f.Field == "" {
+		return f.Field
+	}
+	return f.Alias + "->" + f.Field
 }

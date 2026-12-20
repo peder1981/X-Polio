@@ -59,13 +59,14 @@ func getTableLock(table string) *sync.Mutex {
 // SQLiteEngine represents a core AdvPP type.
 type SQLiteEngine struct {
 	db           *sql.DB
-	tx           txState // transação explícita aberta (BeginTx)
+	tx           txState   // transação explícita aberta (BeginTx)
+	areas        areaState // posição e ordem por área de trabalho
 	alias        string
 	columns      []columnInfo
 	records      []map[string]advplrt.Value
 	current      int
-	isLocked     bool        // whether RecLock was called (lock held)
-	inserting    bool        // whether Append() was called and not yet committed
+	isLocked     bool         // whether RecLock was called (lock held)
+	inserting    bool         // whether Append() was called and not yet committed
 	recordsMutex sync.RWMutex // protect concurrent access to records slice
 }
 
@@ -107,6 +108,7 @@ func (e *SQLiteEngine) loadColumns() error {
 }
 
 func (e *SQLiteEngine) SelectArea(alias string) error {
+	e.areas.save(e.alias, e.records, e.current)
 	e.alias = strings.ToUpper(alias)
 
 	// Validate alias to prevent SQL injection (CWE-89, OWASP A03:2021)
@@ -158,11 +160,18 @@ func (e *SQLiteEngine) SelectArea(alias string) error {
 		e.records = append(e.records, record)
 	}
 
-	e.current = 0
+	e.current = e.areas.restore(e.alias, e.records)
 	return nil
 }
 
 func (e *SQLiteEngine) Seek(key string) (bool, error) {
+	if parts := sixKey(e.tx.runner(e.db), func(int) string { return "?" }, e.alias, e.areas.orderOf(e.alias)); len(parts) > 0 {
+		e.recordsMutex.Lock()
+		idx, found, _ := seekIndexed(e.records, parts, key)
+		e.current = idx
+		e.recordsMutex.Unlock()
+		return found, nil
+	}
 	if len(e.records) == 0 {
 		return false, nil
 	}
@@ -656,4 +665,9 @@ func convertDBValue(value interface{}) advplrt.Value {
 	default:
 		return advplrt.NewString(fmt.Sprintf("%v", v))
 	}
+}
+
+// SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
+func (e *SQLiteEngine) SetOrder(ordem string) {
+	e.areas.setOrder(e.alias, ordem)
 }

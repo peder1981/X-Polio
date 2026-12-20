@@ -119,6 +119,7 @@ type VM struct {
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
 	mvcActive             *mvcModel // modelo MVC ativo (FWModelActive)
+	areaStack             []string  // áreas a restaurar ao sair de ALIAS->(expr)
 	classes               map[string]*advplrt.ClassDef
 	methodBodies          map[string]interface{}
 	uiEnabled             bool
@@ -1355,9 +1356,20 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(advplrt.True)
 		}
 	case compiler.OP_FIELD_GET:
+		dynAlias := ""
+		if instr.Arg == 1 {
+			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
 		if v.dbEngine != nil {
-			val, err := v.dbEngine.FieldGet(instr.Str)
-			if err != nil {
+			alias, field := splitFieldRef(instr.Str)
+			if instr.Arg == 1 {
+				alias = dynAlias
+			}
+			var val advplrt.Value
+			if err := v.withArea(alias, func() (err error) {
+				val, err = v.dbEngine.FieldGet(field)
+				return err
+			}); err != nil {
 				return err
 			}
 			v.push(val)
@@ -1365,10 +1377,48 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_FIELD_PUT:
+		dynAlias := ""
+		if instr.Arg == 1 {
+			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
 		val := v.pop()
 		if v.dbEngine != nil {
-			if err := v.dbEngine.FieldPut(instr.Str, val); err != nil {
+			alias, field := splitFieldRef(instr.Str)
+			if instr.Arg == 1 {
+				alias = dynAlias
+			}
+			if alias != "" && !strings.EqualFold(alias, v.currentAlias) {
+				// o engine guarda a gravação no buffer da área corrente até o
+				// MsUnlock: em outra área ela se perderia na troca de área.
+				return advplrt.NewError(fmt.Sprintf("%s->%s: gravação em área que não é a corrente (selecione %s antes do RecLock)", strings.ToUpper(alias), strings.ToUpper(field), strings.ToUpper(alias)))
+			}
+			if err := v.dbEngine.FieldPut(field, val); err != nil {
 				return err
+			}
+		}
+	case compiler.OP_AREA_ENTER:
+		alias := instr.Str
+		if instr.Arg == 1 {
+			alias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
+		v.areaStack = append(v.areaStack, v.currentAlias)
+		if alias != "" && !strings.EqualFold(alias, v.currentAlias) && v.dbEngine != nil {
+			if err := v.dbEngine.SelectArea(alias); err != nil {
+				return err
+			}
+			v.currentAlias = alias
+		}
+	case compiler.OP_AREA_LEAVE:
+		if n := len(v.areaStack); n > 0 {
+			prev := v.areaStack[n-1]
+			v.areaStack = v.areaStack[:n-1]
+			if !strings.EqualFold(prev, v.currentAlias) && v.dbEngine != nil {
+				if prev != "" {
+					if err := v.dbEngine.SelectArea(prev); err != nil {
+						return err
+					}
+				}
+				v.currentAlias = prev
 			}
 		}
 	case compiler.OP_REC_LOCK:
@@ -1489,6 +1539,13 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 	case compiler.OP_LOAD_DYN:
 		if val, ok := v.dynEnv[instr.Str]; ok {
+			v.push(val)
+		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
+			// nome sem declaração e sem variável: campo da área corrente
+			val, err := v.dbEngine.FieldGet(instr.Str)
+			if err != nil {
+				return err
+			}
 			v.push(val)
 		} else {
 			v.push(advplrt.Nil)
@@ -3115,4 +3172,32 @@ func chaveProp(o *advplrt.ObjectValue, nome string) string {
 		}
 	}
 	return up
+}
+
+func splitFieldRef(ref string) (alias, field string) {
+	if i := strings.Index(ref, "->"); i > 0 {
+		return ref[:i], ref[i+2:]
+	}
+	return "", ref
+}
+
+// withArea roda fn com a área do alias selecionada e volta para a área
+// corrente (os engines guardam a posição de cada área).
+// ponytail: cada troca relê a tabela inteira no engine local; cache por
+// área com invalidação em escrita quando o custo aparecer.
+func (v *VM) withArea(alias string, fn func() error) error {
+	if alias == "" || strings.EqualFold(alias, v.currentAlias) {
+		return fn()
+	}
+	prev := v.currentAlias
+	if err := v.dbEngine.SelectArea(alias); err != nil {
+		return err
+	}
+	err := fn()
+	if prev != "" {
+		if e2 := v.dbEngine.SelectArea(prev); err == nil {
+			err = e2
+		}
+	}
+	return err
 }

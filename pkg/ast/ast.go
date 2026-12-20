@@ -558,7 +558,23 @@ type FieldAccess struct {
 	Loc   Position
 	Alias string
 	Field string
+	// AliasExpr: `(cAlias)->CAMPO` — o alias é o valor da expressão em
+	// tempo de execução (Alias fica vazio).
+	AliasExpr Expression
 }
+
+// AreaExpr é `ALIAS->(expr)` / `(cAlias)->(expr)`: expr avaliada com a área
+// do alias selecionada; a área anterior volta depois.
+type AreaExpr struct {
+	Loc       Position
+	Alias     string
+	AliasExpr Expression
+	Expr      Expression
+}
+
+func (a *AreaExpr) Pos() Position   { return a.Loc }
+func (a *AreaExpr) String() string  { return a.Alias + "->(...)" }
+func (a *AreaExpr) expressionNode() {}
 
 func (f *FieldAccess) Pos() Position   { return f.Loc }
 func (f *FieldAccess) String() string  { return fmt.Sprintf("%s->%s", f.Alias, f.Field) }

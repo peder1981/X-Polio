@@ -80,7 +80,8 @@ func getAppendLock(table string) *sync.Mutex {
 // "-race safe" para o tipo inteiro.
 type RemoteSQLEngine struct {
 	db           *sql.DB
-	tx           txState // transação explícita aberta (BeginTx)
+	tx           txState   // transação explícita aberta (BeginTx)
+	areas        areaState // posição e ordem por área de trabalho
 	dialect      Dialect
 	alias        string
 	columns      []columnInfo
@@ -119,6 +120,7 @@ func (e *RemoteSQLEngine) Clone() (*RemoteSQLEngine, error) {
 }
 
 func (e *RemoteSQLEngine) SelectArea(alias string) error {
+	e.areas.save(e.alias, e.records, e.current)
 	e.alias = strings.ToUpper(alias)
 	if !identRe.MatchString(e.alias) {
 		return fmt.Errorf("invalid table name: %q", e.alias)
@@ -175,11 +177,18 @@ func (e *RemoteSQLEngine) SelectArea(alias string) error {
 		}
 		e.records = append(e.records, record)
 	}
-	e.current = 0
+	e.current = e.areas.restore(e.alias, e.records)
 	return rows.Err()
 }
 
 func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
+	if parts := sixKey(e.tx.runner(e.db), e.dialect.Placeholder, e.alias, e.areas.orderOf(e.alias)); len(parts) > 0 {
+		e.recordsMutex.Lock()
+		idx, found, _ := seekIndexed(e.records, parts, key)
+		e.current = idx
+		e.recordsMutex.Unlock()
+		return found, nil
+	}
 	for i, record := range e.records {
 		for _, val := range record {
 			if fmt.Sprintf("%v", val) == key {
@@ -546,7 +555,7 @@ func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
 // ele, queries com "?" chegavam literalmente ao driver remoto — Postgres
 // respondia "syntax error at end of input" (achado no GEBAN/LXC106:
 // resolveFilial gerava SELECT ... WHERE TABELA = ? a cada consulta).
-// So' reescreve "?" fora de literais de string (aspas simples, '' como
+// So' reescreve "?" fora de literais de string (aspas simples, ” como
 // escape); "?" dentro de literal ou o operador JSON do Postgres em
 // query sem args passam intactos. Com args a mais que placeholders o
 // excedente sobra como "?": o erro de bind seguinte e' honesto.
@@ -651,4 +660,9 @@ func isRemoteDateSQLType(sqlType string) bool {
 		}
 	}
 	return false
+}
+
+// SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
+func (e *RemoteSQLEngine) SetOrder(ordem string) {
+	e.areas.setOrder(e.alias, ordem)
 }

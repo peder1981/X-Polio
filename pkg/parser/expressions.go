@@ -3684,6 +3684,20 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				return nil, err
 			}
 		case lexer.TOKEN_ARROW:
+			// `(expr)->...`: o alias é o VALOR de expr (variável com o nome
+			// da área), não o nome escrito.
+			parenAlias := p.pos > 0 && p.tokens[p.pos-1].Type == lexer.TOKEN_RPAREN
+			aliasOf := func(e ast.Expression) (string, ast.Expression) {
+				switch a := e.(type) {
+				case *ast.StringLit:
+					return a.Value, nil
+				case *ast.Ident:
+					if !parenAlias {
+						return a.Name, nil
+					}
+				}
+				return "", e
+			}
 			p.advance()
 			// alias->(expr) evaluates expr in the alias's work area, as
 			// opposed to alias->field. Codegen doesn't track work-area
@@ -3713,11 +3727,12 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				if _, err := p.expect(lexer.TOKEN_RPAREN); err != nil {
 					return nil, err
 				}
+				var inner ast.Expression = &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}
 				if len(items) == 1 {
-					expr = items[0]
-				} else {
-					expr = &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}
+					inner = items[0]
 				}
+				aName, aExpr := aliasOf(expr)
+				expr = &ast.AreaExpr{Loc: p.posFromToken(tok), Alias: aName, AliasExpr: aExpr, Expr: inner}
 				break
 			}
 			// alias->&(expr) / alias->&ident: macro-computed field name.
@@ -3761,6 +3776,10 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 			}
 			switch a := expr.(type) {
 			case *ast.Ident:
+				if parenAlias {
+					expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Field: fieldTok.Value, AliasExpr: a}
+					break
+				}
 				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Name, Field: fieldTok.Value}
 			case *ast.StringLit:
 				// `(ALIAS_MACRO)->field` where ALIAS_MACRO is `#define`d to a
@@ -3774,6 +3793,9 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				// ("unsupported assignment target: *ast.StringLit"), found
 				// against real Protheus source (Conciliador BLU/ORTA009.TLPP).
 				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Value, Field: fieldTok.Value}
+			default:
+				// (cAlias + "x")->CAMPO, (aTab[1])->CAMPO, (oObj:cAlias)->CAMPO
+				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Field: fieldTok.Value, AliasExpr: a}
 			}
 		case lexer.TOKEN_LPAREN:
 			// Newlines are stripped before parsing, so a call-like `(` that
