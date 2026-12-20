@@ -2122,6 +2122,7 @@ func (v *VM) registerNatives() {
 	v.registerWSRestfulNatives(natives)
 	v.registerTamSx3Native(natives)
 	v.registerApiManagerNative(natives)
+	v.registerProtheusCompatNatives(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}
