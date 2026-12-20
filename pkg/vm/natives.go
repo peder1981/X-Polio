@@ -1393,13 +1393,10 @@ func (v *VM) registerNatives() {
 
 		// --- MVC ---
 		"FWFORMMODEL": func(args []advplrt.Value) (advplrt.Value, error) {
-			name := advplrt.ToString(getArg(args, 0))
-			model := mvc.NewFWFormModel(name)
-			modelID := v.registerMVCModel(model)
-			obj := advplrt.NewObject("FWFormModel", nil)
-			obj.Props["name"] = advplrt.NewString(name)
-			obj.Props["_modelId"] = advplrt.NewNumber(float64(modelID))
-			return obj, nil
+			return newMvcModelObject("FWFormModel"), nil
+		},
+		"MPFORMMODEL": func(args []advplrt.Value) (advplrt.Value, error) {
+			return newMvcModelObject("MPFormModel"), nil
 		},
 		"FWFORMVIEW": func(args []advplrt.Value) (advplrt.Value, error) {
 			name := advplrt.ToString(getArg(args, 0))

@@ -1,0 +1,582 @@
+// X-Polio — compilador AdvPL/TLPP e toolchain
+// Copyright (C) 2026 Peder Munksgaard
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published
+// by the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package vm
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	advplrt "github.com/advpl/compiler/pkg/runtime"
+)
+
+// Operações do modelo (FWMVCDEF.CH).
+const (
+	mvcOpView       = 1
+	mvcOpInsert     = 3
+	mvcOpUpdate     = 4
+	mvcOpDelete     = 5
+	mvcOpOnlyUpdate = 6
+)
+
+// mvcModel é o estado nativo de um MPFormModel/FWFormModel.
+type mvcModel struct {
+	ID, Desc                                string
+	Op                                      int
+	Active                                  bool
+	Subs                                    []*mvcSub
+	PK                                      []string
+	bPre, bPos, bCommit, bCancel, bActivate advplrt.Value
+	bDeActivate, bVldActivate               advplrt.Value
+	Err                                     [9]advplrt.Value
+	obj                                     *advplrt.ObjectValue
+}
+
+// mvcSub é um submodelo (AddFields ou AddGrid).
+type mvcSub struct {
+	ID, Owner, Desc                       string
+	Grid                                  bool
+	St                                    *mvcStruct
+	Lines                                 []*mvcLine
+	Cur                                   int // índice 0-based da linha corrente
+	bPre, bPos, bLinePre, bLinePost, bLoad advplrt.Value
+	Rel                                   [][2]string
+	Order                                 string
+	NoInsert, NoUpdate, NoDelete          bool
+	OnlyView, Optional                    bool
+	model                                 *mvcModel
+	obj                                   *advplrt.ObjectValue
+}
+
+// mvcLine é uma linha de dados (submodelo de campos tem exatamente uma).
+type mvcLine struct {
+	Vals              map[string]advplrt.Value
+	Upd               map[string]bool
+	Recno             int
+	Inserted, Deleted bool
+}
+
+func (m *mvcModel) sub(id string) *mvcSub {
+	for _, s := range m.Subs {
+		if strings.EqualFold(s.ID, strings.TrimSpace(id)) {
+			return s
+		}
+	}
+	return nil
+}
+
+// master é o primeiro submodelo de campos sem dono.
+func (m *mvcModel) master() *mvcSub {
+	for _, s := range m.Subs {
+		if !s.Grid && s.Owner == "" {
+			return s
+		}
+	}
+	return nil
+}
+
+func (s *mvcSub) line() *mvcLine {
+	if s.Cur < 0 || s.Cur >= len(s.Lines) {
+		return nil
+	}
+	return s.Lines[s.Cur]
+}
+
+// setErr grava a mensagem de erro do modelo no layout MODEL_MSGERR_* (9 posições).
+func (m *mvcModel) setErr(idForm, idField, msg string) {
+	for i := range m.Err {
+		m.Err[i] = advplrt.NewString("")
+	}
+	m.Err[0] = advplrt.NewString(idForm)
+	m.Err[1] = advplrt.NewString(idField)
+	m.Err[2] = advplrt.NewString(idForm)
+	m.Err[3] = advplrt.NewString(idField)
+	m.Err[5] = advplrt.NewString(msg)
+}
+
+func (m *mvcModel) errArray() advplrt.Value {
+	el := make([]advplrt.Value, 9)
+	for i, e := range m.Err {
+		if e == nil {
+			e = advplrt.NewString("")
+		}
+		el[i] = e
+	}
+	return advplrt.NewArray(el)
+}
+
+// mvcBlank é o valor em branco de um campo pelo tipo.
+func mvcBlank(f *mvcField) advplrt.Value {
+	switch strings.ToUpper(f.Tipo) {
+	case "N":
+		return advplrt.NewNumber(0)
+	case "D":
+		return advplrt.NewDate(time.Time{})
+	case "L":
+		return advplrt.False
+	case "C":
+		return advplrt.NewString(strings.Repeat(" ", f.Tam))
+	}
+	return advplrt.NewString("")
+}
+
+// mvcConv adapta um valor vindo do banco ao tipo do campo: texto numérico
+// vira número, AAAAMMDD vira data, "T"/"1" vira lógico, caractere ganha
+// PadR ao tamanho da estrutura.
+func mvcConv(f *mvcField, x advplrt.Value) advplrt.Value {
+	if x == nil || advplrt.IsNil(x) {
+		return mvcBlank(f)
+	}
+	raw := advplrt.ToString(x)
+	switch strings.ToUpper(f.Tipo) {
+	case "N":
+		if _, ok := x.(*advplrt.NumberValue); ok {
+			return x
+		}
+		n, _ := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+		return advplrt.NewNumber(n)
+	case "D":
+		if _, ok := x.(*advplrt.DateValue); ok {
+			return x
+		}
+		t, err := time.Parse("20060102", strings.TrimSpace(raw))
+		if err != nil {
+			return advplrt.NewDate(time.Time{})
+		}
+		return advplrt.NewDate(t)
+	case "L":
+		if _, ok := x.(*advplrt.BoolValue); ok {
+			return x
+		}
+		r := strings.ToUpper(strings.TrimSpace(raw))
+		return advplrt.NewBool(r == "T" || r == "1" || r == ".T." || r == "TRUE")
+	case "C":
+		if f.Tam > 0 && len([]rune(raw)) < f.Tam {
+			raw += strings.Repeat(" ", f.Tam-len([]rune(raw)))
+		}
+		return advplrt.NewString(raw)
+	}
+	return advplrt.NewString(raw)
+}
+
+func (s *mvcSub) blankLine() *mvcLine {
+	l := &mvcLine{Vals: map[string]advplrt.Value{}, Upd: map[string]bool{}, Inserted: true}
+	for _, f := range s.St.Fields {
+		l.Vals[f.ID] = mvcBlank(f)
+	}
+	return l
+}
+
+// newMvcModelObject cria o objeto AdvPL de um MPFormModel ainda sem New().
+func newMvcModelObject(className string) *advplrt.ObjectValue {
+	m := &mvcModel{Op: mvcOpView}
+	obj := advplrt.NewObject(className, nil)
+	obj.Native = m
+	m.obj = obj
+	return obj
+}
+
+func (v *VM) newMvcSub(m *mvcModel, grid bool, args []advplrt.Value) (*mvcSub, error) {
+	st, ok := structOf(getArg(args, 2))
+	if !ok {
+		return nil, fmt.Errorf("%s: estrutura inválida para o submodelo %s", map[bool]string{false: "AddFields", true: "AddGrid"}[grid], getArgString(args, 0, ""))
+	}
+	s := &mvcSub{ID: strings.TrimSpace(getArgString(args, 0, "")), Owner: strings.TrimSpace(getArgString(args, 1, "")),
+		Grid: grid, St: st, model: m}
+	if grid {
+		s.bLinePre, s.bLinePost, s.bPre, s.bPos, s.bLoad = getArg(args, 3), getArg(args, 4), getArg(args, 5), getArg(args, 6), getArg(args, 7)
+	} else {
+		s.bPre, s.bPos, s.bLoad = getArg(args, 3), getArg(args, 4), getArg(args, 5)
+	}
+	obj := advplrt.NewObject(map[bool]string{false: "FWFormFieldsModel", true: "FWFormGridModel"}[grid], nil)
+	obj.Native = s
+	s.obj = obj
+	m.Subs = append(m.Subs, s)
+	return s, nil
+}
+
+func structOf(x advplrt.Value) (*mvcStruct, bool) {
+	o, ok := x.(*advplrt.ObjectValue)
+	if !ok {
+		return nil, false
+	}
+	st, ok := o.Native.(*mvcStruct)
+	return st, ok
+}
+
+func isBlock(x advplrt.Value) bool {
+	_, ok := x.(*advplrt.CodeBlockValue)
+	return ok
+}
+
+// runVld roda um bloco de validação; ausente = .T.
+func (v *VM) runVld(b advplrt.Value, args ...advplrt.Value) (bool, error) {
+	if !isBlock(b) {
+		return true, nil
+	}
+	r, err := v.evalBlock(b, args...)
+	if err != nil {
+		return false, err
+	}
+	return advplrt.ToBool(r), nil
+}
+
+// mvcActivate carrega os dados conforme a operação. Ver plano, Task 3.
+func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
+	if m.Active {
+		return true, nil
+	}
+	m.setErr("", "", "")
+	if ok, err := v.runVld(m.bVldActivate, m.obj); err != nil || !ok {
+		if m.Err[5] == nil || advplrt.ToString(m.Err[5]) == "" {
+			m.setErr(m.ID, "", m.ID+": ativação recusada")
+		}
+		return false, err
+	}
+	for _, s := range m.Subs {
+		s.Lines, s.Cur = nil, 0
+	}
+	if m.Op == mvcOpInsert {
+		for _, s := range m.Subs {
+			if !s.Grid {
+				s.Lines = []*mvcLine{s.blankLine()}
+			}
+		}
+		for _, s := range m.Subs {
+			if s.Grid {
+				// Protheus: na inclusão o grid nasce com uma linha em branco.
+				s.Lines = []*mvcLine{s.blankLine()}
+			}
+		}
+	} else {
+		if ok, err := v.mvcLoadFields(m); err != nil || !ok {
+			return false, err
+		}
+		for _, s := range m.Subs {
+			if s.Grid {
+				if err := v.mvcLoadGrid(s); err != nil {
+					m.setErr(s.ID, "", err.Error())
+					return false, nil
+				}
+			}
+		}
+	}
+	m.Active = true
+	v.mvcActive = m
+	if isBlock(m.bActivate) {
+		if _, err := v.evalBlock(m.bActivate, m.obj); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// mvcLoadFields carrega os submodelos de campos do registro posicionado
+// (mestre) ou via bLoad; os demais submodelos de campos nascem em branco.
+func (v *VM) mvcLoadFields(m *mvcModel) (bool, error) {
+	mst := m.master()
+	for _, s := range m.Subs {
+		if s.Grid {
+			continue
+		}
+		if isBlock(s.bLoad) {
+			r, err := v.evalBlock(s.bLoad, s.obj, advplrt.False)
+			if err != nil {
+				return false, err
+			}
+			l := s.blankLine()
+			l.Inserted = false
+			vals, _ := r.(*advplrt.ArrayValue)
+			if vals != nil && len(vals.Elements) > 0 {
+				if inner, ok := vals.Elements[0].(*advplrt.ArrayValue); ok {
+					if len(vals.Elements) > 1 {
+						l.Recno = int(advplrt.ToFloat(vals.Elements[1]))
+					}
+					vals = inner
+				}
+				for i, f := range s.St.Fields {
+					if i < len(vals.Elements) {
+						l.Vals[f.ID] = mvcConv(f, vals.Elements[i])
+					}
+				}
+			}
+			s.Lines = []*mvcLine{l}
+			continue
+		}
+		if s != mst {
+			l := s.blankLine()
+			l.Inserted = false
+			s.Lines = []*mvcLine{l}
+			continue
+		}
+		l, err := v.mvcLineFromArea(s)
+		if err != nil || l == nil {
+			if err == nil {
+				m.setErr(s.ID, "", s.ID+": registro não posicionado na área "+s.St.Alias)
+			}
+			return false, err
+		}
+		s.Lines = []*mvcLine{l}
+	}
+	return true, nil
+}
+
+// mvcLineFromArea lê o registro corrente da área do alias da estrutura;
+// nil se a área não estiver posicionada (EOF/BOF ou sem engine).
+func (v *VM) mvcLineFromArea(s *mvcSub) (*mvcLine, error) {
+	if v.dbEngine == nil || s.St.Alias == "" {
+		return nil, nil
+	}
+	anterior := v.currentAlias
+	if !strings.EqualFold(anterior, s.St.Alias) {
+		if err := v.dbEngine.SelectArea(s.St.Alias); err != nil {
+			return nil, nil
+		}
+		defer func() {
+			if anterior != "" {
+				_ = v.dbEngine.SelectArea(anterior)
+			}
+		}()
+	}
+	if v.dbEngine.EOF() {
+		return nil, nil
+	}
+	l := &mvcLine{Vals: map[string]advplrt.Value{}, Upd: map[string]bool{}, Recno: v.dbEngine.RecNo()}
+	for _, f := range s.St.Fields {
+		x, err := v.dbEngine.FieldGet(f.ID)
+		if err != nil {
+			x = advplrt.Nil
+		}
+		l.Vals[f.ID] = mvcConv(f, x)
+	}
+	return l, nil
+}
+
+// mvcLoadGrid é completado na Task 4 (SetRelation).
+func (v *VM) mvcLoadGrid(s *mvcSub) error { return nil }
+
+func (v *VM) mvcDeActivate(m *mvcModel) {
+	if isBlock(m.bDeActivate) {
+		_, _ = v.evalBlock(m.bDeActivate, m.obj)
+	}
+	m.Active = false
+	for _, s := range m.Subs {
+		s.Lines, s.Cur = nil, 0
+	}
+	if v.mvcActive == m {
+		v.mvcActive = nil
+	}
+}
+
+// mvcCanSet diz se o campo do submodelo pode ser alterado agora.
+func (s *mvcSub) canSet(id string) (*mvcField, *mvcLine, string) {
+	m := s.model
+	f := s.St.field(id)
+	switch {
+	case !m.Active:
+		return nil, nil, m.ID + ": modelo não está ativo"
+	case f == nil:
+		return nil, nil, s.ID + ": campo " + strings.TrimSpace(id) + " não existe"
+	case m.Op == mvcOpView || m.Op == mvcOpDelete || s.OnlyView:
+		return nil, nil, s.ID + ": operação não permite alteração"
+	}
+	l := s.line()
+	if l == nil {
+		return nil, nil, s.ID + ": sem linha corrente"
+	}
+	if l.Deleted {
+		return nil, nil, s.ID + ": linha apagada"
+	}
+	if s.Grid && s.NoUpdate && !l.Inserted {
+		return nil, nil, s.ID + ": grid não permite alterar linhas"
+	}
+	return f, l, ""
+}
+
+// mvcSetValue: SetValue respeita as travas (canSet); LoadValue só exige
+// modelo ativo, campo existente e linha corrente.
+func (v *VM) mvcSetValue(s *mvcSub, id string, x advplrt.Value, load bool) (bool, error) {
+	var f *mvcField
+	var l *mvcLine
+	msg := ""
+	if load {
+		f, l = s.St.field(id), s.line()
+		switch {
+		case !s.model.Active:
+			msg = s.model.ID + ": modelo não está ativo"
+		case f == nil:
+			msg = s.ID + ": campo " + strings.TrimSpace(id) + " não existe"
+		case l == nil:
+			msg = s.ID + ": sem linha corrente"
+		}
+	} else {
+		f, l, msg = s.canSet(id)
+	}
+	if msg != "" {
+		s.model.setErr(s.ID, strings.TrimSpace(id), msg)
+		return false, nil
+	}
+	l.Vals[f.ID] = mvcConv(f, x)
+	l.Upd[f.ID] = true
+	return true, nil
+}
+
+func (s *mvcSub) getValue(id string) advplrt.Value {
+	f := s.St.field(id)
+	l := s.line()
+	if f == nil || l == nil {
+		return advplrt.Nil
+	}
+	return l.Vals[f.ID]
+}
+
+// --- dispatch AdvPL ---
+
+func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value) error {
+	ret := func(x advplrt.Value, err error) error {
+		if err != nil {
+			return err
+		}
+		return v.push(x)
+	}
+	switch method {
+	case "NEW":
+		m.ID = strings.TrimSpace(getArgString(args, 0, ""))
+		m.bPre, m.bPos, m.bCommit, m.bCancel = getArg(args, 1), getArg(args, 2), getArg(args, 3), getArg(args, 4)
+		return v.push(m.obj)
+	case "ADDFIELDS", "ADDGRID":
+		_, err := v.newMvcSub(m, method == "ADDGRID", args)
+		return ret(advplrt.Nil, err)
+	case "SETPRIMARYKEY":
+		m.PK = nil
+		if a, ok := getArg(args, 0).(*advplrt.ArrayValue); ok {
+			for _, e := range a.Elements {
+				m.PK = append(m.PK, strings.ToUpper(strings.TrimSpace(advplrt.ToString(e))))
+			}
+		}
+		return v.push(advplrt.Nil)
+	case "SETDESCRIPTION":
+		m.Desc = getArgString(args, 0, "")
+		return v.push(advplrt.Nil)
+	case "GETDESCRIPTION":
+		return v.push(advplrt.NewString(m.Desc))
+	case "GETID":
+		return v.push(advplrt.NewString(m.ID))
+	case "GETMODEL":
+		id := getArgString(args, 0, "")
+		if strings.TrimSpace(id) == "" {
+			return v.push(m.obj)
+		}
+		if s := m.sub(id); s != nil {
+			return v.push(s.obj)
+		}
+		return v.push(advplrt.Nil)
+	case "SETOPERATION":
+		m.Op = int(advplrt.ToFloat(getArg(args, 0)))
+		return v.push(advplrt.Nil)
+	case "GETOPERATION":
+		return v.push(advplrt.NewNumber(float64(m.Op)))
+	case "SETACTIVATE":
+		m.bActivate = getArg(args, 0)
+		return v.push(advplrt.Nil)
+	case "SETDEACTIVATE":
+		m.bDeActivate = getArg(args, 0)
+		return v.push(advplrt.Nil)
+	case "SETVLDACTIVATE":
+		m.bVldActivate = getArg(args, 0)
+		return v.push(advplrt.Nil)
+	case "ACTIVATE":
+		ok, err := v.mvcActivate(m)
+		return ret(advplrt.NewBool(ok), err)
+	case "DEACTIVATE":
+		v.mvcDeActivate(m)
+		return v.push(advplrt.True)
+	case "ISACTIVE":
+		return v.push(advplrt.NewBool(m.Active))
+	case "GETVALUE", "SETVALUE", "LOADVALUE":
+		s := m.sub(getArgString(args, 0, ""))
+		if s == nil {
+			m.setErr(getArgString(args, 0, ""), getArgString(args, 1, ""), "submodelo "+getArgString(args, 0, "")+" não existe")
+			if method == "GETVALUE" {
+				return v.push(advplrt.Nil)
+			}
+			return v.push(advplrt.False)
+		}
+		return v.callMvcSubMethod(s, method, args[1:])
+	case "GETERRORMESSAGE":
+		return v.push(m.errArray())
+	case "SETERRORMESSAGE":
+		for i := range m.Err {
+			m.Err[i] = getArg(args, i)
+			if advplrt.IsNil(m.Err[i]) {
+				m.Err[i] = advplrt.NewString("")
+			}
+		}
+		return v.push(advplrt.Nil)
+	case "DESTROY":
+		v.mvcDeActivate(m)
+		return v.push(advplrt.Nil)
+	}
+	return fmt.Errorf("unknown method %s on object %s", method, m.obj.ClassName)
+}
+
+func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) error {
+	switch method {
+	case "GETVALUE":
+		return v.push(s.getValue(getArgString(args, 0, "")))
+	case "SETVALUE", "LOADVALUE":
+		ok, err := v.mvcSetValue(s, getArgString(args, 0, ""), getArg(args, 1), method == "LOADVALUE")
+		if err != nil {
+			return err
+		}
+		return v.push(advplrt.NewBool(ok))
+	case "ISFIELDUPDATED":
+		l, f := s.line(), s.St.field(getArgString(args, 0, ""))
+		return v.push(advplrt.NewBool(l != nil && f != nil && l.Upd[f.ID]))
+	case "CANSETVALUE":
+		_, _, msg := s.canSet(getArgString(args, 0, ""))
+		return v.push(advplrt.NewBool(msg == ""))
+	case "GETSTRUCT":
+		obj := advplrt.NewObject("FWFormStruct", nil)
+		obj.Native = s.St
+		return v.push(obj)
+	case "GETID":
+		return v.push(advplrt.NewString(s.ID))
+	case "SETDESCRIPTION":
+		s.Desc = getArgString(args, 0, "")
+		return v.push(advplrt.Nil)
+	case "GETDESCRIPTION":
+		return v.push(advplrt.NewString(s.Desc))
+	case "SETONLYVIEW":
+		s.OnlyView = len(args) == 0 || advplrt.IsNil(getArg(args, 0)) || advplrt.ToBool(getArg(args, 0))
+		return v.push(advplrt.Nil)
+	case "SETOPTIONAL":
+		s.Optional = len(args) == 0 || advplrt.ToBool(getArg(args, 0))
+		return v.push(advplrt.Nil)
+	case "SETONDEMAND":
+		// carga sob demanda: aqui a carga é sempre imediata, resultado idêntico
+		return v.push(advplrt.Nil)
+	case "GETMODEL":
+		return v.push(s.model.obj)
+	case "GETOPERATION":
+		return v.push(advplrt.NewNumber(float64(s.model.Op)))
+	case "GETERRORMESSAGE":
+		return v.push(s.model.errArray())
+	}
+	return fmt.Errorf("unknown method %s on object %s", method, s.obj.ClassName)
+}

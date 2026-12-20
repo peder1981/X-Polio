@@ -1,4 +1,4 @@
-# Motor MVC headless (leva 2 de compatibilidade Protheus) — Plano de implementação
+# Motor MVC completo (leva 2 de compatibilidade Protheus) — Plano de implementação
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development ou superpowers:executing-plans, tarefa a tarefa. Passos com checkbox (`- [ ]`).
 
@@ -13,11 +13,14 @@
 ## Restrições globais
 
 - Constantes de operação (FWMVCDEF.CH): `MODEL_OPERATION_VIEW=1`, `MODEL_OPERATION_INSERT=3`, `MODEL_OPERATION_UPDATE=4`, `MODEL_OPERATION_DELETE=5`, `MODEL_OPERATION_ONLYUPDATE=6`. O header é escrito por nós, só com essas `#define` (nada copiado do header TOTVS).
-- Sem tela: nada bloqueia esperando usuário; `FWExecView` headless devolve `1` (cancelado) sem gravar.
+- **Revisão 2026-12-20 (operador): escopo COMPLETO.** Entram View/ViewDef com tela real (web Angular + desktop Fyne), `FWExecView` interativo, `AddCalc`, `FWModelEvent`/`InstallEvent`, SX3 completo (`X3_VALID`, `X3_VLDUSER`, `X3_WHEN`, `X3_RELACAO`, `X3_OBRIGAT`, `X3_CONTEXT`, `X3_CBOX`, `X3_PICTURE`, `X3_F3`, `X3_VISUAL`), gatilhos SX7 (`AddTrigger`/`FwStruTrigger`) e `FWMVCMenu`/`FWMVCRotAuto`.
+- **Todo banco e todo SO suportados pelo X-Polio, sem exceção:** SQLite, Postgres, MSSQL, Oracle e ponte DBAccess; Linux, Windows, macOS. SQL só com placeholders `?` (o `RemoteSQLEngine` traduz), sem `LIMIT`/`TOP`/`PRAGMA` fora do engine SQLite, transação pelo mesmo caminho de `TCCommit`; introspecção de colunas por método do engine. Verificação: suíte local + `GOOS=windows/darwin go build ./...` + testes de integração dos SGBDs onde houver servidor.
+- `FWMVCDEF.CH` embutido com **todas** as `#DEFINE` (nomes e valores, conferidos contra cópia pública do header); comandos `NEW MODEL`/`PUBLISH MODEL REST`/`ADD FWTOOLBUTTON` têm 0 usos no corpus e ficam fora (ADD OPTION já é nativo do parser).
+- Sem DialogUI (execução realmente headless, sem usuário), `FWExecView` devolve `VIEW_BUTTON_CANCEL` (1) sem gravar: não há quem confirme.
 - Erro de uso (método em modelo não ativo, campo inexistente) vira retorno `.F.` + `GetErrorMessage()`, como no Protheus — nunca encerra o programa; erro de SQL no commit idem (mensagem em `GetErrorMessage`).
 - Exclusão = soft delete (`D_E_L_E_T_ = '*'`, `R_E_C_D_E_L_ = R_E_C_N_O_` se a coluna existir); toda leitura filtra `D_E_L_E_T_ = ' '`.
 - Commits `[FEAT] — …` em pt-BR, sem trailers/atribuição; branch `feature/compat-protheus-levas`.
-- Fora do escopo: View/ViewDef visual, `AddCalc`, `InstallEvent`/FWModelEvent, `X3_VALID`/gatilhos SX7, `SetOnDemand` (aceito como no-op).
+- `GetFields()` da estrutura segue o layout real: modelo nas posições `MODEL_FIELD_*` (1..15), view nas posições `MVC_VIEW_*` (1..20).
 
 ## Foco de revisão
 
@@ -126,7 +129,31 @@
 - [ ] FAIL → implementar → PASS.
 - [ ] Commit `[FEAT] — FWLoadModel, FWModelActive, FWFldGet/Put e FWSave/RestRows`.
 
-### Task 7: Fechamento
+
+## Tarefas adicionadas na revisão de escopo (executadas após a Task 6)
+
+### Task 8: SX3 completo, gatilhos e FWBuildFeature
+Estrutura lê `X3_VALID/X3_VLDUSER/X3_WHEN/X3_RELACAO/X3_OBRIGAT/X3_CONTEXT/X3_CBOX/X3_PICTURE/X3_F3/X3_VISUAL/X3_TRIGGER/X3_DESCRIC/X3_FOLDER`; expressões viram blocos (macro); `SetProperty/GetProperty` com `MODEL_FIELD_*`/`MVC_VIEW_*`; `AddField` com as duas assinaturas (modelo e view); `FWBuildFeature(STRUCT_FEATURE_*, cExpr)`; `FwStruTrigger(...)` + `AddTrigger`; SX7 carregado para campos com `X3_TRIGGER='S'`. No modelo: `INIT` no INSERT, `WHEN` em `CanSetValue/SetValue`, `VALID` em `SetValue` com variáveis `M->` atualizadas, gatilhos após `SetValue`, `OBRIGAT` no `VldData`, campo virtual não persiste, `NOUPD` bloqueia alteração em UPDATE. Teste `TestMVCDicionarioCompleto`.
+
+### Task 9: AddCalc
+`AddCalc(cId, cOwner, cIdForm, cIdField, cIdCalc, cOperation, bCond, bInitValue, cTitle, bFormula, nTamanho, nDecimal)` com `COUNT/SUM/AVG/MAX/MIN/FORMULA`, recalculado a cada alteração do grid, lido por `GetValue(cId, cIdCalc)`. Teste `TestMVCAddCalc`.
+
+### Task 10: FWModelEvent e InstallEvent
+Classe nativa `FWModelEvent` (métodos padrão devolvem `.T.`) herdável por classes AdvPL/TLPP; `InstallEvent(cId, cOwner, oEvent)`; o modelo chama `VldActivate, Activate, DeActivate, ModelPreVld, ModelPosVld, GridLinePreVld, GridLinePosVld, FieldPreVld, FieldPosVld, BeforeTTS, InTTS, AfterTTS` nos pontos correspondentes. Teste `TestMVCEventos`.
+
+### Task 11: FWMVCMenu e FWMVCRotAuto
+`FWMVCMenu(cFonte)` → aRotina padrão (`VIEWDEF.<fonte>`, operações 1..9); `FWMVCRotAuto(oModel, cAlias, nOp, aDados, lSeek, lPos)` grava via modelo. Teste `TestMVCMenuRotAuto`.
+
+### Task 12: FWFormView (objeto) e FWLoadView
+Árvore de layout: `SetModel, AddField, AddGrid, AddOtherObject, AddIncrementField, CreateHorizontalBox, CreateVerticalBox, CreateFolder, AddSheet, SetOwnerView, EnableTitleView, SetViewProperty, AddUserButton, SetCloseOnOk, ButtonOkAction, ButtonCancelAction, SetAfterViewActivate, SetFieldAction, SetDescription, GetModel, GetOperation, Refresh, SelectFolder, GetFolderActive`; `FWLoadView(cFonte)` (ViewDef do fonte), `FWViewActive`. Teste `TestMVCViewLayout`.
+
+### Task 13: FWExecView interativo (DialogUI web + Fyne)
+Spec de diálogo ganha controles `mvcfield` (tipo, picture, readonly, combo), `mvcgrid` (colunas, linhas, incluir/excluir linha), `folder/sheet/box` e botões de usuário; cada alteração volta à VM (`SetValue` → valid/gatilhos → re-render); OK = `VldData`+`CommitData` (erro exibido, diálogo continua); devolve `VIEW_BUTTON_OK`/`VIEW_BUTTON_CANCEL`. Renderizadores: `web/src/app/app.ts` (+ rebuild de `pkg/webui/dist`) e `pkg/ui/msdialog.go`. Testes Go com DialogUI falso + testes dos renderizadores.
+
+### Task 14: Portabilidade
+Testes de integração Postgres/MSSQL/Oracle do commit MVC (mesmo padrão de `pkg/db/*_integration_test.go`), `GOOS=windows`, `GOOS=darwin` build.
+
+### Task 7: Fechamento (por último)
 
 - [ ] `go test ./...` inteiro verde.
 - [ ] Remedir o ranking (método da nota Joplin) e registrar quantas chamadas MVC saíram da lista.

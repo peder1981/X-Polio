@@ -118,6 +118,7 @@ type VM struct {
 	frames                []*CallFrame
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
+	mvcActive             *mvcModel // modelo MVC ativo (FWModelActive)
 	classes               map[string]*advplrt.ClassDef
 	methodBodies          map[string]interface{}
 	uiEnabled             bool
@@ -2445,6 +2446,12 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 	if st, ok := obj.Native.(*oRestState); ok {
 		return v.callORestMethod(obj, st, upperMethod, args)
 	}
+	if m, ok := obj.Native.(*mvcModel); ok {
+		return v.callMvcModelMethod(m, upperMethod, args)
+	}
+	if sub, ok := obj.Native.(*mvcSub); ok {
+		return v.callMvcSubMethod(sub, upperMethod, args)
+	}
 	if st, ok := obj.Native.(*mvcStruct); ok {
 		return v.callMvcStructMethod(st, upperMethod, args)
 	}
@@ -2840,10 +2847,9 @@ func (v *VM) builtinNativeObject(upperName string) (*advplrt.ObjectValue, bool) 
 		obj.Props["GENCODE"] = advplrt.NewNumber(0)
 		return obj, true
 	case "FWFORMMODEL":
-		obj := advplrt.NewObject("FWFormModel", nil)
-		obj.Props["NAME"] = advplrt.NewString("")
-		obj.Props["_MODELID"] = advplrt.NewNumber(0)
-		return obj, true
+		return newMvcModelObject("FWFormModel"), true
+	case "MPFORMMODEL":
+		return newMvcModelObject("MPFormModel"), true
 	case "FWFORMVIEW":
 		obj := advplrt.NewObject("FWFormView", nil)
 		obj.Props["NAME"] = advplrt.NewString("")
