@@ -2,6 +2,61 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+Compatibilidade Protheus, leva 4. O comportamento foi medido rodando cada
+função no Protheus real (build 7.00.210324P, em container Docker).
+
+### Added
+- **Dicionário:** `FWVetByDic` (ordena pelo `X3_ORDEM`; campo fora do SX3,
+  inclusive em minúscula, vai para o fim), `ChkFile` (não muda a área atual;
+  com novo alias, abre e seleciona), `AliasInDic`, `FWSX3Util`
+  (`GetFieldType`, `GetFieldStruct`, `GetDescription`, `GetAllFields`,
+  `GetListFieldsStruct`) e `GetAdvFVal` (sem achar, devolve o campo em branco
+  e ignora o valor padrão, como o Protheus; alias, ordem e registro voltam).
+- **Usuários:** `PswOrder`, `PswSeek` (ordem 1 pelo ID, 2 pelo login) e
+  `PswRet` (`{aUser(26), aCfg(13), aMenus(99), aExtra(4)}`) lendo
+  `SYS_USR`, `SYS_USR_GROUPS`, `SYS_USR_MODULE` e `SYS_USR_VINCFUNC`;
+  `SetModulo` (`cModulo`/`nModulo` com a numeração do Protheus 12).
+- **Moeda:** `xMoeda` (valor × taxa de origem ÷ taxa de destino, truncado nas
+  casas decimais; taxa zero ou sem cotação dá 0) e `RecMoeda`, pelo `SM2`;
+  `Rastro` (`MV_RASTRO` e `B1_RASTRO`).
+- **Empresa:** `OpenSM0`/`OpenSM0Excl` (SM0 ou `SYS_COMPANY`),
+  `FWGrpCompany` e `FWSM0Util():GetSM0Data`.
+- **Browses:** controle de grade no `MSDIALOG` (web, terminal e Fyne), com
+  marca, legenda e linha escolhida. Usam a grade: `MsSelect` (dentro do
+  diálogo), `MBrowse` e `MarkBrow` (janela com os botões do `aRotina`, que
+  recebem `cAlias, nReg, nOpc`, com `INCLUI`/`ALTERA`), `FWMarkBrowse` e
+  `FWBrowse` (alias, query ou array; `FWBrwColumn`, `AddLegend`,
+  `SetFilterDefault`, `SetMenuDef`, `SetOwner`, `Mark`, `IsMark`, `AllMark`)
+  e `BrwLegenda`.
+- **Outras:** `GetMark` (marca de 2 caracteres, sem repetir entre processos),
+  `FWJsonDeserialize`, `FWFileReader` (linhas separadas por CRLF, como o
+  Protheus), `GdDeleted`, `SimpleLock`, `FWLogMsg` (linha estruturada no log
+  do X-Polio), `PutSX1` (cria o SX1 se faltar; não altera pergunta
+  existente), `ApMsgYesNo`, `FWAlertYesNo`, `LjMsgRun`, `FWGetDialogSize`,
+  `CursorWait`/`CursorArrow` e `GetWSCError`.
+
+### Fixed
+- `FWAliasInDic` devolvia sempre `.F.`; agora consulta o SX2.
+- `UsrRetName`/`UsrFullName`/`UsrRetMail` devolviam `"USER"`/vazio; agora
+  leem o cadastro de usuários.
+- `MarkBrow` não fazia nada.
+
+### Limitações conhecidas
+- `RpcConnect` (RPC entre AppServers Protheus) não existe no X-Polio: devolve
+  `Nil`, o retorno de conexão recusada.
+- `PswRet`: `aUser[11]` (superiores) vem vazio e `aCfg` traz os valores
+  padrão medidos (horários livres, spool, driver, acessos), sem ler as
+  tabelas de configuração do usuário. `PswSeek` de grupo busca no cadastro
+  de usuários.
+- `Rastro` com `MV_RASTRO = "S"` e `RecMoeda` da moeda 1 não foram medidos
+  no Protheus (a base de teste não tinha esses dados).
+- A grade carrega até 5000 linhas. Edição na célula (`FWBrwColumn:SetEdit`)
+  e os ajustes de aparência do framework são ignorados.
+- `FWLogMsg` grava no log do X-Polio (`ADVPP_LOG`), não no console: o
+  AppServer padrão também não escreve nada no console.
+
 ## [6.2.0] - 2026-12-21
 
 Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.

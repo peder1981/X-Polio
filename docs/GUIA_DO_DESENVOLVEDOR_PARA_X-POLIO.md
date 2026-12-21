@@ -783,6 +783,7 @@ existindo para diálogos tradicionais).
 | `FWFORMSTRUCT(n, alias)` | number, string | Object | Estrutura pelo SX3 (ou colunas físicas), com gatilhos SX7 e validações |
 | `FWLOADMODEL`/`FWMODELACTIVE`/`FWFLDGET`/`FWFLDPUT`/`FWMVCROTAUTO` | — | — | Ver `CHANGELOG.md` 6.2.0 |
 | `FWMBROWSE()` | — | Object | FWMBrowse object |
+| `MBROWSE`/`MARKBROW`/`MSSELECT`/`FWMARKBROWSE`/`FWBROWSE`/`FWBRWCOLUMN` | — | — | Grade do diálogo (web, terminal e Fyne) com marca, legenda e os botões do `aRotina`; sem interface, erro capturável. Ver `CHANGELOG.md` (leva 4) |
 | `VIEWDEF()` | — | Nil | Scaffolding stub |
 | `AXCADASTRO()` | — | Nil | Cadastro stub |
 
