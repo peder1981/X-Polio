@@ -338,6 +338,7 @@ type BeginSequenceStmt struct {
 	Body        []Statement
 	RecoverBody []Statement
 	UsingVar    string
+	Plain       bool // marcador de região (Begin Transaction/WSMethod): sem Try — erros sobem
 }
 
 func (b *BeginSequenceStmt) Pos() Position  { return b.Loc }

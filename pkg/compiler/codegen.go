@@ -1373,6 +1373,14 @@ func (c *Compiler) compileTryCatch(s *ast.TryCatchStmt) error {
 }
 
 func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
+	if s.Plain {
+		for _, stmt := range s.Body {
+			if err := c.compileStatement(stmt); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, 0, "", s.Loc.Line)
 
 	for _, stmt := range s.Body {

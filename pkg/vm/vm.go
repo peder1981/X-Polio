@@ -119,6 +119,12 @@ type VM struct {
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
 	mvcActive             *mvcModel         // modelo MVC ativo (FWModelActive)
+	trans                 []tranEntry       // Begin Transaction abertos (o [0] é o mais externo)
+	tranDisarmed          bool              // DisarmTransaction() chamado na transação aberta
+	sx8                   []sx8Res          // números de GetSXENum ainda não confirmados
+	autoLog               []string          // log da rotina automática (AutoGrLog/MostraErro)
+	autoDepth             int               // > 0 dentro de MsExecAuto
+	funName               string            // SetFunName
 	areaStack             []string          // áreas a restaurar ao sair de ALIAS->(expr)
 	bcOwned               bool              // v.bc é cópia só desta VM (a macro acrescenta nela)
 	macroCache            map[string]string // fonte da macro -> função compilada
@@ -950,6 +956,7 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 			}
 			frame.IP = tc.CatchIP
 			v.current = frame
+			v.tranUnwind(len(v.frames), i) // Begin Transaction abandonados pelo erro
 			return true
 		}
 		// Este frame não tem Try/Catch ativo: descarta e sobe para o
@@ -961,6 +968,7 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 		}
 	}
 	v.current = nil
+	v.tranUnwind(0, 0)
 	return false
 }
 
@@ -3175,6 +3183,7 @@ func (v *VM) unwindFramesTo(baseDepth int) {
 func (v *VM) doReturn(val advplrt.Value) error {
 	// Pop frame
 	oldFrame := v.current
+	v.tranOnReturn()
 	// restaura os bindings dinâmicos (Private/Public) criados neste frame
 	v.restoreDynFrame(oldFrame)
 	v.frames = v.frames[:len(v.frames)-1]

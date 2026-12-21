@@ -1438,11 +1438,20 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 	return bs, nil
 }
 
-// parseBeginTransaction handles `Begin Transaction ... End Transaction`.
-// Real commit/rollback semantics need DB-layer support this interpreter
-// doesn't have yet, so this just runs the body as a plain block for now.
+// parseBeginTransaction handles `Begin Transaction ... End Transaction`:
+// o corpo fica entre BeginTran() e EndTran() — a VM abre/confirma a
+// transação e a desfaz se um erro abandonar o bloco.
 func (p *Parser) parseBeginTransaction() (ast.Statement, error) {
-	return p.parseBeginEndBlock("TRANSACTION")
+	st, err := p.parseBeginEndBlock("TRANSACTION")
+	if err != nil {
+		return nil, err
+	}
+	bs := st.(*ast.BeginSequenceStmt)
+	call := func(n string) ast.Statement {
+		return &ast.ExprStmt{Loc: bs.Loc, Expr: &ast.CallExpr{Loc: bs.Loc, Name: n}}
+	}
+	bs.Body = append(append([]ast.Statement{call("BEGINTRAN")}, bs.Body...), call("ENDTRAN"))
+	return bs, nil
 }
 
 // parseBeginEndBlock handles `BEGIN <marker> ... END <marker>` — plain
@@ -1452,7 +1461,7 @@ func (p *Parser) parseBeginEndBlock(marker string) (ast.Statement, error) {
 	startTok := p.advance() // BEGIN
 	p.advance()             // marker keyword
 
-	bs := &ast.BeginSequenceStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0)}
+	bs := &ast.BeginSequenceStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0), Plain: true}
 	for !(p.isKeyword(p.peek(), "END")) && p.peek().Type != lexer.TOKEN_EOF {
 		if p.isFunctionBoundary(p.peek()) {
 			break
