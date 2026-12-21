@@ -118,16 +118,19 @@ type VM struct {
 	frames                []*CallFrame
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
-	mvcActive             *mvcModel         // modelo MVC ativo (FWModelActive)
-	trans                 []tranEntry       // Begin Transaction abertos (o [0] é o mais externo)
-	tranDisarmed          bool              // DisarmTransaction() chamado na transação aberta
-	sx8                   []sx8Res          // números de GetSXENum ainda não confirmados
-	autoLog               []string          // log da rotina automática (AutoGrLog/MostraErro)
-	autoDepth             int               // > 0 dentro de MsExecAuto
-	funName               string            // SetFunName
-	areaStack             []string          // áreas a restaurar ao sair de ALIAS->(expr)
-	bcOwned               bool              // v.bc é cópia só desta VM (a macro acrescenta nela)
-	macroCache            map[string]string // fonte da macro -> função compilada
+	mvcActive             *mvcModel                // modelo MVC ativo (FWModelActive)
+	trans                 []tranEntry              // Begin Transaction abertos (o [0] é o mais externo)
+	tranDisarmed          bool                     // DisarmTransaction() chamado na transação aberta
+	sx8                   []sx8Res                 // números de GetSXENum ainda não confirmados
+	autoLog               []string                 // log da rotina automática (AutoGrLog/MostraErro)
+	autoDepth             int                      // > 0 dentro de MsExecAuto
+	funName               string                   // SetFunName
+	batchFecha            bool                     // FechaBatch() chamado no FormBatch aberto
+	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
+	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
+	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
+	bcOwned               bool                     // v.bc é cópia só desta VM (a macro acrescenta nela)
+	macroCache            map[string]string        // fonte da macro -> função compilada
 	macroSeq              int
 	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
 	readVar               string        // ReadVar(): "M->CAMPO" em validação
@@ -742,6 +745,7 @@ func (v *VM) Run() (advplrt.Value, error) {
 	if debugVM {
 		fmt.Fprintf(os.Stderr, "[VM] Run() runLoop() returned: result=%v, err=%v\n", result, err)
 	}
+	v.dropWorkTables()
 
 	// Espera jobs em background (StartJob lWait=.F.) antes de encerrar —
 	// num processo CLI, sair da main mataria os jobs silenciosamente. Se a
@@ -1355,7 +1359,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_DB_SELECT:
 		v.currentAlias = instr.Str
 		if v.dbEngine != nil {
-			v.dbEngine.SelectArea(instr.Str)
+			v.dbEngine.SelectArea(v.physAlias(instr.Str))
 		}
 	case compiler.OP_DB_SEEK:
 		if v.dbEngine != nil {
@@ -1368,14 +1372,33 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if v.dbEngine != nil {
 			count := int(advplrt.ToFloat(v.pop()))
 			v.dbEngine.Skip(count)
+			if len(v.navFilter) > 0 {
+				dir := 1
+				if count < 0 {
+					dir = -1
+				}
+				if err := v.skipFiltered(dir); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_DB_GOTOP:
 		if v.dbEngine != nil {
 			v.dbEngine.GoTop()
+			if len(v.navFilter) > 0 {
+				if err := v.skipFiltered(1); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_DB_GOBOTTOM:
 		if v.dbEngine != nil {
 			v.dbEngine.GoBottom()
+			if len(v.navFilter) > 0 {
+				if err := v.skipFiltered(-1); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_EOF:
 		if v.dbEngine != nil {
@@ -2564,6 +2587,16 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callJsonObjectMethod(obj, upperMethod, args)
 	case "FWGridProcess":
 		return v.callGridProcessMethod(obj, upperMethod, args)
+	case "FWTemporaryTable":
+		return v.callTmpTableMethod(obj, upperMethod, args)
+	case "FWRest":
+		return v.callFWRestMethod(obj, upperMethod, args)
+	case "TButton", "TBrush":
+		return v.callTButtonMethod(obj, upperMethod, args)
+	case "FWMsExcel":
+		return v.callFWExcelMethod(obj, upperMethod, args)
+	case "MsExcel", "MsExcelWorkBooks":
+		return v.callMsExcelMethod(obj, upperMethod, args)
 	case "MsNewProcess":
 		return v.callMsNewProcessMethod(obj, upperMethod, args)
 	case "FWMBrowse":
@@ -3233,6 +3266,7 @@ func splitFieldRef(ref string) (alias, field string) {
 // selectImplicit troca de área sem reler a tabela quando o engine sabe
 // (SelectAreaCached): ALIAS->CAMPO, ALIAS->(expr), RecLock(cAlias).
 func (v *VM) selectImplicit(alias string) error {
+	alias = v.physAlias(alias)
 	if e, ok := v.dbEngine.(interface{ SelectAreaCached(string) error }); ok {
 		return e.SelectAreaCached(alias)
 	}

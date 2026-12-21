@@ -193,13 +193,17 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 		}
 		e.records = append(e.records, record)
 	}
+	sortByKey(e.records, e.areas.customKey(e.alias), -1)
 	e.current = e.areas.restore(e.alias, e.records)
 	return rows.Err()
 }
 
 func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
-	var parts []string
+	parts := e.areas.customKey(e.alias)
 	_ = e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		if parts != nil {
+			return nil
+		}
 		parts = sixKey(r, e.dialect.Placeholder, e.alias, e.areas.orderOf(e.alias))
 		if parts == nil {
 			return errSemSIX // desfaz o savepoint: a consulta pode ter falhado
@@ -706,4 +710,15 @@ func isRemoteDateSQLType(sqlType string) bool {
 // SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
 func (e *RemoteSQLEngine) SetOrder(ordem string) {
 	e.areas.setOrder(e.alias, ordem)
+	if parts := e.areas.customKey(e.alias); parts != nil {
+		e.recordsMutex.Lock()
+		e.current = sortByKey(e.records, parts, e.current)
+		e.recordsMutex.Unlock()
+	}
+}
+
+// SetOrderKey registra a chave da ordem da área corrente fora do SIX
+// (índice de tabela temporária, IndRegua); parts nil apaga as da área.
+func (e *RemoteSQLEngine) SetOrderKey(ordem string, parts []string) {
+	e.areas.setKey(e.alias, ordem, parts)
 }

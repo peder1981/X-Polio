@@ -956,6 +956,7 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 }
 
 func (c *Compiler) compileVarDecl(s *ast.VarDecl) error {
+	tcsqlAssign(s.Name, s.Value)
 	scope := strings.ToLower(s.Scope)
 	if scope == "private" || scope == "public" {
 		// Arg 1 = Public: não é liberada no Return da função que a criou.
@@ -1030,6 +1031,7 @@ func emitDefaultValue(c *Compiler, typeName, varName string, line int) {
 }
 
 func (c *Compiler) compileAssign(s *ast.AssignStmt) error {
+	tcsqlAssign(targetName(s.Target), s.Value)
 	if err := c.compileExpr(s.Value); err != nil {
 		return err
 	}
@@ -1423,6 +1425,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		c.emit(OP_NIL, 0, 0, "", e.Loc.Line)
 	case *ast.AssignExpr:
 		// (x := expr) as a value: store, but leave a copy on the stack.
+		tcsqlAssign(targetName(e.Target), e.Value)
 		if err := c.compileExpr(e.Value); err != nil {
 			return err
 		}
@@ -1597,6 +1600,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 }
 
 func (c *Compiler) compileBinaryOp(e *ast.BinaryOp) error {
+	tcsqlCompare(e)
 	if e.Op == ".And." || e.Op == ".Or." {
 		return c.compileLogicOp(e)
 	}

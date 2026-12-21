@@ -495,6 +495,20 @@ export class App {
       case 'reload': // hot reload do --watch: fonte recompilado no servidor
         location.reload();
         break;
+      case 'download': { // arquivo gerado no servidor (DlgToExcel, relatório)
+        const d = ev.data as { name?: string; content?: string } | undefined;
+        if (!d?.content) break;
+        const bin = atob(d.content);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([bytes]));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = d.name ?? 'arquivo';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        break;
+      }
       case 'open-tab': { // FwCallApp/FWOPENTAB: aba nova (url vem do servidor)
         const d = ev.data as { url?: string } | undefined;
         // Só caminhos same-origin ('/x', não '//x'): uma URL externa

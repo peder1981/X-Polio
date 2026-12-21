@@ -1110,7 +1110,7 @@ func (v *VM) registerNatives() {
 			alias := advplrt.ToString(getArg(args, 0))
 			v.currentAlias = alias
 			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(alias)
+				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
 			}
 			return advplrt.Nil, nil
 		},
@@ -1276,7 +1276,7 @@ func (v *VM) registerNatives() {
 			}
 			v.currentAlias = alias
 			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(alias)
+				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
 			}
 			return advplrt.Nil, nil
 		},

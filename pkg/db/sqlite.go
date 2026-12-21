@@ -177,12 +177,17 @@ func (e *SQLiteEngine) selectArea(alias string, cached bool) error {
 		e.records = append(e.records, record)
 	}
 
+	sortByKey(e.records, e.areas.customKey(e.alias), -1)
 	e.current = e.areas.restore(e.alias, e.records)
 	return nil
 }
 
 func (e *SQLiteEngine) Seek(key string) (bool, error) {
-	if parts := sixKey(e.tx.runner(e.db), func(int) string { return "?" }, e.alias, e.areas.orderOf(e.alias)); len(parts) > 0 {
+	parts := e.areas.customKey(e.alias)
+	if parts == nil {
+		parts = sixKey(e.tx.runner(e.db), func(int) string { return "?" }, e.alias, e.areas.orderOf(e.alias))
+	}
+	if len(parts) > 0 {
 		e.recordsMutex.Lock()
 		idx, found, _ := seekIndexed(e.records, parts, key)
 		e.current = idx
@@ -688,4 +693,15 @@ func convertDBValue(value interface{}) advplrt.Value {
 // SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
 func (e *SQLiteEngine) SetOrder(ordem string) {
 	e.areas.setOrder(e.alias, ordem)
+	if parts := e.areas.customKey(e.alias); parts != nil {
+		e.recordsMutex.Lock()
+		e.current = sortByKey(e.records, parts, e.current)
+		e.recordsMutex.Unlock()
+	}
+}
+
+// SetOrderKey registra a chave da ordem da área corrente fora do SIX
+// (índice de tabela temporária, IndRegua); parts nil apaga as da área.
+func (e *SQLiteEngine) SetOrderKey(ordem string, parts []string) {
+	e.areas.setKey(e.alias, ordem, parts)
 }

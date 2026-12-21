@@ -104,6 +104,13 @@ func (p *TerminalUIProvider) MsgAlert(msg, title string) {
 	p.note(title, msg, "Alert")
 }
 
+// DeliverFile implementa vm.FileDeliverer: no terminal, mostra onde ficou o
+// arquivo gerado (planilha, relatório).
+func (p *TerminalUIProvider) DeliverFile(path string) error {
+	p.note("Arquivo gerado", path, "Arquivo")
+	return nil
+}
+
 // note blocks on an acknowledgment ("OK") — matches the Fyne/web
 // providers, where MsgInfo/MsgStop/MsgAlert are real modal dialogs the
 // user has to dismiss, not a fire-and-forget console print.

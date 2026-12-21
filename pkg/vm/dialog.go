@@ -182,12 +182,13 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	if !ok {
 		return fmt.Errorf("MSDIALOG: requer o modo web (advplc serve)")
 	}
-	if dlg.onInit != nil {
-		if _, isBlock := dlg.onInit.(*advplrt.CodeBlockValue); isBlock {
-			if _, err := v.evalBlock(dlg.onInit); err != nil {
-				fmt.Printf("MSDIALOG ON INIT: %v\n", err)
-			}
+	// Os blocos rodam nesta VM (callBlockSync): ON INIT e ACTION gravam nas
+	// variáveis do programa (nOpc := 1) e o erro deles volta ao programa.
+	if isBlock(dlg.onInit) {
+		if _, err := v.callBlockSync(dlg.onInit); err != nil {
+			return err
 		}
+		dlg.onInit = nil // EnchoiceBar no ON INIT não pode duplicar botões
 	}
 
 	spec := buildDialogSpec(dlg)
@@ -218,9 +219,9 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	if act.Action == "button" {
 		for _, ctl := range dlg.controls {
 			if ctl.Kind == "button" && ctl.Index == act.Index && ctl.action != nil {
-				if _, isBlock := ctl.action.(*advplrt.CodeBlockValue); isBlock {
-					if _, err := v.evalBlock(ctl.action); err != nil {
-						fmt.Printf("MSDIALOG ACTION: %v\n", err)
+				if isBlock(ctl.action) {
+					if _, err := v.callBlockSync(ctl.action); err != nil {
+						return err
 					}
 				}
 			}

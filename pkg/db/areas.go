@@ -18,6 +18,7 @@ package db
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 
@@ -31,7 +32,64 @@ type areaState struct {
 	mu    sync.Mutex
 	pos   map[string]areaPos
 	order map[string]string
-	snaps map[string]*areaSnap // buffer de cada área fora da corrente
+	snaps map[string]*areaSnap            // buffer de cada área fora da corrente
+	keys  map[string]map[string][]string // chave registrada (AddIndex/IndRegua): alias -> ordem -> termos
+}
+
+// setKey registra a chave de uma ordem da área, fora do SIX (índice de
+// tabela temporária, IndRegua). parts nil apaga as chaves da área.
+func (a *areaState) setKey(alias, ordem string, parts []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if parts == nil {
+		delete(a.keys, alias)
+		return
+	}
+	if a.keys == nil {
+		a.keys = map[string]map[string][]string{}
+	}
+	if a.keys[alias] == nil {
+		a.keys[alias] = map[string][]string{}
+	}
+	a.keys[alias][ordem] = parts
+}
+
+// customKey: a chave registrada da ordem corrente da área (nil: SIX/natural).
+func (a *areaState) customKey(alias string) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.keys[alias][a.order[alias]]
+}
+
+// sortByKey põe os registros na ordem da chave (navegação do índice),
+// mantendo o registro corrente; devolve a nova posição dele.
+func sortByKey(records []map[string]advplrt.Value, parts []string, current int) int {
+	if len(parts) == 0 {
+		return current
+	}
+	var cur map[string]advplrt.Value
+	if current >= 0 && current < len(records) {
+		cur = records[current]
+	}
+	sort.SliceStable(records, func(i, j int) bool { return keyOf(records[i], parts) < keyOf(records[j], parts) })
+	for i, r := range records {
+		if sameRecord(r, cur) {
+			return i
+		}
+	}
+	return current
+}
+
+func sameRecord(a, b map[string]advplrt.Value) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	ra, ok1 := a["R_E_C_N_O_"].(*advplrt.NumberValue)
+	rb, ok2 := b["R_E_C_N_O_"].(*advplrt.NumberValue)
+	if ok1 && ok2 {
+		return ra.Val == rb.Val
+	}
+	return fmt.Sprintf("%p", a) == fmt.Sprintf("%p", b)
 }
 
 // areaSnap é o buffer de uma área de trabalho: registros carregados,

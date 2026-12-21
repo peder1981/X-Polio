@@ -35,6 +35,8 @@ type funcDefine struct {
 }
 
 // Preprocessor represents a core AdvPP type.
+var tcsqlExecRe = regexp.MustCompile(`(?i)\bTCSqlExec\s*\(`)
+
 type Preprocessor struct {
 	avisos       []Aviso
 	includePaths []string
@@ -148,6 +150,23 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 					output.WriteString("\n")
 				}
 			}
+			i++
+			continue
+		}
+
+		// #pragma TCSQLEXEC NUMERIC|LOGICAL: fixa o retorno de TCSqlExec no
+		// resto deste arquivo (sem a diretiva, o compilador decide pelo uso).
+		if strings.HasPrefix(upper, "#PRAGMA") {
+			if f := strings.Fields(upper); len(f) >= 3 && f[1] == "TCSQLEXEC" {
+				nome := map[string]string{"NUMERIC": "__TCSqlExecN(", "LOGICAL": "__TCSqlExecL("}[f[2]]
+				if nome == "" {
+					return "", fmt.Errorf("%s:%d: #pragma TCSQLEXEC aceita NUMERIC ou LOGICAL, não %q", fileName, i+1, f[2])
+				}
+				for j := i + 1; j < len(lines); j++ {
+					lines[j] = tcsqlExecRe.ReplaceAllString(lines[j], nome)
+				}
+			}
+			output.WriteString("\n")
 			i++
 			continue
 		}

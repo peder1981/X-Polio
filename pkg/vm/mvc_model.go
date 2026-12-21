@@ -406,12 +406,12 @@ func (v *VM) mvcLineFromArea(s *mvcSub) (*mvcLine, error) {
 	}
 	anterior := v.currentAlias
 	if !strings.EqualFold(anterior, s.St.Alias) {
-		if err := v.dbEngine.SelectArea(s.St.Alias); err != nil {
+		if err := v.dbEngine.SelectArea(v.physAlias(s.St.Alias)); err != nil {
 			return nil, nil
 		}
 		defer func() {
 			if anterior != "" {
-				_ = v.dbEngine.SelectArea(anterior)
+				_ = v.dbEngine.SelectArea(v.physAlias(anterior))
 			}
 		}()
 	}
