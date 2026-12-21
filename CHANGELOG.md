@@ -125,7 +125,34 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
   processo.
 - **Postgres:** leitura que falhava dentro da transação a invalidava.
 - **`ChangeQuery` devolvia Nil:** `cQuery := ChangeQuery(cQuery)` apagava a
-  consulta. Agora devolve o próprio SQL.
+  consulta. Agora traduz as funções T-SQL para o banco conectado (`ISNULL`,
+  `SUBSTRING`, `LEN`, `GETDATE()` e `WITH (NOLOCK)`), fora dos literais.
+- **Filtro de navegação travava:** `DbSkip(-1)` no primeiro registro, ou
+  `DbGoBottom` sem registro visível, entrava em loop infinito.
+- **`Loop`/`Exit` dentro de `Begin Transaction`** deixavam a transação
+  aberta até o fim da função; agora confirmam como o fim do bloco.
+- **`COMMIT` que falha no `Return` de dentro da transação** era descartado;
+  agora vira erro capturável. Erro de rollback entra na descrição do erro.
+- **Macro (`&`) dentro de `Begin Transaction`:** o `Return` da macro fechava
+  a transação de fora.
+- **`DisarmTransaction` e `InTransact` no commit MVC:** o commit não usava a
+  pilha de transação; `DisarmTransaction` num ponto de entrada não desfazia
+  a gravação.
+- **`TCSetField`/`COLUMN`:** aceita data `AAAA-MM-DD`; valor que não converte
+  é erro (antes virava data vazia, 0 ou `.F.`). Os tipos ficam por sessão,
+  não mais globais ao processo (`advplc serve`).
+- **Aspas duplas no `BeginSql`** viravam aspas simples (identificador entre
+  aspas virava texto). Consulta inválida no `BeginSql` dá erro capturável
+  com a causa do banco.
+- **`PutMV` no Oracle** não gravava parâmetro compartilhado (`RTRIM(' ')` é
+  NULL) e devolvia `.T.`.
+- **Relatórios e planilhas no spool** usavam nome fixo; agora cada arquivo
+  fica num diretório privado novo (duas sessões não se misturam).
+- **`GetXMLFile("x.xlsx")`** gravava XML 2003 com extensão `.xlsx`; agora
+  grava xlsx (Office Open XML).
+- **`GetSXENum` entre processos:** a reserva fica na tabela de controle
+  `XPOLIO_SXE` (criada no primeiro uso), e dois processos no mesmo banco não
+  recebem o mesmo número; reservas não confirmadas são liberadas no fim.
 - **`BeginSql` não executava nada:** só montava a string da consulta, e o
   alias nunca era aberto.
 - **`TCSetField` era ignorado na leitura:** o tipo ficava registrado, mas
@@ -143,6 +170,10 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
 - `Soma1` aceita só sequência numérica.
 - `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
 - `DBSTRUCT`/`TCSTRUCT` ainda não leem a estrutura via DBAccess.
+- `ChangeQuery` não traduz concatenação com `+` (no Oracle/Postgres é `||`).
+- `%Exp:x%` com `x` entre `%...%` entra como trecho SQL, como no Protheus:
+  valor digitado pelo usuário não deve chegar assim.
+- `Bof()` não fica verdadeiro depois de `DbSkip(-1)` no primeiro registro.
 
 ## [6.1.3] - 2026-12-13
 

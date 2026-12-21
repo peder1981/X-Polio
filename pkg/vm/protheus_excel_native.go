@@ -17,6 +17,8 @@
 package vm
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/xml"
 	"fmt"
 	"os"
@@ -43,6 +45,16 @@ func spoolDir() string {
 		return d
 	}
 	return os.TempDir()
+}
+
+// spoolPath: caminho para name num diretório novo e privado do spool (0700),
+// para duas sessões não gravarem nem lerem o arquivo uma da outra.
+func spoolPath(name string) (string, error) {
+	dir, err := os.MkdirTemp(spoolDir(), "xpolio-")
+	if err != nil {
+		return "", fmt.Errorf("spool: %w", err)
+	}
+	return filepath.Join(dir, name), nil
 }
 
 // deliverFile entrega o arquivo: interface própria, programa padrão do SO
@@ -79,33 +91,41 @@ func xmlEsc(s string) string {
 	return b.String()
 }
 
-func xlsCell(x advplrt.Value) string {
-	switch val := x.(type) {
-	case *advplrt.NumberValue:
-		return `<Cell><Data ss:Type="Number">` + strconv.FormatFloat(val.Val, 'f', -1, 64) + `</Data></Cell>`
-	case *advplrt.DateValue:
-		if val.Val.IsZero() {
-			return `<Cell><Data ss:Type="String"></Data></Cell>`
-		}
-		return `<Cell><Data ss:Type="String">` + val.Val.Format("02/01/2006") + `</Data></Cell>`
-	case *advplrt.BoolValue:
-		s := "Não"
-		if val.Val {
-			s = "Sim"
-		}
-		return `<Cell><Data ss:Type="String">` + s + `</Data></Cell>`
-	}
-	return `<Cell><Data ss:Type="String">` + xmlEsc(strings.TrimRight(advplrt.ToString(x), " ")) + `</Data></Cell>`
+// xlsOut é uma célula já resolvida: número, texto (com ou sem negrito) ou vazia.
+type xlsOut struct {
+	num   *float64
+	str   string
+	bold  bool
+	empty bool
 }
 
-// xlsWrite grava as tabelas; tabelas da mesma planilha ficam em sequência,
+func xlsValue(x advplrt.Value) xlsOut {
+	switch val := x.(type) {
+	case *advplrt.NumberValue:
+		f := val.Val
+		return xlsOut{num: &f}
+	case *advplrt.DateValue:
+		if val.Val.IsZero() {
+			return xlsOut{}
+		}
+		return xlsOut{str: val.Val.Format("02/01/2006")}
+	case *advplrt.BoolValue:
+		if val.Val {
+			return xlsOut{str: "Sim"}
+		}
+		return xlsOut{str: "Não"}
+	}
+	return xlsOut{str: strings.TrimRight(advplrt.ToString(x), " ")}
+}
+
+type xlsSheet struct {
+	name string
+	rows [][]xlsOut // linha nil = linha em branco
+}
+
+// xlsSheets organiza as tabelas: as da mesma planilha ficam em sequência,
 // cada uma com título, cabeçalho e, se alguma coluna pede, linha de total.
-func xlsWrite(path string, tabs []*xlsTable) error {
-	var b strings.Builder
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
-		`<?mso-application progid="Excel.Sheet"?>` + "\n" +
-		`<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">` + "\n" +
-		`<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>` + "\n")
+func xlsSheets(tabs []*xlsTable) []xlsSheet {
 	var order []string
 	bySheet := map[string][]*xlsTable{}
 	for _, t := range tabs {
@@ -114,56 +134,184 @@ func xlsWrite(path string, tabs []*xlsTable) error {
 		}
 		bySheet[t.sheet] = append(bySheet[t.sheet], t)
 	}
+	var out []xlsSheet
 	for _, sh := range order {
 		name := []rune(strings.NewReplacer("/", "-", "\\", "-", "?", "", "*", "", "[", "(", "]", ")", ":", "-").Replace(sh))
 		if len(name) > 31 {
 			name = name[:31]
 		}
-		b.WriteString(`<Worksheet ss:Name="` + xmlEsc(string(name)) + `"><Table>` + "\n")
+		ws := xlsSheet{name: string(name)}
 		for _, t := range bySheet[sh] {
 			if t.title != "" {
-				b.WriteString(`<Row><Cell ss:StyleID="h"><Data ss:Type="String">` + xmlEsc(t.title) + `</Data></Cell></Row>` + "\n")
+				ws.rows = append(ws.rows, []xlsOut{{str: t.title, bold: true}})
 			}
-			b.WriteString("<Row>")
+			var head []xlsOut
 			for _, c := range t.cols {
-				b.WriteString(`<Cell ss:StyleID="h"><Data ss:Type="String">` + xmlEsc(c.title) + `</Data></Cell>`)
+				head = append(head, xlsOut{str: c.title, bold: true})
 			}
-			b.WriteString("</Row>\n")
+			ws.rows = append(ws.rows, head)
 			sums := make([]float64, len(t.cols))
 			anyTotal := false
 			for _, r := range t.rows {
-				b.WriteString("<Row>")
+				var row []xlsOut
 				for i, c := range r {
-					b.WriteString(xlsCell(c))
+					row = append(row, xlsValue(c))
 					if i < len(t.cols) && t.cols[i].total {
 						sums[i] += advplrt.ToFloat(c)
 						anyTotal = true
 					}
 				}
-				b.WriteString("</Row>\n")
+				ws.rows = append(ws.rows, row)
 			}
 			if anyTotal {
-				b.WriteString("<Row>")
+				var row []xlsOut
 				for i, c := range t.cols {
 					if c.total {
-						b.WriteString(xlsCell(advplrt.NewNumber(sums[i])))
+						f := sums[i]
+						row = append(row, xlsOut{num: &f})
 					} else {
-						b.WriteString("<Cell/>")
+						row = append(row, xlsOut{empty: true})
 					}
 				}
-				b.WriteString("</Row>\n")
+				ws.rows = append(ws.rows, row)
 			}
-			b.WriteString("<Row/>\n")
+			ws.rows = append(ws.rows, nil)
 		}
-		b.WriteString("</Table></Worksheet>\n")
+		out = append(out, ws)
 	}
-	b.WriteString("</Workbook>\n")
+	return out
+}
+
+func numText(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
+
+// xlsWrite grava as tabelas: .xlsx em Office Open XML, os demais em XML
+// Spreadsheet 2003 (abre no Excel e no LibreOffice).
+func xlsWrite(path string, tabs []*xlsTable) error {
+	sheets := xlsSheets(tabs)
+	var data []byte
+	if strings.EqualFold(filepath.Ext(path), ".xlsx") {
+		var err error
+		if data, err = xlsxBytes(sheets); err != nil {
+			return err
+		}
+	} else {
+		data = []byte(xml2003(sheets))
+	}
 	if dir := filepath.Dir(path); dir != "" {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 	}
-	return os.WriteFile(path, []byte(b.String()), 0o644)
+	return os.WriteFile(path, data, 0o644)
+}
+
+func xml2003(sheets []xlsSheet) string {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
+		`<?mso-application progid="Excel.Sheet"?>` + "\n" +
+		`<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">` + "\n" +
+		`<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>` + "\n")
+	for _, ws := range sheets {
+		b.WriteString(`<Worksheet ss:Name="` + xmlEsc(ws.name) + `"><Table>` + "\n")
+		for _, r := range ws.rows {
+			if r == nil {
+				b.WriteString("<Row/>\n")
+				continue
+			}
+			b.WriteString("<Row>")
+			for _, c := range r {
+				switch {
+				case c.empty:
+					b.WriteString("<Cell/>")
+				case c.num != nil:
+					b.WriteString(`<Cell><Data ss:Type="Number">` + numText(*c.num) + `</Data></Cell>`)
+				case c.bold:
+					b.WriteString(`<Cell ss:StyleID="h"><Data ss:Type="String">` + xmlEsc(c.str) + `</Data></Cell>`)
+				default:
+					b.WriteString(`<Cell><Data ss:Type="String">` + xmlEsc(c.str) + `</Data></Cell>`)
+				}
+			}
+			b.WriteString("</Row>\n")
+		}
+		b.WriteString("</Table></Worksheet>\n")
+	}
+	b.WriteString("</Workbook>\n")
+	return b.String()
+}
+
+// xlsxBytes: pacote Office Open XML mínimo (texto inline, estilo negrito).
+func xlsxBytes(sheets []xlsSheet) ([]byte, error) {
+	if len(sheets) == 0 {
+		sheets = []xlsSheet{{name: "Planilha1"}}
+	}
+	const hdr = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n"
+	files := [][2]string{}
+	var ct, wbSheets, rels strings.Builder
+	for i, ws := range sheets {
+		n := strconv.Itoa(i + 1)
+		ct.WriteString(`<Override PartName="/xl/worksheets/sheet` + n + `.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+		wbSheets.WriteString(`<sheet name="` + xmlEsc(ws.name) + `" sheetId="` + n + `" r:id="rId` + n + `"/>`)
+		rels.WriteString(`<Relationship Id="rId` + n + `" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet` + n + `.xml"/>`)
+		var sb strings.Builder
+		sb.WriteString(hdr + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
+		for ri, r := range ws.rows {
+			if r == nil {
+				continue
+			}
+			rn := strconv.Itoa(ri + 1)
+			sb.WriteString(`<row r="` + rn + `">`)
+			for ci, c := range r {
+				ref := xlsxCol(ci) + rn
+				switch {
+				case c.empty:
+				case c.num != nil:
+					sb.WriteString(`<c r="` + ref + `"><v>` + numText(*c.num) + `</v></c>`)
+				default:
+					st := ""
+					if c.bold {
+						st = ` s="1"`
+					}
+					sb.WriteString(`<c r="` + ref + `" t="inlineStr"` + st + `><is><t xml:space="preserve">` + xmlEsc(c.str) + `</t></is></c>`)
+				}
+			}
+			sb.WriteString(`</row>`)
+		}
+		sb.WriteString(`</sheetData></worksheet>`)
+		files = append(files, [2]string{"xl/worksheets/sheet" + n + ".xml", sb.String()})
+	}
+	n := strconv.Itoa(len(sheets) + 1)
+	rels.WriteString(`<Relationship Id="rId` + n + `" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`)
+	files = append(files,
+		[2]string{"[Content_Types].xml", hdr + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` + ct.String() + `</Types>`},
+		[2]string{"_rels/.rels", hdr + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+		[2]string{"xl/workbook.xml", hdr + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>` + wbSheets.String() + `</sheets></workbook>`},
+		[2]string{"xl/_rels/workbook.xml.rels", hdr + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` + rels.String() + `</Relationships>`},
+		[2]string{"xl/styles.xml", hdr + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`},
+	)
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	for _, f := range files {
+		w, err := z.Create(f[0])
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write([]byte(f[1])); err != nil {
+			return nil, err
+		}
+	}
+	if err := z.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// xlsxCol: índice 0 -> "A", 26 -> "AA".
+func xlsxCol(i int) string {
+	s := ""
+	for i++; i > 0; i = (i - 1) / 26 {
+		s = string(rune('A'+(i-1)%26)) + s
+	}
+	return s
 }
 
 // headerTitles: aHeader do GetDados ({titulo, campo, ...}) ou lista simples.
@@ -235,7 +383,10 @@ func (v *VM) registerExcelNatives(n map[string]nativeFn) {
 		if err != nil {
 			return advplrt.Nil, err
 		}
-		path := filepath.Join(spoolDir(), tmpName("XL")+".xml")
+		path, err := spoolPath(tmpName("XL") + ".xml")
+		if err != nil {
+			return advplrt.Nil, err
+		}
 		if err := xlsWrite(path, tabs); err != nil {
 			return advplrt.Nil, fmt.Errorf("DlgToExcel: %w", err)
 		}

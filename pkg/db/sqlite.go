@@ -280,6 +280,9 @@ func (e *SQLiteEngine) EOF() bool {
 
 // BOF returns true if record pointer is before beginning of records
 // Thread-safe via read-only lock (CWE-362)
+// DBName: o banco, para o ChangeQuery traduzir o dialeto.
+func (e *SQLiteEngine) DBName() string { return "SQLITE" }
+
 func (e *SQLiteEngine) BOF() bool {
 	e.recordsMutex.RLock()
 	defer e.recordsMutex.RUnlock()

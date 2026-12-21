@@ -96,6 +96,15 @@ func (v *VM) registerProtheusCompatNatives(natives map[string]nativeFn) {
 		if err != nil {
 			return advplrt.Nil, err
 		}
+		// TCGenQry devolve vazio e deixa a causa em TCSQLError
+		if a, ok := arr.(*advplrt.ArrayValue); !ok || len(a.Elements) == 0 {
+			dbstate.mu.Lock()
+			sqlErr := dbstate.sqlErr
+			dbstate.mu.Unlock()
+			if sqlErr != "" {
+				return advplrt.Nil, fmt.Errorf("consulta falhou: %s", sqlErr)
+			}
+		}
 		if _, err := call("DBUSEAREA", advplrt.True, str("TOPCONN"), arr, str(alias), advplrt.False, advplrt.True); err != nil {
 			return advplrt.Nil, err
 		}

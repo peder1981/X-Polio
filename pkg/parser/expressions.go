@@ -1451,6 +1451,7 @@ func (p *Parser) parseBeginTransaction() (ast.Statement, error) {
 		return &ast.ExprStmt{Loc: bs.Loc, Expr: &ast.CallExpr{Loc: bs.Loc, Name: n}}
 	}
 	bs.Body = append(append([]ast.Statement{call("BEGINTRAN")}, bs.Body...), call("ENDTRAN"))
+	bs.Transaction = true
 	return bs, nil
 }
 

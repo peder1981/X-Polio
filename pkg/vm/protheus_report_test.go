@@ -10,6 +10,9 @@ import (
 func lerArq(t *testing.T, dir, glob string) string {
 	t.Helper()
 	f, _ := filepath.Glob(filepath.Join(dir, glob))
+	if len(f) == 0 { // relatório: num subdiretório privado do spool
+		f, _ = filepath.Glob(filepath.Join(dir, "xpolio-*", glob))
+	}
 	if len(f) != 1 {
 		t.Fatalf("%s/%s: %v", dir, glob, f)
 	}

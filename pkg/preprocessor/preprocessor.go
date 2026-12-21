@@ -528,9 +528,10 @@ func sqlLineToExpr(line string) string {
 	return strings.Join(parts, " + ")
 }
 
+// quoteSqlLit: literal AdvPL do trecho SQL; a aspa dupla (identificador
+// entre aspas no Postgres/Oracle) entra como Chr(34), não vira aspa simples.
 func quoteSqlLit(s string) string {
-	s = strings.ReplaceAll(s, `"`, "'")
-	return `"` + s + `"`
+	return `"` + strings.ReplaceAll(s, `"`, `" + Chr(34) + "`) + `"`
 }
 
 var includeRe = regexp.MustCompile(`#include\s+[<"]([^>"]+)[>"]`)

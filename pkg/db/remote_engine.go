@@ -94,6 +94,14 @@ type RemoteSQLEngine struct {
 	closeOnce    sync.Once
 }
 
+// DBName: o banco (POSTGRES, ORACLE, MSSQL), para o ChangeQuery.
+func (e *RemoteSQLEngine) DBName() string {
+	if e.dialect == nil {
+		return ""
+	}
+	return e.dialect.Name()
+}
+
 func NewRemoteSQLEngine(sqlDB *sql.DB, dialect Dialect) *RemoteSQLEngine {
 	return &RemoteSQLEngine{db: sqlDB, dialect: dialect, current: -1}
 }

@@ -91,7 +91,10 @@ func (v *VM) writeReport(name string, o *repOut, format string) (string, error) 
 	if ext == "" {
 		return "", fmt.Errorf("formato de relatório %q", format)
 	}
-	path := filepath.Join(spoolDir(), name+ext)
+	path, err := spoolPath(name + ext)
+	if err != nil {
+		return "", err
+	}
 	switch format {
 	case "PDF":
 		data = o.pdf()

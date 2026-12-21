@@ -114,15 +114,21 @@ func (v *VM) sx6Put(par string, x advplrt.Value) (bool, error) {
 	args := []any{cont, strings.ToUpper(strings.TrimSpace(par))}
 	if tableCols(eng, "SX6")["X6_FIL"] {
 		// grava na linha que o GetMV lê: a da filial, se existir
+		// No Oracle RTRIM(' ') e o bind '' são NULL: compara pela filial
+		// com '*' no lugar da compartilhada (NULLIF/COALESCE valem nos 4 bancos).
+		filCmp := "COALESCE(NULLIF(RTRIM(X6_FIL), ''), '*') = ?"
 		fil := strings.TrimSpace(v.filialAtiva)
-		rows, err := eng.QueryRows("SELECT X6_VAR FROM SX6 WHERE RTRIM(X6_VAR) = ? AND RTRIM(X6_FIL) = ?", args[1], fil)
+		if fil == "" {
+			fil = "*"
+		}
+		rows, err := eng.QueryRows("SELECT X6_VAR FROM SX6 WHERE RTRIM(X6_VAR) = ? AND "+filCmp, args[1], fil)
 		if err != nil {
 			return false, err
 		}
 		if len(rows) == 0 {
-			fil = ""
+			fil = "*"
 		}
-		where += " AND RTRIM(X6_FIL) = ?"
+		where += " AND " + filCmp
 		args = append(args, fil)
 	}
 	if err := eng.Exec("UPDATE SX6 SET X6_CONTEUD = ? WHERE "+where, args...); err != nil {

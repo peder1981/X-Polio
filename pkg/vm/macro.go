@@ -84,9 +84,11 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 	// retornam. Isola a macro numa pilha de frames própria (só ela), roda
 	// até esvaziar, e restaura a pilha do chamador depois.
 	savedFrames, savedCurrent := v.frames, v.current
+	v.frameBase += len(savedFrames) // profundidade absoluta (transações)
 	v.frames = []*CallFrame{frame}
 	v.current = frame
 	result, err := v.runLoop()
 	v.frames, v.current = savedFrames, savedCurrent
+	v.frameBase -= len(savedFrames)
 	return result, err
 }

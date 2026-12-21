@@ -366,12 +366,17 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 			name += ".pdf"
 		}
 		dir := strings.TrimSpace(advplrt.ToString(obj.Props["CPATHPDF"]))
-		if dir == "" {
-			dir = spoolDir()
-		}
-		path := filepath.Join(dir, name)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
+		var path string
+		if dir == "" { // sem caminho do programa: diretório privado no spool
+			var err error
+			if path, err = spoolPath(name); err != nil {
+				return err
+			}
+		} else {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			path = filepath.Join(dir, name)
 		}
 		if err := os.WriteFile(path, p.doc.bytes(), 0o644); err != nil {
 			return fmt.Errorf("%s: %w", obj.ClassName, err)

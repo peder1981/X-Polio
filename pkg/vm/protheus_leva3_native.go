@@ -34,7 +34,8 @@ import (
 // Try/Catch no início (um erro capturado fora dele desfaz a transação).
 type tranEntry struct {
 	depth, tries int
-	own          bool // abriu a transação no banco (o Begin mais externo)
+	own          bool         // abriu a transação no banco (o Begin mais externo)
+	tx           mvcTxEngine // motor em que a transação foi aberta
 }
 
 func (v *VM) txEngine() mvcTxEngine {
@@ -42,18 +43,22 @@ func (v *VM) txEngine() mvcTxEngine {
 	return t
 }
 
-func (v *VM) beginTran() error {
-	e := tranEntry{depth: len(v.frames)}
+func (v *VM) beginTran() error { return v.beginTranOn(v.dbEngine) }
+
+// beginTranOn abre um Begin Transaction no motor eng (o do MVC pode ser a
+// conexão própria da VM). Aninhado participa da transação já aberta.
+func (v *VM) beginTranOn(eng any) error {
+	e := tranEntry{depth: v.frameBase + len(v.frames)}
 	if v.current != nil {
 		e.tries = len(v.current.TryCatches)
 	}
 	if len(v.trans) == 0 {
-		if tx := v.txEngine(); tx != nil {
-			if in, ok := v.dbEngine.(interface{ InTx() bool }); !ok || !in.InTx() {
+		if tx, ok := eng.(mvcTxEngine); ok {
+			if in, ok := eng.(interface{ InTx() bool }); !ok || !in.InTx() {
 				if err := tx.BeginTx(); err != nil {
 					return err
 				}
-				e.own = true
+				e.own, e.tx = true, tx
 			}
 		}
 		v.tranDisarmed = false
@@ -75,29 +80,39 @@ func (v *VM) endTran(commit bool) error {
 		return nil
 	}
 	if commit {
-		return v.txEngine().CommitTx()
+		return e.tx.CommitTx()
 	}
-	return v.txEngine().RollbackTx()
+	return e.tx.RollbackTx()
 }
 
 // tranUnwind desfaz os Begin Transaction cujo bloco foi abandonado por um
-// erro capturado em (depth, tries) — ou todos, se ninguém capturou.
-func (v *VM) tranUnwind(depth, tries int) {
+// erro capturado em (depth, tries) — ou todos, se ninguém capturou. Devolve
+// o primeiro erro de rollback.
+func (v *VM) tranUnwind(depth, tries int) error {
+	depth += v.frameBase
+	var first error
 	for n := len(v.trans); n > 0; n = len(v.trans) {
 		e := v.trans[n-1]
 		if e.depth < depth || (e.depth == depth && e.tries <= tries) {
-			return
+			break
 		}
-		_ = v.endTran(false)
+		if err := v.endTran(false); err != nil && first == nil {
+			first = err
+		}
 	}
+	return first
 }
 
 // tranOnReturn: Return de dentro de um Begin Transaction fecha (confirma)
-// os blocos abertos naquele frame.
-func (v *VM) tranOnReturn() {
-	for n := len(v.trans); n > 0 && v.trans[n-1].depth >= len(v.frames); n = len(v.trans) {
-		_ = v.endTran(true)
+// os blocos abertos naquele frame; um COMMIT que falha vira erro do Return.
+func (v *VM) tranOnReturn() error {
+	var first error
+	for n := len(v.trans); n > 0 && v.trans[n-1].depth >= v.frameBase+len(v.frames); n = len(v.trans) {
+		if err := v.endTran(first == nil); err != nil && first == nil {
+			first = advplrt.NewError("End Transaction: " + err.Error())
+		}
 	}
+	return first
 }
 
 // --- sequência SXE/SX8 (GetSXENum) ---
@@ -166,6 +181,15 @@ func (v *VM) getSXENum(alias, campo string) (string, error) {
 		fmt.Sscan(t, &tam)
 	}
 	key := fis + "|" + campo
+	if err := sxeTable(eng); err != nil {
+		return "", err
+	}
+	// reservas de outros processos (tabela de controle no banco)
+	if rows, err := eng.QueryRows("SELECT MAX(NUM) AS M FROM XPOLIO_SXE WHERE CHAVE = ?", key); err != nil {
+		return "", fmt.Errorf("GetSXENum: %w", err)
+	} else if len(rows) > 0 {
+		atual = maxSeq(atual, strings.TrimSpace(rowGet(rows[0], "M")))
+	}
 	sx8Mu.Lock()
 	defer sx8Mu.Unlock()
 	atual = maxSeq(atual, sx8Confirmed[key])
@@ -185,6 +209,11 @@ func (v *VM) getSXENum(alias, campo string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// a chave primária recusa o número que outro processo reservou ao mesmo
+	// tempo: erro explícito em vez de número repetido
+	if err := eng.Exec("INSERT INTO XPOLIO_SXE (CHAVE, NUM) VALUES (?, ?)", key, prox); err != nil {
+		return "", fmt.Errorf("GetSXENum: reserva de %s %s: %w", key, prox, err)
+	}
 	if sx8Reserved[key] == nil {
 		sx8Reserved[key] = map[string]bool{}
 	}
@@ -193,19 +222,40 @@ func (v *VM) getSXENum(alias, campo string) (string, error) {
 	return prox, nil
 }
 
-func (v *VM) endSX8(confirm bool) {
+func (v *VM) endSX8(confirm bool) error {
 	n := len(v.sx8)
 	if n == 0 {
-		return
+		return nil
 	}
 	r := v.sx8[n-1]
 	v.sx8 = v.sx8[:n-1]
+	// confirmado, o número está gravado na tabela; desfeito, fica livre
+	if eng, ok := v.tcSQLEngine(); ok {
+		if err := eng.Exec("DELETE FROM XPOLIO_SXE WHERE CHAVE = ? AND NUM = ?", r.key, r.num); err != nil {
+			return fmt.Errorf("SX8: %w", err)
+		}
+	}
 	sx8Mu.Lock()
 	defer sx8Mu.Unlock()
 	delete(sx8Reserved[r.key], r.num)
 	if confirm {
 		sx8Confirmed[r.key] = maxSeq(sx8Confirmed[r.key], r.num)
 	}
+	return nil
+}
+
+// sxeTable cria, no primeiro uso, a tabela de controle das reservas do
+// GetSXENum (DDL comum aos 4 bancos). ponytail: no Oracle o CREATE faz
+// commit implícito — só acontece uma vez por banco.
+func sxeTable(eng SQLEngine) error {
+	if tableCols(eng, "XPOLIO_SXE")["CHAVE"] {
+		return nil
+	}
+	err := eng.Exec("CREATE TABLE XPOLIO_SXE (CHAVE VARCHAR(80) NOT NULL, NUM VARCHAR(40) NOT NULL, PRIMARY KEY (CHAVE, NUM))")
+	if err != nil && !tableCols(eng, "XPOLIO_SXE")["CHAVE"] { // outro processo pode ter criado
+		return fmt.Errorf("GetSXENum: tabela de controle: %w", err)
+	}
+	return nil
 }
 
 // sx3Value lê uma coluna do SX3 do campo ("" se não houver SX3/coluna).
@@ -274,7 +324,7 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 		}
 		v.tranDisarmed = true
 		if v.trans[0].own {
-			return advplrt.Nil, v.txEngine().RollbackTx()
+			return advplrt.Nil, v.trans[0].tx.RollbackTx()
 		}
 		return advplrt.Nil, nil
 	}
@@ -372,12 +422,10 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 		return str(r), err
 	}
 	n["CONFIRMSX8"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		v.endSX8(true)
-		return advplrt.Nil, nil
+		return advplrt.Nil, v.endSX8(true)
 	}
 	n["ROLLBACKSX8"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		v.endSX8(false)
-		return advplrt.Nil, nil
+		return advplrt.Nil, v.endSX8(false)
 	}
 	n["SOMA1"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		r, err := soma1(getArgString(args, 0, ""))

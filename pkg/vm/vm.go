@@ -120,6 +120,8 @@ type VM struct {
 	natives               map[string]*advplrt.FunctionValue
 	mvcActive             *mvcModel                // modelo MVC ativo (FWModelActive)
 	trans                 []tranEntry              // Begin Transaction abertos (o [0] é o mais externo)
+	fieldTypes            map[string]map[string]dbaccessFieldType // TCSetField por alias (desta VM)
+	frameBase             int                      // frames guardados fora da pilha isolada de uma macro
 	tranDisarmed          bool                     // DisarmTransaction() chamado na transação aberta
 	sx8                   []sx8Res                 // números de GetSXENum ainda não confirmados
 	autoLog               []string                 // log da rotina automática (AutoGrLog/MostraErro)
@@ -747,6 +749,11 @@ func (v *VM) Run() (advplrt.Value, error) {
 		fmt.Fprintf(os.Stderr, "[VM] Run() runLoop() returned: result=%v, err=%v\n", result, err)
 	}
 	v.dropWorkTables()
+	for len(v.sx8) > 0 { // GetSXENum sem Confirm/Rollback: libera a reserva
+		if serr := v.endSX8(false); serr != nil && err == nil {
+			err = serr
+		}
+	}
 
 	// Espera jobs em background (StartJob lWait=.F.) antes de encerrar —
 	// num processo CLI, sair da main mataria os jobs silenciosamente. Se a
@@ -961,7 +968,9 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 			}
 			frame.IP = tc.CatchIP
 			v.current = frame
-			v.tranUnwind(len(v.frames), i) // Begin Transaction abandonados pelo erro
+			if err := v.tranUnwind(len(v.frames), i); err != nil { // Begin Transaction abandonados pelo erro
+				errVal.Description += " (rollback falhou: " + err.Error() + ")"
+			}
 			return true
 		}
 		// Este frame não tem Try/Catch ativo: descarta e sobe para o
@@ -973,7 +982,11 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 		}
 	}
 	v.current = nil
-	v.tranUnwind(0, 0)
+	// só os blocos desta pilha: numa macro isolada, os de fora ficam para
+	// o chamador, que recebe o erro
+	if err := v.tranUnwind(0, 1<<30); err != nil {
+		errVal.Description += " (rollback falhou: " + err.Error() + ")"
+	}
 	return false
 }
 
@@ -1430,7 +1443,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			}); err != nil {
 				return err
 			}
-			v.push(v.tcField(alias, field, val))
+			conv, err := v.tcField(alias, field, val)
+			if err != nil {
+				return advplrt.NewError(err.Error())
+			}
+			v.push(conv)
 		} else {
 			v.push(advplrt.Nil)
 		}
@@ -1600,7 +1617,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if err != nil {
 				return err
 			}
-			v.push(v.tcField("", instr.Str, val))
+			conv, err := v.tcField("", instr.Str, val)
+			if err != nil {
+				return advplrt.NewError(err.Error())
+			}
+			v.push(conv)
 		} else {
 			v.push(advplrt.Nil)
 		}
@@ -3225,7 +3246,9 @@ func (v *VM) unwindFramesTo(baseDepth int) {
 func (v *VM) doReturn(val advplrt.Value) error {
 	// Pop frame
 	oldFrame := v.current
-	v.tranOnReturn()
+	if err := v.tranOnReturn(); err != nil {
+		return err
+	}
 	// restaura os bindings dinâmicos (Private/Public) criados neste frame
 	v.restoreDynFrame(oldFrame)
 	v.frames = v.frames[:len(v.frames)-1]

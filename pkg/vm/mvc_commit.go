@@ -155,13 +155,10 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 	if _, err := v.mvcFire(m, "BeforeTTS", m.obj, id); err != nil {
 		return false, err
 	}
-	tx, hasTx := eng.(mvcTxEngine)
-	if hasTx {
-		if inTx, ok := eng.(interface{ InTx() bool }); ok && inTx.InTx() {
-			hasTx = false // já dentro de uma transação de quem chamou: participa dela
-		} else if err := tx.BeginTx(); err != nil {
-			return m.fail(m.ID, m.ID+": "+err.Error()), nil
-		}
+	// Mesma pilha do Begin Transaction: DisarmTransaction e InTransact
+	// valem dentro do commit, e um Begin Transaction de fora o envolve.
+	if err := v.beginTranOn(eng); err != nil {
+		return m.fail(m.ID, m.ID+": "+err.Error()), nil
 	}
 	var err error
 	for _, s := range m.Subs {
@@ -184,12 +181,12 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 			_, err = v.mvcPE(m, m.obj, "MODELCOMMITTTS")
 		}
 	}
-	if hasTx {
-		if err != nil {
-			_ = tx.RollbackTx()
-		} else if cerr := tx.CommitTx(); cerr != nil {
-			err = cerr
-		}
+	disarmed := v.tranDisarmed
+	if cerr := v.endTran(err == nil); cerr != nil && err == nil {
+		err = cerr
+	}
+	if err == nil && disarmed {
+		err = fmt.Errorf("transação desfeita por DisarmTransaction")
 	}
 	if err != nil {
 		return m.fail(m.ID, m.ID+": "+err.Error()), nil

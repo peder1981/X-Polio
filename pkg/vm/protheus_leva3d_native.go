@@ -299,11 +299,17 @@ func (v *VM) skipFiltered(dir int) error {
 		if err != nil || ok {
 			return err
 		}
+		antes := v.dbEngine.RecNo()
 		if err := v.dbEngine.Skip(dir); err != nil {
 			return err
 		}
-		if dir < 0 && v.dbEngine.BOF() {
+		// Sem movimento: no começo da tabela (o engine prende no 1º registro)
+		// volta para o 1º visível; no fim já está em EOF.
+		if dir < 0 && (v.dbEngine.BOF() || v.dbEngine.RecNo() == antes) {
 			return v.skipFiltered(1)
+		}
+		if dir > 0 && !v.dbEngine.EOF() && v.dbEngine.RecNo() == antes {
+			return fmt.Errorf("filtro: navegação parada no registro %d", antes)
 		}
 	}
 }

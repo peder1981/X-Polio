@@ -39,6 +39,7 @@ type Compiler struct {
 	namespace       string
 	usingNamespaces []string
 	loopStack       []*loopContext
+	tranDepth       int // Begin Transaction abertos no ponto atual do código
 	// fileStatics: Static declarados no nível do arquivo -> índice global.
 	// Dentro das funções esses nomes leem/gravam a global (antes caíam na
 	// busca dinâmica de Private/Public e não enxergavam o valor).
@@ -92,6 +93,7 @@ func progFileName(prog *ast.Program) string {
 type loopContext struct {
 	breakJumps    []int // patch -> fim do loop
 	continueJumps []int // patch -> alvo de continuacao (incremento/condicao)
+	tranDepth     int   // Begin Transaction abertos ao entrar no loop
 }
 
 type funcContext struct {
@@ -901,6 +903,9 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 			return fmt.Errorf("Exit fora de um loop (linha %d)", s.Loc.Line)
 		}
 		top := c.loopStack[len(c.loopStack)-1]
+		if err := c.closeTrans(top, s.Loc); err != nil {
+			return err
+		}
 		top.breakJumps = append(top.breakJumps, c.emitJump(OP_JUMP, s.Loc.Line))
 		return nil
 	case *ast.LoopStmt:
@@ -908,6 +913,9 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 			return fmt.Errorf("Loop fora de um loop (linha %d)", s.Loc.Line)
 		}
 		top := c.loopStack[len(c.loopStack)-1]
+		if err := c.closeTrans(top, s.Loc); err != nil {
+			return err
+		}
 		top.continueJumps = append(top.continueJumps, c.emitJump(OP_JUMP, s.Loc.Line))
 		return nil
 	case *ast.BreakStmt:
@@ -1183,7 +1191,7 @@ func (c *Compiler) compileFor(s *ast.ForStmt) error {
 	exitJump := c.emitJump(OP_JUMP_IF_FALSE, s.Loc.Line)
 
 	// Body
-	ctx := &loopContext{}
+	ctx := &loopContext{tranDepth: c.tranDepth}
 	c.loopStack = append(c.loopStack, ctx)
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1250,7 +1258,7 @@ func (c *Compiler) compileWhile(s *ast.WhileStmt) error {
 	}
 	exitJump := c.emitJump(OP_JUMP_IF_FALSE, s.Loc.Line)
 
-	ctx := &loopContext{}
+	ctx := &loopContext{tranDepth: c.tranDepth}
 	c.loopStack = append(c.loopStack, ctx)
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1374,7 +1382,22 @@ func (c *Compiler) compileTryCatch(s *ast.TryCatchStmt) error {
 	return nil
 }
 
+// closeTrans: Loop/Exit que saem de Begin Transaction confirmam cada
+// transação aberta dentro do loop, como o fim normal do bloco.
+func (c *Compiler) closeTrans(top *loopContext, loc ast.Position) error {
+	for i := top.tranDepth; i < c.tranDepth; i++ {
+		if err := c.compileStatement(&ast.ExprStmt{Loc: loc, Expr: &ast.CallExpr{Loc: loc, Name: "ENDTRAN"}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
+	if s.Transaction {
+		c.tranDepth++
+		defer func() { c.tranDepth-- }()
+	}
 	if s.Plain {
 		for _, stmt := range s.Body {
 			if err := c.compileStatement(stmt); err != nil {

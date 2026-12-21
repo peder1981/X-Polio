@@ -1637,11 +1637,6 @@ func (v *VM) registerNatives() {
 		"MSMULTDIR": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewArray([]advplrt.Value{}), nil
 		},
-		// ChangeQuery(cQuery): no Protheus traduz para o dialeto do banco; aqui
-		// o SQL chega ao banco como foi escrito, então devolve a própria consulta.
-		"CHANGEQUERY": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(getArgString(args, 0, "")), nil
-		},
 		"CHKADVPLSYNTAX": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewBool(true), nil
 		},

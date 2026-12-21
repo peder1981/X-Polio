@@ -19,6 +19,7 @@ package vm
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +68,10 @@ func sqlExp(x advplrt.Value) string {
 }
 
 func (v *VM) registerBeginSqlNatives(n map[string]nativeFn) {
+	// ChangeQuery(cQuery): T-SQL traduzido para o banco conectado.
+	n["CHANGEQUERY"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return advplrt.NewString(changeQuery(getArgString(args, 0, ""), v.dbName())), nil
+	}
 	n["__SQLEXP"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(sqlExp(getArg(args, 0))), nil
 	}
@@ -115,53 +120,140 @@ func (v *VM) registerBeginSqlNatives(n map[string]nativeFn) {
 				return advplrt.Nil, err
 			}
 		}
-		dbstate.mu.Lock()
-		delete(dbstate.fieldTypes, strings.ToUpper(alias)) // COLUMN da consulta anterior
-		dbstate.mu.Unlock()
+		delete(v.fieldTypes, strings.ToUpper(alias)) // COLUMN da consulta anterior
 		if _, err := n["MPSYSOPENQUERY"]([]advplrt.Value{getArg(args, 1), advplrt.NewString(alias), getArg(args, 2)}); err != nil {
-			return advplrt.Nil, fmt.Errorf("BeginSql %s: %w", alias, err)
+			return advplrt.Nil, advplrt.NewError(fmt.Sprintf("BeginSql %s: %v", alias, err)) // capturável por Try
 		}
 		return advplrt.Nil, nil
 	}
 }
 
 // tcField aplica o TCSetField da área ao valor lido do campo: data gravada
-// como AAAAMMDD, lógico T/F e número com as casas decimais pedidas.
-func (v *VM) tcField(alias, field string, x advplrt.Value) advplrt.Value {
+// como AAAAMMDD ou AAAA-MM-DD, lógico T/F e número com as casas decimais
+// pedidas. Valor que não converte é erro (parse silencioso esconde dado
+// errado); vazio vira o valor vazio do tipo.
+func (v *VM) tcField(alias, field string, x advplrt.Value) (advplrt.Value, error) {
 	if alias == "" {
 		alias = v.currentAlias
 	}
-	dbstate.mu.Lock()
-	ft, ok := dbstate.fieldTypes[strings.ToUpper(strings.TrimSpace(alias))][strings.ToUpper(field)]
-	dbstate.mu.Unlock()
+	ft, ok := v.fieldTypes[strings.ToUpper(strings.TrimSpace(alias))][strings.ToUpper(field)]
 	if !ok {
-		return x
+		return x, nil
+	}
+	switch x.(type) {
+	case *advplrt.DateValue, *advplrt.NilValue:
+		return x, nil
+	case *advplrt.BoolValue:
+		if ft.cType == "L" {
+			return x, nil
+		}
+	case *advplrt.NumberValue:
+		if ft.cType == "N" {
+			p := math.Pow(10, float64(ft.precision))
+			return advplrt.NewNumber(math.Round(advplrt.ToFloat(x)*p) / p), nil
+		}
+	}
+	s := strings.TrimSpace(advplrt.ToString(x))
+	bad := func() (advplrt.Value, error) {
+		return advplrt.Nil, fmt.Errorf("TCSetField %s->%s (%s): valor %q não converte", alias, field, ft.cType, s)
 	}
 	switch ft.cType {
 	case "D":
-		if _, isDate := x.(*advplrt.DateValue); isDate {
-			return x
+		if s == "" {
+			return advplrt.NewDate(time.Time{}), nil
 		}
-		s := strings.TrimSpace(advplrt.ToString(x))
-		if len(s) >= 8 {
-			if d, err := time.Parse("20060102", s[:8]); err == nil {
-				return advplrt.NewDate(d)
+		for _, layout := range []string{"20060102", "2006-01-02"} {
+			if len(s) >= len(layout) {
+				if d, err := time.Parse(layout, s[:len(layout)]); err == nil {
+					return advplrt.NewDate(d), nil
+				}
 			}
 		}
-		return advplrt.NewDate(time.Time{})
+		return bad()
 	case "L":
-		switch strings.ToUpper(strings.TrimSpace(advplrt.ToString(x))) {
+		switch strings.ToUpper(s) {
 		case "T", ".T.", "1", "S", "Y", "TRUE":
-			return advplrt.True
+			return advplrt.True, nil
+		case "", "F", ".F.", "0", "N", "FALSE":
+			return advplrt.False, nil
 		}
-		return advplrt.False
+		return bad()
 	case "N":
-		f := advplrt.ToFloat(x)
-		if sv, isStr := x.(*advplrt.StringValue); isStr {
-			f, _ = strconv.ParseFloat(strings.TrimSpace(sv.Val), 64)
+		if s == "" {
+			return advplrt.NewNumber(0), nil
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return bad()
 		}
 		p := math.Pow(10, float64(ft.precision))
-		return advplrt.NewNumber(math.Round(f*p) / p)
+		return advplrt.NewNumber(math.Round(f*p) / p), nil
 	}
-	return x
+	return x, nil
+}
+
+// Tradução do ChangeQuery: os fontes Protheus escrevem em T-SQL; cada banco
+// recebe os nomes de função dele. Só fora dos literais '...'.
+// ponytail: troca de nomes de função e do WITH (NOLOCK); concatenação com
+// "+" (que no Oracle/Postgres é "||") não é traduzida — ambígua com soma.
+var cqRules = map[string][][2]string{
+	"ORACLE":   {{`ISNULL\s*\(`, "NVL("}, {`SUBSTRING\s*\(`, "SUBSTR("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "SYSDATE"}},
+	"POSTGRES": {{`ISNULL\s*\(`, "COALESCE("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "CURRENT_TIMESTAMP"}},
+	"SQLITE":   {{`ISNULL\s*\(`, "IFNULL("}, {`SUBSTRING\s*\(`, "SUBSTR("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "CURRENT_TIMESTAMP"}},
+}
+
+var (
+	cqCompiled = map[string][]*regexp.Regexp{}
+	cqNolock   = regexp.MustCompile(`(?i)\s*WITH\s*\(\s*NOLOCK\s*\)`)
+	cqLiteral  = regexp.MustCompile(`'(?:[^']|'')*'`)
+)
+
+func init() {
+	for db, rs := range cqRules {
+		for _, r := range rs {
+			cqCompiled[db] = append(cqCompiled[db], regexp.MustCompile(`(?i)\b`+r[0]))
+		}
+	}
+}
+
+func changeQuery(q, db string) string {
+	db = strings.ToUpper(db)
+	for _, k := range []string{"ORACLE", "POSTGRES", "SQLITE"} {
+		if strings.Contains(db, k) {
+			db = k
+		}
+	}
+	rs, ok := cqCompiled[db]
+	if !ok {
+		return q // MSSQL ou banco desconhecido: T-SQL já é o dialeto
+	}
+	conv := func(seg string) string {
+		seg = cqNolock.ReplaceAllString(seg, "")
+		for i, re := range rs {
+			seg = re.ReplaceAllLiteralString(seg, cqRules[db][i][1])
+		}
+		return seg
+	}
+	var out strings.Builder
+	last := 0
+	for _, m := range cqLiteral.FindAllStringIndex(q, -1) {
+		out.WriteString(conv(q[last:m[0]]))
+		out.WriteString(q[m[0]:m[1]])
+		last = m[1]
+	}
+	out.WriteString(conv(q[last:]))
+	return out.String()
+}
+
+// dbName: o banco da conexão ativa (TCGetDB, ou o engine local).
+func (v *VM) dbName() string {
+	if r, err := v.natives["TCGETDB"].Fn(nil); err == nil && strings.TrimSpace(advplrt.ToString(r)) != "" {
+		return advplrt.ToString(r)
+	}
+	if eng, ok := v.tcSQLEngine(); ok {
+		if n, ok := eng.(interface{ DBName() string }); ok {
+			return n.DBName()
+		}
+	}
+	return ""
 }

@@ -9,7 +9,7 @@ import (
 
 func lerSpool(t *testing.T, dir string) string {
 	t.Helper()
-	f, _ := filepath.Glob(filepath.Join(dir, "*.xml"))
+	f, _ := filepath.Glob(filepath.Join(dir, "xpolio-*", "*.xml"))
 	if len(f) != 1 {
 		t.Fatalf("spool %s: %v", dir, f)
 	}
