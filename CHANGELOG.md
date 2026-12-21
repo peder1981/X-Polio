@@ -40,7 +40,39 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
     lidas por `PRAGMA`, `information_schema` ou `ALL_TAB_COLUMNS`, e campo
     caractere gravado completado até o tamanho (no Oracle `''` é NULL).
 
+- **Leva 3 — transação, rotina automática, perguntas e parâmetros:**
+  - `Begin Transaction`/`End Transaction` abre e confirma a transação no
+    banco (aninhada conta como uma só) e desfaz se um erro abandona o
+    bloco; `DisarmTransaction`, `InTransact`.
+  - `MsExecAuto` com `lMsErroAuto`, `AutoGrLog`, `GetAutoGrLog` e
+    `MostraErro`; `GetSXENum`/`ConfirmSX8`/`RollbackSX8`; `Soma1` numérico
+    (sequência com letra ou estouro dá erro explícito).
+  - `ParamBox` (tipos 1, 2, 3, 4, 5, 6, 9 e 11), `Pergunte` (SX1) e `Aviso`
+    na web, no Fyne e no terminal, com validação, obrigatório e respostas
+    salvas no perfil do usuário; sem interface, perguntar é erro explícito.
+    O diálogo genérico ganha combo, radio, check e memo, e o terminal passa
+    a atender `MSDIALOG`.
+  - `GetMV`/`SuperGetMV`/`GetNewPar` lendo o SX6 (filial da sessão antes da
+    compartilhada, convertido pelo `X6_TIPO`) e `PutMV`.
+  - `Processa`, `RptStatus` e `MsNewProcess` executando o bloco;
+    `IncProc`/`IncRegua`/`SetRegua`.
+  - `MsSeek`, `FunName`/`SetFunName`, `IsBlind`, `RetCodUsr`, `FWIsAdmin`,
+    `RetTitle`, `GetSx3Cache`, `PesqPict`, `X3Picture`, `CriaVar`,
+    `SetPrvt`, `FormatIn`, `Separa`, `__CopyFile`, `GdFieldPos`/`Get`/`Put`,
+    `MsAdvSize`, `RpcSetType`, `RpcClearEnv`, `FWCodFil`, `UsrFullName`,
+    `ThreadID`, `RGB`, `Capital`, `FWNoAccent`, `MemoLine`, `LastDay`,
+    `FirstDate`, `DataValida`, `SplitPath`, `FT_FReadLn`/`FSkip`/`FGoTop`/
+    `FLastRec` e `VarInfo`.
+
 ### Fixed
+- **Erro dentro de `Begin Transaction` ou `Begin WSMethod` era engolido**
+  em silêncio: o bloco compilava como `Begin Sequence` sem `Recover`.
+- **`GetMV`/`SuperGetMV`/`GetNewPar` nunca liam o SX6:** `SuperGetMV`
+  devolvia `""` ignorando o padrão, e `GetMV` devolvia o `lConsulta`.
+- **`Processa` não executava o bloco de ação.**
+- **`CToD("")` devolvia Nil** em vez da data vazia; `DToS` da data vazia
+  devolve 8 espaços e `DToC` `"  /  /    "`; `CToD` aceita ano com 2
+  dígitos.
 - **`FWMsgRun` não executava o bloco** — só mostrava a mensagem, e o
   trabalho da rotina se perdia sem aviso.
 - **`Public` criada numa função sumia no `Return`** e não nascia `.F.`.
