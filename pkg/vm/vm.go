@@ -132,7 +132,7 @@ type VM struct {
 	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
 	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
 	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
-	bcOwned               bool                     // v.bc é cópia só desta VM (a macro acrescenta nela)
+	bcOwned               atomic.Bool // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
 	macroCache            map[string]string        // fonte da macro -> função compilada
 	macroSeq              int
 	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
@@ -431,7 +431,7 @@ func (v *VM) compartilhaGlobais(job *VM) {
 }
 
 func (v *VM) newChildVM() (*VM, func(), error) {
-	v.bcOwned = false // a filha passa a compartilhar v.bc
+	v.bcOwned.Store(false) // a filha passa a compartilhar v.bc
 	job := NewVM(v.bc, false)
 	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory
@@ -461,7 +461,7 @@ func (v *VM) newChildVM() (*VM, func(), error) {
 // MSDIALOG): mesma goroutine do pai, sem concorrência, então reaproveita o
 // engine e a conexão do pai em vez de abrir uma conexão por avaliação.
 func (v *VM) newChildVMShared() (*VM, func()) {
-	v.bcOwned = false // a filha passa a compartilhar v.bc
+	v.bcOwned.Store(false) // a filha passa a compartilhar v.bc
 	job := NewVM(v.bc, false)
 	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory

@@ -56,11 +56,12 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 		// depois acrescenta nela mesma.
 		// ponytail: a cópia é do bytecode inteiro, uma vez por VM que usa
 		// macro; bytecode com cópia sob demanda por função se pesar.
-		nb, err := compiler.CompileInto(v.bc, prog, 1_000_000_000+v.macroSeq*10_000, v.bcOwned)
+		nb, err := compiler.CompileInto(v.bc, prog, 1_000_000_000+v.macroSeq*10_000, v.bcOwned.Load())
 		if err != nil {
 			return advplrt.Nil, err
 		}
-		v.bc, v.bcOwned = nb, true
+		v.bc = nb
+		v.bcOwned.Store(true)
 		if v.macroCache == nil {
 			v.macroCache = map[string]string{}
 		}
