@@ -28,6 +28,7 @@ import {
 import { UiHostComponent, UiNode, descarregaPendentes } from './ui-host';
 import { entregaTerm } from './adv-terminal-canal';
 import { defineDynPoster, dynAntesResultado } from './dyn-hooks';
+import { MvcAction, MvcSpec, MvcViewComponent } from './mvc-view';
 
 // Heurística de ícone pra item de menu (FWMenuSelect não carrega nenhuma
 // informação de ícone — só o texto do item) — genérico o bastante pra
@@ -78,7 +79,7 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
 @Component({
   selector: 'app-root',
   imports: [PoPageModule, PoTableModule, PoButtonModule, PoModalModule, PoDynamicModule, PoTagModule, PoToasterModule,
-            UiHostComponent, NgTemplateOutlet, PoMenuModule, PoLoadingModule],
+            UiHostComponent, NgTemplateOutlet, PoMenuModule, PoLoadingModule, MvcViewComponent],
   template: `
     <!-- Componentes Po* (PoApp:Activate): tela montada pelo programa -->
     @if (uiTree(); as t) {
@@ -202,6 +203,11 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
       }
     </po-modal>
 
+    <!-- FWExecView: tela MVC (layout da view + dados do modelo) -->
+    @if (mvc(); as mv) {
+      <adv-mvc-view [spec]="mv" (acao)="mvcAct($event)"></adv-mvc-view>
+    }
+
     <po-toaster></po-toaster>
   `,
 })
@@ -222,6 +228,8 @@ export class App {
   protected formTitle = signal('');
   protected formValue: any = {};
   protected dlg = signal<DialogSpec | null>(null);
+  protected mvc = signal<MvcSpec | null>(null);
+  private mvcId = 0;
   protected dlgValues: Record<string, string> = {};
   protected menu = signal<MenuSpec | null>(null);
   protected inputSpec = signal<InputSpec | null>(null);
@@ -431,6 +439,10 @@ export class App {
         this.legacyModal.open();
         break;
       }
+      case 'mvcview':
+        this.mvcId = ev.id ?? 0;
+        this.mvc.set(ev.data as MvcSpec);
+        break;
       case 'menu': {
         this.menuId = ev.id ?? 0;
         this.menu.set(ev.data ?? null);
@@ -720,6 +732,13 @@ export class App {
       index,
       data: this.dlgValues,
     }));
+  }
+
+  // Ação da tela MVC: volta à VM, que responde com o spec atualizado. OK e
+  // cancelar escondem a tela; se a VM recusar, ela manda a tela de novo.
+  protected mvcAct(a: MvcAction) {
+    if (a.action === 'ok' || a.action === 'cancel' || a.action === 'close') { this.mvc.set(null); }
+    this.reply(this.mvcId, JSON.stringify(a));
   }
 
   private reply(id: number, result: string) {

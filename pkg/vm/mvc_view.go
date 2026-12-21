@@ -680,6 +680,7 @@ func (v *VM) registerMvcViewNatives(n map[string]nativeFn) {
 		}
 		return r, nil
 	}
+	n["FWEXECVIEW"] = v.fwExecView
 	// FWViewActive([oView]): view ativa; com parâmetro, define.
 	n["FWVIEWACTIVE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		prev := advplrt.Value(advplrt.Nil)

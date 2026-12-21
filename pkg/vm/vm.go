@@ -142,7 +142,8 @@ type VM struct {
 	argCounter            int            // counts args pushed for current call
 	mvcModels             map[int]*mvc.FWFormModel
 	mvcViews              map[int]*mvc.FWFormView
-	viewActive            *mvcView // FWViewActive
+	viewActive            *mvcView  // FWViewActive
+	mvcUI                 MVCViewUI // tela do FWExecView (senão o uiProvider, se implementar)
 	mvcBrowses            map[int]*mvc.FWFormBrowse
 	mvcNextID             int
 	dbFactory             func() DBEngine               // cria um engine próprio por job (StartJob)
