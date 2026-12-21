@@ -309,6 +309,9 @@ func (v *VM) registerProtheusCompatNatives(natives map[string]nativeFn) {
 			return advplrt.Nil, nil
 		}
 		var r advplrt.Value = advplrt.Nil
+		if err := v.mvcRecalc(s); err != nil {
+			return advplrt.Nil, err
+		}
 		noLinha(s, getArg(args, 1), func() { r = s.getValue(getArgString(args, 0, "")) })
 		return r, nil
 	}

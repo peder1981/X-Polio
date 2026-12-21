@@ -50,18 +50,25 @@ type mvcModel struct {
 
 // mvcSub é um submodelo (AddFields ou AddGrid).
 type mvcSub struct {
-	ID, Owner, Desc                       string
-	Grid                                  bool
-	St                                    *mvcStruct
-	Lines                                 []*mvcLine
-	Cur                                   int // índice 0-based da linha corrente
+	ID, Owner, Desc                        string
+	Grid                                   bool
+	St                                     *mvcStruct
+	Lines                                  []*mvcLine
+	Cur                                    int // índice 0-based da linha corrente
 	bPre, bPos, bLinePre, bLinePost, bLoad advplrt.Value
-	Rel                                   [][2]string
-	Order                                 string
-	NoInsert, NoUpdate, NoDelete          bool
-	OnlyView, Optional                    bool
-	model                                 *mvcModel
-	obj                                   *advplrt.ObjectValue
+	Rel                                    [][2]string
+	Order                                  string
+	NoInsert, NoUpdate, NoDelete           bool
+	OnlyView, Optional                     bool
+	model                                  *mvcModel
+	obj                                    *advplrt.ObjectValue
+	Calc                                   []*mvcCalc // AddCalc: submodelo de totais (não grava)
+}
+
+// mvcCalc é um total de AddCalc sobre um campo do grid.
+type mvcCalc struct {
+	Grid, Field, ID, Op    string
+	bCond, bInit, bFormula advplrt.Value
 }
 
 // mvcLine é uma linha de dados (submodelo de campos tem exatamente uma).
@@ -972,6 +979,8 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 			return v.push(advplrt.False)
 		}
 		return v.callMvcSubMethod(s, method, args[1:])
+	case "ADDCALC":
+		return ret(advplrt.Nil, v.mvcAddCalc(m, args))
 	case "VLDDATA":
 		ok, err := v.mvcVld(m)
 		return ret(advplrt.NewBool(ok), err)
@@ -1006,6 +1015,9 @@ func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) er
 	}
 	switch method {
 	case "GETVALUE":
+		if err := v.mvcRecalc(s); err != nil {
+			return err
+		}
 		return v.push(s.getValue(getArgString(args, 0, "")))
 	case "SETVALUE", "LOADVALUE":
 		ok, err := v.mvcSetValue(s, getArgString(args, 0, ""), getArg(args, 1), method == "LOADVALUE")
@@ -1091,4 +1103,112 @@ func (v *VM) resolveDef(src, def string) string {
 		}
 	}
 	return ""
+}
+
+// mvcAddCalc: AddCalc(cId, cOwner, cIdForm, cIdField, cIdCalc, cOperation,
+// bCond, bInitValue, cTitle, bFormula, nTamanho, nDecimal). Os totais
+// ficam num submodelo cId (só leitura, não grava), lido por GetValue.
+func (v *VM) mvcAddCalc(m *mvcModel, args []advplrt.Value) error {
+	id := strings.TrimSpace(getArgString(args, 0, ""))
+	grid := m.sub(getArgString(args, 2, ""))
+	if grid == nil || !grid.Grid {
+		return fmt.Errorf("AddCalc: grid %s não existe", getArgString(args, 2, ""))
+	}
+	op := strings.ToUpper(strings.TrimSpace(getArgString(args, 5, "")))
+	switch op {
+	case "COUNT", "SUM", "AVG", "MAX", "MIN", "FORMULA":
+	default:
+		return fmt.Errorf("AddCalc: operação %q inválida (COUNT, SUM, AVG, MAX, MIN ou FORMULA)", op)
+	}
+	idCalc := strings.ToUpper(strings.TrimSpace(getArgString(args, 4, "")))
+	s := m.sub(id)
+	if s == nil {
+		s = &mvcSub{ID: id, Owner: strings.TrimSpace(getArgString(args, 1, "")), St: &mvcStruct{Kind: 1}, model: m}
+		s.obj = advplrt.NewObject("FWFormCalcModel", nil)
+		s.obj.Native = s
+		s.OnlyView = true
+		m.Subs = append(m.Subs, s)
+	}
+	f := newMvcField(idCalc, "N", getArgString(args, 8, idCalc), int(advplrt.ToFloat(getArg(args, 10))), int(advplrt.ToFloat(getArg(args, 11))))
+	f.setM(mfVirtual, advplrt.True)
+	s.St.Fields = append(s.St.Fields, f)
+	s.Calc = append(s.Calc, &mvcCalc{Grid: grid.ID, Field: strings.ToUpper(strings.TrimSpace(getArgString(args, 3, ""))),
+		ID: idCalc, Op: op, bCond: getArg(args, 6), bInit: getArg(args, 7), bFormula: getArg(args, 9)})
+	return nil
+}
+
+// mvcRecalc recalcula os totais de um submodelo de AddCalc a partir das
+// linhas vivas do grid (apagadas e linhas novas nunca preenchidas ficam fora).
+// ponytail: recalcula a cada leitura (O(linhas) por GetValue); incremental
+// por alteração de linha se grids enormes pesarem.
+func (v *VM) mvcRecalc(s *mvcSub) error {
+	if len(s.Calc) == 0 || !s.model.Active {
+		return nil
+	}
+	l := s.line()
+	if l == nil {
+		return nil
+	}
+	for _, c := range s.Calc {
+		g := s.model.sub(c.Grid)
+		var tot, n float64
+		first := true
+		if isBlock(c.bInit) {
+			r, err := v.callBlockSync(c.bInit, s.model.obj)
+			if err != nil {
+				return err
+			}
+			tot = advplrt.ToFloat(r)
+		}
+		cur := g.Cur
+		for i, gl := range g.Lines {
+			if gl.Deleted || (gl.Inserted && len(gl.Upd) == 0) {
+				continue
+			}
+			g.Cur = i
+			if isBlock(c.bCond) {
+				ok, err := v.callBlockSync(c.bCond, s.model.obj)
+				if err != nil {
+					g.Cur = cur
+					return err
+				}
+				if !advplrt.ToBool(ok) {
+					continue
+				}
+			}
+			x := gl.Vals[c.Field]
+			val := advplrt.ToFloat(x)
+			n++
+			switch c.Op {
+			case "SUM", "AVG":
+				tot += val
+			case "COUNT":
+				tot++
+			case "MAX":
+				if first || val > tot {
+					tot = val
+				}
+			case "MIN":
+				if first || val < tot {
+					tot = val
+				}
+			case "FORMULA":
+				if isBlock(c.bFormula) {
+					r, err := v.callBlockSync(c.bFormula, s.model.obj, advplrt.NewNumber(tot), x, advplrt.True)
+					if err != nil {
+						g.Cur = cur
+						return err
+					}
+					tot = advplrt.ToFloat(r)
+				}
+			}
+			first = false
+		}
+		g.Cur = cur
+		if c.Op == "AVG" && n > 0 {
+			tot /= n
+		}
+		l.Vals[c.ID] = advplrt.NewNumber(tot)
+	}
+	return nil
 }

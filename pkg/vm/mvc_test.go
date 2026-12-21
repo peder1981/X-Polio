@@ -267,3 +267,39 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", got, want)
 	}
 }
+
+func TestMVCAddCalc(t *testing.T) {
+	out := rodaComBanco(t, mvcFixture+mvcFixtureGrid+`
+User Function T()
+    Local oM, oG, oC
+    Prep()
+    PrepG()
+    DbSelectArea("ZZ1")
+    DbGoTop()
+    oM := ModelG()
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_ITEM", "QTD", "COUNT", , , "Itens", , 4, 0)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "TOT", "SUM", , , "Total", , 14, 2)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "MED", "AVG", , , "Media", , 14, 2)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "MAIOR", "MAX", , , "Maior", , 14, 2)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "MENOR", "MIN", , , "Menor", , 14, 2)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "ACIMA15", "SUM", {|oMdl| oMdl:GetModel("ZZ2DETAIL"):GetValue("ZZ2_VAL") > 15}, , "Acima de 15", , 14, 2)
+    oM:AddCalc("CALC", "ZZ1MASTER", "ZZ2DETAIL", "ZZ2_VAL", "DOBRO", "FORMULA", , {|| 100}, "Dobro", {|oMdl, nTot, xVal, lSoma| nTot + xVal * 2}, 14, 2)
+    oM:SetOperation(4)
+    oM:Activate()
+    oC := oM:GetModel("CALC")
+    ConOut(cValToChar(oM:GetValue("CALC", "QTD")) + "|" + cValToChar(oC:GetValue("TOT")) + "|" + cValToChar(oC:GetValue("MED")) + "|" + cValToChar(oC:GetValue("MAIOR")) + "|" + cValToChar(oC:GetValue("MENOR")) + "|" + cValToChar(oC:GetValue("ACIMA15")) + "|" + cValToChar(oC:GetValue("DOBRO")))
+    oG := oM:GetModel("ZZ2DETAIL")
+    oG:AddLine()
+    oG:SetValue("ZZ2_ITEM", "04")
+    oG:SetValue("ZZ2_VAL", 40)
+    oG:GoLine(1)
+    oG:DeleteLine()
+    ConOut(cValToChar(oC:GetValue("QTD")) + "|" + cValToChar(oC:GetValue("TOT")) + "|" + cValToChar(oC:GetValue("MENOR")) + "|" + cValToChar(FWFldGet("TOT")))
+    ConOut(cValToChar(oM:VldData()) + cValToChar(oM:CommitData()) + cValToChar(TCSqlQuery("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_NUM = '000001' AND D_E_L_E_T_ = ' '")[1]:N))
+Return
+`)
+	want := "2|30|15|20|10|20|160\n2|60|20|60\n.T..T.2"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
