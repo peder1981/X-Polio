@@ -135,3 +135,40 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+func TestMVCMenuRotAuto(t *testing.T) {
+	out := rodaComBanco(t, mvcFixture+mvcFixtureGrid+`
+User Function T()
+    Local aR, oM, lOk, aQ
+    Private lMsErroAuto := .F.
+    Prep()
+    PrepG()
+    TCSqlExec("CREATE TABLE SIX (INDICE TEXT, ORDEM TEXT, CHAVE TEXT)")
+    TCSqlExec("INSERT INTO SIX VALUES ('ZZ1','1','ZZ1_FILIAL+ZZ1_COD')")
+    aR := FWMVCMenu("ZZ1TST")
+    ConOut(cValToChar(Len(aR)) + aR[1][1] + aR[1][2] + cValToChar(aR[1][4]) + "|" + aR[3][1] + aR[3][2] + cValToChar(aR[3][4]) + cValToChar(aR[3][5]) + "|" + aR[7][1] + cValToChar(aR[7][4]))
+    oM := ModelG()
+    lOk := FWMVCRotAuto(oM, "ZZ1", 3, {{"ZZ1MASTER", {{"ZZ1_COD", "000009", Nil}, {"ZZ1_QTD", 3, Nil}}}, {"ZZ2DETAIL", {{{"ZZ2_ITEM", "01", Nil}, {"ZZ2_VAL", 5, Nil}}, {{"ZZ2_ITEM", "02", Nil}, {"ZZ2_VAL", 6, Nil}}}}})
+    aQ := TCSqlQuery("SELECT COUNT(*) AS N, SUM(ZZ2_VAL) AS S FROM ZZ2 WHERE ZZ2_NUM = '000009' AND D_E_L_E_T_ = ' '")
+    ConOut(cValToChar(lOk) + cValToChar(oM:IsActive()) + cValToChar(aQ[1]:N) + cValToChar(aQ[1]:S) + cValToChar(TCSqlQuery("SELECT ZZ1_QTD AS Q FROM ZZ1 WHERE ZZ1_COD = '000009'")[1]:Q))
+    DbSelectArea("ZZ1")
+    DbGoBottom()
+    lOk := FWMVCRotAuto(oM, "ZZ1", 4, {{"ZZ1MASTER", {{"ZZ1_COD", "000001", Nil}, {"ZZ1_QTD", 8, Nil}}}, {"ZZ2DETAIL", {{{"LINPOS", "ZZ2_ITEM", "02"}, {"AUTDELETA", "S", Nil}}, {{"LINPOS", "ZZ2_ITEM", "01"}, {"ZZ2_VAL", 15, Nil}}, {{"ZZ2_ITEM", "05", Nil}, {"ZZ2_VAL", 50, Nil}}}}})
+    aQ := TCSqlQuery("SELECT COUNT(*) AS N, SUM(ZZ2_VAL) AS S FROM ZZ2 WHERE ZZ2_NUM = '000001' AND D_E_L_E_T_ = ' '")
+    ConOut(cValToChar(lOk) + cValToChar(aQ[1]:N) + cValToChar(aQ[1]:S) + cValToChar(TCSqlQuery("SELECT ZZ1_QTD AS Q FROM ZZ1 WHERE ZZ1_COD = '000001'")[1]:Q) + cValToChar(TCSqlQuery("SELECT ZZ1_QTD AS Q FROM ZZ1 WHERE ZZ1_COD = '000009'")[1]:Q))
+    lOk := FWMVCRotAuto(oM, "ZZ1", 4, {{"ZZ1MASTER", {{"ZZ1_COD", "000001", Nil}, {"ZZ1_NAOHA", 1, Nil}}}})
+    ConOut(cValToChar(lOk) + cValToChar(lMsErroAuto) + "|" + oM:GetErrorMessage()[6])
+    lMsErroAuto := .F.
+    lOk := FWMVCRotAuto(oM, "ZZ1", 5, {{"ZZ1MASTER", {{"ZZ1_COD", "000009", Nil}}}})
+    ConOut(cValToChar(lOk) + cValToChar(lMsErroAuto) + cValToChar(TCSqlQuery("SELECT COUNT(*) AS N FROM ZZ1 WHERE D_E_L_E_T_ = ' '")[1]:N) + cValToChar(TCSqlQuery("SELECT COUNT(*) AS N FROM ZZ2 WHERE ZZ2_NUM = '000009' AND D_E_L_E_T_ = ' '")[1]:N))
+Return
+`)
+	want := "7PesquisarPesqBrw1|IncluirVIEWDEF.ZZ1TST30|Copiar9\n" +
+		".T..F.2113\n" +
+		".T.26583\n" +
+		".F..T.|ZZ1MASTER: campo ZZ1_NAOHA não existe\n" +
+		".T..F.10"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
