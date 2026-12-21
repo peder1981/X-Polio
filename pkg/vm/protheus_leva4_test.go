@@ -169,3 +169,76 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+func TestLeva4EmpresaTravaLog(t *testing.T) {
+	logf := filepath.Join(t.TempDir(), "x.log")
+	t.Setenv("ADVPP_LOG", logf)
+	out := rodaComBanco(t, `
+User Function T()
+    Local a, oErr
+    Private aHeader := {{"Item","C6_ITEM","",2,0}}
+    Private aCols := {{"01", .F.}, {"02", .T.}}
+    Private n := 2
+    Private cEmpAnt := "99"
+    Private cFilAnt := "01"
+    TCSqlExec("CREATE TABLE SYS_COMPANY (M0_CODIGO TEXT, M0_CODFIL TEXT, M0_NOME TEXT, M0_FILIAL TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SYS_COMPANY (M0_CODIGO, M0_CODFIL, M0_NOME, M0_FILIAL) VALUES ('99','01','TESTE','MATRIZ'), ('99','02','TESTE','FILIAL 2')")
+    ConOut(ValType(OpenSM0()) + SM0->M0_CODIGO + SM0->M0_FILIAL + FWGrpCompany())
+    a := FWSM0Util():GetSM0Data(, , {"M0_NOME", "M0_FILIAL"})
+    ConOut(a[1][1] + "=" + a[1][2] + "," + a[2][1] + "=" + a[2][2])
+    a := FWSM0Util():GetSM0Data("99", "02", {"M0_FILIAL"})
+    ConOut(a[1][2])
+    ConOut(cValToChar(GdDeleted()) + cValToChar(GdDeleted(1)) + cValToChar(GdDeleted(1, aHeader, aCols)))
+    TCSqlExec("CREATE TABLE ZZ2 (ZZ2_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO ZZ2 (ZZ2_COD) VALUES ('A')")
+    DbSelectArea("ZZ2")
+    DbGoTop()
+    ConOut(cValToChar(SimpleLock()) + cValToChar(SimpleLock("ZZ2")))
+    ZZ2->(MsUnlock())
+    DbSkip()
+    ConOut(cValToChar(SimpleLock()))
+    FWLogMsg("INFO", , "GRUPOX", "CAT", "PASSO", "ID01", "mensagem teste", 0, 0, {})
+    Try
+        ApMsgYesNo("pergunta", "titulo")
+    Catch oErr
+        ConOut("sem tela:" + cValToChar("interface" $ oErr:Description))
+    EndTry
+    Try
+        BrwLegenda("Legenda", "Status", {{"BR_VERDE", "Aberto"}})
+    Catch oErr
+        ConOut("sem tela:" + cValToChar("interface" $ oErr:Description))
+    EndTry
+    ConOut(ValType(RpcConnect("srv", 1234, "P12", "99", "01")))
+    PutSX1("TST001", "01", "Cliente?", "", "", "mv_ch1", "C", 6, 0, 0, "G", "", "SA1", "", "", "MV_PAR01", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", {"Ajuda"}, {}, {})
+    PutSX1("TST001", "01", "Outro?", "", "", "mv_ch1", "C", 6, 0, 0, "G", "", "SA1", "", "", "MV_PAR01", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", {}, {}, {})
+    PutSX1("TST001", "02", "Tipo?", "", "", "mv_ch2", "N", 1, 0, 1, "C", "", "", "", "", "MV_PAR02", "Sim", "", "", "", "Nao", "", "", "", "", "", "", "", "", "", "", "", {}, {}, {})
+    a := TCSqlQuery("SELECT X1_ORDEM, X1_PERGUNT, X1_F3, X1_DEF01, X1_DEF02, X1_TAMANHO FROM SX1 WHERE X1_GRUPO = 'TST001' ORDER BY X1_ORDEM")
+    ConOut(cValToChar(Len(a)) + AllTrim(a[1]:X1_PERGUNT) + AllTrim(a[1]:X1_F3) + AllTrim(a[2]:X1_DEF01) + AllTrim(a[2]:X1_DEF02) + cValToChar(a[1]:X1_TAMANHO))
+Return
+`)
+	want := "U99MATRIZ99\nM0_NOME=TESTE,M0_FILIAL=MATRIZ\nFILIAL 2\n.T..F..F.\n.T..T.\n.F.\nsem tela:.T.\nsem tela:.T.\nU\n2Cliente?SA1SimNao6"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+	b, err := os.ReadFile(logf)
+	if err != nil || !strings.Contains(string(b), "GRUPOX") || !strings.Contains(string(b), "mensagem teste") || !strings.Contains(string(b), "INFO") {
+		t.Fatalf("FWLogMsg não gravou no log: %q (%v)", b, err)
+	}
+}
+
+func TestLeva4TelaComInterface(t *testing.T) {
+	ui := &dlgUI{}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    BrwLegenda("Legenda", "Status", {{"BR_VERDE", "Aberto"}, {"DISABLE", "Fechado"}})
+    ConOut(cValToChar(ApMsgYesNo("p", "t")) + cValToChar(FWAlertYesNo("p", "t")) + cValToChar(FWGetDialogSize()[4]))
+Return
+`)
+	if out != ".F..F.1366" {
+		t.Fatalf("saida %q", out)
+	}
+	if len(ui.specs) != 1 || ui.specs[0].Title != "Legenda" || len(ui.specs[0].Rows) != 3 ||
+		ui.specs[0].Rows[1][0].Text != "Aberto (verde)" || ui.specs[0].Rows[2][0].Text != "Fechado (vermelho)" {
+		t.Fatalf("spec da legenda: %+v", ui.specs)
+	}
+}

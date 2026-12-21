@@ -2632,6 +2632,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callFormBrowseMethod(obj, upperMethod, args)
 	case "FWSX3Util":
 		return v.callSX3UtilMethod(obj, upperMethod, args)
+	case "FWSM0Util":
+		return v.callSM0UtilMethod(obj, upperMethod, args)
 	case "FWFileReader":
 		return v.callFileReaderMethod(obj, upperMethod, args)
 	case "MsDialog":
