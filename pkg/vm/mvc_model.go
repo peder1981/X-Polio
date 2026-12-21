@@ -45,7 +45,9 @@ type mvcModel struct {
 	bDeActivate, bVldActivate               advplrt.Value
 	Err                                     [9]advplrt.Value
 	obj                                     *advplrt.ObjectValue
-	curForm, curField                       string // campo em validação (Help())
+	curForm, curField                       string      // campo em validação (Help())
+	Events                                  []*mvcEvent // InstallEvent
+	PE                                      bool        // MPFormModel: chama o ponto de entrada User Function <ID>
 }
 
 // mvcSub é um submodelo (AddFields ou AddGrid).
@@ -250,7 +252,14 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 		return true, nil
 	}
 	m.setErr("", "", "")
-	if ok, err := v.runVld(m.bVldActivate, m.obj); err != nil || !ok {
+	ok, err := v.runVld(m.bVldActivate, m.obj)
+	if err == nil && ok {
+		ok, err = v.mvcFire(m, "VldActivate", m.obj, advplrt.NewString(m.ID))
+	}
+	if err == nil && ok {
+		ok, err = v.mvcPE(m, m.obj, "MODELVLDACTIVE")
+	}
+	if err != nil || !ok {
 		if m.Err[5] == nil || advplrt.ToString(m.Err[5]) == "" {
 			m.setErr(m.ID, "", m.ID+": ativação recusada")
 		}
@@ -302,7 +311,8 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 			return false, err
 		}
 	}
-	return true, nil
+	_, err = v.mvcFire(m, "Activate", m.obj, advplrt.False)
+	return err == nil, err
 }
 
 // mvcLoadFields carrega os submodelos de campos do registro posicionado
@@ -601,6 +611,19 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 			s.model.setErr(s.ID, "", s.ID+": grid não permite apagar linhas")
 			return boolean(false)
 		}
+		if l.Deleted == (method == "DELETELINE") {
+			return boolean(true)
+		}
+		act := "UNDELETE"
+		if method == "DELETELINE" {
+			act = "DELETE"
+		}
+		if ok, err := v.mvcPre(s, act, "", nil, nil); err != nil || !ok {
+			if err != nil {
+				return true, err
+			}
+			return boolean(false)
+		}
 		l.Deleted = method == "DELETELINE"
 		return boolean(true)
 	case "ISDELETED":
@@ -636,6 +659,7 @@ func (v *VM) mvcDeActivate(m *mvcModel) {
 	if isBlock(m.bDeActivate) {
 		_, _ = v.callBlockSync(m.bDeActivate, m.obj)
 	}
+	_, _ = v.mvcFire(m, "DeActivate", m.obj)
 	m.Active = false
 	for _, s := range m.Subs {
 		s.Lines, s.Cur = nil, 0
@@ -717,6 +741,9 @@ func (v *VM) mvcSetValue(s *mvcSub, id string, x advplrt.Value, load bool) (bool
 		}
 	}
 	old := l.Vals[f.ID]
+	if ok, err := v.mvcPre(s, "SETVALUE", f.ID, nv, old); err != nil || !ok {
+		return false, err
+	}
 	l.Vals[f.ID] = nv
 	if ok, err := v.mvcFieldValid(s, f, nv, old); err != nil || !ok {
 		l.Vals[f.ID] = old
@@ -903,6 +930,7 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 	switch method {
 	case "NEW":
 		m.ID = strings.TrimSpace(getArgString(args, 0, ""))
+		m.PE = strings.EqualFold(m.obj.ClassName, "MPFormModel")
 		m.bPre, m.bPos, m.bCommit, m.bCancel = getArg(args, 1), getArg(args, 2), getArg(args, 3), getArg(args, 4)
 		return v.push(m.obj)
 	case "ADDFIELDS", "ADDGRID":
@@ -979,6 +1007,8 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 			return v.push(advplrt.False)
 		}
 		return v.callMvcSubMethod(s, method, args[1:])
+	case "INSTALLEVENT":
+		return ret(advplrt.Nil, m.installEvent(args))
 	case "ADDCALC":
 		return ret(advplrt.Nil, v.mvcAddCalc(m, args))
 	case "VLDDATA":
@@ -988,7 +1018,10 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 		ok, err := v.mvcCommit(m)
 		return ret(advplrt.NewBool(ok), err)
 	case "CANCELDATA":
-		ok, err := v.runVld(m.bCancel, m.obj)
+		ok, err := v.mvcPE(m, m.obj, "MODELCANCEL")
+		if err == nil && ok {
+			ok, err = v.runVld(m.bCancel, m.obj)
+		}
 		return ret(advplrt.NewBool(ok), err)
 	case "GETERRORMESSAGE":
 		return v.push(m.errArray())
@@ -1029,11 +1062,18 @@ func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) er
 		l, f := s.line(), s.St.field(getArgString(args, 0, ""))
 		return v.push(advplrt.NewBool(l != nil && f != nil && l.Upd[f.ID]))
 	case "CANSETVALUE":
-		_, _, msg, err := v.mvcCanSet(s, getArgString(args, 0, ""))
+		f, l, msg, err := v.mvcCanSet(s, getArgString(args, 0, ""))
 		if err != nil {
 			return err
 		}
-		return v.push(advplrt.NewBool(msg == ""))
+		if msg == "" {
+			ok, err := v.mvcPre(s, "CANSETVALUE", f.ID, advplrt.Nil, l.Vals[f.ID])
+			if err != nil {
+				return err
+			}
+			return v.push(advplrt.NewBool(ok))
+		}
+		return v.push(advplrt.False)
 	case "GETSTRUCT":
 		return v.push(newMvcStructObject(s.St))
 	case "GETID":

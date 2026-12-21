@@ -2520,6 +2520,9 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 	if st, ok := obj.Native.(*mvcStruct); ok {
 		return v.callMvcStructMethod(st, obj, upperMethod, args)
 	}
+	if isMvcEvent(obj) {
+		return v.callMvcEventMethod(obj, upperMethod)
+	}
 	if isPoClass(className) {
 		return v.callPoMethod(obj, upperMethod, args)
 	}

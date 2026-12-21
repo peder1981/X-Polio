@@ -47,12 +47,7 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 	}
 	m.setErr("", "", "")
 	for _, s := range m.Subs {
-		if ok, err := v.runVld(s.bPre, s.obj); err != nil || !ok {
-			return m.fail(s.ID, s.ID+": validação recusada"), err
-		}
-	}
-	for _, s := range m.Subs {
-		if !s.Grid || !isBlock(s.bLinePost) {
+		if !s.Grid {
 			continue
 		}
 		cur := s.Cur
@@ -61,8 +56,16 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 				continue
 			}
 			s.Cur = i
-			ok, err := v.runVld(s.bLinePost, s.obj, advplrt.NewNumber(float64(i+1)))
+			n := advplrt.NewNumber(float64(i + 1))
+			ok, err := v.runVld(s.bLinePost, s.obj, n)
+			if err == nil && ok {
+				ok, err = v.mvcFire(m, "GridLinePosVld", s.obj, advplrt.NewString(s.ID), n)
+			}
+			if err == nil && ok {
+				ok, err = v.mvcPE(m, s.obj, "FORMLINEPOS", n)
+			}
 			if err != nil || !ok {
+				s.Cur = cur
 				return m.fail(s.ID, fmt.Sprintf("%s: linha %d recusada", s.ID, i+1)), err
 			}
 		}
@@ -76,11 +79,32 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 		}
 	}
 	for _, s := range m.Subs {
-		if ok, err := v.runVld(s.bPos, s.obj); err != nil || !ok {
+		if s.OnlyView && len(s.Calc) > 0 {
+			continue
+		}
+		ev := "FieldPosVld"
+		if s.Grid {
+			ev = "GridPosVld"
+		}
+		ok, err := v.runVld(s.bPos, s.obj)
+		if err == nil && ok {
+			ok, err = v.mvcFire(m, ev, s.obj, advplrt.NewString(s.ID))
+		}
+		if err == nil && ok {
+			ok, err = v.mvcPE(m, s.obj, "FORMPOS")
+		}
+		if err != nil || !ok {
 			return m.fail(s.ID, s.ID+": validação recusada"), err
 		}
 	}
-	if ok, err := v.runVld(m.bPos, m.obj); err != nil || !ok {
+	ok, err := v.runVld(m.bPos, m.obj)
+	if err == nil && ok {
+		ok, err = v.mvcFire(m, "ModelPosVld", m.obj, advplrt.NewString(m.ID))
+	}
+	if err == nil && ok {
+		ok, err = v.mvcPE(m, m.obj, "MODELPOS")
+	}
+	if err != nil || !ok {
 		return m.fail(m.ID, m.ID+": validação recusada"), err
 	}
 	return true, nil
@@ -107,6 +131,10 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 	if !ok {
 		return m.fail(m.ID, m.ID+": nenhum banco de dados conectado"), nil
 	}
+	id := advplrt.NewString(m.ID)
+	if _, err := v.mvcFire(m, "BeforeTTS", m.obj, id); err != nil {
+		return false, err
+	}
 	tx, hasTx := eng.(mvcTxEngine)
 	if hasTx {
 		if inTx, ok := eng.(interface{ InTx() bool }); ok && inTx.InTx() {
@@ -120,8 +148,20 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 		if s.St.Alias == "" || s.OnlyView {
 			continue
 		}
+		ins := advplrt.NewBool(m.Op == mvcOpInsert)
+		if _, err = v.mvcPE(m, s.obj, "FORMCOMMITTTSPRE", ins); err != nil {
+			break
+		}
 		if err = v.mvcCommitSub(eng, m, s); err != nil {
 			break
+		}
+		if _, err = v.mvcPE(m, s.obj, "FORMCOMMITTTSPOS", ins); err != nil {
+			break
+		}
+	}
+	if err == nil {
+		if _, err = v.mvcFire(m, "InTTS", m.obj, id); err == nil {
+			_, err = v.mvcPE(m, m.obj, "MODELCOMMITTTS")
 		}
 	}
 	if hasTx {
@@ -137,7 +177,11 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 	for _, s := range m.Subs {
 		s.settle()
 	}
-	return true, nil
+	if _, err := v.mvcFire(m, "AfterTTS", m.obj, id); err != nil {
+		return false, err
+	}
+	_, err = v.mvcPE(m, m.obj, "MODELCOMMITNTTS")
+	return err == nil, err
 }
 
 // settle marca o estado gravado: sem pendências, apagadas saem.
