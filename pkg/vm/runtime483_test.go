@@ -84,7 +84,7 @@ User Function Main()
 	ConOut("vazia=" + cValToChar(CToD("") < SToD("20000101")) + "[" + DToS(CToD("") + 1) + "]")
 Return
 `)
-	for _, esp := range []string{"soma=20280501 D", "soma2=20280202", "sub=20280131", "dif=28", "cmp=.T..T..T.", "vazia=.T.[]"} {
+	for _, esp := range []string{"soma=20280501 D", "soma2=20280202", "sub=20280131", "dif=28", "cmp=.T..T..T.", "vazia=.T.[        ]"} {
 		if !strings.Contains(out, esp) {
 			t.Errorf("esperava %q na saída:\n%s", esp, out)
 		}

@@ -18,6 +18,7 @@ package ui
 
 import (
 	"encoding/json"
+	"strconv"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -32,15 +33,16 @@ import (
 // reaches here. Only the JSON-tagged fields exist on the wire; the VM keeps
 // type/codeblock/frame info server-side and only needs the raw text back.
 type dlgControl struct {
-	Kind    string  `json:"kind"` // say | get | button
-	Name    string  `json:"name,omitempty"`
-	Text    string  `json:"text,omitempty"`
-	Value   string  `json:"value,omitempty"`
-	Picture string  `json:"picture,omitempty"`
-	Width   float64 `json:"width,omitempty"`
-	Index   int     `json:"index"`
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
+	Kind    string   `json:"kind"` // say | get | button | combo | radio | check | memo
+	Name    string   `json:"name,omitempty"`
+	Options []string `json:"options,omitempty"` // combo/radio: Value é o índice 1-based
+	Text    string   `json:"text,omitempty"`
+	Value   string   `json:"value,omitempty"`
+	Picture string   `json:"picture,omitempty"`
+	Width   float64  `json:"width,omitempty"`
+	Index   int      `json:"index"`
+	X       float64  `json:"x"`
+	Y       float64  `json:"y"`
 }
 
 type dialogSpec struct {
@@ -71,20 +73,18 @@ func (p *FyneUIProvider) Dialog(specJSON []byte) []byte {
 		return nil
 	}
 
-	entries := make(map[string]*widget.Entry)
+	fields := make(map[string]*dlgField)
 	rows := container.NewVBox()
 	for _, row := range spec.Rows {
 		line := container.NewHBox()
 		for _, ctl := range row {
-			switch ctl.Kind {
-			case "say":
+			if ctl.Kind == "say" {
 				line.Add(widget.NewLabel(ctl.Text))
-			case "get":
-				e := widget.NewEntry()
-				e.SetText(ctl.Value)
-				entries[ctl.Name] = e
-				line.Add(newSizedEntry(e, ctl))
+				continue
 			}
+			f := newDlgField(ctl)
+			fields[ctl.Name] = f
+			line.Add(f.box)
 		}
 		rows.Add(line)
 	}
@@ -107,9 +107,9 @@ func (p *FyneUIProvider) Dialog(specJSON []byte) []byte {
 	for i, btn := range spec.Buttons {
 		index := i
 		buttons.Add(widget.NewButton(btn.Text, func() {
-			data := make(map[string]string, len(entries))
-			for name, e := range entries {
-				data[name] = e.Text
+			data := make(map[string]string, len(fields))
+			for name, f := range fields {
+				data[name] = f.get()
 			}
 			send(dialogAction{Action: "button", Index: index, Data: data})
 		}))
@@ -126,6 +126,59 @@ func (p *FyneUIProvider) Dialog(specJSON []byte) []byte {
 	act := <-result
 	data, _ := json.Marshal(act)
 	return data
+}
+
+// dlgField é um campo editável do diálogo: o widget, o que vai no layout e
+// a leitura do valor no formato do protocolo (índice 1-based, T/F, texto).
+type dlgField struct {
+	obj   fyne.CanvasObject
+	box   fyne.CanvasObject
+	entry *widget.Entry
+	get   func() string
+}
+
+func newDlgField(ctl *dlgControl) *dlgField {
+	idx := func(opt string) string {
+		for i, o := range ctl.Options {
+			if o == opt {
+				return strconv.Itoa(i + 1)
+			}
+		}
+		return "0"
+	}
+	inicial := ""
+	if i, err := strconv.Atoi(ctl.Value); err == nil && i >= 1 && i <= len(ctl.Options) {
+		inicial = ctl.Options[i-1]
+	}
+	switch ctl.Kind {
+	case "combo":
+		s := widget.NewSelect(ctl.Options, nil)
+		if inicial != "" {
+			s.SetSelected(inicial)
+		}
+		return &dlgField{obj: s, box: s, get: func() string { return idx(s.Selected) }}
+	case "radio":
+		r := widget.NewRadioGroup(ctl.Options, nil)
+		r.SetSelected(inicial)
+		return &dlgField{obj: r, box: r, get: func() string { return idx(r.Selected) }}
+	case "check":
+		c := widget.NewCheck("", nil)
+		c.SetChecked(ctl.Value == "T")
+		return &dlgField{obj: c, box: c, get: func() string {
+			if c.Checked {
+				return "T"
+			}
+			return "F"
+		}}
+	case "memo":
+		e := widget.NewMultiLineEntry()
+		e.SetText(ctl.Value)
+		box := container.New(layout.NewGridWrapLayout(fyne.NewSize(360, 90)), e)
+		return &dlgField{obj: e, box: box, entry: e, get: func() string { return e.Text }}
+	}
+	e := widget.NewEntry()
+	e.SetText(ctl.Value)
+	return &dlgField{obj: e, box: newSizedEntry(e, ctl), entry: e, get: func() string { return e.Text }}
 }
 
 // entryWidth decide a largura de um campo de entrada. A ordem reflete quem

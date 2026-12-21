@@ -80,6 +80,8 @@ func getAppendLock(table string) *sync.Mutex {
 // "-race safe" para o tipo inteiro.
 type RemoteSQLEngine struct {
 	db           *sql.DB
+	tx           txState   // transação explícita aberta (BeginTx)
+	areas        areaState // posição e ordem por área de trabalho
 	dialect      Dialect
 	alias        string
 	columns      []columnInfo
@@ -90,6 +92,14 @@ type RemoteSQLEngine struct {
 	driver       string     // origem, para Clone(); vazio = engine montado à mão
 	cfg          ConnConfig // idem
 	closeOnce    sync.Once
+}
+
+// DBName: o banco (POSTGRES, ORACLE, MSSQL), para o ChangeQuery.
+func (e *RemoteSQLEngine) DBName() string {
+	if e.dialect == nil {
+		return ""
+	}
+	return e.dialect.Name()
 }
 
 func NewRemoteSQLEngine(sqlDB *sql.DB, dialect Dialect) *RemoteSQLEngine {
@@ -117,13 +127,30 @@ func (e *RemoteSQLEngine) Clone() (*RemoteSQLEngine, error) {
 	return NewRemoteSQLEngineFrom(e.driver, e.cfg)
 }
 
-func (e *RemoteSQLEngine) SelectArea(alias string) error {
-	e.alias = strings.ToUpper(alias)
-	if !identRe.MatchString(e.alias) {
-		return fmt.Errorf("invalid table name: %q", e.alias)
-	}
+func (e *RemoteSQLEngine) SelectArea(alias string) error { return e.selectArea(alias, false) }
 
-	rows, err := e.db.Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
+// SelectAreaCached: como no SQLiteEngine — troca implícita sem reler a
+// tabela (cada ALIAS->CAMPO custava duas cargas completas pela rede).
+func (e *RemoteSQLEngine) SelectAreaCached(alias string) error { return e.selectArea(alias, true) }
+
+func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
+	novo := strings.ToUpper(alias)
+	if !identRe.MatchString(novo) {
+		return fmt.Errorf("invalid table name: %q", novo)
+	}
+	e.areas.save(e.alias, e.records, e.current)
+	e.recordsMutex.Lock()
+	e.areas.keep(e.alias, &areaSnap{e.columns, e.records, e.current, e.isLocked, false})
+	e.alias = novo
+	if s := e.areas.take(novo, cached); s != nil {
+		e.columns, e.records, e.current, e.isLocked = s.columns, s.records, s.current, s.locked
+		e.recordsMutex.Unlock()
+		return nil
+	}
+	e.isLocked = false
+	e.recordsMutex.Unlock()
+
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
 	if err != nil {
 		return fmt.Errorf("table %s not found: %v", e.alias, err)
 	}
@@ -152,7 +179,7 @@ func (e *RemoteSQLEngine) SelectArea(alias string) error {
 		e.columns = append(e.columns, columnInfo{name: strings.ToUpper(c), sqlType: sqlType})
 	}
 
-	rows, err = e.db.Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
+	rows, err = e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
 	if err != nil {
 		return err
 	}
@@ -174,11 +201,30 @@ func (e *RemoteSQLEngine) SelectArea(alias string) error {
 		}
 		e.records = append(e.records, record)
 	}
-	e.current = 0
+	sortByKey(e.records, e.areas.customKey(e.alias), -1)
+	e.current = e.areas.restore(e.alias, e.records)
 	return rows.Err()
 }
 
 func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
+	parts := e.areas.customKey(e.alias)
+	_ = e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		if parts != nil {
+			return nil
+		}
+		parts = sixKey(r, e.dialect.Placeholder, e.alias, e.areas.orderOf(e.alias))
+		if parts == nil {
+			return errSemSIX // desfaz o savepoint: a consulta pode ter falhado
+		}
+		return nil
+	})
+	if len(parts) > 0 {
+		e.recordsMutex.Lock()
+		idx, found, _ := seekIndexed(e.records, parts, key)
+		e.current = idx
+		e.recordsMutex.Unlock()
+		return found, nil
+	}
 	for i, record := range e.records {
 		for _, val := range record {
 			if fmt.Sprintf("%v", val) == key {
@@ -307,7 +353,7 @@ func (e *RemoteSQLEngine) MsUnlock() error {
 	vals = append(vals, valueToSQL(recno))
 	query := fmt.Sprintf("UPDATE %s SET %s WHERE R_E_C_N_O_ = %s",
 		e.alias, strings.Join(setClauses, ", "), e.dialect.Placeholder(pos))
-	_, err := e.db.Exec(query, vals...)
+	_, err := e.tx.runner(e.db).Exec(query, vals...)
 	return err
 }
 
@@ -349,10 +395,10 @@ func (e *RemoteSQLEngine) Append() error {
 	// (e um INSERT por SQL antes deixava a cópia em memória desatualizada).
 	if e.dialect != nil && e.dialect.Name() == "POSTGRES" {
 		var seq sql.NullString
-		if err := e.db.QueryRow("SELECT pg_get_serial_sequence($1, 'r_e_c_n_o_')", strings.ToLower(e.alias)).Scan(&seq); err == nil && seq.Valid {
+		if err := e.tx.runner(e.db).QueryRow("SELECT pg_get_serial_sequence($1, 'r_e_c_n_o_')", strings.ToLower(e.alias)).Scan(&seq); err == nil && seq.Valid {
 			var n int64
 			q := fmt.Sprintf("SELECT setval($1, GREATEST(nextval($1), (SELECT COALESCE(MAX(R_E_C_N_O_), 0) FROM %s) + 1))", e.alias)
-			if err := e.db.QueryRow(q, seq.String).Scan(&n); err == nil {
+			if err := e.tx.runner(e.db).QueryRow(q, seq.String).Scan(&n); err == nil {
 				newRecno = float64(n)
 			}
 		}
@@ -404,7 +450,7 @@ func (e *RemoteSQLEngine) Append() error {
 	}
 
 	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", e.alias, strings.Join(cols, ","), strings.Join(placeholders, ","))
-	if _, err := e.db.Exec(query, vals...); err != nil {
+	if _, err := e.tx.runner(e.db).Exec(query, vals...); err != nil {
 		return err
 	}
 
@@ -460,7 +506,23 @@ func (e *RemoteSQLEngine) QueryRows(query string, args ...any) ([]map[string]str
 	if m := pragmaTableInfoRe.FindStringSubmatch(query); m != nil {
 		return e.pragmaTableInfo(m[1])
 	}
-	rows, err := e.db.Query(e.rebind(query, len(args)), args...)
+	var out []map[string]string
+	err := e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		var err error
+		out, err = queryRowsMaps(r, e.rebind(query, len(args)), args...)
+		return err
+	})
+	return out, err
+}
+
+func (e *RemoteSQLEngine) isPostgres() bool {
+	return e.dialect != nil && e.dialect.Name() == "POSTGRES"
+}
+
+var errSemSIX = fmt.Errorf("SIX sem chave")
+
+func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string, error) {
+	rows, err := r.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -503,7 +565,7 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 	if !identRe.MatchString(table) {
 		return nil, fmt.Errorf("invalid table name: %q", table)
 	}
-	rows, err := e.db.Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
 	if err != nil {
 		return nil, fmt.Errorf("table %s not found: %v", table, err)
 	}
@@ -536,7 +598,8 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 }
 
 func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
-	return execDesfazendoEmErro(e.db, e.rebind(query, len(args)), args...)
+	e.areas.dropClean()
+	return e.tx.exec(e.db, e.rebind(query, len(args)), args...)
 }
 
 // rebind traduz placeholders "?" (estilo SQLite, que o código chamador
@@ -545,7 +608,7 @@ func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
 // ele, queries com "?" chegavam literalmente ao driver remoto — Postgres
 // respondia "syntax error at end of input" (achado no GEBAN/LXC106:
 // resolveFilial gerava SELECT ... WHERE TABELA = ? a cada consulta).
-// So' reescreve "?" fora de literais de string (aspas simples, '' como
+// So' reescreve "?" fora de literais de string (aspas simples, ” como
 // escape); "?" dentro de literal ou o operador JSON do Postgres em
 // query sem args passam intactos. Com args a mais que placeholders o
 // excedente sobra como "?": o erro de bind seguinte e' honesto.
@@ -597,6 +660,7 @@ func (e *RemoteSQLEngine) Close() error {
 	var err error
 	e.closeOnce.Do(func() {
 		if e.db != nil {
+			_ = e.tx.end(false) // tx esquecida aberta: desfaz, não confirma
 			err = e.db.Close()
 		}
 		if e.driver != "" {
@@ -649,4 +713,20 @@ func isRemoteDateSQLType(sqlType string) bool {
 		}
 	}
 	return false
+}
+
+// SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
+func (e *RemoteSQLEngine) SetOrder(ordem string) {
+	e.areas.setOrder(e.alias, ordem)
+	if parts := e.areas.customKey(e.alias); parts != nil {
+		e.recordsMutex.Lock()
+		e.current = sortByKey(e.records, parts, e.current)
+		e.recordsMutex.Unlock()
+	}
+}
+
+// SetOrderKey registra a chave da ordem da área corrente fora do SIX
+// (índice de tabela temporária, IndRegua); parts nil apaga as da área.
+func (e *RemoteSQLEngine) SetOrderKey(ordem string, parts []string) {
+	e.areas.setKey(e.alias, ordem, parts)
 }

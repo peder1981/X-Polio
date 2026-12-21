@@ -36,15 +36,16 @@ type DialogUI interface {
 // dlgControl é um controle declarado via `@ x,y SAY/GET/BUTTON` — a posição
 // original vira heurística de grade (ordenação por linha y, depois coluna x).
 type dlgControl struct {
-	Kind    string  `json:"kind"` // say | get | button
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
-	Name    string  `json:"name,omitempty"`    // variável do GET
-	Text    string  `json:"text,omitempty"`    // texto do SAY / rótulo do BUTTON
-	Value   string  `json:"value,omitempty"`   // valor atual do GET
-	Picture string  `json:"picture,omitempty"` // PICTURE do GET
-	Width   float64 `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
-	Index   int     `json:"index"`             // índice do BUTTON
+	Kind    string   `json:"kind"` // say | get | button | combo | radio | check | memo
+	X       float64  `json:"x"`
+	Y       float64  `json:"y"`
+	Name    string   `json:"name,omitempty"`    // variável do GET
+	Text    string   `json:"text,omitempty"`    // texto do SAY / rótulo do BUTTON
+	Value   string   `json:"value,omitempty"`   // valor atual do GET
+	Picture string   `json:"picture,omitempty"` // PICTURE do GET
+	Width   float64  `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
+	Index   int      `json:"index"`             // índice do BUTTON
+	Options []string `json:"options,omitempty"` // combo/radio: Value é o índice 1-based da opção
 
 	valType string        // C | N | L — tipo original do GET para converter de volta
 	action  advplrt.Value // codeblock do ACTION (button)
@@ -181,12 +182,13 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	if !ok {
 		return fmt.Errorf("MSDIALOG: requer o modo web (advplc serve)")
 	}
-	if dlg.onInit != nil {
-		if _, isBlock := dlg.onInit.(*advplrt.CodeBlockValue); isBlock {
-			if _, err := v.evalBlock(dlg.onInit); err != nil {
-				fmt.Printf("MSDIALOG ON INIT: %v\n", err)
-			}
+	// Os blocos rodam nesta VM (callBlockSync): ON INIT e ACTION gravam nas
+	// variáveis do programa (nOpc := 1) e o erro deles volta ao programa.
+	if isBlock(dlg.onInit) {
+		if _, err := v.callBlockSync(dlg.onInit); err != nil {
+			return err
 		}
+		dlg.onInit = nil // EnchoiceBar no ON INIT não pode duplicar botões
 	}
 
 	spec := buildDialogSpec(dlg)
@@ -217,9 +219,9 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	if act.Action == "button" {
 		for _, ctl := range dlg.controls {
 			if ctl.Kind == "button" && ctl.Index == act.Index && ctl.action != nil {
-				if _, isBlock := ctl.action.(*advplrt.CodeBlockValue); isBlock {
-					if _, err := v.evalBlock(ctl.action); err != nil {
-						fmt.Printf("MSDIALOG ACTION: %v\n", err)
+				if isBlock(ctl.action) {
+					if _, err := v.callBlockSync(ctl.action); err != nil {
+						return err
 					}
 				}
 			}

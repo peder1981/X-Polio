@@ -362,10 +362,10 @@ func TestDBEValIteratesPerRecord(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
 	v.SetDBEngine(eng)
 
-	// Create a codeblock with a dummy function name (won't execute, but that's ok)
-	block := &advplrt.CodeBlockValue{
-		Params:   []string{"ignored"},
-		FuncName: "__DUMMY_BLOCK",
+	// Bloco real: DbEval propaga o erro de um bloco que não executa.
+	block, err := v.evalMacroString("{|| .T. }")
+	if err != nil {
+		t.Fatalf("bloco: %v", err)
 	}
 
 	// Record starting position (should be at top after SelectArea, before DBEval)

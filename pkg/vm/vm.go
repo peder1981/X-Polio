@@ -118,6 +118,26 @@ type VM struct {
 	frames                []*CallFrame
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
+	mvcActive             *mvcModel                // modelo MVC ativo (FWModelActive)
+	trans                 []tranEntry              // Begin Transaction abertos (o [0] é o mais externo)
+	fieldTypes            map[string]map[string]dbaccessFieldType // TCSetField por alias (desta VM)
+	frameBase             int                      // frames guardados fora da pilha isolada de uma macro
+	tranDisarmed          bool                     // DisarmTransaction() chamado na transação aberta
+	sx8                   []sx8Res                 // números de GetSXENum ainda não confirmados
+	autoLog               []string                 // log da rotina automática (AutoGrLog/MostraErro)
+	autoDepth             int                      // > 0 dentro de MsExecAuto
+	funName               string                   // SetFunName
+	batchFecha            bool                     // FechaBatch() chamado no FormBatch aberto
+	legacyPrn             *legacyPrint             // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
+	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
+	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
+	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
+	bcOwned               atomic.Bool // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
+	macroCache            map[string]string        // fonte da macro -> função compilada
+	macroSeq              int
+	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
+	readVar               string        // ReadVar(): "M->CAMPO" em validação
+	mvcIncAlt             bool          // INCLUI/ALTERA foram criadas pelo MVC
 	classes               map[string]*advplrt.ClassDef
 	methodBodies          map[string]interface{}
 	uiEnabled             bool
@@ -134,6 +154,8 @@ type VM struct {
 	argCounter            int            // counts args pushed for current call
 	mvcModels             map[int]*mvc.FWFormModel
 	mvcViews              map[int]*mvc.FWFormView
+	viewActive            *mvcView  // FWViewActive
+	mvcUI                 MVCViewUI // tela do FWExecView (senão o uiProvider, se implementar)
 	mvcBrowses            map[int]*mvc.FWFormBrowse
 	mvcNextID             int
 	dbFactory             func() DBEngine               // cria um engine próprio por job (StartJob)
@@ -409,6 +431,7 @@ func (v *VM) compartilhaGlobais(job *VM) {
 }
 
 func (v *VM) newChildVM() (*VM, func(), error) {
+	v.bcOwned.Store(false) // a filha passa a compartilhar v.bc
 	job := NewVM(v.bc, false)
 	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory
@@ -438,6 +461,7 @@ func (v *VM) newChildVM() (*VM, func(), error) {
 // MSDIALOG): mesma goroutine do pai, sem concorrência, então reaproveita o
 // engine e a conexão do pai em vez de abrir uma conexão por avaliação.
 func (v *VM) newChildVMShared() (*VM, func()) {
+	v.bcOwned.Store(false) // a filha passa a compartilhar v.bc
 	job := NewVM(v.bc, false)
 	v.compartilhaGlobais(job)
 	job.dbFactory = v.dbFactory
@@ -724,6 +748,12 @@ func (v *VM) Run() (advplrt.Value, error) {
 	if debugVM {
 		fmt.Fprintf(os.Stderr, "[VM] Run() runLoop() returned: result=%v, err=%v\n", result, err)
 	}
+	v.dropWorkTables()
+	for len(v.sx8) > 0 { // GetSXENum sem Confirm/Rollback: libera a reserva
+		if serr := v.endSX8(false); serr != nil && err == nil {
+			err = serr
+		}
+	}
 
 	// Espera jobs em background (StartJob lWait=.F.) antes de encerrar —
 	// num processo CLI, sair da main mataria os jobs silenciosamente. Se a
@@ -907,6 +937,22 @@ func (v *VM) runLoop() (advplrt.Value, error) {
 // (Private/Public) restaurados via restoreDynFrame antes de ser removido,
 // para que um Throw dentro de uma chamada aninhada capturado por um
 // Try/Catch do chamador não deixe o dynEnv corrompido.
+// catchAbove: num laço síncrono (bloco, PE, evento chamados de Go), o erro
+// só é capturado por um Try/Catch de frame acima de baseDepth — o
+// handleCatch, sem limite, desenrolaria frames do chamador Go.
+func (v *VM) catchAbove(err error, baseDepth int) bool {
+	advErr, ok := err.(*advplrt.ErrorValue)
+	if !ok {
+		return false
+	}
+	for i := len(v.frames) - 1; i >= baseDepth; i-- {
+		if len(v.frames[i].TryCatches) > 0 {
+			return v.handleCatch(advErr)
+		}
+	}
+	return false
+}
+
 func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 	for len(v.frames) > 0 {
 		frame := v.frames[len(v.frames)-1]
@@ -922,6 +968,9 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 			}
 			frame.IP = tc.CatchIP
 			v.current = frame
+			if err := v.tranUnwind(len(v.frames), i); err != nil { // Begin Transaction abandonados pelo erro
+				errVal.Description += " (rollback falhou: " + err.Error() + ")"
+			}
 			return true
 		}
 		// Este frame não tem Try/Catch ativo: descarta e sobe para o
@@ -933,6 +982,11 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 		}
 	}
 	v.current = nil
+	// só os blocos desta pilha: numa macro isolada, os de fora ficam para
+	// o chamador, que recebe o erro
+	if err := v.tranUnwind(0, 1<<30); err != nil {
+		errVal.Description += " (rollback falhou: " + err.Error() + ")"
+	}
 	return false
 }
 
@@ -1319,7 +1373,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_DB_SELECT:
 		v.currentAlias = instr.Str
 		if v.dbEngine != nil {
-			v.dbEngine.SelectArea(instr.Str)
+			v.dbEngine.SelectArea(v.physAlias(instr.Str))
 		}
 	case compiler.OP_DB_SEEK:
 		if v.dbEngine != nil {
@@ -1332,14 +1386,33 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if v.dbEngine != nil {
 			count := int(advplrt.ToFloat(v.pop()))
 			v.dbEngine.Skip(count)
+			if len(v.navFilter) > 0 {
+				dir := 1
+				if count < 0 {
+					dir = -1
+				}
+				if err := v.skipFiltered(dir); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_DB_GOTOP:
 		if v.dbEngine != nil {
 			v.dbEngine.GoTop()
+			if len(v.navFilter) > 0 {
+				if err := v.skipFiltered(1); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_DB_GOBOTTOM:
 		if v.dbEngine != nil {
 			v.dbEngine.GoBottom()
+			if len(v.navFilter) > 0 {
+				if err := v.skipFiltered(-1); err != nil {
+					return err
+				}
+			}
 		}
 	case compiler.OP_EOF:
 		if v.dbEngine != nil {
@@ -1354,20 +1427,69 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(advplrt.True)
 		}
 	case compiler.OP_FIELD_GET:
+		dynAlias := ""
+		if instr.Arg == 1 {
+			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
 		if v.dbEngine != nil {
-			val, err := v.dbEngine.FieldGet(instr.Str)
-			if err != nil {
+			alias, field := splitFieldRef(instr.Str)
+			if instr.Arg == 1 {
+				alias = dynAlias
+			}
+			var val advplrt.Value
+			if err := v.withArea(alias, func() (err error) {
+				val, err = v.dbEngine.FieldGet(field)
+				return err
+			}); err != nil {
 				return err
 			}
-			v.push(val)
+			conv, err := v.tcField(alias, field, val)
+			if err != nil {
+				return advplrt.NewError(err.Error())
+			}
+			v.push(conv)
 		} else {
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_FIELD_PUT:
+		dynAlias := ""
+		if instr.Arg == 1 {
+			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
 		val := v.pop()
 		if v.dbEngine != nil {
-			if err := v.dbEngine.FieldPut(instr.Str, val); err != nil {
+			alias, field := splitFieldRef(instr.Str)
+			if instr.Arg == 1 {
+				alias = dynAlias
+			}
+			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
+			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
 				return err
+			}
+		}
+	case compiler.OP_AREA_ENTER:
+		alias := instr.Str
+		if instr.Arg == 1 {
+			alias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
+		v.areaStack = append(v.areaStack, v.currentAlias)
+		if alias != "" && !strings.EqualFold(alias, v.currentAlias) && v.dbEngine != nil {
+			if err := v.selectImplicit(alias); err != nil {
+				return err
+			}
+			v.currentAlias = alias
+		}
+	case compiler.OP_AREA_LEAVE:
+		if n := len(v.areaStack); n > 0 {
+			prev := v.areaStack[n-1]
+			v.areaStack = v.areaStack[:n-1]
+			if !strings.EqualFold(prev, v.currentAlias) && v.dbEngine != nil {
+				if prev != "" {
+					if err := v.selectImplicit(prev); err != nil {
+						return err
+					}
+				}
+				v.currentAlias = prev
 			}
 		}
 	case compiler.OP_REC_LOCK:
@@ -1489,12 +1611,29 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_LOAD_DYN:
 		if val, ok := v.dynEnv[instr.Str]; ok {
 			v.push(val)
+		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
+			// nome sem declaração e sem variável: campo da área corrente
+			val, err := v.dbEngine.FieldGet(instr.Str)
+			if err != nil {
+				return err
+			}
+			conv, err := v.tcField("", instr.Str, val)
+			if err != nil {
+				return advplrt.NewError(err.Error())
+			}
+			v.push(conv)
 		} else {
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_STORE_DYN:
 		v.dynEnv[instr.Str] = v.pop()
 	case compiler.OP_DECL_DYN:
+		if instr.Arg == 1 { // Public: global, nasce .F., redeclarar mantém o valor
+			if _, had := v.dynEnv[instr.Str]; !had {
+				v.dynEnv[instr.Str] = advplrt.False
+			}
+			break
+		}
 		prev, had := v.dynEnv[instr.Str]
 		if v.current != nil {
 			v.current.dynRestore = append(v.current.dynRestore, dynBinding{name: instr.Str, had: had, prev: prev})
@@ -2445,6 +2584,21 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 	if st, ok := obj.Native.(*oRestState); ok {
 		return v.callORestMethod(obj, st, upperMethod, args)
 	}
+	if m, ok := obj.Native.(*mvcModel); ok {
+		return v.callMvcModelMethod(m, upperMethod, args)
+	}
+	if sub, ok := obj.Native.(*mvcSub); ok {
+		return v.callMvcSubMethod(sub, upperMethod, args)
+	}
+	if st, ok := obj.Native.(*mvcStruct); ok {
+		return v.callMvcStructMethod(st, obj, upperMethod, args)
+	}
+	if vw, ok := obj.Native.(*mvcView); ok {
+		return v.callMvcViewMethod(vw, upperMethod, args)
+	}
+	if isMvcEvent(obj) {
+		return v.callMvcEventMethod(obj, upperMethod)
+	}
 	if isPoClass(className) {
 		return v.callPoMethod(obj, upperMethod, args)
 	}
@@ -2455,6 +2609,24 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callJsonObjectMethod(obj, upperMethod, args)
 	case "FWGridProcess":
 		return v.callGridProcessMethod(obj, upperMethod, args)
+	case "FWTemporaryTable":
+		return v.callTmpTableMethod(obj, upperMethod, args)
+	case "FWRest":
+		return v.callFWRestMethod(obj, upperMethod, args)
+	case "TButton", "TBrush":
+		return v.callTButtonMethod(obj, upperMethod, args)
+	case "TReport", "TRSection", "TRCell", "TRFunction", "TRBreak", "TRPage":
+		return v.callTRMethod(obj, upperMethod, args)
+	case "TFont":
+		return v.callFontMethod(obj, upperMethod, args)
+	case "TMSPrinter", "FWMsPrinter":
+		return v.callPrinterMethod(obj, upperMethod, args)
+	case "FWMsExcel":
+		return v.callFWExcelMethod(obj, upperMethod, args)
+	case "MsExcel", "MsExcelWorkBooks":
+		return v.callMsExcelMethod(obj, upperMethod, args)
+	case "MsNewProcess":
+		return v.callMsNewProcessMethod(obj, upperMethod, args)
 	case "FWMBrowse":
 		return v.callFormBrowseMethod(obj, upperMethod, args)
 	case "MsDialog":
@@ -2837,15 +3009,11 @@ func (v *VM) builtinNativeObject(upperName string) (*advplrt.ObjectValue, bool) 
 		obj.Props["GENCODE"] = advplrt.NewNumber(0)
 		return obj, true
 	case "FWFORMMODEL":
-		obj := advplrt.NewObject("FWFormModel", nil)
-		obj.Props["NAME"] = advplrt.NewString("")
-		obj.Props["_MODELID"] = advplrt.NewNumber(0)
-		return obj, true
+		return newMvcModelObject("FWFormModel"), true
+	case "MPFORMMODEL":
+		return newMvcModelObject("MPFormModel"), true
 	case "FWFORMVIEW":
-		obj := advplrt.NewObject("FWFormView", nil)
-		obj.Props["NAME"] = advplrt.NewString("")
-		obj.Props["_VIEWID"] = advplrt.NewNumber(0)
-		return obj, true
+		return newMvcViewObject(), true
 	case "FWFORMBROWSE":
 		obj := advplrt.NewObject("FWFormBrowse", nil)
 		obj.Props["NAME"] = advplrt.NewString("")
@@ -3012,6 +3180,9 @@ func (v *VM) callBlockSync(cb advplrt.Value, args ...advplrt.Value) (advplrt.Val
 		instr := v.current.Code[v.current.IP]
 		v.current.IP++
 		if err := v.execute(instr); err != nil {
+			if v.catchAbove(err, baseDepth) {
+				continue
+			}
 			v.unwindFramesTo(baseDepth)
 			v.current = savedCurrent
 			return advplrt.Nil, err
@@ -3075,6 +3246,9 @@ func (v *VM) unwindFramesTo(baseDepth int) {
 func (v *VM) doReturn(val advplrt.Value) error {
 	// Pop frame
 	oldFrame := v.current
+	if err := v.tranOnReturn(); err != nil {
+		return err
+	}
 	// restaura os bindings dinâmicos (Private/Public) criados neste frame
 	v.restoreDynFrame(oldFrame)
 	v.frames = v.frames[:len(v.frames)-1]
@@ -3106,4 +3280,42 @@ func chaveProp(o *advplrt.ObjectValue, nome string) string {
 		}
 	}
 	return up
+}
+
+func splitFieldRef(ref string) (alias, field string) {
+	if i := strings.Index(ref, "->"); i > 0 {
+		return ref[:i], ref[i+2:]
+	}
+	return "", ref
+}
+
+// withArea roda fn com a área do alias selecionada e volta para a área
+// corrente (os engines guardam a posição de cada área).
+// ponytail: cada troca relê a tabela inteira no engine local; cache por
+// área com invalidação em escrita quando o custo aparecer.
+// selectImplicit troca de área sem reler a tabela quando o engine sabe
+// (SelectAreaCached): ALIAS->CAMPO, ALIAS->(expr), RecLock(cAlias).
+func (v *VM) selectImplicit(alias string) error {
+	alias = v.physAlias(alias)
+	if e, ok := v.dbEngine.(interface{ SelectAreaCached(string) error }); ok {
+		return e.SelectAreaCached(alias)
+	}
+	return v.dbEngine.SelectArea(alias)
+}
+
+func (v *VM) withArea(alias string, fn func() error) error {
+	if alias == "" || strings.EqualFold(alias, v.currentAlias) {
+		return fn()
+	}
+	prev := v.currentAlias
+	if err := v.selectImplicit(alias); err != nil {
+		return err
+	}
+	err := fn()
+	if prev != "" {
+		if e2 := v.selectImplicit(prev); err == nil {
+			err = e2
+		}
+	}
+	return err
 }

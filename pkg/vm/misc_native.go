@@ -115,7 +115,7 @@ func (v *VM) registerMiscNatives(natives map[string]func(args []advplrt.Value) (
 						return advplrt.NewNumber(2), nil // SE_ERR_FNF
 					}
 				}
-				return startAndReturn([]string{shellOpenCommand(), file}, dir)
+				return startAndReturn(openArgv(file), dir)
 			}
 		}
 		argv := []string{file}
@@ -356,6 +356,15 @@ var (
 )
 
 // shellOpenCommand devolve o comando de "abrir com a associação padrão" do SO.
+// openArgv: comando que abre o arquivo/URL pelo programa padrão do SO. No
+// Windows o rundll32 precisa do ponto de entrada url.dll,FileProtocolHandler.
+func openArgv(file string) []string {
+	if runtime.GOOS == "windows" {
+		return []string{"rundll32", "url.dll,FileProtocolHandler", file}
+	}
+	return []string{shellOpenCommand(), file}
+}
+
 func shellOpenCommand() string {
 	switch runtime.GOOS {
 	case "windows":

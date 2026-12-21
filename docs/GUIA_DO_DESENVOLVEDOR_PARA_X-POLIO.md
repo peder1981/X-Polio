@@ -185,7 +185,8 @@ Detecta se o source é UTF-8 válido. Se não, assume CP-1252 e converte usando 
 | `#else` / `#endif` | Controle de ramos condicionais |
 | `#xcommand ... => ...` / `#command` | Macro DSL: pattern → result template (recompilação automática de código) |
 | `#xtranslate ... => ...` / `#translate` | Similar a #command para tradução de tokens |
-| `BEGINSQL [ALIAS nome]` | Coleta SQL até ENDSQL; converte em string-building X-Polio |
+| `BEGINSQL [ALIAS nome]` | Coleta SQL até ENDSQL; macros `%table%`, `%xFilial%`, `%notDel%`, `%Exp%`, `%nolock%`, `%Order%`, `%noparser%` viram chamadas de runtime; com ALIAS (literal ou variável) a consulta é aberta na área (`__BEGINSQL`), e `COLUMN x AS tipo` vira `TCSetField` |
+| `#pragma TCSQLEXEC NUMERIC\|LOGICAL` | Força o tipo de retorno do `TCSqlExec` no resto do fonte (ver `TCSQLEXEC`) |
 | Continuação de linha (`;` no final) | Junta próxima linha física |
 
 #### Command Rules Engine (#xcommand)
@@ -769,17 +770,18 @@ existindo para diálogos tradicionais).
 | `FIELDPOS(field)` | string | Number | Position of field |
 | `FIELDNAME()` | — | String | (stub) |
 | `XFILIAL(alias)` | optional string | string | Filial filter |
-| `TCSQLEXEC(query)` | string | Bool | Raw SQL execute. Erro de SQL devolve `.F.` (não encerra o programa) e a mensagem fica em `TCSqlError()`; um `BEGIN; ...; COMMIT;` que falha no meio é desfeito (4.8.6) |
+| `TCSQLEXEC(query)` | string | Bool ou Number | Raw SQL execute. Pelo uso no fonte: comparado com número ou guardado em variável `n*` devolve número (0 ok, -1 erro, como no Protheus); nos demais casos devolve lógico. Erro de SQL devolve `.F.` (não encerra o programa) e a mensagem fica em `TCSqlError()`; um `BEGIN; ...; COMMIT;` que falha no meio é desfeito (4.8.6) |
 | `TCSQLQUERY(query)` | string | array | Raw SQL query → JsonObject[] |
 
 #### MVC Functions
 
 | Função | Args | Retorno | Descrição |
 |--------|------|---------|-----------|
-| `FWFORMMODEL(name)` | string | Object | Cria FWFormModel |
-| `FWFORMVIEW(name, model)` | 2 strings | Object | Cria FWFormView |
+| `MPFORMMODEL`/`FWFORMMODEL(id)` | string | Object | Modelo MVC completo: campos, grid, relação, validações, `AddCalc`, eventos, commit transacional |
+| `FWFORMVIEW(model)` | Object | Object | View MVC; `FWExecView` interativo na web e no Fyne |
 | `FWFORMBROWSE(name, model)` | 2 strings | Object | Cria FWFormBrowse |
-| `FWFORMSTRUCT()` | — | Object | Form struct (stub) |
+| `FWFORMSTRUCT(n, alias)` | number, string | Object | Estrutura pelo SX3 (ou colunas físicas), com gatilhos SX7 e validações |
+| `FWLOADMODEL`/`FWMODELACTIVE`/`FWFLDGET`/`FWFLDPUT`/`FWMVCROTAUTO` | — | — | Ver `CHANGELOG.md` 6.2.0 |
 | `FWMBROWSE()` | — | Object | FWMBrowse object |
 | `VIEWDEF()` | — | Nil | Scaffolding stub |
 | `AXCADASTRO()` | — | Nil | Cadastro stub |
@@ -1825,7 +1827,7 @@ batch/CI que não podem depender de um display disponível.
 | `FWLIBVERSION()` | `"1.0.0"` | Hardcoded version |
 | Todas funções `MP*` | Nil/Bool/String stub | Módulos MultiPrint não carregados |
 | `FWRESTAREA/FWGETAREA/etc.` | Nil/String/Array | Framework apps stubs |
-| `ChangeQuery/TcSqlExec/TcSqlQuery` | Nil/Bool | Via SQLEngine interface em browse.go, não no workarea DBEngine |
+| `ChangeQuery` | String | Devolve a consulta sem tradução de dialeto |
 | Variadas funções FW* de framework | Valores placeholder | Funções de UI complexa (FWTreeView, FWTabs, etc.) |
 | `FWTreeview` | Nil (stub) | Não mapeado na VM (classe não registrada) |
 

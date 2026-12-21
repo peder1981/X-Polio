@@ -152,7 +152,6 @@ type dbAccessState struct {
 	mspErr     string                     // MSParseError
 	config     map[string]string          // TCConfig (chave -> valor)
 	params     map[string]string          // TOP_PARAM equivalente (TCSetParam)
-	fieldTypes map[string]map[string]dbaccessFieldType // TCSetField por alias
 	srvMap     map[string]string          // TCSrvMap: alias -> lista de campos
 	txDepth    int                        // TCCommit: transações aninhadas
 	replayOn   bool                       // TCSQLReplay: coleta ativa
@@ -170,7 +169,6 @@ func newDbaccessState() *dbAccessState {
 		maxMap:     25,
 		config:     dbaccessDefaultConfig(),
 		params:     make(map[string]string),
-		fieldTypes: make(map[string]map[string]dbaccessFieldType),
 		srvMap:     make(map[string]string),
 	}
 }
@@ -205,7 +203,6 @@ func resetDbaccessState() {
 	dbstate.txDepth = 0
 	dbstate.replayOn = false
 	dbstate.params = make(map[string]string)
-	dbstate.fieldTypes = make(map[string]map[string]dbaccessFieldType)
 	dbstate.srvMap = make(map[string]string)
 	dbstate.config = dbaccessDefaultConfig()
 }
@@ -824,7 +821,7 @@ func (v *VM) registerDbaccessNatives(natives map[string]func(args []advplrt.Valu
 	// TCSetField(cAlias, cField, cType, [nSize], [nPrecision]) -> uRet
 	// Define o tratamento de tipo de uma coluna de query (estado global).
 	natives["TCSETFIELD"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		cAlias := getArgString(args, 0, "")
+		cAlias := strings.ToUpper(strings.TrimSpace(getArgString(args, 0, "")))
 		cField := strings.ToUpper(getArgString(args, 1, ""))
 		cType := strings.ToUpper(getArgString(args, 2, ""))
 		nSize := int(advplrt.ToFloat(getArg(args, 3)))
@@ -837,12 +834,14 @@ func (v *VM) registerDbaccessNatives(natives map[string]func(args []advplrt.Valu
 				return advplrt.Nil, nil
 			}
 		}
-		dbstate.mu.Lock()
-		if dbstate.fieldTypes[cAlias] == nil {
-			dbstate.fieldTypes[cAlias] = make(map[string]dbaccessFieldType)
+		// por VM: no advplc serve cada sessão tem os próprios aliases
+		if v.fieldTypes == nil {
+			v.fieldTypes = map[string]map[string]dbaccessFieldType{}
 		}
-		dbstate.fieldTypes[cAlias][cField] = dbaccessFieldType{cType: cType, size: nSize, precision: nPrecision}
-		dbstate.mu.Unlock()
+		if v.fieldTypes[cAlias] == nil {
+			v.fieldTypes[cAlias] = make(map[string]dbaccessFieldType)
+		}
+		v.fieldTypes[cAlias][cField] = dbaccessFieldType{cType: cType, size: nSize, precision: nPrecision}
 		return advplrt.Nil, nil
 	}
 

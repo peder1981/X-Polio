@@ -104,6 +104,13 @@ func (p *TerminalUIProvider) MsgAlert(msg, title string) {
 	p.note(title, msg, "Alert")
 }
 
+// DeliverFile implementa vm.FileDeliverer: no terminal, mostra onde ficou o
+// arquivo gerado (planilha, relatório).
+func (p *TerminalUIProvider) DeliverFile(path string) error {
+	p.note("Arquivo gerado", path, "Arquivo")
+	return nil
+}
+
 // note blocks on an acknowledgment ("OK") — matches the Fyne/web
 // providers, where MsgInfo/MsgStop/MsgAlert are real modal dialogs the
 // user has to dismiss, not a fire-and-forget console print.
@@ -428,4 +435,92 @@ func (p *TerminalUIProvider) Browse(spec []byte) []byte {
 			return marshalBrowseAction(browseAction{Action: "close"})
 		}
 	}
+}
+
+// --- MSDIALOG / ParamBox / Pergunte / Aviso (vm.DialogUI) ---
+
+// termDialogFields monta os campos huh do diálogo: cada linha com campo vira
+// um campo titulado pelo rótulo; linha só de texto vira nota. vals/checks
+// guardam o valor editado de cada campo, pelo nome.
+func termDialogFields(spec *dialogSpec) ([]huh.Field, map[string]*string, map[string]*bool) {
+	var fields []huh.Field
+	vals, checks := map[string]*string{}, map[string]*bool{}
+	for _, row := range spec.Rows {
+		var rotulo []string
+		for _, ctl := range row {
+			if ctl.Kind == "say" {
+				rotulo = append(rotulo, ctl.Text)
+				continue
+			}
+			title := strings.Join(rotulo, " ")
+			rotulo = nil
+			switch ctl.Kind {
+			case "check":
+				b := ctl.Value == "T"
+				checks[ctl.Name] = &b
+				fields = append(fields, huh.NewConfirm().Title(title).Affirmative("Sim").Negative("Não").Value(&b))
+			case "combo", "radio":
+				s := ctl.Value
+				vals[ctl.Name] = &s
+				opts := make([]huh.Option[string], len(ctl.Options))
+				for i, o := range ctl.Options {
+					opts[i] = huh.NewOption(o, strconv.Itoa(i+1))
+				}
+				fields = append(fields, huh.NewSelect[string]().Title(title).Options(opts...).Value(&s))
+			case "memo":
+				s := ctl.Value
+				vals[ctl.Name] = &s
+				fields = append(fields, huh.NewText().Title(title).Value(&s))
+			default:
+				s := ctl.Value
+				vals[ctl.Name] = &s
+				fields = append(fields, huh.NewInput().Title(title).Value(&s))
+			}
+		}
+		if len(rotulo) > 0 {
+			fields = append(fields, huh.NewNote().Description(strings.Join(rotulo, " ")))
+		}
+	}
+	return fields, vals, checks
+}
+
+func termDialogData(vals map[string]*string, checks map[string]*bool) map[string]string {
+	data := make(map[string]string, len(vals)+len(checks))
+	for k, s := range vals {
+		data[k] = *s
+	}
+	for k, b := range checks {
+		data[k] = "F"
+		if *b {
+			data[k] = "T"
+		}
+	}
+	return data
+}
+
+// Dialog implementa vm.DialogUI no terminal: os campos num formulário e, no
+// fim, a escolha do botão. Ctrl+C/Esc fecha sem botão (action "close").
+func (p *TerminalUIProvider) Dialog(specJSON []byte) []byte {
+	var spec dialogSpec
+	if err := json.Unmarshal(specJSON, &spec); err != nil {
+		return nil
+	}
+	fields, vals, checks := termDialogFields(&spec)
+	act := dialogAction{Action: "close"}
+	botao := 0
+	if len(spec.Buttons) > 0 {
+		opts := make([]huh.Option[int], len(spec.Buttons))
+		for i, b := range spec.Buttons {
+			opts[i] = huh.NewOption(b.Text, i)
+		}
+		fields = append(fields, huh.NewSelect[int]().Title("Ação").Options(opts...).Value(&botao))
+	}
+	if len(fields) > 0 {
+		form := huh.NewForm(huh.NewGroup(fields...).Title(spec.Title)).WithTheme(huh.ThemeCharm()).WithKeyMap(ptKeyMap)
+		if err := form.Run(); err == nil && len(spec.Buttons) > 0 {
+			act = dialogAction{Action: "button", Index: botao, Data: termDialogData(vals, checks)}
+		}
+	}
+	out, _ := json.Marshal(act)
+	return out
 }

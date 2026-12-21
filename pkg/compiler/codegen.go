@@ -39,6 +39,7 @@ type Compiler struct {
 	namespace       string
 	usingNamespaces []string
 	loopStack       []*loopContext
+	tranDepth       int // Begin Transaction abertos no ponto atual do código
 	// fileStatics: Static declarados no nível do arquivo -> índice global.
 	// Dentro das funções esses nomes leem/gravam a global (antes caíam na
 	// busca dinâmica de Private/Public e não enxergavam o valor).
@@ -92,6 +93,7 @@ func progFileName(prog *ast.Program) string {
 type loopContext struct {
 	breakJumps    []int // patch -> fim do loop
 	continueJumps []int // patch -> alvo de continuacao (incremento/condicao)
+	tranDepth     int   // Begin Transaction abertos ao entrar no loop
 }
 
 type funcContext struct {
@@ -162,6 +164,40 @@ func Compile(program *ast.Program) (*Bytecode, error) {
 		return nil, err
 	}
 	return c.bc, nil
+}
+
+// CompileInto compila prog acrescentando ao bytecode base (macro `&` em
+// tempo de execução): o código novo enxerga as funções e classes do
+// programa, e os codeblocks criados nele continuam chamáveis depois.
+// inPlace=false trabalha sobre uma cópia (o base pode estar compartilhado
+// com outras VMs); inPlace=true acrescenta no próprio base (só quem é dono
+// exclusivo dele). funcIdx é a base dos nomes __codeblock_N, para não
+// colidir com os do programa.
+func CompileInto(base *Bytecode, prog *ast.Program, funcIdx int, inPlace bool) (*Bytecode, error) {
+	nb := base
+	if !inPlace {
+		cp := *base
+		cp.Constants = append(make([]Constant, 0, len(base.Constants)+64), base.Constants...)
+		cp.Code = append(make([]Instruction, 0, len(base.Code)+256), base.Code...)
+		cp.Functions = make(map[string]*FunctionInfo, len(base.Functions)+8)
+		for k, f := range base.Functions {
+			cp.Functions[k] = f
+		}
+		nb = &cp
+	}
+	mainOff, numGlobals, projStatics := nb.MainOffset, nb.NumGlobals, nb.ProjectStatics
+	c := New()
+	c.bc = nb
+	c.nextFuncIdx = funcIdx
+	err := c.compileProgram(prog)
+	nb.MainOffset, nb.ProjectStatics = mainOff, projStatics
+	if nb.NumGlobals < numGlobals {
+		nb.NumGlobals = numGlobals
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nb, nil
 }
 
 // CompileProject compila vários programas num único bytecode, como um repositório:
@@ -867,6 +903,9 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 			return fmt.Errorf("Exit fora de um loop (linha %d)", s.Loc.Line)
 		}
 		top := c.loopStack[len(c.loopStack)-1]
+		if err := c.closeTrans(top, s.Loc); err != nil {
+			return err
+		}
 		top.breakJumps = append(top.breakJumps, c.emitJump(OP_JUMP, s.Loc.Line))
 		return nil
 	case *ast.LoopStmt:
@@ -874,6 +913,9 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 			return fmt.Errorf("Loop fora de um loop (linha %d)", s.Loc.Line)
 		}
 		top := c.loopStack[len(c.loopStack)-1]
+		if err := c.closeTrans(top, s.Loc); err != nil {
+			return err
+		}
 		top.continueJumps = append(top.continueJumps, c.emitJump(OP_JUMP, s.Loc.Line))
 		return nil
 	case *ast.BreakStmt:
@@ -922,14 +964,20 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 }
 
 func (c *Compiler) compileVarDecl(s *ast.VarDecl) error {
+	tcsqlAssign(s.Name, s.Value)
 	scope := strings.ToLower(s.Scope)
 	if scope == "private" || scope == "public" {
-		c.emit(OP_DECL_DYN, 0, 0, s.Name, s.Loc.Line)
+		// Arg 1 = Public: não é liberada no Return da função que a criou.
+		pub := 0
+		if scope == "public" {
+			pub = 1
+		}
+		c.emit(OP_DECL_DYN, pub, 0, strings.ToUpper(s.Name), s.Loc.Line)
 		if s.Value != nil {
 			if err := c.compileExpr(s.Value); err != nil {
 				return err
 			}
-			c.emit(OP_STORE_DYN, 0, 0, s.Name, s.Loc.Line)
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(s.Name), s.Loc.Line)
 		}
 		return nil
 	}
@@ -991,6 +1039,7 @@ func emitDefaultValue(c *Compiler, typeName, varName string, line int) {
 }
 
 func (c *Compiler) compileAssign(s *ast.AssignStmt) error {
+	tcsqlAssign(targetName(s.Target), s.Value)
 	if err := c.compileExpr(s.Value); err != nil {
 		return err
 	}
@@ -1018,7 +1067,7 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 				c.emit(OP_STORE_LOCAL, idx, 0, target.Name, line)
 			}
 		} else {
-			c.emit(OP_STORE_DYN, 0, 0, target.Name, line)
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Name), line)
 		}
 	case *ast.PropertyAccess:
 		if err := c.compileExpr(target.Object); err != nil {
@@ -1037,7 +1086,19 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		c.emit(OP_LOAD_SELF, 0, 0, "", line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)
 	case *ast.FieldAccess:
-		c.emit(OP_FIELD_PUT, 0, 0, target.Field, line)
+		// M->X / MEMVAR->X: variável de memória (Private/Public), não campo.
+		if isMemVarAlias(target.Alias) {
+			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Field), line)
+			break
+		}
+		if target.AliasExpr != nil {
+			if err := c.compileExpr(target.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_FIELD_PUT, 1, 0, target.Field, line)
+			break
+		}
+		c.emit(OP_FIELD_PUT, 0, 0, fieldRef(target), line)
 	case *ast.MacroExp:
 		// Macro/dynamic assignment (&cVar := x) has no addressable storage
 		// in this VM yet — drop the value rather than fail compilation.
@@ -1130,7 +1191,7 @@ func (c *Compiler) compileFor(s *ast.ForStmt) error {
 	exitJump := c.emitJump(OP_JUMP_IF_FALSE, s.Loc.Line)
 
 	// Body
-	ctx := &loopContext{}
+	ctx := &loopContext{tranDepth: c.tranDepth}
 	c.loopStack = append(c.loopStack, ctx)
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1197,7 +1258,7 @@ func (c *Compiler) compileWhile(s *ast.WhileStmt) error {
 	}
 	exitJump := c.emitJump(OP_JUMP_IF_FALSE, s.Loc.Line)
 
-	ctx := &loopContext{}
+	ctx := &loopContext{tranDepth: c.tranDepth}
 	c.loopStack = append(c.loopStack, ctx)
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1321,7 +1382,30 @@ func (c *Compiler) compileTryCatch(s *ast.TryCatchStmt) error {
 	return nil
 }
 
+// closeTrans: Loop/Exit que saem de Begin Transaction confirmam cada
+// transação aberta dentro do loop, como o fim normal do bloco.
+func (c *Compiler) closeTrans(top *loopContext, loc ast.Position) error {
+	for i := top.tranDepth; i < c.tranDepth; i++ {
+		if err := c.compileStatement(&ast.ExprStmt{Loc: loc, Expr: &ast.CallExpr{Loc: loc, Name: "ENDTRAN"}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
+	if s.Transaction {
+		c.tranDepth++
+		defer func() { c.tranDepth-- }()
+	}
+	if s.Plain {
+		for _, stmt := range s.Body {
+			if err := c.compileStatement(stmt); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, 0, "", s.Loc.Line)
 
 	for _, stmt := range s.Body {
@@ -1364,6 +1448,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		c.emit(OP_NIL, 0, 0, "", e.Loc.Line)
 	case *ast.AssignExpr:
 		// (x := expr) as a value: store, but leave a copy on the stack.
+		tcsqlAssign(targetName(e.Target), e.Value)
 		if err := c.compileExpr(e.Value); err != nil {
 			return err
 		}
@@ -1405,7 +1490,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 				c.emit(OP_LOAD_LOCAL, idx, 0, e.Name, e.Loc.Line)
 			}
 		} else {
-			c.emit(OP_LOAD_DYN, 0, 0, e.Name, e.Loc.Line)
+			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Name), e.Loc.Line)
 		}
 	case *ast.RefArg:
 		// `@nome`: mesma resolução do Ident (local, upvalue, Static de arquivo,
@@ -1424,7 +1509,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 				c.emit(OP_REF_LOCAL, idx, 0, e.Name, e.Loc.Line)
 			}
 		} else {
-			c.emit(OP_REF_DYN, 0, 0, e.Name, e.Loc.Line)
+			c.emit(OP_REF_DYN, 0, 0, strings.ToUpper(e.Name), e.Loc.Line)
 		}
 	case *ast.BinaryOp:
 		return c.compileBinaryOp(e)
@@ -1451,7 +1536,31 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_CALL_METHOD, 0, len(e.Args), e.Method, e.Loc.Line)
 	case *ast.FieldAccess:
-		c.emit(OP_FIELD_GET, 0, 0, e.Field, e.Loc.Line)
+		if isMemVarAlias(e.Alias) {
+			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Field), e.Loc.Line)
+			break
+		}
+		if e.AliasExpr != nil {
+			if err := c.compileExpr(e.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_FIELD_GET, 1, 0, e.Field, e.Loc.Line)
+			break
+		}
+		c.emit(OP_FIELD_GET, 0, 0, fieldRef(e), e.Loc.Line)
+	case *ast.AreaExpr:
+		if e.AliasExpr != nil {
+			if err := c.compileExpr(e.AliasExpr); err != nil {
+				return err
+			}
+			c.emit(OP_AREA_ENTER, 1, 0, "", e.Loc.Line)
+		} else {
+			c.emit(OP_AREA_ENTER, 0, 0, e.Alias, e.Loc.Line)
+		}
+		if err := c.compileExpr(e.Expr); err != nil {
+			return err
+		}
+		c.emit(OP_AREA_LEAVE, 0, 0, "", e.Loc.Line)
 	case *ast.ArrayLit:
 		for _, elem := range e.Elements {
 			if err := c.compileExpr(elem); err != nil {
@@ -1514,6 +1623,7 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 }
 
 func (c *Compiler) compileBinaryOp(e *ast.BinaryOp) error {
+	tcsqlCompare(e)
 	if e.Op == ".And." || e.Op == ".Or." {
 		return c.compileLogicOp(e)
 	}
@@ -1944,4 +2054,19 @@ func (c *Compiler) Compile(source string) (*Bytecode, error) {
 	}
 
 	return c.bc, nil
+}
+
+// isMemVarAlias: M-> e MEMVAR-> qualificam variável de memória (AdvPL não
+// diferencia maiúsculas; o dynEnv guarda os nomes em maiúsculas).
+func isMemVarAlias(a string) bool {
+	return strings.EqualFold(a, "M") || strings.EqualFold(a, "MEMVAR")
+}
+
+// fieldRef: "ALIAS->CAMPO" quando o alias é explícito (a VM lê/grava na
+// área do alias sem trocar a corrente); só "CAMPO" para a área corrente.
+func fieldRef(f *ast.FieldAccess) string {
+	if f.Alias == "" || f.Field == "" {
+		return f.Field
+	}
+	return f.Alias + "->" + f.Field
 }

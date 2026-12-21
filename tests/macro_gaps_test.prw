@@ -5,12 +5,13 @@
 User Function MacroGapsTest()
     Local cProcesso := "1"
     Local cPeriodo := "2"
-    Local cMyAlias
+    Local cMyAlias := GetNextAlias()
     Local cIdx := "42"
     Local nVal := &cIdx
     Local cSuf := "A"
     Local nx
     Local aArr
+    Local oSecFil
 
     ConOut("macro_eval=" + Str(nVal))
 
@@ -23,6 +24,9 @@ User Function MacroGapsTest()
     aArr := { 1, nx := 100, 3 }
     ConOut("named_param=" + Str(nx))
 
+    // A consulta do BEGIN REPORT QUERY roda de verdade: seção real e tabela.
+    oSecFil := TRSection():New(TReport():New("MACROGAP", "Gaps"), "RFT")
+    TCSqlExec("CREATE TABLE RFT (A VARCHAR(1), B VARCHAR(1), RFT_PROCES VARCHAR(1), RFT_PERIOD VARCHAR(1), D_E_L_E_T_ VARCHAR(1) DEFAULT ' ', R_E_C_N_O_ INTEGER)")
     BEGIN REPORT QUERY oSecFil
         BeginSql alias cMyAlias
             SELECT A, B

@@ -2,6 +2,179 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.2.0] - 2026-12-21
+
+Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
+
+### Added
+- **Leva 1 — funções de framework mais usadas:** `RetSqlTab`, `RetSqlDel`,
+  `RetSqlFil`, `MPSysOpenQuery` (alias automático, `aSetField`,
+  `aBindParam`), `MPSysExecScalar`, `FWIsInCallStack`/`IsInCallStack`,
+  `Lj7GetArea`/`Lj7RestArea`, `AllToChar`, `AvKey`, `FWAlertError`/
+  `Warning`/`Info`/`Success`, `MsgBox`, `MsgRun`, `MsAguarde`, `ProcRegua`,
+  `SetKey` e as abreviações `Subs`/`Subst`/`Repl`/`Trans`.
+- **Leva 2 — motor MVC completo:**
+  - Modelo: `MPFormModel`/`FWFormModel` com submodelos de campos e grid
+    (`AddFields`, `AddGrid`, `SetRelation`, navegação e edição de linhas),
+    validações (`bPre`/`bPos`/`bLinePre`/`bLinePost`, `VldData`),
+    `CommitData`/`FWFormCommit` numa transação (insert, update só do que
+    mudou, exclusão lógica com `R_E_C_D_E_L_`), `AddCalc` (totalizadores),
+    `FWLoadModel`, `FWModelActive`, `FWFldGet`/`FWFldPut`,
+    `FWSaveRows`/`FWRestRows`.
+  - Estrutura e dicionário: `FWFormStruct` pelo SX3 (ou pelas colunas
+    físicas), gatilhos do SX7, `X3_VALID`/`X3_VLDUSER`/`X3_WHEN`/
+    `X3_RELACAO`/`X3_INIT`, `FWBuildFeature`, e as funções de validação
+    `Vazio`, `NaoVazio`, `Positivo`, `Negativo`, `Pertence`, `Entre`,
+    `ExistCpo`, `ExistChav`, `Posicione`, `ReadVar`.
+  - Eventos e ponto de entrada: `FWModelEvent`/`InstallEvent` e o ponto de
+    entrada MVC (`User Function <ID do modelo>`, com `PARAMIXB`),
+    `ExistBlock`/`ExecBlock`.
+  - `FWMVCMenu` e `FWMVCRotAuto` (rotina automática, com `LINPOS` e
+    `AUTDELETA` no grid).
+  - View: `FWFormView`, `FWLoadView`, `FWViewActive`, boxes, pastas,
+    botões de usuário e ações; `FWExecView` interativo no `advplc serve`
+    (web) e na janela (Fyne). Sem tela, `FWExecView` dá erro explícito.
+  - `FWMVCDEF.CH` embutido, com as 210 constantes, quando o projeto não tem
+    o arquivo.
+  - Funciona em SQLite, Postgres, MSSQL, Oracle e via DBAccess: colunas
+    lidas por `PRAGMA`, `information_schema` ou `ALL_TAB_COLUMNS`, e campo
+    caractere gravado completado até o tamanho (no Oracle `''` é NULL).
+
+- **Leva 3 — transação, rotina automática, perguntas e parâmetros:**
+  - `Begin Transaction`/`End Transaction` abre e confirma a transação no
+    banco (aninhada conta como uma só) e desfaz se um erro abandona o
+    bloco; `DisarmTransaction`, `InTransact`.
+  - `MsExecAuto` com `lMsErroAuto`, `AutoGrLog`, `GetAutoGrLog` e
+    `MostraErro`; `GetSXENum`/`ConfirmSX8`/`RollbackSX8`; `Soma1` numérico
+    (sequência com letra ou estouro dá erro explícito).
+  - `ParamBox` (tipos 1, 2, 3, 4, 5, 6, 9 e 11), `Pergunte` (SX1) e `Aviso`
+    na web, no Fyne e no terminal, com validação, obrigatório e respostas
+    salvas no perfil do usuário; sem interface, perguntar é erro explícito.
+    O diálogo genérico ganha combo, radio, check e memo, e o terminal passa
+    a atender `MSDIALOG`.
+  - `GetMV`/`SuperGetMV`/`GetNewPar` lendo o SX6 (filial da sessão antes da
+    compartilhada, convertido pelo `X6_TIPO`) e `PutMV`.
+  - `Processa`, `RptStatus` e `MsNewProcess` executando o bloco;
+    `IncProc`/`IncRegua`/`SetRegua`.
+  - `MsSeek`, `FunName`/`SetFunName`, `IsBlind`, `RetCodUsr`, `FWIsAdmin`,
+    `RetTitle`, `GetSx3Cache`, `PesqPict`, `X3Picture`, `CriaVar`,
+    `SetPrvt`, `FormatIn`, `Separa`, `__CopyFile`, `GdFieldPos`/`Get`/`Put`,
+    `MsAdvSize`, `RpcSetType`, `RpcClearEnv`, `FWCodFil`, `UsrFullName`,
+    `ThreadID`, `RGB`, `Capital`, `FWNoAccent`, `MemoLine`, `LastDay`,
+    `FirstDate`, `DataValida`, `SplitPath`, `FT_FReadLn`/`FSkip`/`FGoTop`/
+    `FLastRec` e `VarInfo`.
+  - Tabela temporária e filtro: `FWTemporaryTable` (`SetFields`, `AddIndex`,
+    `Create`, `Delete`, `Zap`, `GetRealName`), `CriaTrab`, `IndRegua`,
+    `RetIndex`, `DbSetFilter`/`DbClearFilter` (vale em `DbSkip`, `DbGoTop`,
+    `DbGoBottom` e `DbEval`); DDL portável entre SQLite, Postgres, MSSQL e
+    Oracle, tabelas apagadas no fim da execução.
+  - `FWRest` (`Get`/`Post`/`Put`/`Delete`, `GetResult`, `GetLastError`,
+    `GetHTTPCode`, timeout padrão de 120 s).
+  - Excel: `DlgToExcel`, `FWMsExcel`/`FWMsExcelEx`/`FWMsExcelXlsx` (XML
+    Spreadsheet 2003, com linha de total), `ApOleClient`, `MsExcel`.
+  - Objetos de tela: `TButton`, `TBrush`, `EnchoiceBar`, `MsObjSize`,
+    `FormBatch`/`FechaBatch`, `LoadBitmap`, `GetResources`, `SrvDisplay`.
+  - Relatórios: `TReport`, `TRSection`, `TRCell`, `TRFunction` (`SUM`,
+    `COUNT`, `MAX`, `MIN`, `AVERAGE`, `ONPRINT`), `TRBreak`, `BEGIN REPORT
+    QUERY`, saída em PDF, planilha, HTML ou texto; impressão antiga
+    (`SetPrint`, `SetDefault`, `@ ... PSAY`, `Cabec`, `Roda`, `OurSpool`,
+    `MS_FLUSH`, `PRow`/`PCol`/`SetPrc`); `TMSPrinter`, `FWMsPrinter` e
+    `TFont` gerando PDF. Coordenadas das impressoras tratadas como 300 dpi
+    (medido nos fontes dos projetos; não confirmado no TDN).
+  - Arquivos gerados vão para `ADVPP_SPOOL_DIR` (ou o temporário do SO) e
+    são entregues ao usuário: download no navegador (`advplc serve`),
+    caminho no terminal, programa padrão do SO no desktop.
+  - **SQL embutido executa:** `BeginSql ... EndSql` abre a consulta no
+    alias (literal ou variável), com `%table%`, `%xFilial%`, `%notDel%`,
+    `%Exp%` (texto entre aspas, data `AAAAMMDD`, `"%...%"` como trecho SQL),
+    `%nolock%` (só MSSQL), `%Order%` (chave do SIX), `%noparser%` e
+    `COLUMN x AS DATE/NUMERIC/LOGICAL`.
+  - `TCSqlExec` pelo uso no fonte: devolve número (0 ok, negativo erro)
+    quando o resultado é comparado com número ou guardado em variável `n*`,
+    e lógico nos demais casos; `#pragma TCSQLEXEC NUMERIC|LOGICAL` força um
+    modo no resto do fonte.
+
+### Fixed
+- **Erro dentro de `Begin Transaction` ou `Begin WSMethod` era engolido**
+  em silêncio: o bloco compilava como `Begin Sequence` sem `Recover`.
+- **`GetMV`/`SuperGetMV`/`GetNewPar` nunca liam o SX6:** `SuperGetMV`
+  devolvia `""` ignorando o padrão, e `GetMV` devolvia o `lConsulta`.
+- **`Processa` não executava o bloco de ação.**
+- **`CToD("")` devolvia Nil** em vez da data vazia; `DToS` da data vazia
+  devolve 8 espaços e `DToC` `"  /  /    "`; `CToD` aceita ano com 2
+  dígitos.
+- **`FWMsgRun` não executava o bloco** — só mostrava a mensagem, e o
+  trabalho da rotina se perdia sem aviso.
+- **`Public` criada numa função sumia no `Return`** e não nascia `.F.`.
+- **`Private`/`Public` diferenciavam maiúsculas**; `M->` e `MEMVAR->` agora
+  são a variável de memória.
+- **Macro (`&`) não enxergava as funções do programa** e não devolvia
+  codeblock chamável.
+- **Áreas de trabalho:** posição guardada por alias, `DbSeek` pela chave do
+  SIX, `ALIAS->CAMPO` e `ALIAS->(expr)` avaliados na área do alias.
+- **Buffer por área de trabalho:** ler `OUTRA->CAMPO` entre o `RecLock` e o
+  `MsUnlock` apagava a gravação pendente; agora cada área guarda o próprio
+  buffer, e a troca implícita de área não relê a tabela.
+- **`RecLock(cAlias, lInclui)`** ignorava os argumentos: travava a área
+  corrente, não incluía com `.T.`, e `ALIAS->(MsUnlock())` derrubava o
+  processo (`unlock of unlocked mutex`). Agora trava e inclui no alias
+  informado, sem trocar a área corrente.
+- **Try/Catch dentro de ponto de entrada, evento ou bloco** chamado pelo
+  modelo não capturava o erro.
+- **R_E_C_N_O_ repetido** entre duas gravações MVC paralelas no mesmo
+  processo.
+- **Postgres:** leitura que falhava dentro da transação a invalidava.
+- **`ChangeQuery` devolvia Nil:** `cQuery := ChangeQuery(cQuery)` apagava a
+  consulta. Agora traduz as funções T-SQL para o banco conectado (`ISNULL`,
+  `SUBSTRING`, `LEN`, `GETDATE()` e `WITH (NOLOCK)`), fora dos literais.
+- **Filtro de navegação travava:** `DbSkip(-1)` no primeiro registro, ou
+  `DbGoBottom` sem registro visível, entrava em loop infinito.
+- **`Loop`/`Exit` dentro de `Begin Transaction`** deixavam a transação
+  aberta até o fim da função; agora confirmam como o fim do bloco.
+- **`COMMIT` que falha no `Return` de dentro da transação** era descartado;
+  agora vira erro capturável. Erro de rollback entra na descrição do erro.
+- **Macro (`&`) dentro de `Begin Transaction`:** o `Return` da macro fechava
+  a transação de fora.
+- **`DisarmTransaction` e `InTransact` no commit MVC:** o commit não usava a
+  pilha de transação; `DisarmTransaction` num ponto de entrada não desfazia
+  a gravação.
+- **`TCSetField`/`COLUMN`:** aceita data `AAAA-MM-DD`; valor que não converte
+  é erro (antes virava data vazia, 0 ou `.F.`). Os tipos ficam por sessão,
+  não mais globais ao processo (`advplc serve`).
+- **Aspas duplas no `BeginSql`** viravam aspas simples (identificador entre
+  aspas virava texto). Consulta inválida no `BeginSql` dá erro capturável
+  com a causa do banco.
+- **`PutMV` no Oracle** não gravava parâmetro compartilhado (`RTRIM(' ')` é
+  NULL) e devolvia `.T.`.
+- **Relatórios e planilhas no spool** usavam nome fixo; agora cada arquivo
+  fica num diretório privado novo (duas sessões não se misturam).
+- **`GetXMLFile("x.xlsx")`** gravava XML 2003 com extensão `.xlsx`; agora
+  grava xlsx (Office Open XML).
+- **`GetSXENum` entre processos:** a reserva fica na tabela de controle
+  `XPOLIO_SXE` (criada no primeiro uso), e dois processos no mesmo banco não
+  recebem o mesmo número; reservas não confirmadas são liberadas no fim.
+- **`BeginSql` não executava nada:** só montava a string da consulta, e o
+  alias nunca era aberto.
+- **`TCSetField` era ignorado na leitura:** o tipo ficava registrado, mas
+  `ALIAS->CAMPO` devolvia o texto cru; agora data, lógico e número com casas
+  decimais são convertidos.
+- **`DbEval` processava só o primeiro registro** em algumas áreas e engolia
+  erro do bloco; agora respeita `bFor`/`bWhile`/`nNext`/`nRec`/`lRest` e o
+  filtro.
+- **Blocos de `MSDIALOG` (`ON INIT`, `ACTION`) rodavam numa VM filha**: não
+  gravavam as variáveis locais e perdiam o erro.
+
+### Limitações conhecidas
+- `SayBitmap` e código de barras nas impressoras não desenham nada.
+- `DataValida` pula só fim de semana (sem feriados).
+- `Soma1` aceita só sequência numérica.
+- `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
+- `DBSTRUCT`/`TCSTRUCT` ainda não leem a estrutura via DBAccess.
+- `ChangeQuery` não traduz concatenação com `+` (no Oracle/Postgres é `||`).
+- `%Exp:x%` com `x` entre `%...%` entra como trecho SQL, como no Protheus:
+  valor digitado pelo usuário não deve chegar assim.
+- `Bof()` não fica verdadeiro depois de `DbSkip(-1)` no primeiro registro.
+
 ## [6.1.3] - 2026-12-13
 
 ### Security

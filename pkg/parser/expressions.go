@@ -1438,11 +1438,21 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 	return bs, nil
 }
 
-// parseBeginTransaction handles `Begin Transaction ... End Transaction`.
-// Real commit/rollback semantics need DB-layer support this interpreter
-// doesn't have yet, so this just runs the body as a plain block for now.
+// parseBeginTransaction handles `Begin Transaction ... End Transaction`:
+// o corpo fica entre BeginTran() e EndTran() — a VM abre/confirma a
+// transação e a desfaz se um erro abandonar o bloco.
 func (p *Parser) parseBeginTransaction() (ast.Statement, error) {
-	return p.parseBeginEndBlock("TRANSACTION")
+	st, err := p.parseBeginEndBlock("TRANSACTION")
+	if err != nil {
+		return nil, err
+	}
+	bs := st.(*ast.BeginSequenceStmt)
+	call := func(n string) ast.Statement {
+		return &ast.ExprStmt{Loc: bs.Loc, Expr: &ast.CallExpr{Loc: bs.Loc, Name: n}}
+	}
+	bs.Body = append(append([]ast.Statement{call("BEGINTRAN")}, bs.Body...), call("ENDTRAN"))
+	bs.Transaction = true
+	return bs, nil
 }
 
 // parseBeginEndBlock handles `BEGIN <marker> ... END <marker>` — plain
@@ -1452,7 +1462,7 @@ func (p *Parser) parseBeginEndBlock(marker string) (ast.Statement, error) {
 	startTok := p.advance() // BEGIN
 	p.advance()             // marker keyword
 
-	bs := &ast.BeginSequenceStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0)}
+	bs := &ast.BeginSequenceStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0), Plain: true}
 	for !(p.isKeyword(p.peek(), "END")) && p.peek().Type != lexer.TOKEN_EOF {
 		if p.isFunctionBoundary(p.peek()) {
 			break
@@ -3684,6 +3694,20 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				return nil, err
 			}
 		case lexer.TOKEN_ARROW:
+			// `(expr)->...`: o alias é o VALOR de expr (variável com o nome
+			// da área), não o nome escrito.
+			parenAlias := p.pos > 0 && p.tokens[p.pos-1].Type == lexer.TOKEN_RPAREN
+			aliasOf := func(e ast.Expression) (string, ast.Expression) {
+				switch a := e.(type) {
+				case *ast.StringLit:
+					return a.Value, nil
+				case *ast.Ident:
+					if !parenAlias {
+						return a.Name, nil
+					}
+				}
+				return "", e
+			}
 			p.advance()
 			// alias->(expr) evaluates expr in the alias's work area, as
 			// opposed to alias->field. Codegen doesn't track work-area
@@ -3713,11 +3737,12 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				if _, err := p.expect(lexer.TOKEN_RPAREN); err != nil {
 					return nil, err
 				}
+				var inner ast.Expression = &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}
 				if len(items) == 1 {
-					expr = items[0]
-				} else {
-					expr = &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}
+					inner = items[0]
 				}
+				aName, aExpr := aliasOf(expr)
+				expr = &ast.AreaExpr{Loc: p.posFromToken(tok), Alias: aName, AliasExpr: aExpr, Expr: inner}
 				break
 			}
 			// alias->&(expr) / alias->&ident: macro-computed field name.
@@ -3761,6 +3786,10 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 			}
 			switch a := expr.(type) {
 			case *ast.Ident:
+				if parenAlias {
+					expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Field: fieldTok.Value, AliasExpr: a}
+					break
+				}
 				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Name, Field: fieldTok.Value}
 			case *ast.StringLit:
 				// `(ALIAS_MACRO)->field` where ALIAS_MACRO is `#define`d to a
@@ -3774,6 +3803,9 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				// ("unsupported assignment target: *ast.StringLit"), found
 				// against real Protheus source (Conciliador BLU/ORTA009.TLPP).
 				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Value, Field: fieldTok.Value}
+			default:
+				// (cAlias + "x")->CAMPO, (aTab[1])->CAMPO, (oObj:cAlias)->CAMPO
+				expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Field: fieldTok.Value, AliasExpr: a}
 			}
 		case lexer.TOKEN_LPAREN:
 			// Newlines are stripped before parsing, so a call-like `(` that

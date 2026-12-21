@@ -147,6 +147,12 @@ const (
 	// porque o pai pode estar em outro fonte ou ser nativo). Arg2 = nº de
 	// args; o receptor não é empilhado (é o self do frame).
 	OP_CALL_SUPER
+
+	// ALIAS->(expr): AREA_ENTER seleciona a área (Str = alias; Arg = 1: o
+	// alias é o valor no topo da pilha) e guarda a anterior; AREA_LEAVE
+	// volta para ela, preservando o valor de expr no topo.
+	OP_AREA_ENTER
+	OP_AREA_LEAVE
 )
 
 var opcodeNames = map[Opcode]string{
@@ -195,6 +201,8 @@ var opcodeNames = map[Opcode]string{
 	OP_REF_GLOBAL:           "REF_GLOBAL",
 	OP_REF_DYN:              "REF_DYN",
 	OP_CALL_SUPER:           "CALL_SUPER",
+	OP_AREA_ENTER:           "AREA_ENTER",
+	OP_AREA_LEAVE:           "AREA_LEAVE",
 }
 
 func (op Opcode) String() string {

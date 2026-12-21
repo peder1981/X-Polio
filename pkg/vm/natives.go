@@ -416,21 +416,31 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(advplrt.ToString(getArg(args, 0))), nil
 		},
 		"CTOD": func(args []advplrt.Value) (advplrt.Value, error) {
-			s := advplrt.ToString(getArg(args, 0))
-			t, err := time.Parse("02/01/2006", s)
-			if err != nil {
-				return advplrt.Nil, nil
+			// vazia, "  /  /  " ou inválida: data vazia (ValType "D"), como no
+			// Protheus. ponytail: ano de 2 dígitos pela regra do Go (00-68 ->
+			// 20xx); SET EPOCH entra se algum fonte depender de outra janela.
+			s := strings.TrimSpace(advplrt.ToString(getArg(args, 0)))
+			for _, layout := range []string{"02/01/2006", "02/01/06", "2/1/2006", "2/1/06"} {
+				if t, err := time.Parse(layout, s); err == nil {
+					return advplrt.NewDate(t), nil
+				}
 			}
-			return advplrt.NewDate(t), nil
+			return advplrt.NewDate(time.Time{}), nil
 		},
 		"DTOS": func(args []advplrt.Value) (advplrt.Value, error) {
 			if d, ok := getArg(args, 0).(*advplrt.DateValue); ok {
+				if d.Val.IsZero() {
+					return advplrt.NewString("        "), nil // data vazia: 8 espaços, como no Protheus
+				}
 				return advplrt.NewString(d.Val.Format("20060102")), nil
 			}
 			return advplrt.NewString(""), nil
 		},
 		"DTOC": func(args []advplrt.Value) (advplrt.Value, error) {
 			if d, ok := getArg(args, 0).(*advplrt.DateValue); ok {
+				if d.Val.IsZero() {
+					return advplrt.NewString("  /  /    "), nil
+				}
 				return advplrt.NewString(d.Val.Format("02/01/2006")), nil
 			}
 			return advplrt.NewString(""), nil
@@ -1100,7 +1110,7 @@ func (v *VM) registerNatives() {
 			alias := advplrt.ToString(getArg(args, 0))
 			v.currentAlias = alias
 			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(alias)
+				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
 			}
 			return advplrt.Nil, nil
 		},
@@ -1150,11 +1160,22 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.True, nil
 		},
+		// RecLock(cAlias, lInclui): trava (e, com lInclui, inclui) o registro
+		// no buffer da área do alias, sem mudar a área corrente.
 		"RECLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
-			if v.dbEngine != nil {
-				return advplrt.NewBool(true), v.dbEngine.RecLock()
+			if v.dbEngine == nil {
+				return advplrt.True, nil
 			}
-			return advplrt.True, nil
+			alias := strings.TrimSpace(getArgString(args, 0, ""))
+			err := v.withArea(alias, func() error {
+				if advplrt.ToBool(getArg(args, 1)) {
+					if err := v.dbEngine.Append(); err != nil {
+						return err
+					}
+				}
+				return v.dbEngine.RecLock()
+			})
+			return advplrt.True, err
 		},
 		"MSUNLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
@@ -1255,7 +1276,7 @@ func (v *VM) registerNatives() {
 			}
 			v.currentAlias = alias
 			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(alias)
+				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
 			}
 			return advplrt.Nil, nil
 		},
@@ -1393,13 +1414,10 @@ func (v *VM) registerNatives() {
 
 		// --- MVC ---
 		"FWFORMMODEL": func(args []advplrt.Value) (advplrt.Value, error) {
-			name := advplrt.ToString(getArg(args, 0))
-			model := mvc.NewFWFormModel(name)
-			modelID := v.registerMVCModel(model)
-			obj := advplrt.NewObject("FWFormModel", nil)
-			obj.Props["name"] = advplrt.NewString(name)
-			obj.Props["_modelId"] = advplrt.NewNumber(float64(modelID))
-			return obj, nil
+			return newMvcModelObject("FWFormModel"), nil
+		},
+		"MPFORMMODEL": func(args []advplrt.Value) (advplrt.Value, error) {
+			return newMvcModelObject("MPFormModel"), nil
 		},
 		"FWFORMVIEW": func(args []advplrt.Value) (advplrt.Value, error) {
 			name := advplrt.ToString(getArg(args, 0))
@@ -1434,8 +1452,7 @@ func (v *VM) registerNatives() {
 			return obj, nil
 		},
 		"FWFORMSTRUCT": func(args []advplrt.Value) (advplrt.Value, error) {
-			obj := advplrt.NewObject("FWFormStruct", nil)
-			return obj, nil
+			return v.fwFormStruct(int(advplrt.ToFloat(getArg(args, 0))), getArgString(args, 1, ""), getArg(args, 2))
 		},
 		"FWMBROWSE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return newBrowseObject(), nil
@@ -1619,9 +1636,6 @@ func (v *VM) registerNatives() {
 		},
 		"MSMULTDIR": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewArray([]advplrt.Value{}), nil
-		},
-		"CHANGEQUERY": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
 		},
 		"CHKADVPLSYNTAX": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewBool(true), nil
@@ -2122,6 +2136,12 @@ func (v *VM) registerNatives() {
 	v.registerWSRestfulNatives(natives)
 	v.registerTamSx3Native(natives)
 	v.registerApiManagerNative(natives)
+	v.registerProtheusCompatNatives(natives)
+	v.registerMvcDicNatives(natives)
+	v.registerMvcEventNatives(natives)
+	registerMvcAutoNatives(v, natives)
+	v.registerMvcViewNatives(natives)
+	v.registerLeva3Natives(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

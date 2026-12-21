@@ -59,12 +59,14 @@ func getTableLock(table string) *sync.Mutex {
 // SQLiteEngine represents a core AdvPP type.
 type SQLiteEngine struct {
 	db           *sql.DB
+	tx           txState   // transação explícita aberta (BeginTx)
+	areas        areaState // posição e ordem por área de trabalho
 	alias        string
 	columns      []columnInfo
 	records      []map[string]advplrt.Value
 	current      int
-	isLocked     bool        // whether RecLock was called (lock held)
-	inserting    bool        // whether Append() was called and not yet committed
+	isLocked     bool         // whether RecLock was called (lock held)
+	inserting    bool         // whether Append() was called and not yet committed
 	recordsMutex sync.RWMutex // protect concurrent access to records slice
 }
 
@@ -86,7 +88,7 @@ func NewSQLiteEngine(dbPath string) (*SQLiteEngine, error) {
 // cada coluna, na ordem real) — base pra Append (valores em branco
 // tipo-apropriados), MsUnlock (UPDATE coluna a coluna) e FieldPos.
 func (e *SQLiteEngine) loadColumns() error {
-	rows, err := e.db.Query(fmt.Sprintf("PRAGMA table_info(%s)", e.alias))
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("PRAGMA table_info(%s)", e.alias))
 	if err != nil {
 		return err
 	}
@@ -105,13 +107,31 @@ func (e *SQLiteEngine) loadColumns() error {
 	return rows.Err()
 }
 
-func (e *SQLiteEngine) SelectArea(alias string) error {
-	e.alias = strings.ToUpper(alias)
+func (e *SQLiteEngine) SelectArea(alias string) error { return e.selectArea(alias, false) }
 
+// SelectAreaCached seleciona a área reaproveitando o buffer guardado
+// (troca implícita: ALIAS->CAMPO, ALIAS->(expr)), sem reler a tabela.
+// ponytail: o buffer não vê gravações de outras conexões até um
+// DbSelectArea explícito ou SQL direto nesta conexão.
+func (e *SQLiteEngine) SelectAreaCached(alias string) error { return e.selectArea(alias, true) }
+
+func (e *SQLiteEngine) selectArea(alias string, cached bool) error {
+	novo := strings.ToUpper(alias)
 	// Validate alias to prevent SQL injection (CWE-89, OWASP A03:2021)
-	if !identRe.MatchString(e.alias) {
-		return fmt.Errorf("invalid table name: %q", e.alias)
+	if !identRe.MatchString(novo) {
+		return fmt.Errorf("invalid table name: %q", novo)
 	}
+	e.areas.save(e.alias, e.records, e.current)
+	e.recordsMutex.Lock()
+	e.areas.keep(e.alias, &areaSnap{e.columns, e.records, e.current, e.isLocked, e.inserting})
+	e.alias = novo
+	if s := e.areas.take(novo, cached); s != nil {
+		e.columns, e.records, e.current, e.isLocked, e.inserting = s.columns, s.records, s.current, s.locked, s.inserting
+		e.recordsMutex.Unlock()
+		return nil
+	}
+	e.isLocked, e.inserting = false, false
+	e.recordsMutex.Unlock()
 
 	if err := e.loadColumns(); err != nil {
 		return err
@@ -119,7 +139,7 @@ func (e *SQLiteEngine) SelectArea(alias string) error {
 
 	// Query the table structure
 	query := fmt.Sprintf("SELECT * FROM %s LIMIT 0", e.alias)
-	rows, err := e.db.Query(query)
+	rows, err := e.tx.runner(e.db).Query(query)
 	if err != nil {
 		return fmt.Errorf("table %s not found: %v", e.alias, err)
 	}
@@ -132,7 +152,7 @@ func (e *SQLiteEngine) SelectArea(alias string) error {
 
 	// Load all records
 	query = fmt.Sprintf("SELECT * FROM %s", e.alias)
-	rows, err = e.db.Query(query)
+	rows, err = e.tx.runner(e.db).Query(query)
 	if err != nil {
 		return err
 	}
@@ -157,11 +177,23 @@ func (e *SQLiteEngine) SelectArea(alias string) error {
 		e.records = append(e.records, record)
 	}
 
-	e.current = 0
+	sortByKey(e.records, e.areas.customKey(e.alias), -1)
+	e.current = e.areas.restore(e.alias, e.records)
 	return nil
 }
 
 func (e *SQLiteEngine) Seek(key string) (bool, error) {
+	parts := e.areas.customKey(e.alias)
+	if parts == nil {
+		parts = sixKey(e.tx.runner(e.db), func(int) string { return "?" }, e.alias, e.areas.orderOf(e.alias))
+	}
+	if len(parts) > 0 {
+		e.recordsMutex.Lock()
+		idx, found, _ := seekIndexed(e.records, parts, key)
+		e.current = idx
+		e.recordsMutex.Unlock()
+		return found, nil
+	}
 	if len(e.records) == 0 {
 		return false, nil
 	}
@@ -248,6 +280,9 @@ func (e *SQLiteEngine) EOF() bool {
 
 // BOF returns true if record pointer is before beginning of records
 // Thread-safe via read-only lock (CWE-362)
+// DBName: o banco, para o ChangeQuery traduzir o dialeto.
+func (e *SQLiteEngine) DBName() string { return "SQLITE" }
+
 func (e *SQLiteEngine) BOF() bool {
 	e.recordsMutex.RLock()
 	defer e.recordsMutex.RUnlock()
@@ -360,7 +395,7 @@ func (e *SQLiteEngine) MsUnlock() error {
 	vals = append(vals, valueToSQL(recno))
 
 	query := fmt.Sprintf("UPDATE %s SET %s WHERE R_E_C_N_O_ = ?", e.alias, strings.Join(setClauses, ", "))
-	_, err := e.db.Exec(query, vals...)
+	_, err := e.tx.runner(e.db).Exec(query, vals...)
 
 	// Always release lock, even if UPDATE failed
 	e.isLocked = false
@@ -446,7 +481,7 @@ func (e *SQLiteEngine) Append() error {
 	}
 
 	query := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s)", e.alias, strings.Join(cols, ","), strings.Join(placeholders, ","))
-	res, err := e.db.Exec(query, vals...)
+	res, err := e.tx.runner(e.db).Exec(query, vals...)
 	if err != nil {
 		return err
 	}
@@ -528,7 +563,7 @@ func (e *SQLiteEngine) SetInserting(b bool) {
 // QueryRows executa SQL direto e devolve as linhas como mapas coluna→string
 // (chaves em maiúsculas) — extensão vm.SQLEngine usada pelo FWMBrowse.
 func (e *SQLiteEngine) QueryRows(query string, args ...any) ([]map[string]string, error) {
-	rows, err := e.db.Query(query, args...)
+	rows, err := e.tx.runner(e.db).Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -563,7 +598,8 @@ func (e *SQLiteEngine) QueryRows(query string, args ...any) ([]map[string]string
 
 // Exec executa um comando SQL (INSERT/UPDATE/DELETE) — extensão vm.SQLEngine.
 func (e *SQLiteEngine) Exec(query string, args ...any) error {
-	return execDesfazendoEmErro(e.db, query, args...)
+	e.areas.dropClean()
+	return e.tx.exec(e.db, query, args...)
 }
 
 // QueryRowsOrdered executa SQL direto e devolve as colunas NA ORDEM REAL
@@ -573,7 +609,7 @@ func (e *SQLiteEngine) Exec(query string, args ...any) error {
 // preservar a ordem das colunas do SELECT no array de retorno. O QueryRows
 // clássico devolve apenas mapas, perdendo a ordem das colunas.
 func (e *SQLiteEngine) QueryRowsOrdered(query string, args ...any) ([]string, []map[string]string, error) {
-	rows, err := e.db.Query(query, args...)
+	rows, err := e.tx.runner(e.db).Query(query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -608,6 +644,7 @@ func (e *SQLiteEngine) QueryRowsOrdered(query string, args ...any) ([]string, []
 
 func (e *SQLiteEngine) Close() error {
 	if e.db != nil {
+		_ = e.tx.end(false) // tx esquecida aberta: desfaz, não confirma
 		return e.db.Close()
 	}
 	return nil
@@ -654,4 +691,20 @@ func convertDBValue(value interface{}) advplrt.Value {
 	default:
 		return advplrt.NewString(fmt.Sprintf("%v", v))
 	}
+}
+
+// SetOrder seleciona a ordem do SIX ("1".."9","A".."Z") da área corrente (DbSetOrder).
+func (e *SQLiteEngine) SetOrder(ordem string) {
+	e.areas.setOrder(e.alias, ordem)
+	if parts := e.areas.customKey(e.alias); parts != nil {
+		e.recordsMutex.Lock()
+		e.current = sortByKey(e.records, parts, e.current)
+		e.recordsMutex.Unlock()
+	}
+}
+
+// SetOrderKey registra a chave da ordem da área corrente fora do SIX
+// (índice de tabela temporária, IndRegua); parts nil apaga as da área.
+func (e *SQLiteEngine) SetOrderKey(ordem string, parts []string) {
+	e.areas.setKey(e.alias, ordem, parts)
 }
