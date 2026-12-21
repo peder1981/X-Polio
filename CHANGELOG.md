@@ -50,6 +50,18 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
   codeblock chamável.
 - **Áreas de trabalho:** posição guardada por alias, `DbSeek` pela chave do
   SIX, `ALIAS->CAMPO` e `ALIAS->(expr)` avaliados na área do alias.
+- **Buffer por área de trabalho:** ler `OUTRA->CAMPO` entre o `RecLock` e o
+  `MsUnlock` apagava a gravação pendente; agora cada área guarda o próprio
+  buffer, e a troca implícita de área não relê a tabela.
+- **`RecLock(cAlias, lInclui)`** ignorava os argumentos: travava a área
+  corrente, não incluía com `.T.`, e `ALIAS->(MsUnlock())` derrubava o
+  processo (`unlock of unlocked mutex`). Agora trava e inclui no alias
+  informado, sem trocar a área corrente.
+- **Try/Catch dentro de ponto de entrada, evento ou bloco** chamado pelo
+  modelo não capturava o erro.
+- **R_E_C_N_O_ repetido** entre duas gravações MVC paralelas no mesmo
+  processo.
+- **Postgres:** leitura que falhava dentro da transação a invalidava.
 
 ## [6.1.3] - 2026-12-13
 
