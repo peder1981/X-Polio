@@ -142,6 +142,7 @@ type VM struct {
 	argCounter            int            // counts args pushed for current call
 	mvcModels             map[int]*mvc.FWFormModel
 	mvcViews              map[int]*mvc.FWFormView
+	viewActive            *mvcView // FWViewActive
 	mvcBrowses            map[int]*mvc.FWFormBrowse
 	mvcNextID             int
 	dbFactory             func() DBEngine               // cria um engine próprio por job (StartJob)
@@ -2526,6 +2527,9 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 	if st, ok := obj.Native.(*mvcStruct); ok {
 		return v.callMvcStructMethod(st, obj, upperMethod, args)
 	}
+	if vw, ok := obj.Native.(*mvcView); ok {
+		return v.callMvcViewMethod(vw, upperMethod, args)
+	}
 	if isMvcEvent(obj) {
 		return v.callMvcEventMethod(obj, upperMethod)
 	}
@@ -2925,10 +2929,7 @@ func (v *VM) builtinNativeObject(upperName string) (*advplrt.ObjectValue, bool) 
 	case "MPFORMMODEL":
 		return newMvcModelObject("MPFormModel"), true
 	case "FWFORMVIEW":
-		obj := advplrt.NewObject("FWFormView", nil)
-		obj.Props["NAME"] = advplrt.NewString("")
-		obj.Props["_VIEWID"] = advplrt.NewNumber(0)
-		return obj, true
+		return newMvcViewObject(), true
 	case "FWFORMBROWSE":
 		obj := advplrt.NewObject("FWFormBrowse", nil)
 		obj.Props["NAME"] = advplrt.NewString("")

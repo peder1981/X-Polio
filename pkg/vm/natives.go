@@ -2122,6 +2122,7 @@ func (v *VM) registerNatives() {
 	v.registerMvcDicNatives(natives)
 	v.registerMvcEventNatives(natives)
 	registerMvcAutoNatives(v, natives)
+	v.registerMvcViewNatives(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}
