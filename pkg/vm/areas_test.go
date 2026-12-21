@@ -34,7 +34,9 @@ User Function Q()
     ConOut(BB->B_X + BB->B_COD)
 Return
 `)
-	if out != "a2|b1|AA|a2|a2\nBB->B_X: gravação em área que não é a corrente (selecione BB antes do RecLock)\nnovo1" {
+	// BB->B_X := "x" em outra área vai para o buffer de BB (sem RecLock não
+	// é gravado; o RecLock seguinte grava "novo")
+	if out != "a2|b1|AA|a2|a2\nnovo1" {
 		t.Fatalf("saida:\n%s", out)
 	}
 }

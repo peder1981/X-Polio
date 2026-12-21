@@ -102,7 +102,7 @@ func (s *txState) active() bool {
 // TCCommit). EndTx fecha confirmando se ainda houver tx (EndCmtCtl).
 func (e *SQLiteEngine) BeginTx() error    { return e.tx.begin(e.db) }
 func (e *SQLiteEngine) CommitTx() error   { return e.tx.end(true) }
-func (e *SQLiteEngine) RollbackTx() error { return e.tx.end(false) }
+func (e *SQLiteEngine) RollbackTx() error { e.areas.dropClean(); return e.tx.end(false) }
 func (e *SQLiteEngine) InTx() bool        { return e.tx.active() }
 func (e *SQLiteEngine) EndTx() error {
 	if !e.tx.active() {
@@ -113,7 +113,7 @@ func (e *SQLiteEngine) EndTx() error {
 
 func (e *RemoteSQLEngine) BeginTx() error    { return e.tx.begin(e.db) }
 func (e *RemoteSQLEngine) CommitTx() error   { return e.tx.end(true) }
-func (e *RemoteSQLEngine) RollbackTx() error { return e.tx.end(false) }
+func (e *RemoteSQLEngine) RollbackTx() error { e.areas.dropClean(); return e.tx.end(false) }
 func (e *RemoteSQLEngine) InTx() bool        { return e.tx.active() }
 func (e *RemoteSQLEngine) EndTx() error {
 	if !e.tx.active() {

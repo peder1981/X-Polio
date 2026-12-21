@@ -107,14 +107,31 @@ func (e *SQLiteEngine) loadColumns() error {
 	return rows.Err()
 }
 
-func (e *SQLiteEngine) SelectArea(alias string) error {
-	e.areas.save(e.alias, e.records, e.current)
-	e.alias = strings.ToUpper(alias)
+func (e *SQLiteEngine) SelectArea(alias string) error { return e.selectArea(alias, false) }
 
+// SelectAreaCached seleciona a área reaproveitando o buffer guardado
+// (troca implícita: ALIAS->CAMPO, ALIAS->(expr)), sem reler a tabela.
+// ponytail: o buffer não vê gravações de outras conexões até um
+// DbSelectArea explícito ou SQL direto nesta conexão.
+func (e *SQLiteEngine) SelectAreaCached(alias string) error { return e.selectArea(alias, true) }
+
+func (e *SQLiteEngine) selectArea(alias string, cached bool) error {
+	novo := strings.ToUpper(alias)
 	// Validate alias to prevent SQL injection (CWE-89, OWASP A03:2021)
-	if !identRe.MatchString(e.alias) {
-		return fmt.Errorf("invalid table name: %q", e.alias)
+	if !identRe.MatchString(novo) {
+		return fmt.Errorf("invalid table name: %q", novo)
 	}
+	e.areas.save(e.alias, e.records, e.current)
+	e.recordsMutex.Lock()
+	e.areas.keep(e.alias, &areaSnap{e.columns, e.records, e.current, e.isLocked, e.inserting})
+	e.alias = novo
+	if s := e.areas.take(novo, cached); s != nil {
+		e.columns, e.records, e.current, e.isLocked, e.inserting = s.columns, s.records, s.current, s.locked, s.inserting
+		e.recordsMutex.Unlock()
+		return nil
+	}
+	e.isLocked, e.inserting = false, false
+	e.recordsMutex.Unlock()
 
 	if err := e.loadColumns(); err != nil {
 		return err
@@ -573,6 +590,7 @@ func (e *SQLiteEngine) QueryRows(query string, args ...any) ([]map[string]string
 
 // Exec executa um comando SQL (INSERT/UPDATE/DELETE) — extensão vm.SQLEngine.
 func (e *SQLiteEngine) Exec(query string, args ...any) error {
+	e.areas.dropClean()
 	return e.tx.exec(e.db, query, args...)
 }
 

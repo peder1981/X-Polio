@@ -212,7 +212,7 @@ func (v *VM) inArea(alias string, ordem int, fn func() error) error {
 	alias = strings.TrimSpace(alias)
 	prev := v.currentAlias
 	if alias != "" && !strings.EqualFold(alias, prev) {
-		if err := v.dbEngine.SelectArea(alias); err != nil {
+		if err := v.selectImplicit(alias); err != nil {
 			return err
 		}
 		v.currentAlias = alias
@@ -225,7 +225,7 @@ func (v *VM) inArea(alias string, ordem int, fn func() error) error {
 	err := fn()
 	if !strings.EqualFold(v.currentAlias, prev) {
 		if prev != "" {
-			if e2 := v.dbEngine.SelectArea(prev); err == nil {
+			if e2 := v.selectImplicit(prev); err == nil {
 				err = e2
 			}
 		}

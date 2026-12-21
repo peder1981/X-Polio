@@ -119,12 +119,28 @@ func (e *RemoteSQLEngine) Clone() (*RemoteSQLEngine, error) {
 	return NewRemoteSQLEngineFrom(e.driver, e.cfg)
 }
 
-func (e *RemoteSQLEngine) SelectArea(alias string) error {
-	e.areas.save(e.alias, e.records, e.current)
-	e.alias = strings.ToUpper(alias)
-	if !identRe.MatchString(e.alias) {
-		return fmt.Errorf("invalid table name: %q", e.alias)
+func (e *RemoteSQLEngine) SelectArea(alias string) error { return e.selectArea(alias, false) }
+
+// SelectAreaCached: como no SQLiteEngine — troca implícita sem reler a
+// tabela (cada ALIAS->CAMPO custava duas cargas completas pela rede).
+func (e *RemoteSQLEngine) SelectAreaCached(alias string) error { return e.selectArea(alias, true) }
+
+func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
+	novo := strings.ToUpper(alias)
+	if !identRe.MatchString(novo) {
+		return fmt.Errorf("invalid table name: %q", novo)
 	}
+	e.areas.save(e.alias, e.records, e.current)
+	e.recordsMutex.Lock()
+	e.areas.keep(e.alias, &areaSnap{e.columns, e.records, e.current, e.isLocked, false})
+	e.alias = novo
+	if s := e.areas.take(novo, cached); s != nil {
+		e.columns, e.records, e.current, e.isLocked = s.columns, s.records, s.current, s.locked
+		e.recordsMutex.Unlock()
+		return nil
+	}
+	e.isLocked = false
+	e.recordsMutex.Unlock()
 
 	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
 	if err != nil {
@@ -546,6 +562,7 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 }
 
 func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
+	e.areas.dropClean()
 	return e.tx.exec(e.db, e.rebind(query, len(args)), args...)
 }
 

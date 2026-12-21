@@ -306,7 +306,10 @@ func (v *VM) fwExecView(args []advplrt.Value) (advplrt.Value, error) {
 				return nil
 			}
 			if s.Grid && a.Line > 0 && a.Line <= len(s.Lines) {
-				s.Cur = a.Line - 1
+				if err := v.mvcSetCur(s, a.Line-1); err != nil {
+					errMsg = err.Error()
+					return nil
+				}
 			}
 			return s
 		}

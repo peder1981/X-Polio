@@ -343,7 +343,9 @@ func (v *VM) callMvcViewMethod(vw *mvcView, method string, args []advplrt.Value)
 		}
 		if method == "GOLINE" {
 			if n := int(advplrt.ToFloat(getArg(args, 1))) - 1; n >= 0 && n < len(s.Lines) {
-				s.Cur = n
+				if err := v.mvcSetCur(s, n); err != nil {
+					return err
+				}
 			}
 		}
 		return v.push(advplrt.NewNumber(float64(s.Cur + 1)))

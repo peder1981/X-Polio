@@ -65,3 +65,57 @@ func TestSQLiteEngineAreasESeekIndexado(t *testing.T) {
 		t.Fatal("SB1 deveria continuar em EOF")
 	}
 }
+
+// Troca implícita reaproveita o buffer da área (sem reler a tabela); SQL
+// direto invalida; gravação pendente sobrevive até a um DbSelectArea.
+func TestAreaBufferPorAlias(t *testing.T) {
+	e, err := NewSQLiteEngine(filepath.Join(t.TempDir(), "b.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	for _, q := range []string{
+		"CREATE TABLE AA (A_X TEXT, R_E_C_N_O_ INTEGER PRIMARY KEY)",
+		"CREATE TABLE BB (B_X TEXT, R_E_C_N_O_ INTEGER PRIMARY KEY)",
+		"INSERT INTO AA VALUES ('a', 1)", "INSERT INTO BB VALUES ('b', 1)",
+	} {
+		if err := e.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(e.SelectArea("BB"))
+	must(e.SelectArea("AA"))
+	// outra conexão muda BB: o buffer (troca implícita) não relê
+	if _, err := e.db.Exec("UPDATE BB SET B_X = 'x'"); err != nil {
+		t.Fatal(err)
+	}
+	must(e.SelectAreaCached("BB"))
+	if v, _ := e.FieldGet("B_X"); advplrt.ToString(v) != "b" {
+		t.Fatalf("troca implícita releu a tabela: %v", v)
+	}
+	must(e.SelectAreaCached("AA"))
+	must(e.Exec("UPDATE AA SET A_X = 'a'")) // SQL direto nesta conexão
+	must(e.SelectAreaCached("BB"))
+	if v, _ := e.FieldGet("B_X"); advplrt.ToString(v) != "x" {
+		t.Fatalf("buffer não invalidado pelo Exec: %v", v)
+	}
+	// pendente: RecLock + FieldPut sobrevive a DbSelectArea explícito
+	must(e.RecLock())
+	must(e.FieldPut("B_X", advplrt.NewString("p")))
+	must(e.SelectArea("AA"))
+	must(e.Exec("UPDATE AA SET A_X = 'a'"))
+	must(e.SelectArea("BB"))
+	if v, _ := e.FieldGet("B_X"); advplrt.ToString(v) != "p" {
+		t.Fatalf("gravação pendente perdida: %v", v)
+	}
+	must(e.MsUnlock())
+	if r, _ := e.QueryRows("SELECT B_X FROM BB"); len(r) != 1 || r[0]["B_X"] != "p" {
+		t.Fatalf("MsUnlock não gravou: %v", r)
+	}
+}

@@ -1150,11 +1150,22 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.True, nil
 		},
+		// RecLock(cAlias, lInclui): trava (e, com lInclui, inclui) o registro
+		// no buffer da área do alias, sem mudar a área corrente.
 		"RECLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
-			if v.dbEngine != nil {
-				return advplrt.NewBool(true), v.dbEngine.RecLock()
+			if v.dbEngine == nil {
+				return advplrt.True, nil
 			}
-			return advplrt.True, nil
+			alias := strings.TrimSpace(getArgString(args, 0, ""))
+			err := v.withArea(alias, func() error {
+				if advplrt.ToBool(getArg(args, 1)) {
+					if err := v.dbEngine.Append(); err != nil {
+						return err
+					}
+				}
+				return v.dbEngine.RecLock()
+			})
+			return advplrt.True, err
 		},
 		"MSUNLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {

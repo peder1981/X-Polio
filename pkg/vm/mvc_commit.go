@@ -47,29 +47,11 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 	}
 	m.setErr("", "", "")
 	for _, s := range m.Subs {
-		if !s.Grid {
-			continue
-		}
-		cur := s.Cur
-		for i, l := range s.Lines {
-			if l.Deleted {
-				continue
-			}
-			s.Cur = i
-			n := advplrt.NewNumber(float64(i + 1))
-			ok, err := v.runVld(s.bLinePost, s.obj, n)
-			if err == nil && ok {
-				ok, err = v.mvcFire(m, "GridLinePosVld", s.obj, advplrt.NewString(s.ID), n)
-			}
-			if err == nil && ok {
-				ok, err = v.mvcPE(m, s.obj, "FORMLINEPOS", n)
-			}
-			if err != nil || !ok {
-				s.Cur = cur
-				return m.fail(s.ID, fmt.Sprintf("%s: linha %d recusada", s.ID, i+1)), err
+		if s.Grid && s.ownerGrid() == nil {
+			if ok, err := v.mvcVldGrid(m, s); err != nil || !ok {
+				return ok, err
 			}
 		}
-		s.Cur = cur
 	}
 	if m.Op != mvcOpDelete {
 		for _, s := range m.Subs {
@@ -106,6 +88,44 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 	}
 	if err != nil || !ok {
 		return m.fail(m.ID, m.ID+": validação recusada"), err
+	}
+	return true, nil
+}
+
+// mvcVldGrid valida cada linha viva do grid (bLinePost, evento, PE) e,
+// em cada uma, os grids filhos já carregados daquela linha.
+func (v *VM) mvcVldGrid(m *mvcModel, s *mvcSub) (bool, error) {
+	cur := s.Cur
+	defer func() {
+		s.Cur = cur
+		_ = v.mvcFollow(s, false)
+	}()
+	for i, l := range s.Lines {
+		if l.Deleted {
+			continue
+		}
+		s.Cur = i
+		if err := v.mvcFollow(s, false); err != nil {
+			return false, err
+		}
+		n := advplrt.NewNumber(float64(i + 1))
+		ok, err := v.runVld(s.bLinePost, s.obj, n)
+		if err == nil && ok {
+			ok, err = v.mvcFire(m, "GridLinePosVld", s.obj, advplrt.NewString(s.ID), n)
+		}
+		if err == nil && ok {
+			ok, err = v.mvcPE(m, s.obj, "FORMLINEPOS", n)
+		}
+		if err != nil || !ok {
+			return m.fail(s.ID, fmt.Sprintf("%s: linha %d recusada", s.ID, i+1)), err
+		}
+		for _, c := range m.children(s) {
+			if c.Grid && !c.unloaded {
+				if ok, err := v.mvcVldGrid(m, c); err != nil || !ok {
+					return ok, err
+				}
+			}
+		}
 	}
 	return true, nil
 }
@@ -176,6 +196,7 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 	}
 	for _, s := range m.Subs {
 		s.settle()
+		s.settleNested()
 	}
 	if _, err := v.mvcFire(m, "AfterTTS", m.obj, id); err != nil {
 		return false, err
@@ -209,33 +230,39 @@ func (v *VM) mvcCommitSub(eng SQLEngine, m *mvcModel, s *mvcSub) error {
 		return err
 	}
 	phys := v.mvcPhysCols(eng, fis)
-	var relCols []string
-	var relVals []any
-	if s.Owner != "" && len(s.Rel) > 0 {
-		if relCols, relVals, err = v.mvcRelValues(s); err != nil {
-			return err
-		}
+	pls, groups, err := v.mvcCommitGroups(s)
+	if err != nil {
+		return err
 	}
-	for _, l := range s.Lines {
-		switch {
-		case m.Op == mvcOpDelete:
-			if !l.Inserted {
-				err = mvcSoftDelete(eng, fis, phys, l.Recno)
+	for gi, lines := range groups {
+		var relCols []string
+		var relVals []any
+		if s.Owner != "" && len(s.Rel) > 0 {
+			if relCols, relVals, err = v.mvcRelValuesFor(s, pls[gi]); err != nil {
+				return err
 			}
-		case l.Deleted:
-			if !l.Inserted {
-				err = mvcSoftDelete(eng, fis, phys, l.Recno)
-			}
-		case l.Inserted:
-			if s.Grid && len(l.Upd) == 0 {
-				continue // linha em branco nunca preenchida não grava
-			}
-			err = v.mvcInsert(eng, fis, phys, s, l, relCols, relVals)
-		case len(l.Upd) > 0:
-			err = mvcUpdate(eng, fis, phys, s, l)
 		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", s.ID, err)
+		for _, l := range lines {
+			switch {
+			case m.Op == mvcOpDelete || l.Deleted:
+				if !l.Inserted {
+					err = mvcSoftDelete(eng, fis, phys, l.Recno)
+				}
+			case l.Inserted:
+				if len(l.Upd) == 0 && (s.Grid || m.Op == mvcOpUpdate) {
+					continue // linha nunca preenchida (grid, ou complemento na alteração) não grava
+				}
+				err = v.mvcInsert(eng, fis, phys, s, l, relCols, relVals)
+			case len(l.Upd) > 0:
+				if l.Recno <= 0 {
+					err = fmt.Errorf("registro a alterar sem R_E_C_N_O_ (não carregado do banco)")
+				} else {
+					err = mvcUpdate(eng, fis, phys, s, l)
+				}
+			}
+			if err != nil {
+				return fmt.Errorf("%s: %w", s.ID, err)
+			}
 		}
 	}
 	return nil

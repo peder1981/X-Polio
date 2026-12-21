@@ -189,7 +189,9 @@ func (v *VM) mvcAutoApply(s *mvcSub, data advplrt.Value) (bool, error) {
 				s.model.setErr(s.ID, "", fmt.Sprintf("%s: linha não encontrada para LINPOS %s", s.ID, strings.TrimSpace(advplrt.ToString(linpos[1]))))
 				return false, nil
 			}
-			s.Cur = n
+			if err := v.mvcSetCur(s, n); err != nil {
+				return false, err
+			}
 		case i == 0 && len(s.Lines) == 1 && s.Lines[0].Inserted && len(s.Lines[0].Upd) == 0:
 			s.Cur = 0 // a linha em branco com que o grid nasce na inclusão
 		default:

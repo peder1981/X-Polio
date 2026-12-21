@@ -65,6 +65,8 @@ type mvcSub struct {
 	model                                  *mvcModel
 	obj                                    *advplrt.ObjectValue
 	Calc                                   []*mvcCalc // AddCalc: submodelo de totais (não grava)
+	parent                                 *mvcLine   // dono grid: linha cujos filhos estão em Lines
+	unloaded                               bool       // filhos de parent ainda não lidos do banco
 }
 
 // mvcCalc é um total de AddCalc sobre um campo do grid.
@@ -79,6 +81,7 @@ type mvcLine struct {
 	Upd               map[string]bool
 	Recno             int
 	Inserted, Deleted bool
+	Kids              map[string]*mvcKids // filhos desta linha, quando ela é de um grid dono
 }
 
 func (m *mvcModel) sub(id string) *mvcSub {
@@ -266,7 +269,7 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 		return false, err
 	}
 	for _, s := range m.Subs {
-		s.Lines, s.Cur = nil, 0
+		s.Lines, s.Cur, s.parent, s.unloaded = nil, 0, nil, false
 	}
 	if m.Op == mvcOpInsert {
 		for _, s := range m.Subs {
@@ -285,11 +288,19 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 			return false, err
 		}
 		for _, s := range m.Subs {
-			if s.Grid {
+			if s.Grid && s.ownerGrid() == nil {
 				if err := v.mvcLoadGrid(s); err != nil {
 					m.setErr(s.ID, "", err.Error())
 					return false, nil
 				}
+			}
+		}
+	}
+	for _, s := range m.Subs {
+		if s.Grid && s.ownerGrid() == nil {
+			if err := v.mvcFollow(s, true); err != nil {
+				m.setErr(s.ID, "", err.Error())
+				return false, nil
 			}
 		}
 	}
@@ -348,6 +359,23 @@ func (v *VM) mvcLoadFields(m *mvcModel) (bool, error) {
 			continue
 		}
 		if s != mst {
+			// complemento ligado ao dono (AddFields com SetRelation): o
+			// registro relacionado; sem ele, nasce para inclusão
+			if len(s.Rel) > 0 && s.ownerGrid() == nil {
+				lines, err := v.mvcQueryLines(s, nil)
+				if err != nil {
+					m.setErr(s.ID, "", err.Error())
+					return false, nil
+				}
+				if len(lines) == 0 {
+					lines = []*mvcLine{s.blankLine()}
+				}
+				s.Lines = lines[:1]
+				continue
+			}
+			if s.ownerGrid() != nil {
+				continue // acompanha a linha do grid dono (mvcFollow)
+			}
 			l := s.blankLine()
 			l.Inserted = false
 			s.Lines = []*mvcLine{l}
@@ -400,28 +428,7 @@ func (v *VM) mvcLineFromArea(s *mvcSub) (*mvcLine, error) {
 // corrente do dono: campo do dono ou expressão AdvPL (macro). O valor
 // ganha PadR ao tamanho do campo filho (o banco guarda char com padding).
 func (v *VM) mvcRelValues(s *mvcSub) ([]string, []any, error) {
-	owner := s.model.sub(s.Owner)
-	var cols []string
-	var vals []any
-	for _, r := range s.Rel {
-		child := s.St.field(r[0])
-		if child == nil {
-			return nil, nil, fmt.Errorf("%s: campo de relação %s não existe", s.ID, r[0])
-		}
-		var x advplrt.Value
-		if owner != nil && owner.St.field(r[1]) != nil {
-			x = owner.getValue(r[1])
-		} else {
-			var err error
-			if x, err = v.evalMacroString(r[1]); err != nil {
-				return nil, nil, fmt.Errorf("%s: relação %s: %w", s.ID, r[1], err)
-			}
-		}
-		x = mvcConv(child, x)
-		cols = append(cols, child.ID)
-		vals = append(vals, mvcSQLValue(child, x))
-	}
-	return cols, vals, nil
+	return v.mvcRelValuesFor(s, nil)
 }
 
 // mvcSQLValue converte para o formato gravado no banco: data AAAAMMDD,
@@ -519,50 +526,9 @@ func (v *VM) mvcLoadGrid(s *mvcSub) error {
 		}
 		return nil
 	}
-	eng, ok := v.tcSQLEngine()
-	if !ok || s.St.Alias == "" {
-		return nil
-	}
-	fis, err := v.mvcPhys(s.St.Alias)
-	if err != nil {
-		return err
-	}
-	cols, binds, err := v.mvcRelValues(s)
-	if err != nil {
-		return err
-	}
-	sel := make([]string, 0, len(s.St.Fields)+1)
-	for _, f := range s.St.Fields {
-		if !f.Virtual {
-			sel = append(sel, f.ID)
-		}
-	}
-	sel = append(sel, "R_E_C_N_O_")
-	q := "SELECT " + strings.Join(sel, ", ") + " FROM " + fis + " WHERE D_E_L_E_T_ = ' '"
-	for _, c := range cols {
-		q += " AND " + c + " = ?"
-	}
-	if ob := mvcOrderBy(s.St, s.Order); ob != "" {
-		q += " ORDER BY " + ob
-	} else {
-		q += " ORDER BY R_E_C_N_O_"
-	}
-	rows, err := eng.QueryRows(q, binds...)
-	if err != nil {
-		return fmt.Errorf("%s: carga do grid: %w", s.ID, err)
-	}
-	for _, r := range rows {
-		l := s.blankLine()
-		l.Inserted = false
-		l.Recno, _ = strconv.Atoi(strings.TrimSpace(rowGet(r, "R_E_C_N_O_")))
-		for _, f := range s.St.Fields {
-			if !f.Virtual {
-				l.Vals[f.ID] = mvcConv(f, advplrt.NewString(rowGet(r, f.ID)))
-			}
-		}
-		s.Lines = append(s.Lines, l)
-	}
-	return nil
+	lines, err := v.mvcQueryLines(s, nil)
+	s.Lines = lines
+	return err
 }
 
 func (s *mvcSub) lineAt(args []advplrt.Value) *mvcLine {
@@ -601,7 +567,9 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 		return num(len(s.Lines))
 	case "GOLINE", "SETLINE":
 		if n := int(advplrt.ToFloat(getArg(args, 0))) - 1; n >= 0 && n < len(s.Lines) {
-			s.Cur = n
+			if err := v.mvcSetCur(s, n); err != nil {
+				return true, err
+			}
 		}
 		return num(s.Cur + 1)
 	case "GETLINE":
@@ -614,6 +582,9 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 		s.Lines = append(s.Lines, s.blankLine())
 		s.Cur = len(s.Lines) - 1
 		if err := v.mvcRunInits(s, s.Lines[s.Cur], true); err != nil {
+			return true, err
+		}
+		if err := v.mvcFollow(s, true); err != nil {
 			return true, err
 		}
 		return num(len(s.Lines))
@@ -674,7 +645,7 @@ func (v *VM) mvcDeActivate(m *mvcModel) {
 	_, _ = v.mvcFire(m, "DeActivate", m.obj)
 	m.Active = false
 	for _, s := range m.Subs {
-		s.Lines, s.Cur = nil, 0
+		s.Lines, s.Cur, s.parent, s.unloaded = nil, 0, nil, false
 	}
 	if v.mvcActive == m {
 		v.mvcActive = nil

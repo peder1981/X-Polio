@@ -1397,12 +1397,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if instr.Arg == 1 {
 				alias = dynAlias
 			}
-			if alias != "" && !strings.EqualFold(alias, v.currentAlias) {
-				// o engine guarda a gravação no buffer da área corrente até o
-				// MsUnlock: em outra área ela se perderia na troca de área.
-				return advplrt.NewError(fmt.Sprintf("%s->%s: gravação em área que não é a corrente (selecione %s antes do RecLock)", strings.ToUpper(alias), strings.ToUpper(field), strings.ToUpper(alias)))
-			}
-			if err := v.dbEngine.FieldPut(field, val); err != nil {
+			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
+			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
 				return err
 			}
 		}
@@ -1413,7 +1409,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 		v.areaStack = append(v.areaStack, v.currentAlias)
 		if alias != "" && !strings.EqualFold(alias, v.currentAlias) && v.dbEngine != nil {
-			if err := v.dbEngine.SelectArea(alias); err != nil {
+			if err := v.selectImplicit(alias); err != nil {
 				return err
 			}
 			v.currentAlias = alias
@@ -1424,7 +1420,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.areaStack = v.areaStack[:n-1]
 			if !strings.EqualFold(prev, v.currentAlias) && v.dbEngine != nil {
 				if prev != "" {
-					if err := v.dbEngine.SelectArea(prev); err != nil {
+					if err := v.selectImplicit(prev); err != nil {
 						return err
 					}
 				}
@@ -3204,17 +3200,26 @@ func splitFieldRef(ref string) (alias, field string) {
 // corrente (os engines guardam a posição de cada área).
 // ponytail: cada troca relê a tabela inteira no engine local; cache por
 // área com invalidação em escrita quando o custo aparecer.
+// selectImplicit troca de área sem reler a tabela quando o engine sabe
+// (SelectAreaCached): ALIAS->CAMPO, ALIAS->(expr), RecLock(cAlias).
+func (v *VM) selectImplicit(alias string) error {
+	if e, ok := v.dbEngine.(interface{ SelectAreaCached(string) error }); ok {
+		return e.SelectAreaCached(alias)
+	}
+	return v.dbEngine.SelectArea(alias)
+}
+
 func (v *VM) withArea(alias string, fn func() error) error {
 	if alias == "" || strings.EqualFold(alias, v.currentAlias) {
 		return fn()
 	}
 	prev := v.currentAlias
-	if err := v.dbEngine.SelectArea(alias); err != nil {
+	if err := v.selectImplicit(alias); err != nil {
 		return err
 	}
 	err := fn()
 	if prev != "" {
-		if e2 := v.dbEngine.SelectArea(prev); err == nil {
+		if e2 := v.selectImplicit(prev); err == nil {
 			err = e2
 		}
 	}

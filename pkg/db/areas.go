@@ -31,6 +31,56 @@ type areaState struct {
 	mu    sync.Mutex
 	pos   map[string]areaPos
 	order map[string]string
+	snaps map[string]*areaSnap // buffer de cada área fora da corrente
+}
+
+// areaSnap é o buffer de uma área de trabalho: registros carregados,
+// posição e o estado de RecLock/Append. Com gravação pendente (RecLock sem
+// MsUnlock) ele volta sempre ao selecionar a área — recarregar do banco
+// apagaria os FieldPut ainda não gravados.
+type areaSnap struct {
+	columns   []columnInfo
+	records   []map[string]advplrt.Value
+	current   int
+	locked    bool
+	inserting bool
+}
+
+func (a *areaState) keep(alias string, s *areaSnap) {
+	if alias == "" {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.snaps == nil {
+		a.snaps = map[string]*areaSnap{}
+	}
+	a.snaps[alias] = s
+}
+
+// take devolve o buffer guardado da área: sempre quando há gravação
+// pendente; os demais só com cached (troca implícita, ALIAS->CAMPO).
+func (a *areaState) take(alias string, cached bool) *areaSnap {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.snaps[alias]
+	delete(a.snaps, alias)
+	if s == nil || !(cached || s.locked || s.inserting) {
+		return nil
+	}
+	return s
+}
+
+// dropClean descarta os buffers sem gravação pendente: depois de um SQL
+// direto (Exec) ou rollback, os registros guardados podem estar velhos.
+func (a *areaState) dropClean() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for k, s := range a.snaps {
+		if !s.locked && !s.inserting {
+			delete(a.snaps, k)
+		}
+	}
 }
 
 type areaPos struct {
