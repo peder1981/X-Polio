@@ -70,7 +70,7 @@ function menuItemLabel(label: string): string {
 interface BrowseColumn { property: string; label: string; type: string; size: number; decimal: number; }
 interface BrowseSpec { title: string; alias: string; columns: BrowseColumn[]; items: any[]; readOnly?: boolean; }
 // Espelho de dialogSpec do servidor (pkg/vm/dialog.go — MSDIALOG legado)
-interface DlgControl { kind: string; x: number; y: number; name?: string; text?: string; value?: string; picture?: string; index: number; }
+interface DlgControl { kind: string; x: number; y: number; name?: string; text?: string; value?: string; picture?: string; index: number; options?: string[]; }
 interface DialogSpec { title: string; rows: DlgControl[][]; buttons: DlgControl[]; }
 interface ServerEvent { type: string; id?: number; kind?: string; title?: string; text?: string; data?: any; resumed?: boolean; }
 // Espelho de menuSpec/inputSpec do servidor (pkg/webui/server.go)
@@ -186,6 +186,25 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
             @for (ctl of row; track $index) {
               @if (ctl.kind === 'say') {
                 <span class="advpp-dlg-say">{{ ctl.text }}</span>
+              } @else if (ctl.kind === 'combo') {
+                <select class="po-input advpp-dlg-get" (change)="dlgValues[ctl.name!] = $any($event.target).value">
+                  @for (o of ctl.options ?? []; track $index) {
+                    <option [value]="'' + ($index + 1)" [selected]="dlgValues[ctl.name!] === '' + ($index + 1)">{{ o }}</option>
+                  }
+                </select>
+              } @else if (ctl.kind === 'radio') {
+                <span class="advpp-dlg-get">
+                  @for (o of ctl.options ?? []; track $index) {
+                    <label><input type="radio" [name]="ctl.name!" [checked]="dlgValues[ctl.name!] === '' + ($index + 1)"
+                                  (change)="dlgValues[ctl.name!] = '' + ($index + 1)"> {{ o }}</label>
+                  }
+                </span>
+              } @else if (ctl.kind === 'check') {
+                <input type="checkbox" [checked]="dlgValues[ctl.name!] === 'T'"
+                       (change)="dlgValues[ctl.name!] = $any($event.target).checked ? 'T' : 'F'">
+              } @else if (ctl.kind === 'memo') {
+                <textarea class="po-input advpp-dlg-get" rows="4" [value]="dlgValues[ctl.name!]"
+                          (input)="dlgValues[ctl.name!] = $any($event.target).value"></textarea>
               } @else {
                 <input class="po-input advpp-dlg-get" [value]="dlgValues[ctl.name!]"
                        (input)="dlgValues[ctl.name!] = $any($event.target).value">
@@ -435,7 +454,7 @@ export class App {
         this.dlgValues = {};
         for (const row of spec.rows) {
           for (const ctl of row) {
-            if (ctl.kind === 'get' && ctl.name) { this.dlgValues[ctl.name] = ctl.value ?? ''; }
+            if (ctl.kind !== 'say' && ctl.name) { this.dlgValues[ctl.name] = ctl.value ?? ''; }
           }
         }
         this.dlg.set(spec);

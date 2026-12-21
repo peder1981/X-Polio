@@ -36,15 +36,16 @@ type DialogUI interface {
 // dlgControl é um controle declarado via `@ x,y SAY/GET/BUTTON` — a posição
 // original vira heurística de grade (ordenação por linha y, depois coluna x).
 type dlgControl struct {
-	Kind    string  `json:"kind"` // say | get | button
-	X       float64 `json:"x"`
-	Y       float64 `json:"y"`
-	Name    string  `json:"name,omitempty"`    // variável do GET
-	Text    string  `json:"text,omitempty"`    // texto do SAY / rótulo do BUTTON
-	Value   string  `json:"value,omitempty"`   // valor atual do GET
-	Picture string  `json:"picture,omitempty"` // PICTURE do GET
-	Width   float64 `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
-	Index   int     `json:"index"`             // índice do BUTTON
+	Kind    string   `json:"kind"` // say | get | button | combo | radio | check | memo
+	X       float64  `json:"x"`
+	Y       float64  `json:"y"`
+	Name    string   `json:"name,omitempty"`    // variável do GET
+	Text    string   `json:"text,omitempty"`    // texto do SAY / rótulo do BUTTON
+	Value   string   `json:"value,omitempty"`   // valor atual do GET
+	Picture string   `json:"picture,omitempty"` // PICTURE do GET
+	Width   float64  `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
+	Index   int      `json:"index"`             // índice do BUTTON
+	Options []string `json:"options,omitempty"` // combo/radio: Value é o índice 1-based da opção
 
 	valType string        // C | N | L — tipo original do GET para converter de volta
 	action  advplrt.Value // codeblock do ACTION (button)

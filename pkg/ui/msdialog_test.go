@@ -19,6 +19,9 @@ package ui
 import (
 	"encoding/json"
 	"testing"
+
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 )
 
 // TestDialogSpecUnmarshal exercises the exact JSON shape pkg/vm/dialog.go's
@@ -92,5 +95,30 @@ func TestMinFloat(t *testing.T) {
 	}
 	if got := minFloat(5, 3); got != 3 {
 		t.Errorf("minFloat(5,3) = %v, want 3", got)
+	}
+}
+
+// Combo, radio, check e memo (ParamBox/Pergunte): o valor inicial aparece no
+// widget e a alteração volta no formato que a VM lê (índice 1-based, T/F).
+func TestDialogCamposNovosTipos(t *testing.T) {
+	test.NewApp()
+	combo := newDlgField(&dlgControl{Kind: "combo", Options: []string{"A", "B"}, Value: "2"})
+	if s := combo.obj.(*widget.Select); s.Selected != "B" {
+		t.Fatalf("combo inicial %q", s.Selected)
+	}
+	combo.obj.(*widget.Select).SetSelectedIndex(0)
+	radio := newDlgField(&dlgControl{Kind: "radio", Options: []string{"X", "Y"}, Value: "1"})
+	radio.obj.(*widget.RadioGroup).SetSelected("Y")
+	check := newDlgField(&dlgControl{Kind: "check", Value: "F"})
+	check.obj.(*widget.Check).SetChecked(true)
+	memo := newDlgField(&dlgControl{Kind: "memo", Value: "a"})
+	memo.entry.SetText("linha 1\nlinha 2")
+	get := newDlgField(&dlgControl{Kind: "get", Value: "ABC"})
+	got := []string{combo.get(), radio.get(), check.get(), memo.get(), get.get()}
+	want := []string{"1", "2", "T", "linha 1\nlinha 2", "ABC"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("campo %d: %q, quer %q", i, got[i], want[i])
+		}
 	}
 }

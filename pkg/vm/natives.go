@@ -416,21 +416,31 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(advplrt.ToString(getArg(args, 0))), nil
 		},
 		"CTOD": func(args []advplrt.Value) (advplrt.Value, error) {
-			s := advplrt.ToString(getArg(args, 0))
-			t, err := time.Parse("02/01/2006", s)
-			if err != nil {
-				return advplrt.Nil, nil
+			// vazia, "  /  /  " ou inválida: data vazia (ValType "D"), como no
+			// Protheus. ponytail: ano de 2 dígitos pela regra do Go (00-68 ->
+			// 20xx); SET EPOCH entra se algum fonte depender de outra janela.
+			s := strings.TrimSpace(advplrt.ToString(getArg(args, 0)))
+			for _, layout := range []string{"02/01/2006", "02/01/06", "2/1/2006", "2/1/06"} {
+				if t, err := time.Parse(layout, s); err == nil {
+					return advplrt.NewDate(t), nil
+				}
 			}
-			return advplrt.NewDate(t), nil
+			return advplrt.NewDate(time.Time{}), nil
 		},
 		"DTOS": func(args []advplrt.Value) (advplrt.Value, error) {
 			if d, ok := getArg(args, 0).(*advplrt.DateValue); ok {
+				if d.Val.IsZero() {
+					return advplrt.NewString("        "), nil // data vazia: 8 espaços, como no Protheus
+				}
 				return advplrt.NewString(d.Val.Format("20060102")), nil
 			}
 			return advplrt.NewString(""), nil
 		},
 		"DTOC": func(args []advplrt.Value) (advplrt.Value, error) {
 			if d, ok := getArg(args, 0).(*advplrt.DateValue); ok {
+				if d.Val.IsZero() {
+					return advplrt.NewString("  /  /    "), nil
+				}
 				return advplrt.NewString(d.Val.Format("02/01/2006")), nil
 			}
 			return advplrt.NewString(""), nil
