@@ -10,8 +10,8 @@ Esta skill assume versão `X.Y.Z` — substitua nos comandos.
 
 ## Pré-requisitos
 
-- `gh` autenticado (repo `peder1981/X-Polio` é **privado** — downloads de
-  release exigem `gh` ou `GH_TOKEN`).
+- `gh` autenticado (para baixar a release e abrir PRs). O repo
+  `peder1981/X-Polio` é **público**: os assets da release baixam sem token.
 - `VSCE_PAT` no ambiente (PAT do Azure DevOps — serve tanto para o
   Marketplace quanto para a org `advpp-dev`).
 - `vsce` em `~/.holaboss/node/bin/vsce`.
@@ -29,6 +29,16 @@ gh release download vX.Y.Z -R peder1981/X-Polio -p 'x-polio-X.Y.Z.vsix' -D /tmp/
 vsce show PederMunksgaard.x-polio
 ```
 
+O `vsce show` pode levar ~10 min para listar a versão nova. Conferência
+pública (sem token), que é o que o usuário final vê:
+
+```bash
+curl -s -X POST https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery \
+  -H 'Content-Type: application/json' -H 'Accept: application/json;api-version=3.0-preview.1' \
+  -d '{"filters":[{"criteria":[{"filterType":7,"value":"PederMunksgaard.x-polio"}]}],"flags":914}'
+# versions[0].version == X.Y.Z e flags "validated, public"
+```
+
 ## 2. Azure DevOps (dev.azure.com/advpp-dev/X-Polio)
 
 Projeto `X-Polio` contém feed de artifacts **`x-polio`** (criar se não
@@ -36,18 +46,24 @@ existir via API `feeds`). O `.vsix` é publicado como **universal package**
 `x-polio@X.Y.Z` via ArtifactTool (sem `az` CLI):
 
 ```bash
-# baixar artifacttool da própria org (endpoint clienttools):
-curl -fsSL -H "Authorization: Bearer $VSCE_PAT" \
-  "https://dev.azure.com/advpp-dev/_apis/clienttools/ArtifactTool/release?osName=Linux&arch=AMD64" \
-  -o /tmp/artifacttool.zip && unzip -o /tmp/artifacttool.zip -d /tmp/artifacttool
-
-VSS_NUGET_EXTERNAL_FEED_ENDPOINTS='{"endpointCredentials":[{"endpoint":"https://dev.azure.com/advpp-dev","username":"PAT","password":"'$VSCE_PAT'"}]}' \
-/tmp/artifacttool/artifacttool universal publish \
-  --service https://dev.azure.com/advpp-dev --project X-Polio \
-  --feed x-polio --name x-polio --version X.Y.Z \
+# 1) metadado do ArtifactTool: host vsblob, Basic com PAT (o endpoint
+#    dev.azure.com com Bearer responde 404). O JSON traz version e uri.
+curl -fsS -u ":$VSCE_PAT" \
+  "https://vsblob.dev.azure.com/advpp-dev/_apis/clienttools/ArtifactTool/release?osName=Linux&arch=AMD64&api-version=7.1-preview.1" \
+  -o /tmp/at/meta.json
+# 2) baixar o zip da "uri" do JSON e extrair (python3 -m zipfile -e at.zip tool)
+# 3) publicar — CLI 0.2.592+: --package-name/--package-version e o PAT por
+#    --patvar (nome da variável de ambiente, nunca o valor):
+/tmp/at/tool/artifacttool universal publish \
+  --service https://dev.azure.com/advpp-dev --patvar VSCE_PAT --project X-Polio \
+  --feed x-polio --package-name x-polio --package-version X.Y.Z \
   --description "X-Polio extension vX.Y.Z" --path /tmp/vsix/x-polio-X.Y.Z.vsix
 # ATENÇÃO: --project é flag separada; não embutir na URL de --service.
-# Conferir: GET https://feeds.dev.azure.com/advpp-dev/X-Polio/_apis/packaging/Feeds/x-polio/packages
+# --name/--version e VSS_NUGET_EXTERNAL_FEED_ENDPOINTS não existem mais
+# ("Unrecognized option '--name'"). O "-?" desta CLI não lista as opções.
+# A ferramenta envia telemetria própria (ApplicationInsights) à Microsoft.
+# Conferir (curl -u ":$VSCE_PAT"):
+#   https://feeds.dev.azure.com/advpp-dev/X-Polio/_apis/packaging/Feeds/x-polio/packages?packageNameQuery=x-polio&api-version=7.1
 ```
 
 ## 3. Deploy das máquinas
@@ -58,15 +74,27 @@ binários) e extrair em `/tmp/vXYZ/`.
 ### laptop-peder (local)
 
 ```bash
-for b in advplc adveditor advpp-ide; do cp -a ~/.local/bin/$b ~/.local/bin/$b.bak-$(date +%Y%m%d); done
-cp /tmp/vXYZ/{advplc,adveditor,advpp-ide,advpp-dbapi-bridge} ~/.local/bin/
+cd ~/.local/bin && for b in advplc adveditor advpp-ide advpp-dbapi-bridge; do
+  cp -a $b $b.bak-$(date +%Y%m%d) && cp /tmp/vXYZ/$b $b.new && chmod 755 $b.new && mv $b.new $b
+done   # .new + mv: o xotvs do usuário roda o advplc (ETXTBSY num cp direto)
+systemctl --user restart xotvs xotvs-carteira
 ```
+
+O `/usr/bin` do laptop tem o .deb antigo `advpp` 4.10.3 (troca exige sudo
+do operador; o .deb `x-polio` não declara `Replaces: advpp`). O PATH usa
+`~/.local/bin` primeiro.
 
 ### homelab (Proxmox host)
 
 Binários em **dois** lugares: `/usr/bin/{advplc,adveditor,advpp-ide}` e
 `/usr/local/bin/{advplc,advpp-dbapi-bridge}` — atualizar ambos, com
-`.bak-<data>` antes.
+`.bak-<data>` antes (mesmo padrão `.new` + `mv`). Serviço: `xotvs.service`
+(roda `/usr/local/bin/advplc`) — reiniciar.
+
+Copiar os binários para `homelab-lan:/tmp/<dir>/` junto com um
+`sha256sum` gerado localmente e conferir lá com `sha256sum -c` antes de
+instalar. Ao final, conferir de novo o sha256 de **cada caminho**
+instalado (host e CTs) contra o da release.
 
 ### LXCs (via pct, sem SSH)
 
@@ -75,15 +103,21 @@ Inventário de containers com advplc (probe: `pct list` + caminho absoluto
 
 | CT | Nome | Caminhos |
 |----|------|----------|
-| 100 | pbs | `/usr/local/bin/advplc` |
-| 101 | ernesto | `/usr/bin` + `/usr/local/bin` (4 binários) |
-| 103 | jurstat | `/usr/local/bin/advplc` |
-| 104 | blu | `/usr/local/bin/advplc` |
-| 105 | gescon | `/opt/advpp/*` (4) + `/usr/local/bin/advplc` |
+| 100 | pbs | `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
+| 101 | ernesto | `/usr/bin/{advplc,adveditor,advpp-ide,advpp-dbapi-bridge}` + `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
+| 103 | jurstat | `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
+| 104 | blu | `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
+| 105 | gescon | `/opt/advpp/{advplc,adveditor,advpp-ide,advpp-dbapi-bridge}` + `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
 | 106 | geban | `/usr/local/bin/{advplc,advpp-dbapi-bridge}` |
 
-107/108/109 não têm advplc. (CT102 não existe mais — ignorar
-eventual alias `lxc102` no ssh config.)
+108/109 não têm advplc (107 não existe hoje). CT102 não existe mais —
+ignorar eventual alias `lxc102` no ssh config. Inventário conferido em
+2026-12-21; refazer o probe a cada deploy (os 10 caminhos possíveis com
+`[ -e ]` dentro de cada CT), em vez de confiar nesta tabela.
+
+`pct list`/`pct exec` imprimem `vm N - unable to parse config: name=eth0,…`
+para 100/101/103/104/106 — pré-existente e inofensivo; filtrar com
+`grep -v "unable to parse"`.
 
 Para cada CT: `scp` dos binários p/ `homelab:/tmp/`, então:
 
@@ -104,19 +138,32 @@ Serviços que rodam `advplc serve/run` mantêm o inode antigo — **reiniciar**:
 
 | Serviço | CT | Healthcheck |
 |---|---|---|
-| `gescon.service` | 105 | `curl localhost:8080/` → 200 |
-| `geban.service` (GEBTUI :8082) | 106 | `curl localhost:8082/` → 200 |
+| `xotvs.service` | 100, 101, 104, 105, 106 (+ host e laptop) | `systemctl is-active`; altura no log |
+| `sac-mock.service` (`/bin/advplc serve`, :18820) | 101 | `curl localhost:18820/` → 200 |
+| `gescon.service` | 105 | `curl -k https://localhost:8080/` → 200 (TLS) |
+| `geban.service` (GEBTUI :8082) | 106 | `curl -k https://localhost:8082/` → 200 (TLS) |
 | `gebweb.service` (GEBWEB :8090) | 106 | `curl :8090/api/health` → JSON ok; `/`→404 é normal |
-| `geban-proxy.service` (:8081) | 106 | `curl :8081/` → 200 |
 
+Só esses rodam o advplc. No CT106, `geban-proxy` (:8081, binário próprio),
+`geban-periferico`, `geban-emu-*` (python) e `gebansocat` não precisam de
+restart — `curl :8081/` → 200 serve só de conferência do conjunto.
 geban-periferico (:9100) responde 426 — protocolo, não erro.
+
+Descobrir os serviços pelo `ExecStart` (`systemctl show <u> -p ExecStart`),
+não por esta tabela. Rodar os healthchecks **antes** do deploy também, para
+não atribuir ao deploy uma falha que já existia.
+
+**XOTVS:** o CT105 é o nó público (`xotvs.itmix.com.br`, `ocultar_privados:
+true`): o `/peers` dele devolve vazio de propósito. Conferir convergência
+pela altura em `/root/xotvs/ct1NN.log` ("rede comunidade-1, altura N")
+igual entre os nós; os nós privados listam os peers em `:18801/peers`.
 
 Validar em **toda** máquina com execução real (nunca só `--version`):
 
 ```prw
-User Function Smoke500()
+User Function SmokeXYZ()
     Local n := 5 * 2
-    ConOut("X-Polio v5.0.0 OK: " + cValToChar(n))
+    ConOut("X-Polio vX.Y.Z OK: " + cValToChar(n))
 Return n
 ```
 `pct push` o arquivo p/ `/tmp/` do CT e `pct exec CT -- advplc run`.
@@ -125,21 +172,44 @@ Return n
 
 Após cada release, auditar em `~/Projetos`:
 
-- **GesCon**: `ADVPP_VERSION` (pin), `deploy/02-setup-advpp.sh` e
-  `packaging/build-package.sh` (URLs `peder1981/X-Polio` +
-  `x-polio-cli-*`; repo privado → `gh release download` ou
-  `GH_TOKEN`+header), `.vscode/extensions.json` (`pedermunksgaard.x-polio`).
-- **monitor**: `ADVPP_VERSION` + checkout `peder1981/X-Polio` no
-  `release.yml` (compila advplc do fonte; `ADVPP_SRC` env mantido).
-- **shortcoder**: `release.yml` checkout (2 jobs) — ref segue a tag do
-  próprio release.
-- **AdvOS**: `vendor/advplc` vendored + `vendor/advplc.rev` (versão +
-  sha256). `ADVPP_APPS_DIR` ainda é a env reconhecida pelo compilador.
+- **GesCon** (público, CI no PR): `ADVPP_VERSION` (pin),
+  `deploy/02-setup-advpp.sh` e `packaging/build-package.sh` (URLs
+  `peder1981/X-Polio` + `x-polio-cli-*`), `.vscode/extensions.json`
+  (`pedermunksgaard.x-polio`). Testes: `sh scripts/test.sh` (exige o
+  `advplc` do PATH na versão do `ADVPP_VERSION`). Merge no formato
+  `gh pr merge N --merge --subject "Merge #N: <título>"`. Produção: CT105
+  `/opt/gescon` é checkout git → `git fetch && git merge --ff-only
+  origin/master`.
+- **monitor**: `ADVPP_VERSION` (o `release.yml` lê dele e compila advplc do
+  fonte; `ADVPP_SRC` env mantido). Testes: `advplc run tests/*_test.prw`
+  (cada um termina com `<NOME>_FIM`; a linha `testeJsonD3_motivo=falha de
+  rede` é saída esperada). Sem CI em PR.
+- **shortcoder**: `ref: vX.Y.Z` no checkout do `release.yml` (2 jobs).
+  Testes: `advplc build shortcoder.prw -o <tmp>/shortcoder` e
+  `SHORTCODER_BIN=<tmp>/shortcoder bash tests/{config,tools}-tests.sh`.
+  Sem CI em PR.
+- **AdvOS** (branch `main`): `vendor/advplc` = o `advplc` do pacote
+  **nativo** `x-polio-X.Y.Z-linux-amd64.tar.gz` (não o `x-polio-cli-*`), e
+  `vendor/advplc.rev` = `vX.Y.Z (release oficial X-Polio tag vX.Y.Z,
+  linux-amd64)` + linha `sha256  vendor/advplc`. Testes: `make unidade`
+  (UNIDADE-OK e SERVE-OK); `make teste` sobe ISO com Nix/QEMU. Sem CI em
+  PR. `ADVPP_APPS_DIR` ainda é a env reconhecida pelo compilador.
 - **laya**: só docs; labels `"runtime"` ilustrativos.
 - **geban-erp**: `--advplc <path>` — agnóstico de versão.
 
-Gate final: `find <repo> -name '*.prw' | xargs -I{} advplc check {}` —
-0 falhas.
+Gate final, rodando cada fonte no próprio diretório:
+
+```bash
+git -C <repo> ls-files '*.prw' '*.PRW' '*.tlpp' '*.prg' | while read -r f; do
+  (cd "<repo>/$(dirname "$f")" && advplc check "$(basename "$f")") || echo "FALHA $f"
+done
+```
+
+Repos públicos (GesCon, monitor, shortcoder, AdvOS): commitar com
+`GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL` = e-mail noreply do GitHub (a
+conta bloqueia push que exponha o e-mail pessoal — GH007), sem alterar o
+`git config`. Arquivos não versionados nesses repos são do operador —
+nunca incluir no commit.
 
 ## Invariantes que NÃO mudam
 
@@ -153,6 +223,9 @@ Gate final: `find <repo> -name '*.prw' | xargs -I{} advplc check {}` —
 - `adveditor --version`/`advpp-ide` sem DISPLAY penduram — validar GUI só
   com `ls -la`/`file`, nunca executar.
 - `advpp-dbapi-bridge` não tem `--version` (tenta abrir o arg como arquivo).
-- Repo privado → curl anônimo em URL de release retorna **404** (não 401).
+- Se um repo for privado, curl anônimo em URL de release retorna **404**
+  (não 401). O X-Polio é público hoje: o download anônimo responde 200.
+- Tag anotada criada com o e-mail pessoal como tagger também é recusada
+  (GH007): criar com `GIT_COMMITTER_EMAIL=<noreply>`.
 - Runner Windows do CI flaka em `TestBuildStandaloneInteractive` (timeout
   TUI) — rerun resolve.
