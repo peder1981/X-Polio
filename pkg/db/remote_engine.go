@@ -198,7 +198,15 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 }
 
 func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
-	if parts := sixKey(e.tx.runner(e.db), e.dialect.Placeholder, e.alias, e.areas.orderOf(e.alias)); len(parts) > 0 {
+	var parts []string
+	_ = e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		parts = sixKey(r, e.dialect.Placeholder, e.alias, e.areas.orderOf(e.alias))
+		if parts == nil {
+			return errSemSIX // desfaz o savepoint: a consulta pode ter falhado
+		}
+		return nil
+	})
+	if len(parts) > 0 {
 		e.recordsMutex.Lock()
 		idx, found, _ := seekIndexed(e.records, parts, key)
 		e.current = idx
@@ -486,7 +494,23 @@ func (e *RemoteSQLEngine) QueryRows(query string, args ...any) ([]map[string]str
 	if m := pragmaTableInfoRe.FindStringSubmatch(query); m != nil {
 		return e.pragmaTableInfo(m[1])
 	}
-	rows, err := e.tx.runner(e.db).Query(e.rebind(query, len(args)), args...)
+	var out []map[string]string
+	err := e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		var err error
+		out, err = queryRowsMaps(r, e.rebind(query, len(args)), args...)
+		return err
+	})
+	return out, err
+}
+
+func (e *RemoteSQLEngine) isPostgres() bool {
+	return e.dialect != nil && e.dialect.Name() == "POSTGRES"
+}
+
+var errSemSIX = fmt.Errorf("SIX sem chave")
+
+func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string, error) {
+	rows, err := r.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}

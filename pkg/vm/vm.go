@@ -919,6 +919,22 @@ func (v *VM) runLoop() (advplrt.Value, error) {
 // (Private/Public) restaurados via restoreDynFrame antes de ser removido,
 // para que um Throw dentro de uma chamada aninhada capturado por um
 // Try/Catch do chamador não deixe o dynEnv corrompido.
+// catchAbove: num laço síncrono (bloco, PE, evento chamados de Go), o erro
+// só é capturado por um Try/Catch de frame acima de baseDepth — o
+// handleCatch, sem limite, desenrolaria frames do chamador Go.
+func (v *VM) catchAbove(err error, baseDepth int) bool {
+	advErr, ok := err.(*advplrt.ErrorValue)
+	if !ok {
+		return false
+	}
+	for i := len(v.frames) - 1; i >= baseDepth; i-- {
+		if len(v.frames[i].TryCatches) > 0 {
+			return v.handleCatch(advErr)
+		}
+	}
+	return false
+}
+
 func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 	for len(v.frames) > 0 {
 		frame := v.frames[len(v.frames)-1]
@@ -3093,6 +3109,9 @@ func (v *VM) callBlockSync(cb advplrt.Value, args ...advplrt.Value) (advplrt.Val
 		instr := v.current.Code[v.current.IP]
 		v.current.IP++
 		if err := v.execute(instr); err != nil {
+			if v.catchAbove(err, baseDepth) {
+				continue
+			}
 			v.unwindFramesTo(baseDepth)
 			v.current = savedCurrent
 			return advplrt.Nil, err

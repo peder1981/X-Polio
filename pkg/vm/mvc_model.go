@@ -39,6 +39,8 @@ type mvcModel struct {
 	ID, Desc                                string
 	Op                                      int
 	Active                                  bool
+	prevActive                              *mvcModel                // FWModelActive anterior à ativação
+	memPrev                                 map[string]advplrt.Value // valor de antes das M-> publicadas (nil: não existia)
 	Subs                                    []*mvcSub
 	PK                                      []string
 	bPre, bPos, bCommit, bCancel, bActivate advplrt.Value
@@ -305,6 +307,9 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 		}
 	}
 	m.Active = true
+	if v.mvcActive != m {
+		m.prevActive = v.mvcActive // pilha: DeActivate devolve o anterior
+	}
 	v.mvcActive = m
 	v.mvcSetIncAlt(m.Op)
 	for _, s := range m.Subs {
@@ -644,12 +649,25 @@ func (v *VM) mvcDeActivate(m *mvcModel) {
 	}
 	_, _ = v.mvcFire(m, "DeActivate", m.obj)
 	m.Active = false
+	// as M-> do modelo valem só enquanto ele está ativo
+	for k, x := range m.memPrev {
+		if x == nil {
+			delete(v.dynEnv, k)
+		} else {
+			v.dynEnv[k] = x
+		}
+	}
+	m.memPrev = nil
 	for _, s := range m.Subs {
 		s.Lines, s.Cur, s.parent, s.unloaded = nil, 0, nil, false
 	}
 	if v.mvcActive == m {
 		v.mvcActive = nil
+		if p := m.prevActive; p != nil && p.Active {
+			v.mvcActive = p
+		}
 	}
+	m.prevActive = nil
 }
 
 // mvcCanSet diz se o campo do submodelo pode ser alterado agora.
@@ -851,6 +869,12 @@ func (v *VM) mvcSyncMem(m *mvcModel) {
 		if l := s.line(); l != nil {
 			for _, f := range s.St.Fields {
 				if x, ok := l.Vals[f.ID]; ok {
+					if _, seen := m.memPrev[f.ID]; !seen {
+						if m.memPrev == nil {
+							m.memPrev = map[string]advplrt.Value{}
+						}
+						m.memPrev[f.ID] = v.dynEnv[f.ID] // nil: não existia
+					}
 					v.dynEnv[f.ID] = x
 				}
 			}

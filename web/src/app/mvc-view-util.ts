@@ -72,3 +72,34 @@ export function displayValue(f: MvcField, v: any): string {
   if (f.type === 'L') { return v ? 'T' : 'F'; }
   return String(v);
 }
+
+/** Respostas ao FWExecView: a VM espera UMA ação por spec (cada evento
+ *  "mvcview" tem um id). Uma ação feita antes de chegar o spec seguinte —
+ *  o OK clicado logo depois de editar um campo, cujo change já foi — fica
+ *  na fila e vai para o próximo spec, em vez de se perder. */
+export class MvcReplyQueue {
+  private id = 0;
+  private replied = true;
+  private queue: MvcAction[] = [];
+  private send: (id: number, a: MvcAction) => void;
+  constructor(send: (id: number, a: MvcAction) => void) { this.send = send; }
+
+  /** chegou um spec novo (id do evento) */
+  spec(id: number) {
+    this.id = id;
+    this.replied = false;
+    const a = this.queue.shift();
+    if (a) { this.reply(a); }
+  }
+
+  act(a: MvcAction) {
+    if (this.replied) { this.queue.push(a); return; }
+    this.reply(a);
+  }
+
+  private reply(a: MvcAction) {
+    this.replied = true;
+    if (a.action === 'ok' || a.action === 'cancel' || a.action === 'close') { this.queue = []; }
+    this.send(this.id, a);
+  }
+}

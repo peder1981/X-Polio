@@ -2,7 +2,7 @@
 //   node --test src/app/mvc-view-util.spec.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canEdit, comboOptions, displayValue, isRowOfColumns, type MvcField, type MvcNode, type MvcSpec } from './mvc-view-util.ts';
+import { canEdit, comboOptions, displayValue, isRowOfColumns, MvcReplyQueue, type MvcField, type MvcNode, type MvcSpec } from './mvc-view-util.ts';
 
 const spec = (over: Partial<MvcSpec> = {}): MvcSpec => ({
   title: 't', operation: 4, readOnly: false, layout: { desc: '', root: [] }, data: {}, error: '', ...over,
@@ -42,4 +42,20 @@ test('isRowOfColumns: só boxes verticais ficam lado a lado', () => {
   assert.equal(isRowOfColumns([v('a'), v('b')]), true);
   assert.equal(isRowOfColumns([v('a'), { type: 'box', id: 'h' }]), false);
   assert.equal(isRowOfColumns([]), false);
+});
+
+// I8: ação feita antes da VM responder a anterior (OK logo depois de
+// editar) não se perde — espera o próximo spec e vai para ele.
+test('MvcReplyQueue segura a ação até o próximo spec', () => {
+  const sent: Array<[number, string]> = [];
+  const q = new MvcReplyQueue((id, a) => sent.push([id, a.action]));
+  q.spec(1);
+  q.act({ action: 'set', sub: 'M', line: 1, field: 'A', value: 'x' });
+  q.act({ action: 'ok' });
+  assert.deepEqual(sent, [[1, 'set']]);
+  q.spec(2);
+  assert.deepEqual(sent, [[1, 'set'], [2, 'ok']]);
+  q.spec(3); // nada pendente
+  q.act({ action: 'cancel' });
+  assert.deepEqual(sent, [[1, 'set'], [2, 'ok'], [3, 'cancel']]);
 });

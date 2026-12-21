@@ -94,6 +94,9 @@ func (v *VM) callFuncSync(name string, args ...advplrt.Value) (advplrt.Value, er
 		instr := v.current.Code[v.current.IP]
 		v.current.IP++
 		if err := v.execute(instr); err != nil {
+			if v.catchAbove(err, baseDepth) {
+				continue
+			}
 			v.unwindFramesTo(baseDepth)
 			v.current = savedCurrent
 			return advplrt.Nil, err

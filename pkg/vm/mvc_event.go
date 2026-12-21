@@ -108,6 +108,9 @@ func (v *VM) runFrameSync(frame *CallFrame) (advplrt.Value, error) {
 		instr := v.current.Code[v.current.IP]
 		v.current.IP++
 		if err := v.execute(instr); err != nil {
+			if v.catchAbove(err, baseDepth) {
+				continue
+			}
 			v.unwindFramesTo(baseDepth)
 			v.current = savedCurrent
 			return advplrt.Nil, err

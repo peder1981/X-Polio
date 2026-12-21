@@ -36,11 +36,73 @@ type sqlRunner interface {
 // txState guarda a transação aberta de um engine (uma por engine; o
 // aninhamento é contado pela VM).
 type txState struct {
-	mu sync.Mutex
-	tx *sql.Tx
+	mu    sync.Mutex
+	tx    *sql.Tx
+	recno map[string]*sync.Mutex // locks de R_E_C_N_O_ seguros até o fim da tx
+}
+
+var (
+	recnoLocksMu sync.Mutex
+	recnoLocks   = map[string]*sync.Mutex{}
+)
+
+// lockRecno serializa o cálculo do próximo R_E_C_N_O_ da tabela no
+// processo: dentro de tx o lock fica até o commit/rollback (a linha
+// incluída só fica visível para as outras conexões depois dele).
+// ponytail: só no processo — vários processos no mesmo banco ainda podem
+// colidir (o índice único do R_E_C_N_O_ recusa e a tx desfaz); e duas tx
+// que incluam em tabelas em ordem inversa podem se travar.
+func (s *txState) lockRecno(table string) (release func()) {
+	recnoLocksMu.Lock()
+	l := recnoLocks[strings.ToUpper(table)]
+	if l == nil {
+		l = &sync.Mutex{}
+		recnoLocks[strings.ToUpper(table)] = l
+	}
+	recnoLocksMu.Unlock()
+	s.mu.Lock()
+	inTx, held := s.tx != nil, s.recno[strings.ToUpper(table)] != nil
+	s.mu.Unlock()
+	if held {
+		return func() {}
+	}
+	l.Lock()
+	if !inTx {
+		return l.Unlock
+	}
+	s.mu.Lock()
+	if s.recno == nil {
+		s.recno = map[string]*sync.Mutex{}
+	}
+	s.recno[strings.ToUpper(table)] = l
+	s.mu.Unlock()
+	return func() {}
 }
 
 var errSemTx = errors.New("nenhuma transação aberta")
+
+// guarded roda uma leitura que pode falhar (tabela de dicionário ausente,
+// sintaxe de outro banco) sem estragar a transação: no Postgres um erro
+// dentro da tx aborta a tx inteira até o rollback, então a leitura vai
+// entre SAVEPOINT e ROLLBACK TO. Nos outros bancos (e fora de tx) roda
+// direto.
+func (s *txState) guarded(db *sql.DB, pg bool, fn func(sqlRunner) error) error {
+	s.mu.Lock()
+	tx := s.tx
+	s.mu.Unlock()
+	if tx == nil || !pg {
+		return fn(s.runner(db))
+	}
+	if _, err := tx.Exec("SAVEPOINT xpolio_leitura"); err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		_, _ = tx.Exec("ROLLBACK TO SAVEPOINT xpolio_leitura")
+		return err
+	}
+	_, err := tx.Exec("RELEASE SAVEPOINT xpolio_leitura")
+	return err
+}
 
 func (s *txState) runner(db *sql.DB) sqlRunner {
 	s.mu.Lock()
@@ -69,7 +131,14 @@ func (s *txState) end(commit bool) error {
 	s.mu.Lock()
 	tx := s.tx
 	s.tx = nil
+	held := s.recno
+	s.recno = nil
 	s.mu.Unlock()
+	defer func() {
+		for _, l := range held {
+			l.Unlock()
+		}
+	}()
 	if tx == nil {
 		return errSemTx
 	}
@@ -127,10 +196,12 @@ func (e *RemoteSQLEngine) EndTx() error {
 // Postgres: a sequência IDENTITY, posicionada acima do maior gravado
 // (mesma regra do Append).
 func (e *SQLiteEngine) NextRecno(table string) (int64, error) {
+	defer e.tx.lockRecno(table)()
 	return maxRecnoMaisUm(e.tx.runner(e.db), table)
 }
 
 func (e *RemoteSQLEngine) NextRecno(table string) (int64, error) {
+	defer e.tx.lockRecno(table)()
 	r := e.tx.runner(e.db)
 	if e.dialect != nil && e.dialect.Name() == "POSTGRES" {
 		var seq sql.NullString

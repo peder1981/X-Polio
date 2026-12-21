@@ -29,6 +29,7 @@ import { UiHostComponent, UiNode, descarregaPendentes } from './ui-host';
 import { entregaTerm } from './adv-terminal-canal';
 import { defineDynPoster, dynAntesResultado } from './dyn-hooks';
 import { MvcAction, MvcSpec, MvcViewComponent } from './mvc-view';
+import { MvcReplyQueue } from './mvc-view-util';
 
 // Heurística de ícone pra item de menu (FWMenuSelect não carrega nenhuma
 // informação de ícone — só o texto do item) — genérico o bastante pra
@@ -205,7 +206,9 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
 
     <!-- FWExecView: tela MVC (layout da view + dados do modelo) -->
     @if (mvc(); as mv) {
-      <adv-mvc-view [spec]="mv" (acao)="mvcAct($event)"></adv-mvc-view>
+      <!-- um componente por spec: o campo recusado pela VM volta a mostrar
+           o valor que ela devolveu (o [value] igual ao anterior não repinta) -->
+      @for (s of [mv]; track s) { <adv-mvc-view [spec]="s" (acao)="mvcAct($event)"></adv-mvc-view> }
     }
 
     <po-toaster></po-toaster>
@@ -229,7 +232,7 @@ export class App {
   protected formValue: any = {};
   protected dlg = signal<DialogSpec | null>(null);
   protected mvc = signal<MvcSpec | null>(null);
-  private mvcId = 0;
+  private mvcQueue = new MvcReplyQueue((id, a) => this.reply(id, JSON.stringify(a)));
   protected dlgValues: Record<string, string> = {};
   protected menu = signal<MenuSpec | null>(null);
   protected inputSpec = signal<InputSpec | null>(null);
@@ -440,8 +443,8 @@ export class App {
         break;
       }
       case 'mvcview':
-        this.mvcId = ev.id ?? 0;
         this.mvc.set(ev.data as MvcSpec);
+        this.mvcQueue.spec(ev.id ?? 0);
         break;
       case 'menu': {
         this.menuId = ev.id ?? 0;
@@ -738,7 +741,7 @@ export class App {
   // cancelar escondem a tela; se a VM recusar, ela manda a tela de novo.
   protected mvcAct(a: MvcAction) {
     if (a.action === 'ok' || a.action === 'cancel' || a.action === 'close') { this.mvc.set(null); }
-    this.reply(this.mvcId, JSON.stringify(a));
+    this.mvcQueue.act(a);
   }
 
   private reply(id: number, result: string) {
