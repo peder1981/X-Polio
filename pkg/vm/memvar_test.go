@@ -24,3 +24,22 @@ Return
 		t.Fatalf("saida:\n%s", out)
 	}
 }
+
+// Public criada dentro de uma função continua existindo depois do Return e
+// nasce .F.; Private é liberada no Return.
+func TestPublicSobreviveAoReturn(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Cria()
+    ConOut(Type("__xPub") + cValToChar(__xPub) + Type("__xPri") + Type("__xNov") + cValToChar(__xNov))
+Return
+Static Function Cria()
+    Public __xPub := 7
+    Public __xNov
+    Private __xPri := 1
+Return
+`)
+	if out != "N7UL.F." {
+		t.Fatalf("saida %q, quer %q", out, "N7UL.F.")
+	}
+}

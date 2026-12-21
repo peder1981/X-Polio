@@ -1561,6 +1561,12 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_STORE_DYN:
 		v.dynEnv[instr.Str] = v.pop()
 	case compiler.OP_DECL_DYN:
+		if instr.Arg == 1 { // Public: global, nasce .F., redeclarar mantém o valor
+			if _, had := v.dynEnv[instr.Str]; !had {
+				v.dynEnv[instr.Str] = advplrt.False
+			}
+			break
+		}
 		prev, had := v.dynEnv[instr.Str]
 		if v.current != nil {
 			v.current.dynRestore = append(v.current.dynRestore, dynBinding{name: instr.Str, had: had, prev: prev})

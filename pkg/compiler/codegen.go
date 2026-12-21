@@ -958,7 +958,12 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 func (c *Compiler) compileVarDecl(s *ast.VarDecl) error {
 	scope := strings.ToLower(s.Scope)
 	if scope == "private" || scope == "public" {
-		c.emit(OP_DECL_DYN, 0, 0, strings.ToUpper(s.Name), s.Loc.Line)
+		// Arg 1 = Public: não é liberada no Return da função que a criou.
+		pub := 0
+		if scope == "public" {
+			pub = 1
+		}
+		c.emit(OP_DECL_DYN, pub, 0, strings.ToUpper(s.Name), s.Loc.Line)
 		if s.Value != nil {
 			if err := c.compileExpr(s.Value); err != nil {
 				return err
