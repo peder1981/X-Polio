@@ -2,6 +2,55 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
+
+### Added
+- **Leva 1 — funções de framework mais usadas:** `RetSqlTab`, `RetSqlDel`,
+  `RetSqlFil`, `MPSysOpenQuery` (alias automático, `aSetField`,
+  `aBindParam`), `MPSysExecScalar`, `FWIsInCallStack`/`IsInCallStack`,
+  `Lj7GetArea`/`Lj7RestArea`, `AllToChar`, `AvKey`, `FWAlertError`/
+  `Warning`/`Info`/`Success`, `MsgBox`, `MsgRun`, `MsAguarde`, `ProcRegua`,
+  `SetKey` e as abreviações `Subs`/`Subst`/`Repl`/`Trans`.
+- **Leva 2 — motor MVC completo:**
+  - Modelo: `MPFormModel`/`FWFormModel` com submodelos de campos e grid
+    (`AddFields`, `AddGrid`, `SetRelation`, navegação e edição de linhas),
+    validações (`bPre`/`bPos`/`bLinePre`/`bLinePost`, `VldData`),
+    `CommitData`/`FWFormCommit` numa transação (insert, update só do que
+    mudou, exclusão lógica com `R_E_C_D_E_L_`), `AddCalc` (totalizadores),
+    `FWLoadModel`, `FWModelActive`, `FWFldGet`/`FWFldPut`,
+    `FWSaveRows`/`FWRestRows`.
+  - Estrutura e dicionário: `FWFormStruct` pelo SX3 (ou pelas colunas
+    físicas), gatilhos do SX7, `X3_VALID`/`X3_VLDUSER`/`X3_WHEN`/
+    `X3_RELACAO`/`X3_INIT`, `FWBuildFeature`, e as funções de validação
+    `Vazio`, `NaoVazio`, `Positivo`, `Negativo`, `Pertence`, `Entre`,
+    `ExistCpo`, `ExistChav`, `Posicione`, `ReadVar`.
+  - Eventos e ponto de entrada: `FWModelEvent`/`InstallEvent` e o ponto de
+    entrada MVC (`User Function <ID do modelo>`, com `PARAMIXB`),
+    `ExistBlock`/`ExecBlock`.
+  - `FWMVCMenu` e `FWMVCRotAuto` (rotina automática, com `LINPOS` e
+    `AUTDELETA` no grid).
+  - View: `FWFormView`, `FWLoadView`, `FWViewActive`, boxes, pastas,
+    botões de usuário e ações; `FWExecView` interativo no `advplc serve`
+    (web) e na janela (Fyne). Sem tela, `FWExecView` dá erro explícito.
+  - `FWMVCDEF.CH` embutido, com as 210 constantes, quando o projeto não tem
+    o arquivo.
+  - Funciona em SQLite, Postgres, MSSQL, Oracle e via DBAccess: colunas
+    lidas por `PRAGMA`, `information_schema` ou `ALL_TAB_COLUMNS`, e campo
+    caractere gravado completado até o tamanho (no Oracle `''` é NULL).
+
+### Fixed
+- **`FWMsgRun` não executava o bloco** — só mostrava a mensagem, e o
+  trabalho da rotina se perdia sem aviso.
+- **`Public` criada numa função sumia no `Return`** e não nascia `.F.`.
+- **`Private`/`Public` diferenciavam maiúsculas**; `M->` e `MEMVAR->` agora
+  são a variável de memória.
+- **Macro (`&`) não enxergava as funções do programa** e não devolvia
+  codeblock chamável.
+- **Áreas de trabalho:** posição guardada por alias, `DbSeek` pela chave do
+  SIX, `ALIAS->CAMPO` e `ALIAS->(expr)` avaliados na área do alias.
+
 ## [6.1.3] - 2026-12-13
 
 ### Security
