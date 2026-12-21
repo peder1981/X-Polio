@@ -70,7 +70,8 @@ function menuItemLabel(label: string): string {
 interface BrowseColumn { property: string; label: string; type: string; size: number; decimal: number; }
 interface BrowseSpec { title: string; alias: string; columns: BrowseColumn[]; items: any[]; readOnly?: boolean; }
 // Espelho de dialogSpec do servidor (pkg/vm/dialog.go — MSDIALOG legado)
-interface DlgControl { kind: string; x: number; y: number; name?: string; text?: string; value?: string; picture?: string; index: number; options?: string[]; }
+interface DlgControl { kind: string; x: number; y: number; name?: string; text?: string; value?: string; picture?: string; index: number; options?: string[];
+  columns?: BrowseColumn[]; items?: any[]; mark?: boolean; }
 interface DialogSpec { title: string; rows: DlgControl[][]; buttons: DlgControl[]; }
 interface ServerEvent { type: string; id?: number; kind?: string; title?: string; text?: string; data?: any; resumed?: boolean; }
 // Espelho de menuSpec/inputSpec do servidor (pkg/webui/server.go)
@@ -202,6 +203,18 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
               } @else if (ctl.kind === 'check') {
                 <input type="checkbox" [checked]="dlgValues[ctl.name!] === 'T'"
                        (change)="dlgValues[ctl.name!] = $any($event.target).checked ? 'T' : 'F'">
+              } @else if (ctl.kind === 'grid') {
+                <!-- MsSelect/MBrowse/FWMarkBrowse: Data[name] leva os recnos marcados (ou o escolhido) -->
+                <po-table class="advpp-dlg-grid"
+                  [p-columns]="gridColumns(ctl)"
+                  [p-items]="gridItems[ctl.name!]"
+                  [p-selectable]="true"
+                  [p-single-select]="!ctl.mark"
+                  [p-striped]="true"
+                  [p-height]="320"
+                  (p-selected)="gridSync(ctl.name!)" (p-unselected)="gridSync(ctl.name!)"
+                  (p-all-selected)="gridSync(ctl.name!)" (p-all-unselected)="gridSync(ctl.name!)">
+                </po-table>
               } @else if (ctl.kind === 'memo') {
                 <textarea class="po-input advpp-dlg-get" rows="4" [value]="dlgValues[ctl.name!]"
                           (input)="dlgValues[ctl.name!] = $any($event.target).value"></textarea>
@@ -454,7 +467,10 @@ export class App {
         this.dlgValues = {};
         for (const row of spec.rows) {
           for (const ctl of row) {
-            if (ctl.kind !== 'say' && ctl.name) { this.dlgValues[ctl.name] = ctl.value ?? ''; }
+            if (ctl.kind === 'grid' && ctl.name) {
+              this.gridItems[ctl.name] = (ctl.items ?? []).map(i => ({ ...i, $selected: !!i.__mark }));
+              this.gridSync(ctl.name);
+            } else if (ctl.kind !== 'say' && ctl.name) { this.dlgValues[ctl.name] = ctl.value ?? ''; }
           }
         }
         this.dlg.set(spec);
@@ -758,6 +774,17 @@ export class App {
     this.inputModal.close();
     this.inputSpec.set(null);
     this.reply(this.inputId, '');
+  }
+
+  // grades do MSDIALOG (controle "grid"): linhas com $selected do po-table
+  protected gridItems: Record<string, any[]> = {};
+  protected gridColumns(ctl: DlgControl): PoTableColumn[] {
+    const cols: PoTableColumn[] = (ctl.columns ?? []).map(c => ({ property: c.property, label: c.label || c.property }));
+    if ((ctl.items ?? []).some(i => i.__cor)) { cols.unshift({ property: '__cor', label: 'Legenda' }); }
+    return cols;
+  }
+  protected gridSync(name: string) {
+    this.dlgValues[name] = (this.gridItems[name] ?? []).filter(i => i.$selected).map(i => i.recno).join(',');
   }
 
   protected dlgButton(index: number) {

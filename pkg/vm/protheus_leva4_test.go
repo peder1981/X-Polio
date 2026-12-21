@@ -242,3 +242,165 @@ Return
 		t.Fatalf("spec da legenda: %+v", ui.specs)
 	}
 }
+
+const leva4Trb = `
+Static Function Trb()
+    TCSqlExec("CREATE TABLE TRB (OK TEXT DEFAULT '  ', COD TEXT, NOME TEXT, VAL NUMERIC, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO TRB (OK, COD, NOME, VAL) VALUES ('  ','1','UM',10), ('  ','2','DOIS',20), ('  ','3','TRES',30)")
+    DbUseArea(.T., "TOPCONN", "TRB", "TRB", .F., .F.)
+Return
+
+Static Function Marcados(cMarca)
+    Local cS := ""
+    TRB->(DbGoTop())
+    While !TRB->(Eof())
+        If TRB->OK == cMarca
+            cS += AllTrim(TRB->COD)
+        EndIf
+        TRB->(DbSkip())
+    EndDo
+Return cS
+`
+
+func TestLeva4MsSelectNoDialogo(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		func(s dialogSpec) dialogAction {
+			return dialogAction{Action: "button", Index: 0, Data: map[string]string{s.Rows[1][0].Name: "1,3"}}
+		},
+	}}
+	out := rodaComDlg(t, ui, leva4Trb+`
+User Function T()
+    Local oDlg, oMark, nOpc := 0
+    Local lInverte := .F.
+    Local cMarca := "Mu"
+    Local aCampos := {{"OK", , "", ""}, {"COD", , "Codigo", "@!"}, {"NOME", , "Nome", ""}}
+    Trb()
+    DEFINE MSDIALOG oDlg TITLE "Selecione" FROM 0,0 TO 300,400 PIXEL
+    @ 5, 5 SAY "Marque os itens" OF oDlg PIXEL
+    oMark := MsSelect():New("TRB", "OK", "", aCampos, @lInverte, @cMarca, {30, 1, 140, 230}, , , oDlg, , {{"VAL > 15", "BR_VERMELHO"}, {".T.", "BR_VERDE"}})
+    @ 150, 5 BUTTON "Ok" ACTION (nOpc := 1) OF oDlg PIXEL
+    ACTIVATE MSDIALOG oDlg CENTERED
+    oMark:oBrowse:Refresh()
+    ConOut(Marcados("Mu"))
+Return
+`)
+	if out != "13" {
+		t.Fatalf("saida %q", out)
+	}
+	g := ui.specs[0].Rows[1][0]
+	if g.Kind != "grid" || !g.Mark || len(g.Columns) != 2 || g.Columns[0].Label != "Codigo" || len(g.Items) != 3 ||
+		g.Items[0]["__cor"] != "verde" || g.Items[1]["__cor"] != "vermelho" || g.Items[1]["NOME"] != "DOIS" {
+		t.Fatalf("grade: %+v", g)
+	}
+}
+
+func TestLeva4MBrowseRotina(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		func(s dialogSpec) dialogAction { // escolhe a linha 2 e o botão "Mostrar"
+			return dialogAction{Action: "button", Index: 1, Data: map[string]string{"__GRID": "2"}}
+		},
+		func(s dialogSpec) dialogAction { // Fechar (último botão)
+			return dialogAction{Action: "button", Index: len(s.Buttons) - 1}
+		},
+	}}
+	out := rodaComDlg(t, ui, leva4Trb+`
+User Function T()
+    Private cCadastro := "Cadastro TRB"
+    Private aRotina := {{"Pesquisar", "AllwaysTrue", 0, 1}, {"Mostrar", "U_MOSTRA", 0, 2}}
+    Trb()
+    MBrowse(6, 1, 22, 75, "TRB", , , , , , {{"VAL > 25", "BR_AZUL"}}, , , , , , , , "VAL >= 20")
+    ConOut("fim" + cValToChar(TRB->(Recno())))
+Return
+
+User Function Mostra(cAlias, nReg, nOpc)
+    ConOut(cAlias + cValToChar(nReg) + cValToChar(nOpc) + (cAlias)->NOME + cValToChar(ALTERA))
+Return
+`)
+	if out != "TRB22DOIS.F.\nfim2" {
+		t.Fatalf("saida %q", out)
+	}
+	s := ui.specs[0]
+	if s.Title != "Cadastro TRB" || len(s.Rows[0][0].Items) != 2 || s.Rows[0][0].Items[1]["__cor"] != "azul" ||
+		len(s.Buttons) != 4 || s.Buttons[2].Text != "Legenda" {
+		t.Fatalf("spec: %+v", s)
+	}
+}
+
+func TestLeva4FWMarkBrowse(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		func(s dialogSpec) dialogAction {
+			return dialogAction{Action: "button", Index: 0, Data: map[string]string{"__GRID": "2,3"}}
+		},
+		func(s dialogSpec) dialogAction { return dialogAction{Action: "button", Index: len(s.Buttons) - 1} },
+	}}
+	out := rodaComDlg(t, ui, leva4Trb+`
+User Function T()
+    Local oCol
+    Private oBrw
+    Private aRotina := {{"Processar", "U_PROC", 0, 4}}
+    Trb()
+    oCol := FWBrwColumn():New()
+    oCol:SetData({|| TRB->COD + "-" + TRB->NOME})
+    oCol:SetTitle("Item")
+    oBrw := FWMarkBrowse():New()
+    oBrw:SetAlias("TRB")
+    oBrw:SetFieldMark("OK")
+    oBrw:SetColumns({oCol})
+    oBrw:SetDescription("Marcar")
+    oBrw:AddLegend("VAL < 15", "GREEN", "Baixo")
+    oBrw:SetFilterDefault("VAL > 5")
+    oBrw:Activate()
+Return
+
+User Function Proc()
+    ConOut(Marcados(oBrw:Mark()) + cValToChar(Len(oBrw:Mark())))
+Return
+`)
+	if out != "232" {
+		t.Fatalf("saida %q", out)
+	}
+	g := ui.specs[0].Rows[0][0]
+	if !g.Mark || len(g.Columns) != 1 || g.Columns[0].Label != "Item" || g.Items[0]["CITEM"] != "1-UM" || g.Items[0]["__cor"] != "green" {
+		t.Fatalf("grade: %+v", g)
+	}
+}
+
+func TestLeva4FWBrowseArrayESemTela(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		func(s dialogSpec) dialogAction {
+			return dialogAction{Action: "button", Index: 0, Data: map[string]string{"__GRID": "2"}}
+		},
+		func(s dialogSpec) dialogAction { return dialogAction{Action: "button", Index: len(s.Buttons) - 1} },
+	}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Private aDados := {{"a", 1}, {"b", 2}}
+    Private oBrw := FWBrowse():New()
+    Private aRotina := {{"Ver", {|| ConOut(aDados[oBrw:nAt][1]) }, 0, 2}}
+    oBrw:SetArray(aDados)
+    oBrw:SetColumns({{"Letra", {|| aDados[oBrw:nAt][1]}, "C", "", 1, 5, 0}})
+    oBrw:Activate()
+Return
+`)
+	if out != "b" {
+		t.Fatalf("saida %q", out)
+	}
+	if it := ui.specs[0].Rows[0][0].Items; len(it) != 2 || it[1]["CLETRA"] != "b" {
+		t.Fatalf("itens: %+v", it)
+	}
+	out = rodaComBanco(t, leva4Trb+`
+User Function T()
+    Local oErr
+    Private aRotina := {}
+    Trb()
+    Try
+        MBrowse(6, 1, 22, 75, "TRB")
+    Catch oErr
+        ConOut(cValToChar("interface" $ oErr:Description))
+    EndTry
+Return
+`)
+	if out != ".T." {
+		t.Fatalf("sem tela: %q", out)
+	}
+}

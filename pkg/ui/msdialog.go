@@ -18,7 +18,9 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -43,6 +45,32 @@ type dlgControl struct {
 	Index   int      `json:"index"`
 	X       float64  `json:"x"`
 	Y       float64  `json:"y"`
+	// grid: colunas, linhas ("recno", "__mark", "__cor") e se tem marca;
+	// a resposta leva os recnos marcados (ou o escolhido), por vírgula.
+	Columns []gridColumn     `json:"columns,omitempty"`
+	Items   []map[string]any `json:"items,omitempty"`
+	Mark    bool             `json:"mark,omitempty"`
+}
+
+type gridColumn struct {
+	Property string `json:"property"`
+	Label    string `json:"label"`
+}
+
+// gridRowText é o texto de uma linha da grade: legenda e colunas.
+func gridRowText(ctl *dlgControl, it map[string]any) string {
+	var partes []string
+	if c, ok := it["__cor"].(string); ok && c != "" {
+		partes = append(partes, "("+c+")")
+	}
+	for _, c := range ctl.Columns {
+		partes = append(partes, fmt.Sprint(it[c.Property]))
+	}
+	return strings.Join(partes, " | ")
+}
+
+func gridRecno(it map[string]any) string {
+	return fmt.Sprint(it["recno"])
 }
 
 type dialogSpec struct {
@@ -169,6 +197,43 @@ func newDlgField(ctl *dlgControl) *dlgField {
 				return "T"
 			}
 			return "F"
+		}}
+	case "grid":
+		var labels, recnos []string
+		for _, it := range ctl.Items {
+			labels, recnos = append(labels, gridRowText(ctl, it)), append(recnos, gridRecno(it))
+		}
+		size := fyne.NewSize(520, 300)
+		if ctl.Mark {
+			checks := make([]*widget.Check, len(labels))
+			box := container.NewVBox()
+			for i, l := range labels {
+				checks[i] = widget.NewCheck(l, nil)
+				checks[i].SetChecked(ctl.Items[i]["__mark"] == true)
+				box.Add(checks[i])
+			}
+			scroll := container.NewVScroll(box)
+			scroll.SetMinSize(size)
+			return &dlgField{obj: scroll, box: scroll, get: func() string {
+				var sel []string
+				for i, c := range checks {
+					if c.Checked {
+						sel = append(sel, recnos[i])
+					}
+				}
+				return strings.Join(sel, ",")
+			}}
+		}
+		r := widget.NewRadioGroup(labels, nil)
+		scroll := container.NewVScroll(r)
+		scroll.SetMinSize(size)
+		return &dlgField{obj: scroll, box: scroll, get: func() string {
+			for i, l := range labels {
+				if l == r.Selected {
+					return recnos[i]
+				}
+			}
+			return ""
 		}}
 	case "memo":
 		e := widget.NewMultiLineEntry()

@@ -2634,6 +2634,15 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callSX3UtilMethod(obj, upperMethod, args)
 	case "FWSM0Util":
 		return v.callSM0UtilMethod(obj, upperMethod, args)
+	case "MsSelect":
+		return v.callMsSelectMethod(obj, upperMethod, args)
+	case "MsSelectBrowse":
+		v.push(advplrt.Nil) // Refresh, SetFocus...: a grade recarrega a cada tela
+		return nil
+	case "FWMarkBrowse", "FWBrowse":
+		return v.callFWBrowseMethod(obj, upperMethod, args)
+	case "FWBrwColumn":
+		return v.callBrwColumnMethod(obj, upperMethod, args)
 	case "FWFileReader":
 		return v.callFileReaderMethod(obj, upperMethod, args)
 	case "MsDialog":

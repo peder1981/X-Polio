@@ -471,6 +471,8 @@ func termDialogFields(spec *dialogSpec) ([]huh.Field, map[string]*string, map[st
 				s := ctl.Value
 				vals[ctl.Name] = &s
 				fields = append(fields, huh.NewText().Title(title).Value(&s))
+			case "grid":
+				fields = append(fields, termGridField(ctl, title, vals))
 			default:
 				s := ctl.Value
 				vals[ctl.Name] = &s
@@ -482,6 +484,27 @@ func termDialogFields(spec *dialogSpec) ([]huh.Field, map[string]*string, map[st
 		}
 	}
 	return fields, vals, checks
+}
+
+// termGridField: grade do browse — seleção múltipla (com marca) ou de uma
+// linha; o valor vai em vals como os recnos separados por vírgula.
+func termGridField(ctl *dlgControl, title string, vals map[string]*string) huh.Field {
+	opts := make([]huh.Option[string], len(ctl.Items))
+	var marcados []string
+	for i, it := range ctl.Items {
+		opts[i] = huh.NewOption(gridRowText(ctl, it), gridRecno(it))
+		if it["__mark"] == true {
+			marcados = append(marcados, gridRecno(it))
+		}
+	}
+	s := strings.Join(marcados, ",")
+	vals[ctl.Name] = &s
+	if ctl.Mark {
+		sel := marcados
+		return huh.NewMultiSelect[string]().Title(title).Options(opts...).Value(&sel).
+			Validate(func(x []string) error { s = strings.Join(x, ","); return nil })
+	}
+	return huh.NewSelect[string]().Title(title).Options(opts...).Value(&s)
 }
 
 func termDialogData(vals map[string]*string, checks map[string]*bool) map[string]string {

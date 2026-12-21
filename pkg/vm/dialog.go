@@ -46,10 +46,17 @@ type dlgControl struct {
 	Width   float64  `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
 	Index   int      `json:"index"`             // índice do BUTTON
 	Options []string `json:"options,omitempty"` // combo/radio: Value é o índice 1-based da opção
+	// grid (MsSelect, MBrowse, FWMarkBrowse...): colunas, linhas (com
+	// "recno", "__mark" e "__cor") e se as linhas têm marca. A resposta
+	// devolve em Data[Name] os recnos marcados (ou o escolhido), por vírgula.
+	Columns []browseColumn   `json:"columns,omitempty"`
+	Items   []map[string]any `json:"items,omitempty"`
+	Mark    bool             `json:"mark,omitempty"`
 
 	valType string        // C | N | L — tipo original do GET para converter de volta
 	action  advplrt.Value // codeblock do ACTION (button)
 	frame   *CallFrame    // frame dono da variável do GET (writeback)
+	grid    *gridState    // grade do browse (Kind "grid")
 }
 
 // webDialog é o estado Go de um MSDIALOG (campo Native do objeto).
@@ -191,6 +198,13 @@ func (v *VM) runDialog(dlg *webDialog) error {
 		dlg.onInit = nil // EnchoiceBar no ON INIT não pode duplicar botões
 	}
 
+	for _, ctl := range dlg.controls {
+		if ctl.Kind == "grid" {
+			if err := v.gridControl(ctl); err != nil {
+				return err
+			}
+		}
+	}
 	spec := buildDialogSpec(dlg)
 	data, _ := json.Marshal(spec)
 
@@ -199,6 +213,14 @@ func (v *VM) runDialog(dlg *webDialog) error {
 		return nil // sessão encerrada: fecha o diálogo
 	}
 
+	// marcas e linha escolhida das grades valem também ao fechar
+	for _, ctl := range dlg.controls {
+		if ctl.Kind == "grid" {
+			if err := v.gridApply(ctl.grid, act.Data[ctl.Name]); err != nil {
+				return err
+			}
+		}
+	}
 	// writeback: valor digitado volta para a variável local do GET
 	for _, ctl := range dlg.controls {
 		if ctl.Kind != "get" || ctl.Name == "" || ctl.frame == nil {
