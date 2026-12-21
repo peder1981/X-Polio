@@ -18,6 +18,7 @@ package vm
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -199,15 +200,53 @@ var mvcSX3Cols = []string{"X3_CAMPO", "X3_TIPO", "X3_TAMANHO", "X3_DECIMAL", "X3
 // RemoteSQLEngine emula PRAGMA table_info em Postgres/MSSQL/Oracle.
 func tableCols(eng SQLEngine, table string) map[string]bool {
 	cols := map[string]bool{}
-	if !identRe.MatchString(table) {
-		return cols
-	}
-	if rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", table)); err == nil {
-		for _, r := range rows {
-			cols[strings.ToUpper(rowGet(r, "name"))] = true
-		}
+	for _, c := range physColumns(eng, table) {
+		cols[c.nome] = true
 	}
 	return cols
+}
+
+type physCol struct{ nome, tipo string }
+
+// physColumns lê as colunas de uma tabela física em qualquer motor: PRAGMA
+// (SQLite, e o RemoteSQLEngine o emula em Postgres/MSSQL/Oracle); senão o
+// catálogo SQL (information_schema em Postgres/MSSQL, ALL_TAB_COLUMNS no
+// Oracle — caso do DBAccess, que não entende PRAGMA); senão as chaves de uma
+// linha da tabela (só nomes; tabela vazia sem catálogo fica sem colunas).
+func physColumns(eng SQLEngine, table string) []physCol {
+	table = strings.ToUpper(table)
+	if !identRe.MatchString(table) {
+		return nil
+	}
+	var out []physCol
+	add := func(rows []map[string]string, nome, tipo string) []physCol {
+		for _, r := range rows {
+			out = append(out, physCol{strings.ToUpper(strings.TrimSpace(rowGet(r, nome))), strings.ToUpper(strings.TrimSpace(rowGet(r, tipo)))})
+		}
+		return out
+	}
+	if rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", table)); err == nil && len(rows) > 0 {
+		return add(rows, "name", "type")
+	}
+	if rows, err := eng.QueryRows("SELECT column_name, data_type FROM information_schema.columns WHERE UPPER(table_name) = ? ORDER BY ordinal_position", table); err == nil && len(rows) > 0 {
+		return add(rows, "column_name", "data_type")
+	}
+	// ponytail: ALL_TAB_COLUMNS sem filtro de OWNER — tabela homônima em
+	// outro schema duplicaria colunas; filtrar por USER se aparecer.
+	if rows, err := eng.QueryRows("SELECT COLUMN_NAME, DATA_TYPE FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = ? ORDER BY COLUMN_ID", table); err == nil && len(rows) > 0 {
+		return add(rows, "COLUMN_NAME", "DATA_TYPE")
+	}
+	rows, err := eng.QueryRows(fmt.Sprintf("SELECT * FROM %s WHERE R_E_C_N_O_ = (SELECT MIN(R_E_C_N_O_) FROM %s)", table, table))
+	if err != nil || len(rows) == 0 {
+		return nil
+	}
+	// ponytail: sem catálogo não há tipo nem ordem física — tudo C, ordem
+	// alfabética; o SX3 (caminho normal do FWFormStruct) traz os dois.
+	for k := range rows[0] {
+		out = append(out, physCol{strings.ToUpper(k), "C"})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].nome < out[j].nome })
+	return out
 }
 
 // fwFormStruct monta a estrutura (nType 1 modelo, 2 view): SX3 local se
@@ -420,19 +459,7 @@ func (v *VM) mvcCamposFisicos(eng SQLEngine, alias string) []*mvcField {
 	if !identRe.MatchString(fis) {
 		return nil
 	}
-	type col struct{ nome, tipo string }
-	var cols []col
-	if rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", fis)); err == nil {
-		for _, r := range rows {
-			cols = append(cols, col{rowGet(r, "name"), rowGet(r, "type")})
-		}
-	} else if rows, err := eng.QueryRows(
-		"SELECT column_name, data_type FROM information_schema.columns WHERE UPPER(table_name) = ? ORDER BY ordinal_position",
-		strings.ToUpper(fis)); err == nil {
-		for _, r := range rows {
-			cols = append(cols, col{rowGet(r, "column_name"), rowGet(r, "data_type")})
-		}
-	}
+	cols := physColumns(eng, fis)
 	var out []*mvcField
 	for _, c := range cols {
 		nome := strings.ToUpper(c.nome)

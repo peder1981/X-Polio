@@ -244,13 +244,7 @@ func (v *VM) mvcCommitSub(eng SQLEngine, m *mvcModel, s *mvcSub) error {
 // mvcPhysCols devolve as colunas físicas da tabela (o RemoteSQLEngine
 // emula PRAGMA table_info em Postgres/MSSQL/Oracle).
 func (v *VM) mvcPhysCols(eng SQLEngine, fis string) map[string]bool {
-	cols := map[string]bool{}
-	if rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", fis)); err == nil {
-		for _, r := range rows {
-			cols[strings.ToUpper(rowGet(r, "name"))] = true
-		}
-	}
-	return cols
+	return tableCols(eng, fis)
 }
 
 func (s *mvcSub) persistable(f *mvcField, phys map[string]bool) bool {

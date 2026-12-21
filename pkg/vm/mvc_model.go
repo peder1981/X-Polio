@@ -441,7 +441,19 @@ func mvcSQLValue(f *mvcField, x advplrt.Value) any {
 	case *advplrt.NumberValue:
 		return t.Val
 	}
-	return advplrt.ToString(x)
+	// C completado com espaços até o tamanho (Oracle grava '' como NULL)
+	c := advplrt.ToString(x)
+	if f != nil && strings.EqualFold(advplrt.ToString(f.M[mfTipo]), "M") {
+		return c
+	}
+	n := 1
+	if f != nil && int(advplrt.ToFloat(f.M[mfTam])) > 0 {
+		n = int(advplrt.ToFloat(f.M[mfTam]))
+	}
+	if len([]rune(c)) < n {
+		c += strings.Repeat(" ", n-len([]rune(c)))
+	}
+	return c
 }
 
 // mvcPhys devolve o nome físico da tabela do alias (RetSqlName).
