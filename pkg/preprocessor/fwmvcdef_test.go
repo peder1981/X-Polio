@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// FWMVCDEF.CH ausente no projeto: o X-Polio fornece as constantes de
-// operação; um fwmvcdef.ch do próprio projeto continua valendo.
+// FWMVCDEF.CH ausente no projeto: o X-Polio fornece os #DEFINE do
+// header; um fwmvcdef.ch do próprio projeto continua valendo.
 func TestFwMvcDefEmbutido(t *testing.T) {
 	d := t.TempDir()
 	pp := NewPreprocessor(nil)
@@ -14,7 +14,12 @@ func TestFwMvcDefEmbutido(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{"MODEL_OPERATION_VIEW": "1", "MODEL_OPERATION_INSERT": "3",
-		"MODEL_OPERATION_UPDATE": "4", "MODEL_OPERATION_DELETE": "5", "MODEL_OPERATION_ONLYUPDATE": "6"}
+		"MODEL_OPERATION_UPDATE": "4", "MODEL_OPERATION_DELETE": "5", "MODEL_OPERATION_ONLYUPDATE": "6",
+		"MODEL_FIELD_VALID": "7", "MODEL_FIELD_VIRTUAL": "14", "MVC_VIEW_COMBOBOX": "13", "MVC_VIEW_MODAL": "20",
+		"STRUCT_FEATURE_INIPAD": "3", "MODEL_TRIGGER_SETVALUE": "4", "MODEL_GRID_LINECHANGED_DELETED": "4"}
+	if n := len(pp.GetDefines()); n < 210 {
+		t.Errorf("FWMVCDEF.CH embutido com %d defines; quer os 210 do header", n)
+	}
 	defs := pp.GetDefines()
 	for k, v := range want {
 		if defs[k] != v {

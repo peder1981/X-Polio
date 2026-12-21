@@ -123,6 +123,9 @@ type VM struct {
 	bcOwned               bool              // v.bc é cópia só desta VM (a macro acrescenta nela)
 	macroCache            map[string]string // fonte da macro -> função compilada
 	macroSeq              int
+	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
+	readVar               string        // ReadVar(): "M->CAMPO" em validação
+	mvcIncAlt             bool          // INCLUI/ALTERA foram criadas pelo MVC
 	classes               map[string]*advplrt.ClassDef
 	methodBodies          map[string]interface{}
 	uiEnabled             bool
@@ -2515,7 +2518,7 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callMvcSubMethod(sub, upperMethod, args)
 	}
 	if st, ok := obj.Native.(*mvcStruct); ok {
-		return v.callMvcStructMethod(st, upperMethod, args)
+		return v.callMvcStructMethod(st, obj, upperMethod, args)
 	}
 	if isPoClass(className) {
 		return v.callPoMethod(obj, upperMethod, args)

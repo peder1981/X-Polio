@@ -794,8 +794,8 @@ func (p *Preprocessor) loadInclude(fileName, dirAtual string) (string, string, e
 	if src, path, ok := p.leInclude(fileName); ok {
 		return src, path, nil
 	}
-	// FWMVCDEF.CH ausente: as constantes de operação do MVC (o header do
-	// projeto, se existir, já foi achado acima e prevalece).
+	// FWMVCDEF.CH ausente: as constantes do MVC (fwmvcdef_embutido.go; o
+	// header do projeto, se existir, já foi achado acima e prevalece).
 	if strings.EqualFold(filepath.Base(fileName), "fwmvcdef.ch") {
 		key := "<embutido>/fwmvcdef.ch"
 		if p.processed[key] {
@@ -806,13 +806,6 @@ func (p *Preprocessor) loadInclude(fileName, dirAtual string) (string, string, e
 	}
 	return "", "", nil
 }
-
-const fwMvcDefEmbutido = `#define MODEL_OPERATION_VIEW 1
-#define MODEL_OPERATION_INSERT 3
-#define MODEL_OPERATION_UPDATE 4
-#define MODEL_OPERATION_DELETE 5
-#define MODEL_OPERATION_ONLYUPDATE 6
-`
 
 // leInclude lê o arquivo se existir e for texto; já incluído devolve "" com ok.
 func (p *Preprocessor) leInclude(path string) (string, string, bool) {

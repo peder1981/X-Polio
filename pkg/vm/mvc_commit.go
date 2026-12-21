@@ -68,6 +68,13 @@ func (v *VM) mvcVld(m *mvcModel) (bool, error) {
 		}
 		s.Cur = cur
 	}
+	if m.Op != mvcOpDelete {
+		for _, s := range m.Subs {
+			if !v.mvcObrigat(s) {
+				return false, nil
+			}
+		}
+	}
 	for _, s := range m.Subs {
 		if ok, err := v.runVld(s.bPos, s.obj); err != nil || !ok {
 			return m.fail(s.ID, s.ID+": validação recusada"), err

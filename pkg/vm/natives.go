@@ -1431,7 +1431,7 @@ func (v *VM) registerNatives() {
 			return obj, nil
 		},
 		"FWFORMSTRUCT": func(args []advplrt.Value) (advplrt.Value, error) {
-			return v.fwFormStruct(getArgString(args, 1, ""), getArg(args, 2))
+			return v.fwFormStruct(int(advplrt.ToFloat(getArg(args, 0))), getArgString(args, 1, ""), getArg(args, 2))
 		},
 		"FWMBROWSE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return newBrowseObject(), nil
@@ -2119,6 +2119,7 @@ func (v *VM) registerNatives() {
 	v.registerTamSx3Native(natives)
 	v.registerApiManagerNative(natives)
 	v.registerProtheusCompatNatives(natives)
+	v.registerMvcDicNatives(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

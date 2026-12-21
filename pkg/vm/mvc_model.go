@@ -45,6 +45,7 @@ type mvcModel struct {
 	bDeActivate, bVldActivate               advplrt.Value
 	Err                                     [9]advplrt.Value
 	obj                                     *advplrt.ObjectValue
+	curForm, curField                       string // campo em validação (Help())
 }
 
 // mvcSub é um submodelo (AddFields ou AddGrid).
@@ -278,6 +279,17 @@ func (v *VM) mvcActivate(m *mvcModel) (bool, error) {
 	}
 	m.Active = true
 	v.mvcActive = m
+	v.mvcSetIncAlt(m.Op)
+	for _, s := range m.Subs {
+		cur := s.Cur
+		for i, l := range s.Lines {
+			s.Cur = i
+			if err := v.mvcRunInits(s, l, m.Op == mvcOpInsert || l.Inserted); err != nil {
+				return false, err
+			}
+		}
+		s.Cur = cur
+	}
 	if isBlock(m.bActivate) {
 		if _, err := v.callBlockSync(m.bActivate, m.obj); err != nil {
 			return false, err
@@ -572,6 +584,9 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 		}
 		s.Lines = append(s.Lines, s.blankLine())
 		s.Cur = len(s.Lines) - 1
+		if err := v.mvcRunInits(s, s.Lines[s.Cur], true); err != nil {
+			return true, err
+		}
 		return num(len(s.Lines))
 	case "DELETELINE", "UNDELETELINE":
 		l := s.line()
@@ -648,8 +663,9 @@ func (s *mvcSub) canSet(id string) (*mvcField, *mvcLine, string) {
 	return f, l, ""
 }
 
-// mvcSetValue: SetValue respeita as travas (canSet); LoadValue só exige
-// modelo ativo, campo existente e linha corrente.
+// mvcSetValue: SetValue respeita as travas (canSet, NOUPD, WHEN), a lista
+// de valores e o VALID (com as variáveis M-> atualizadas) e dispara os
+// gatilhos; LoadValue só exige modelo ativo, campo existente e linha corrente.
 func (v *VM) mvcSetValue(s *mvcSub, id string, x advplrt.Value, load bool) (bool, error) {
 	var f *mvcField
 	var l *mvcLine
@@ -665,15 +681,198 @@ func (v *VM) mvcSetValue(s *mvcSub, id string, x advplrt.Value, load bool) (bool
 			msg = s.ID + ": sem linha corrente"
 		}
 	} else {
-		f, l, msg = s.canSet(id)
+		var err error
+		if f, l, msg, err = v.mvcCanSet(s, id); err != nil {
+			return false, err
+		}
 	}
 	if msg != "" {
 		s.model.setErr(s.ID, strings.TrimSpace(id), msg)
 		return false, nil
 	}
-	l.Vals[f.ID] = mvcConv(f, x)
+	nv := mvcConv(f, x)
+	if load {
+		l.Vals[f.ID] = nv
+		l.Upd[f.ID] = true
+		v.mvcSyncMem(s.model)
+		return true, nil
+	}
+	if vals := f.values(); len(vals) > 0 && !isEmptyValue(nv) {
+		ok := false
+		for _, k := range vals {
+			if k == strings.TrimSpace(advplrt.ToString(nv)) {
+				ok = true
+			}
+		}
+		if !ok {
+			s.model.setErr(s.ID, f.ID, fmt.Sprintf("%s: valor %s não está na lista do campo %s", s.ID, strings.TrimSpace(advplrt.ToString(nv)), f.ID))
+			return false, nil
+		}
+	}
+	old := l.Vals[f.ID]
+	l.Vals[f.ID] = nv
+	if ok, err := v.mvcFieldValid(s, f, nv, old); err != nil || !ok {
+		l.Vals[f.ID] = old
+		v.mvcSyncMem(s.model)
+		return false, err
+	}
 	l.Upd[f.ID] = true
-	return true, nil
+	return true, v.mvcRunTriggers(s, l, f.ID, 0)
+}
+
+// mvcFieldValid roda o VALID do campo com M-> e ReadVar() apontando para
+// ele; a mensagem é a do Help() chamado na validação, ou uma padrão.
+func (v *VM) mvcFieldValid(s *mvcSub, f *mvcField, nv, old advplrt.Value) (bool, error) {
+	v.mvcSyncMem(s.model)
+	if !isBlock(f.M[mfValid]) {
+		return true, nil
+	}
+	m := s.model
+	m.setErr("", "", "")
+	prevRV, prevForm, prevField := v.readVar, m.curForm, m.curField
+	v.readVar, m.curForm, m.curField = "M->"+f.ID, s.ID, f.ID
+	defer func() { v.readVar, m.curForm, m.curField = prevRV, prevForm, prevField }()
+	r, err := v.callBlockSync(f.M[mfValid], s.obj, advplrt.NewString(f.ID), nv, advplrt.NewNumber(float64(s.Cur+1)), old)
+	if err != nil {
+		return false, err
+	}
+	if advplrt.ToBool(r) {
+		return true, nil
+	}
+	if m.Err[5] == nil || advplrt.ToString(m.Err[5]) == "" {
+		m.setErr(s.ID, f.ID, fmt.Sprintf("%s: valor inválido para o campo %s (%s)", s.ID, f.ID, strings.TrimSpace(f.Titulo)))
+	}
+	return false, nil
+}
+
+// mvcCanSet: as travas de canSet mais NOUPD (alteração) e WHEN.
+func (v *VM) mvcCanSet(s *mvcSub, id string) (*mvcField, *mvcLine, string, error) {
+	f, l, msg := s.canSet(id)
+	if msg != "" {
+		return nil, nil, msg, nil
+	}
+	if f.noUpd() && s.model.Op == mvcOpUpdate && !l.Inserted {
+		return nil, nil, s.ID + ": campo " + f.ID + " não pode ser alterado", nil
+	}
+	if isBlock(f.M[mfWhen]) {
+		v.mvcSyncMem(s.model)
+		r, err := v.callBlockSync(f.M[mfWhen], s.obj, advplrt.NewString(f.ID))
+		if err != nil {
+			return nil, nil, "", err
+		}
+		if !advplrt.ToBool(r) {
+			return nil, nil, s.ID + ": campo " + f.ID + " não está habilitado para edição", nil
+		}
+	}
+	return f, l, "", nil
+}
+
+// mvcRunTriggers dispara os gatilhos do campo (em cascata, até 16 níveis).
+func (v *VM) mvcRunTriggers(s *mvcSub, l *mvcLine, id string, depth int) error {
+	if depth > 16 {
+		return fmt.Errorf("%s: gatilhos em ciclo a partir de %s", s.ID, id)
+	}
+	for _, t := range s.St.Triggers {
+		if t.Src != id {
+			continue
+		}
+		dst := s.St.field(t.Dst)
+		if dst == nil {
+			continue
+		}
+		v.mvcSyncMem(s.model)
+		if isBlock(t.Pre) {
+			ok, err := v.callBlockSync(t.Pre, s.obj, advplrt.NewString(id), l.Vals[id])
+			if err != nil {
+				return err
+			}
+			if !advplrt.ToBool(ok) {
+				continue
+			}
+		}
+		if !isBlock(t.SetV) {
+			continue
+		}
+		r, err := v.callBlockSync(t.SetV, s.obj, advplrt.NewString(id), l.Vals[id])
+		if err != nil {
+			return err
+		}
+		l.Vals[dst.ID] = mvcConv(dst, r)
+		l.Upd[dst.ID] = true
+		if dst.ID != id {
+			if err := v.mvcRunTriggers(s, l, dst.ID, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	v.mvcSyncMem(s.model)
+	return nil
+}
+
+// mvcRunInits avalia o INIT dos campos da linha: todos na inclusão; só os
+// virtuais num registro carregado (os demais vêm do banco).
+func (v *VM) mvcRunInits(s *mvcSub, l *mvcLine, all bool) error {
+	for _, f := range s.St.Fields {
+		if !isBlock(f.M[mfInit]) || (!all && !f.Virtual) {
+			continue
+		}
+		v.mvcSyncMem(s.model)
+		r, err := v.callBlockSync(f.M[mfInit], s.obj, advplrt.NewString(f.ID))
+		if err != nil {
+			return fmt.Errorf("%s: inicializador de %s: %w", s.ID, f.ID, err)
+		}
+		l.Vals[f.ID] = mvcConv(f, r)
+	}
+	v.mvcSyncMem(s.model)
+	return nil
+}
+
+// mvcSyncMem publica os campos das linhas correntes como variáveis de
+// memória (M->CAMPO), como o Protheus faz durante a edição do modelo.
+func (v *VM) mvcSyncMem(m *mvcModel) {
+	for _, s := range m.Subs {
+		if l := s.line(); l != nil {
+			for _, f := range s.St.Fields {
+				if x, ok := l.Vals[f.ID]; ok {
+					v.dynEnv[f.ID] = x
+				}
+			}
+		}
+	}
+}
+
+// mvcSetIncAlt cria INCLUI/ALTERA conforme a operação quando a rotina não
+// as declarou (as do usuário prevalecem).
+func (v *VM) mvcSetIncAlt(op int) {
+	_, hasI := v.dynEnv["INCLUI"]
+	_, hasA := v.dynEnv["ALTERA"]
+	if (hasI || hasA) && !v.mvcIncAlt {
+		return
+	}
+	v.dynEnv["INCLUI"] = advplrt.NewBool(op == mvcOpInsert)
+	v.dynEnv["ALTERA"] = advplrt.NewBool(op == mvcOpUpdate)
+	v.mvcIncAlt = true
+}
+
+// mvcObrigat: campo obrigatório vazio na linha recusa o VldData.
+func (v *VM) mvcObrigat(s *mvcSub) bool {
+	m := s.model
+	for i, l := range s.Lines {
+		if l.Deleted || (s.Grid && l.Inserted && len(l.Upd) == 0) {
+			continue
+		}
+		for _, f := range s.St.Fields {
+			if f.obrigat() && isEmptyValue(l.Vals[f.ID]) {
+				msg := fmt.Sprintf("%s: campo obrigatório %s (%s) não preenchido", s.ID, f.ID, strings.TrimSpace(f.Titulo))
+				if s.Grid {
+					msg += fmt.Sprintf(" na linha %d", i+1)
+				}
+				m.setErr(s.ID, f.ID, msg)
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (s *mvcSub) getValue(id string) advplrt.Value {
@@ -818,12 +1017,13 @@ func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) er
 		l, f := s.line(), s.St.field(getArgString(args, 0, ""))
 		return v.push(advplrt.NewBool(l != nil && f != nil && l.Upd[f.ID]))
 	case "CANSETVALUE":
-		_, _, msg := s.canSet(getArgString(args, 0, ""))
+		_, _, msg, err := v.mvcCanSet(s, getArgString(args, 0, ""))
+		if err != nil {
+			return err
+		}
 		return v.push(advplrt.NewBool(msg == ""))
 	case "GETSTRUCT":
-		obj := advplrt.NewObject("FWFormStruct", nil)
-		obj.Native = s.St
-		return v.push(obj)
+		return v.push(newMvcStructObject(s.St))
 	case "GETID":
 		return v.push(advplrt.NewString(s.ID))
 	case "SETDESCRIPTION":
