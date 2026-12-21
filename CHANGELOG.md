@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.2.0] - 2026-12-21
 
 Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
 
