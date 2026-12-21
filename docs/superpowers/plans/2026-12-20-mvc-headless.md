@@ -159,3 +159,78 @@ Testes de integração Postgres/MSSQL/Oracle do commit MVC (mesmo padrão de `pk
 - [ ] Remedir o ranking (método da nota Joplin) e registrar quantas chamadas MVC saíram da lista.
 - [ ] CHANGELOG (seção não lançada) com as levas 1 e 2; atualizar a nota Joplin do backlog.
 - [ ] Commit `[DOC] — CHANGELOG e backlog das levas 1 e 2`.
+
+## Registro da execução
+
+### Decisões tomadas na execução
+
+- Pre-flight: T3 produz mvcModel/mvcSub/mvcLine/mvcFromText consumidos por T4-T6; T6 consome v.mvcActive definido em T3 (plano diz T6 cria o campo; T3 já precisa) — Ruling: campo mvcActive criado em T3 — Activate precisa setá-lo — custo nulo
+- Task 2: Ruling: GetFields devolvia {id,tipo,tam,dec,titulo}; layout real é MODEL_FIELD_* (1..15) — corrigido na Task 8 junto com o SX3 completo — custo se errado: fontes que leem aFields[n][MODEL_FIELD_*] leem posição errada
+- Task 3: Ruling: grid em INSERT nasce com 1 linha em branco (plano dizia vazio) — é o comportamento do Protheus; linha nunca alterada não grava — custo: fonte que testa Length()==0 no insert
+- Task 4: Ruling: bind da relação usa o valor do pai com PadR ao tamanho do campo filho (char gravado com padding, como no Protheus) — custo: tabela gravada sem padding não casa
+- Task 5: Ruling: transação real adicionada aos engines SQLite e Remote (BeginTx/CommitTx/RollbackTx/InTx/EndTx + NextRecno); todo acesso do engine passa pela tx aberta (remotos têm 1 conexão) — necessário p/ commit atômico em todos os bancos — custo: código externo que segure tx e esqueça de fechar (Close desfaz)
+- Task 5: Ruling: blocos do MVC e da leva 1 rodam na MESMA VM (callBlockSync), não na VM filha do evalBlock — filha perde FWModelActive, área, M-> e saída — custo nulo conhecido
+- Task 5: Ruling: CommitData não chama VldData (como no Protheus: o chamador valida antes); FWFormCommit só com oModel (blocos extras da assinatura ficam para a Task 10, eventos)
+- Task 6: Ruling: FWLoadModel em fonte único aceita a Static ModelDef presente (o bytecode não guarda o nome do arquivo); em projeto resolve estritamente STATIC:<FONTE>.<EXT>:MODELDEF — custo: em fonte único FWLoadModel("OUTRO") devolve o ModelDef local
+- Task 6: Ruling: FWExecView/FWViewActive movidos para as Tasks 12/13 (dependem da View) — custo nulo
+- Task 8: Ruling: pré-requisito fora do plano — Private/Public passam a não diferenciar maiúsculas (dynEnv com chaves em maiúsculas, normalizado no compilador) e M->X/MEMVAR->X viram variável de memória (antes liam campo da área) — necessário para X3_VALID/gatilhos/INIT com M-> — custo: código Go que escreva no dynEnv com chave minúscula deixa de ser visto (só testes faziam isso; ajustados)
+- Task 8: Ruling: pré-requisito fora do plano — áreas de trabalho reais nos engines SQLite/Remote: posição por alias preservada na troca de área (relê dados, volta ao mesmo R_E_C_N_O_), DbSetOrder+DbSeek pela chave do SIX (prefixo, menor chave; sem SIX = busca antiga); VM: ALIAS->CAMPO e (cAlias)->CAMPO leem a área do alias, ALIAS->(expr) avalia na área do alias (OP_AREA_ENTER/LEAVE), nome sem declaração cai no campo da área corrente — sem isso gatilho com seek, Posicione, ExistCpo e X3_RELACAO com SA2->X não funcionam — custo: cada troca relê a tabela inteira no engine local (lento em tabela grande)
+- Task 8: Ruling: ALIAS->CAMPO := x em área que não é a corrente gera erro explícito — o engine guarda a gravação no buffer da área corrente até o MsUnlock e a perderia; antes gravava no buffer da área errada em silêncio — custo: código que fazia isso (já errado) agora falha alto
+- Task 8: Ruling: pré-requisito fora do plano — macro (&) compila acrescentada a uma cópia do bytecode da própria VM (CompileInto): chama funções do programa e codeblocks criados nela continuam chamáveis — necessário para X3_VALID/VLDUSER com U_X() e FWBuildFeature — custo: 1ª macro de cada VM copia o bytecode inteiro (memória ~ tamanho do programa)
+- Task 8: Ruling: ranking da leva 1 tinha furo — PayTheGuy/APLib no acervo define Posicione/Vazio/ExistCpo/Pertence..., então foram excluídas da contagem como "definidas no projeto"; Posicione aparece em 1448 arquivos — implementadas aqui (usadas pelo X3_VALID); reportar ao operador e corrigir o ranking na Task 7 (não excluir definições de bibliotecas de terceiros)
+- Task 8: Ruling: X3_OBRIGAT tratado como obrigatório se não vazio (o dicionário real grava marca codificada) — custo: dicionário que grave "N" explícito vira obrigatório
+- Task 8: Ruling: X3_USADO ignorado (todos os campos do SX3 entram na estrutura) — codificação proprietária sem fonte verificável — custo: campos "não usados" aparecem no modelo/view
+- Task 8: Ruling: blocos de dicionário recebem (oSubModelo, cCampo, xValor, nLinha, xAnterior); WHEN (oSub, cCampo); INIT (oSub, cCampo); gatilho (oSub, cCampo, xValor) — convenção confirmada no uso real para gatilho, inferida p/ VALID/WHEN/INIT — custo: bloco que dependa de outra ordem de parâmetros
+- Task 8: Ruling: gatilho grava o destino direto (sem WHEN/VALID do destino), marca alterado e cascateia (até 16 níveis); INIT roda na inclusão (todos) e na carga (só virtuais); INCLUI/ALTERA criadas pelo MVC só se a rotina não as declarou; M->CAMPO publicadas no dynEnv durante a edição (ficam após) — custo: código que espere Private INCLUI inexistente
+- Task 8: Ruling: Help() com modelo ativo grava a mensagem (arg 5, senão arg 3) no GetErrorMessage em vez de imprimir — custo: Help fora de validação com modelo ativo não aparece no console
+- Task 8: Ruling: ExistCpo/ExistChav sem RegistroOk (bloqueio MSBLQL) — custo: registro bloqueado passa na validação
+- Task 9: Ruling: totais recalculados a cada leitura (GetValue/FWFldGet) em vez de incrementalmente por alteração — resultado observável igual — custo: O(linhas) por leitura; linha nova nunca preenchida não entra no total (como a gravação)
+- Task 10: Ruling: incluído o ponto de entrada MVC (User Function <ID do MPFormModel>, PARAMIXB {oObj, cIdPonto, cIdModel, ...}: MODELVLDACTIVE, MODELPRE, MODELPOS, FORMPRE, FORMPOS, FORMLINEPRE, FORMLINEPOS, FORMCOMMITTTSPRE/POS, MODELCOMMITTTS/NTTS, MODELCANCEL) e ExistBlock/ExecBlock/PARAMIXB, ausentes na VM — TDN + uso real (MODELCOMMITNTTS em 53 arquivos) — só MPFormModel chama PE, FWFormModel não; BUTTONBAR fica para a Task 13 (é botão de tela)
+- Task 10: Ruling: bPre de modelo/submodelo e bLinePre passam a rodar na alteração (SETVALUE, CANSETVALUE no CanSetValue, DELETE/UNDELETE), não mais no VldData — semântica do TDN ("executado quando há tentativa de atualização") — custo: rotina que dependia do bPre no VldData do X-Polio antigo
+- Task 10: Ruling: ordem em cada ponto = bloco, evento(s) na ordem de instalação, PE; eventos BeforeTTS/InTTS/AfterTTS e PE de commit disparam dentro do FWFormCommit (um bCommit próprio que não chama FWFormCommit não os dispara) — ordem relativa evento x PE não documentada — custo: rotina que dependa da ordem inversa
+- Task 10: Ruling: FORMPRE de grid não é chamado (só FORMLINEPRE); FORMCOMMITTTSPRE/POS recebem lIsInsert = operação de inclusão; Activate do evento recebe lCopy .F. (cópia não suportada) — layout de grid não confirmado no uso real
+- Task 11: Ruling: FWMVCMenu devolve as 7 opções do modelo de MenuDef do TDN (Pesquisar/PesqBrw 1, Visualizar 2, Incluir 3, Alterar 4, Excluir 5, Imprimir 8, Copiar 9, acesso 0) no formato do ADD OPTION — o fonte da lib não está disponível — custo: diferença de títulos/ordem com a lib real
+- Task 11: Ruling: FWMVCRotAuto: lSeek padrão .T. posiciona pela chave do SIX ordem 1 (senão SetPrimaryKey; chave incompleta no cabeçalho = posição atual); grid com LINPOS (campos "A+B") e AUTDELETA "S"; sem LINPOS em alteração inclui linha; em falha marca lMsErroAuto (se declarada) e desativa o modelo; lPos ignorado — custo: lPos e AutoGrLog/MostraErro (leva MsExecAuto) não cobertos
+- Task 12: Ruling: FWFormView nativo novo (mvc_view.go) substitui o objeto vazio antigo (só Props NAME/_VIEWID, sem métodos — New dava erro); pkg/mvc segue intocado; layout sai em JSON (layoutJSON: box/folder/view com campos da estrutura de view, botões, ações) como contrato dos renderizadores da Task 13
+- Task 12: Ruling: ButtonOkAction/ButtonCancelAction são AÇÕES (uso real: oView:ButtonCancelAction() sem parâmetros, 447 vezes) — Ok = VldData+CommitData+SetCloseOnOk, Cancel = MODELCANCEL+bCancel e fecha; SetFieldAction dispara só em alteração pela view (oView:SetValue / tela), não em oModel:SetValue — comportamento de tela do Protheus — custo: rotina que espere a ação em SetValue do modelo
+- Task 12: Ruling: métodos só de apresentação (SetProgressBar, EnableControlBar, SetUseCursor, SetProperty, SetUpdateMessage, ShowUpdateMsg, ShowInsertMsg, SetContinuousForm, SetTimer, SetCloseOnCancel) gravados em Props da view sem efeito no modelo; método desconhecido dá erro (sem aceitar em silêncio); GetFolderActive devolve {nAba, cTitulo}; GetCurrentSelect devolve o 1º componente (sem foco sem tela); Refresh/ApplyModifyToViewByModel não fazem nada sem tela
+- Task 12: Ruling: achado fora do plano — Public declarada numa função era liberada no Return (mesmo OP_DECL_DYN do Private); corrigido em commit [FIX] próprio com TestPublicSobreviveAoReturn
+- Task 13: Ruling: FWExecView usa interface nova MVCViewUI (MVCView(spec) []byte) em vez de estender o spec do DialogUI/MSDIALOG — o formato do MSDIALOG é outro e pkg/webui/server.go tem mudanças não commitadas da outra sessão; provedor web em arquivo novo (pkg/webui/mvcview.go, evento "mvcview"), Fyne em pkg/ui/mvcview.go; pkg/webapp (outra sessão) não implementa — lá FWExecView dá o erro explícito
+- Task 13: Ruling: sem interface (advplc run de console) FWExecView levanta erro explícito apontando FWMVCRotAuto, em vez de devolver 1 em silêncio (operador rejeitou o "sem tela devolve 1")
+- Task 13: Ruling: protocolo ganha "sets" (alterações pendentes aplicadas antes da ação; uma recusada impede a ação) — no Fyne fechar/reabrir o diálogo a cada tecla inviabiliza digitar; o web manda cada alteração na hora (change)
+- Task 13: Ruling: bOk roda antes do VldData/Commit e .F. aborta o OK; bCancel(oModel) .F. mantém a tela; aEnableButtons usa [7] Confirmar e [8] Cancelar ({lHabilita, cRotulo}); demais posições (Salvar e Criar Novo etc.) ignoradas — uso real
+- Task 13: Ruling: AddIncrementField preenche com o maior valor numérico do grid + 1 com zeros à esquerda (Soma1 não confirmado para alfanumérico); no Fyne os percentuais dos boxes verticais viram colunas iguais e as abas não fazem round-trip (o web manda "folder"); BUTTONBAR do PE MVC não implementado
+- Task 13: Ruling: testes do front com node --test nativo (Node 24, sem dependência nova) sobre mvc-view-util.ts (regras puras); o componente Angular é validado pelo ng build (make web)
+- Task 14: Ruling: colunas físicas por physColumns (PRAGMA → information_schema → ALL_TAB_COLUMNS → chaves de uma linha via R_E_C_N_O_ mínimo) — o DbapiSQLEngine (arquivo da outra sessão, não tocado) não entende PRAGMA e o MVC ficava sem SX3 sob DBAccess — se errado: tabela vazia sem catálogo fica sem colunas; sem catálogo tudo vira C e ordem alfabética
+- Task 14: Ruling: campo C gravado completado com espaços até X3_TAMANHO (memo não) — Oracle grava '' como NULL e quebraria "= ' '" — custo: nenhum nos outros bancos (Protheus grava assim)
+- Task 14: Ruling: testes contra Postgres/MSSQL/Oracle reais escritos (mvc_integration_test.go, -tags=integration + ADVPP_TEST_MVC=1, recusa base com ZZ1/ZZ2/SX3/SIX existentes) mas NÃO executados — sem credenciais no ambiente e o único Postgres rodando é da stack Protheus do operador; mesmo cenário roda no SQLite e num motor sem PRAGMA (semPragma, comportamento do DbapiSQLEngine)
+- Task 14: Ruling: cross-build GOOS windows/amd64, darwin/arm64, darwin/amd64, linux/arm64 com CGO_ENABLED=0 (mesmo alvo do make cross) → exit 0; binários no scratchpad, não no repo
+- Task 7: Ruling: ranking remedido com método corrigido (defs locais só Static Function/Method/Class/WsMethod) além do antigo — o antigo escondia Posicione/MsSeek/Aviso etc. definidos por libs de terceiros — custo: números não comparáveis com a nota da leva 1 (ambos registrados no Joplin 55f0916a)
+- Final: Ruling: buffer por área — troca implícita (ALIAS->, RecLock(cAlias), inArea) reaproveita o buffer; DbSelectArea explícito relê (mantém a leitura fresca de antes), exceto com gravação pendente; SQL direto (Exec) e rollback descartam os buffers limpos — custo se errado: leitura implícita não vê gravação de OUTRA conexão até um DbSelectArea explícito
+- Final: Ruling: RecLock(cAlias, .T.) passa a incluir (Append) no alias — antes os argumentos eram ignorados e o .T. não incluía nada — custo: programa que fazia DbAppend() e depois RecLock(.T.) incluiria duas vezes (não é o idioma Protheus)
+- Final: Ruling: I7 só dentro do processo — vários processos no mesmo banco seguem dependendo do índice único do R_E_C_N_O_ (a tx desfaz); duas tx com inclusão em tabelas em ordem inversa podem se travar — custo: deadlock raro entre rotinas de modelos diferentes em paralelo
+
+### Correções da revisão final
+
+- C1 (gravação pendente perdida ao ler outra área) — TestAreaLeituraNaoPerdeGravacaoPendente RED→GREEN, pkg/vm+pkg/db verdes
+- C2 (fatal unlock of unlocked mutex com RecLock em outro alias) — TestAreaRecLockEmOutroAlias RED→GREEN
+- I5 (ALIAS->CAMPO := x fora da área corrente dava erro) — TestAreaRecLockEmOutroAlias/TestAreaRecLockInclusao RED→GREEN; TestAreasAliasCampoESeek atualizado (verificava o erro)
+- I6 (troca implícita relia a tabela inteira) — TestAreaBufferPorAlias (mutação confirmou que detecta)
+- C3 (submodelo de campos secundário não carregado, update com R_E_C_N_O_ 0) — TestMVCFieldsSecundario RED→GREEN; update sem R_E_C_N_O_ agora é erro
+- I1 (grid dentro de grid) — TestMVCGridDentroDeGrid RED→GREEN; filhos guardados por linha do dono (Kids), relação procura o campo nos ancestrais; filhos de linha apagada são lidos e apagados
+- I2 (Try/Catch em PE/bloco/evento não capturava) — TestMVCTryCatchEmPEEBloco RED→GREEN; catchAbove limita a captura a frames acima da base do laço síncrono (callBlockSync, runFrameSync, fwcallapp)
+- I3 (FWModelActive não restaurado) — TestMVCModeloAtivoEmPilha RED→GREEN
+- I4 (M-> do modelo sobreviviam e escondiam o campo) — TestMVCMemvarsRestauradasNoDeActivate RED→GREEN; DeActivate devolve o valor anterior (ou remove)
+- I7 (R_E_C_N_O_ repetido entre tx concorrentes) — TestNextRecnoConcorrente RED→GREEN; lock por tabela no processo até o fim da tx
+- I9 (Postgres: leitura que falha dentro da tx envenena a tx) — TestTxGuardedLeituraQueFalha (SAVEPOINT/ROLLBACK TO, testado no SQLite; RED não reproduzível sem Postgres — achado era inferido)
+- I8 (web: OK logo após editar se perdia; valor recusado continuava na tela) — teste node "MvcReplyQueue segura a ação até o próximo spec" RED→GREEN; componente recriado a cada spec (custo: o foco sai do campo após cada alteração)
+
+### Pendências menores (adiadas)
+
+- ativação com erro deixa Active/mvcActive ligados
+- cancel/close aplicam os sets pendentes (VALID/gatilhos) antes de cancelar
+- commit dentro de transação do chamador não desfaz gravações parciais nem avisa
+- macro com dado no texto cresce o bytecode sem limite
+- busca linear do PE a cada SetValue
+- Help() com FWExecView aberta vira mensagem do modelo e não aparece
+- PARAMIXB não restaurado em pânico do Go (sem defer)
