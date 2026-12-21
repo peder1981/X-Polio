@@ -543,6 +543,7 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 	v.registerLeva3DialogNatives(n)
 	v.registerLeva3cNatives(n)
 	v.registerLeva3dNatives(n)
+	v.registerLeva4Natives(n)
 	n["__COPYFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewBool(copyFile(normPath(getArgString(args, 0, "")), normPath(getArgString(args, 1, ""))) == nil), nil
 	}

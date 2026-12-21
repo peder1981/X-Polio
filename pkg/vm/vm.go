@@ -186,6 +186,7 @@ type VM struct {
 	legacyNoProxyFor      []string                      // domínios que não usam proxy (SetNoProxyFor), com curingas *
 	wsRestReq             *wsRestReq                    // requisição WSRESTFUL clássica em curso nesta VM (nil fora de dispatch REST)
 	restReq               *rest.Request                 // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
+	leva4                 *leva4State                   // estado das funções da leva 4 (PswSeek...)
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
@@ -2629,6 +2630,10 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callMsNewProcessMethod(obj, upperMethod, args)
 	case "FWMBrowse":
 		return v.callFormBrowseMethod(obj, upperMethod, args)
+	case "FWSX3Util":
+		return v.callSX3UtilMethod(obj, upperMethod, args)
+	case "FWFileReader":
+		return v.callFileReaderMethod(obj, upperMethod, args)
 	case "MsDialog":
 		return v.callMsDialogMethod(obj, upperMethod, args)
 	case "LLM":
