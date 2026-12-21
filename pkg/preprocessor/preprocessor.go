@@ -307,6 +307,14 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 		// válida e a vírgula de PARAM quebra o parser. Vira linha em
 		// branco (preserva numeração de diagnóstico do resto do arquivo).
 		if len(trimmed) >= 5 && (trimmed[0]|0x20 == 'b' || trimmed[0]|0x20 == 'e') && reportQueryRe.MatchString(trimmed) {
+			// A seção passa a ler a query aberta entre as duas linhas.
+			if m := reportQueryObjRe.FindStringSubmatch(stripLineComment(trimmed)); m != nil {
+				metodo := ":BeginQuery()"
+				if strings.EqualFold(m[1], "END") {
+					metodo = ":EndQuery()"
+				}
+				output.WriteString(strings.TrimSpace(m[2]) + metodo)
+			}
 			output.WriteString("\n")
 			i++
 			continue
@@ -314,7 +322,7 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 
 		if upper == "BEGINSQL" || strings.HasPrefix(upper, "BEGINSQL ") {
 			i++
-			alias := extractSqlAlias(trimmed)
+			alias := extractSqlAlias(stripLineComment(trimmed))
 			var sqlLines []string
 			for i < len(lines) {
 				lu := strings.ToUpper(strings.TrimSpace(lines[i]))
@@ -410,11 +418,15 @@ func scanBlockComment(line string, inComment bool) bool {
 
 var reportQueryRe = regexp.MustCompile(`(?i)^(BEGIN|END)\s+REPORT\s+QUERY\b`)
 
-var sqlAliasRe = regexp.MustCompile(`(?i)\bALIAS\s+(\w+)`)
+// reportQueryObjRe: a seção do BEGIN/END REPORT QUERY (sem a cláusula PARAM).
+var reportQueryObjRe = regexp.MustCompile(`(?i)^(BEGIN|END)\s+REPORT\s+QUERY\s+(.+?)(?:\s+PARAM\b.*)?\s*$`)
 
+var sqlAliasRe = regexp.MustCompile(`(?i)\bALIAS\s+(.+?)\s*$`)
+
+// extractSqlAlias: a expressão do alias do BeginSql (variável, como em
+// `BeginSql Alias cAlias`, ou literal `"QRY"`).
 func extractSqlAlias(header string) string {
-	m := sqlAliasRe.FindStringSubmatch(header)
-	if len(m) >= 2 {
+	if m := sqlAliasRe.FindStringSubmatch(header); m != nil {
 		return m[1]
 	}
 	return ""
@@ -422,44 +434,94 @@ func extractSqlAlias(header string) string {
 
 var sqlMacroRe = regexp.MustCompile(`%(\w+)(?::([^%]*))?%`)
 
-// renderSqlBlock turns a BeginSql...EndSql block into plain AdvPL: a string
-// built line by line via '+=', with %Exp:x% substituting the real AdvPL
-// expression x (the one macro that matters for correctness) and every other
-// %macro% (Table, xFilial, Notdel, ...) dropped — this interpreter has no
-// SQL engine to feed the query to, so the goal is a valid, parseable
-// stand-in rather than a runnable query.
+// renderSqlBlock transforma o BeginSql...EndSql em AdvPL: a consulta é
+// montada linha a linha numa string e, com ALIAS, aberta por __BEGINSQL.
+// Cada %macro% vira chamada de runtime (o nome físico da tabela, a filial e
+// o dialeto do banco só se conhecem na execução); macro desconhecida fica
+// como está (padrão de LIKE '%ABC%'). Linhas COLUMN x AS tipo viram
+// TCSetField da área aberta.
 func (p *Preprocessor) renderSqlBlock(alias string, sqlLines []string) string {
 	p.sqlCounter++
 	varName := "__sql" + strconv.Itoa(p.sqlCounter)
 
 	var out strings.Builder
+	var cols []string
 	out.WriteString(varName + " := \"\"\n")
 	for _, line := range sqlLines {
 		content := strings.TrimRight(line, "\r\n")
 		if strings.TrimSpace(content) == "" {
 			continue
 		}
-		out.WriteString(varName + " += " + sqlLineToExpr(content) + "\n")
+		if m := sqlColumnRe.FindStringSubmatch(content); m != nil {
+			cols = append(cols, sqlColumnSpec(m))
+			continue
+		}
+		out.WriteString(varName + " += " + sqlLineToExpr(content) + " + \" \"\n")
 	}
 	if alias != "" {
-		out.WriteString(alias + " := " + varName + "\n")
+		out.WriteString("__BEGINSQL(" + alias + ", " + varName + ", {" + strings.Join(cols, ", ") + "})\n")
 	}
 	return out.String()
 }
 
+// COLUMN <campo> AS <tipo>[(<tam>, <dec>)] — antes do SELECT.
+var sqlColumnRe = regexp.MustCompile(`(?i)^\s*COLUMN\s+(\w+)\s+AS\s+(\w+)\s*(?:\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\))?\s*$`)
+
+func sqlColumnSpec(m []string) string {
+	tipo := map[string]string{"DATE": "D", "NUMERIC": "N", "NUMBER": "N", "LOGICAL": "L", "BOOLEAN": "L", "CHAR": "C", "CHARACTER": "C"}[strings.ToUpper(m[2])]
+	if tipo == "" {
+		tipo = "C"
+	}
+	tam, dec := m[3], m[4]
+	switch {
+	case tam == "" && tipo == "D":
+		tam = "8"
+	case tam == "" && tipo == "L":
+		tam = "1"
+	case tam == "":
+		tam = "15"
+	}
+	if dec == "" {
+		dec = "0"
+	}
+	return "{\"" + strings.ToUpper(m[1]) + "\", \"" + tipo + "\", " + tam + ", " + dec + "}"
+}
+
 // sqlLineToExpr renders one BeginSql body line as an AdvPL string
-// expression, splitting out %Exp:ident% into real +(ident)+ segments.
+// expression, with each %macro% as a runtime call.
 func sqlLineToExpr(line string) string {
 	var parts []string
 	last := 0
 	for _, m := range sqlMacroRe.FindAllStringSubmatchIndex(line, -1) {
-		lit := line[last:m[0]]
-		parts = append(parts, quoteSqlLit(lit))
-		name := line[m[2]:m[3]]
-		if strings.EqualFold(name, "EXP") && m[4] >= 0 {
-			arg := strings.TrimSpace(line[m[4]:m[5]])
-			parts = append(parts, "("+arg+")")
+		name := strings.ToUpper(line[m[2]:m[3]])
+		arg := ""
+		if m[4] >= 0 {
+			arg = strings.TrimSpace(line[m[4]:m[5]])
 		}
+		var expr string
+		switch name {
+		case "EXP":
+			expr = "__SQLEXP(" + arg + ")"
+		case "TABLE":
+			expr = "RetSqlName(\"" + strings.ToUpper(arg) + "\")"
+		case "XFILIAL":
+			expr = "__SQLFIL(\"" + strings.ToUpper(arg) + "\")"
+		case "NOTDEL":
+			expr = "\"D_E_L_E_T_ = ' '\""
+		case "NOLOCK":
+			expr = "__SQLNOLOCK()"
+		case "ORDER":
+			t, n, _ := strings.Cut(arg, ",")
+			if strings.TrimSpace(n) == "" {
+				n = "1"
+			}
+			expr = "__SQLORDER(\"" + strings.ToUpper(strings.TrimSpace(t)) + "\", " + strings.TrimSpace(n) + ")"
+		case "NOPARSER":
+			expr = "\"\""
+		default:
+			continue // não é macro do Embedded SQL: texto da consulta
+		}
+		parts = append(parts, quoteSqlLit(line[last:m[0]]), expr)
 		last = m[1]
 	}
 	parts = append(parts, quoteSqlLit(line[last:]))

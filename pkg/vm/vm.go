@@ -126,6 +126,7 @@ type VM struct {
 	autoDepth             int                      // > 0 dentro de MsExecAuto
 	funName               string                   // SetFunName
 	batchFecha            bool                     // FechaBatch() chamado no FormBatch aberto
+	legacyPrn             *legacyPrint             // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
 	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
 	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
 	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
@@ -1429,7 +1430,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			}); err != nil {
 				return err
 			}
-			v.push(val)
+			v.push(v.tcField(alias, field, val))
 		} else {
 			v.push(advplrt.Nil)
 		}
@@ -1599,7 +1600,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if err != nil {
 				return err
 			}
-			v.push(val)
+			v.push(v.tcField("", instr.Str, val))
 		} else {
 			v.push(advplrt.Nil)
 		}
@@ -2593,6 +2594,12 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callFWRestMethod(obj, upperMethod, args)
 	case "TButton", "TBrush":
 		return v.callTButtonMethod(obj, upperMethod, args)
+	case "TReport", "TRSection", "TRCell", "TRFunction", "TRBreak", "TRPage":
+		return v.callTRMethod(obj, upperMethod, args)
+	case "TFont":
+		return v.callFontMethod(obj, upperMethod, args)
+	case "TMSPrinter", "FWMsPrinter":
+		return v.callPrinterMethod(obj, upperMethod, args)
 	case "FWMsExcel":
 		return v.callFWExcelMethod(obj, upperMethod, args)
 	case "MsExcel", "MsExcelWorkBooks":

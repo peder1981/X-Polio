@@ -824,7 +824,7 @@ func (v *VM) registerDbaccessNatives(natives map[string]func(args []advplrt.Valu
 	// TCSetField(cAlias, cField, cType, [nSize], [nPrecision]) -> uRet
 	// Define o tratamento de tipo de uma coluna de query (estado global).
 	natives["TCSETFIELD"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		cAlias := getArgString(args, 0, "")
+		cAlias := strings.ToUpper(strings.TrimSpace(getArgString(args, 0, "")))
 		cField := strings.ToUpper(getArgString(args, 1, ""))
 		cType := strings.ToUpper(getArgString(args, 2, ""))
 		nSize := int(advplrt.ToFloat(getArg(args, 3)))

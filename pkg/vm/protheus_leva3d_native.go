@@ -313,6 +313,8 @@ func (v *VM) registerLeva3dNatives(n map[string]nativeFn) {
 	v.registerFWRestNatives(n)
 	v.registerExcelNatives(n)
 	v.registerLeva3eNatives(n)
+	v.registerReportNatives(n)
+	v.registerBeginSqlNatives(n)
 	n["FWTEMPORARYTABLE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		obj := advplrt.NewObject("FWTemporaryTable", nil)
 		obj.Native = &tmpTable{alias: strings.ToUpper(strings.TrimSpace(getArgString(args, 0, ""))), fields: arr(getArg(args, 1))}

@@ -48,7 +48,7 @@ func TestMacroGapsFixture(t *testing.T) {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 
-	cmd := exec.Command(binPath, "run", "tests/macro_gaps_test.prw")
+	cmd := exec.Command(binPath, "run", "tests/macro_gaps_test.prw", "--db-path", filepath.Join(t.TempDir(), "gaps.db"))
 	cmd.Dir = repoRoot
 	out, err := cmd.CombinedOutput()
 	if err != nil {
