@@ -2564,6 +2564,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callJsonObjectMethod(obj, upperMethod, args)
 	case "FWGridProcess":
 		return v.callGridProcessMethod(obj, upperMethod, args)
+	case "MsNewProcess":
+		return v.callMsNewProcessMethod(obj, upperMethod, args)
 	case "FWMBrowse":
 		return v.callFormBrowseMethod(obj, upperMethod, args)
 	case "MsDialog":
