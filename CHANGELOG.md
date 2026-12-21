@@ -63,6 +63,36 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
     `ThreadID`, `RGB`, `Capital`, `FWNoAccent`, `MemoLine`, `LastDay`,
     `FirstDate`, `DataValida`, `SplitPath`, `FT_FReadLn`/`FSkip`/`FGoTop`/
     `FLastRec` e `VarInfo`.
+  - Tabela temporária e filtro: `FWTemporaryTable` (`SetFields`, `AddIndex`,
+    `Create`, `Delete`, `Zap`, `GetRealName`), `CriaTrab`, `IndRegua`,
+    `RetIndex`, `DbSetFilter`/`DbClearFilter` (vale em `DbSkip`, `DbGoTop`,
+    `DbGoBottom` e `DbEval`); DDL portável entre SQLite, Postgres, MSSQL e
+    Oracle, tabelas apagadas no fim da execução.
+  - `FWRest` (`Get`/`Post`/`Put`/`Delete`, `GetResult`, `GetLastError`,
+    `GetHTTPCode`, timeout padrão de 120 s).
+  - Excel: `DlgToExcel`, `FWMsExcel`/`FWMsExcelEx`/`FWMsExcelXlsx` (XML
+    Spreadsheet 2003, com linha de total), `ApOleClient`, `MsExcel`.
+  - Objetos de tela: `TButton`, `TBrush`, `EnchoiceBar`, `MsObjSize`,
+    `FormBatch`/`FechaBatch`, `LoadBitmap`, `GetResources`, `SrvDisplay`.
+  - Relatórios: `TReport`, `TRSection`, `TRCell`, `TRFunction` (`SUM`,
+    `COUNT`, `MAX`, `MIN`, `AVERAGE`, `ONPRINT`), `TRBreak`, `BEGIN REPORT
+    QUERY`, saída em PDF, planilha, HTML ou texto; impressão antiga
+    (`SetPrint`, `SetDefault`, `@ ... PSAY`, `Cabec`, `Roda`, `OurSpool`,
+    `MS_FLUSH`, `PRow`/`PCol`/`SetPrc`); `TMSPrinter`, `FWMsPrinter` e
+    `TFont` gerando PDF. Coordenadas das impressoras tratadas como 300 dpi
+    (medido nos fontes dos projetos; não confirmado no TDN).
+  - Arquivos gerados vão para `ADVPP_SPOOL_DIR` (ou o temporário do SO) e
+    são entregues ao usuário: download no navegador (`advplc serve`),
+    caminho no terminal, programa padrão do SO no desktop.
+  - **SQL embutido executa:** `BeginSql ... EndSql` abre a consulta no
+    alias (literal ou variável), com `%table%`, `%xFilial%`, `%notDel%`,
+    `%Exp%` (texto entre aspas, data `AAAAMMDD`, `"%...%"` como trecho SQL),
+    `%nolock%` (só MSSQL), `%Order%` (chave do SIX), `%noparser%` e
+    `COLUMN x AS DATE/NUMERIC/LOGICAL`.
+  - `TCSqlExec` pelo uso no fonte: devolve número (0 ok, negativo erro)
+    quando o resultado é comparado com número ou guardado em variável `n*`,
+    e lógico nos demais casos; `#pragma TCSQLEXEC NUMERIC|LOGICAL` força um
+    modo no resto do fonte.
 
 ### Fixed
 - **Erro dentro de `Begin Transaction` ou `Begin WSMethod` era engolido**
@@ -94,6 +124,25 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
 - **R_E_C_N_O_ repetido** entre duas gravações MVC paralelas no mesmo
   processo.
 - **Postgres:** leitura que falhava dentro da transação a invalidava.
+- **`ChangeQuery` devolvia Nil:** `cQuery := ChangeQuery(cQuery)` apagava a
+  consulta. Agora devolve o próprio SQL.
+- **`BeginSql` não executava nada:** só montava a string da consulta, e o
+  alias nunca era aberto.
+- **`TCSetField` era ignorado na leitura:** o tipo ficava registrado, mas
+  `ALIAS->CAMPO` devolvia o texto cru; agora data, lógico e número com casas
+  decimais são convertidos.
+- **`DbEval` processava só o primeiro registro** em algumas áreas e engolia
+  erro do bloco; agora respeita `bFor`/`bWhile`/`nNext`/`nRec`/`lRest` e o
+  filtro.
+- **Blocos de `MSDIALOG` (`ON INIT`, `ACTION`) rodavam numa VM filha**: não
+  gravavam as variáveis locais e perdiam o erro.
+
+### Limitações conhecidas
+- `SayBitmap` e código de barras nas impressoras não desenham nada.
+- `DataValida` pula só fim de semana (sem feriados).
+- `Soma1` aceita só sequência numérica.
+- `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
+- `DBSTRUCT`/`TCSTRUCT` ainda não leem a estrutura via DBAccess.
 
 ## [6.1.3] - 2026-12-13
 
