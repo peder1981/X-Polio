@@ -19,7 +19,7 @@ type l6Ctl struct {
 // l6CtlClasses: classe -> posição do argumento do bloco de ação (-1: nenhum)
 // e da mensagem do botão.
 var l6CtlClasses = []string{
-	"TBtnBmp2", "TMeter", "FWBreadCrumb", "MsMGet", "MsGetDB", "FWLegend",
+	"TBtnBmp2", "TMeter", "FWBreadCrumb", "FWLegend",
 	"FWFormContainer", "FWChartPie", "DbTree", "XTree", "TScrollBar",
 	"TMDIFrame", "TMDIChild", "FWBrwRelation",
 }

@@ -46,8 +46,10 @@ func dlgObj(d *webDialog) advplrt.Value {
 }
 
 // addGridControl põe a grade no diálogo (a posição vertical ordena os controles).
-func addGridControl(d *webDialog, g *gridState, y float64) {
-	d.controls = append(d.controls, &dlgControl{Kind: "grid", Name: fmt.Sprintf("__GRID%d", len(d.controls)), Y: y, grid: g})
+func addGridControl(d *webDialog, g *gridState, y float64) *dlgControl {
+	ctl := &dlgControl{Kind: "grid", Name: fmt.Sprintf("__GRID%d", len(d.controls)), Y: y, grid: g}
+	d.controls = append(d.controls, ctl)
+	return ctl
 }
 
 // dynVal lê uma variável Private/Public pelo nome (Nil se não existe).
@@ -177,7 +179,17 @@ func (st *telaObj) getDadosMethod(v *VM, obj *advplrt.ObjectValue, method string
 		st.dlg = d
 		st.g = &gridState{owner: obj}
 		v.loadGetDados(st, obj)
-		addGridControl(d, st.g, advplrt.ToFloat(getArg(args, 0)))
+		ctl := addGridControl(d, st.g, advplrt.ToFloat(getArg(args, 0)))
+		// grade editável: aAlter (9), lApagar (8), nMax (12), cFieldOk (13 ou, no
+		// MsGetDB, 14); o MsGetDB também aceita aHeader/aCols nos argumentos
+		fieldOk := getArg(args, 13)
+		if obj.ClassName == "MsGetDB" {
+			fieldOk = getArg(args, 14)
+		}
+		v.l6EditNovo(ctl, obj, int(advplrt.ToFloat(getArg(args, 4))), st.linhaOk, st.tudoOk, fieldOk, getArg(args, 9),
+			advplrt.ToBool(getArg(args, 8)), int(advplrt.ToFloat(getArg(args, 12))), func() (advplrt.Value, advplrt.Value) {
+				return v.dynVal("AHEADER"), v.dynVal("ACOLS")
+			})
 		obj.SetProp("NAT", advplrt.NewNumber(1))
 		obj.SetProp("OBROWSE", obj)
 		return obj, nil
@@ -330,6 +342,13 @@ func (v *VM) registerLeva5Tela(n map[string]nativeFn) {
 	// monta a grade.
 	n["MSGETDADOS"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		o := novo("MsGetDados", "getdados")
+		if len(args) == 0 {
+			return o, nil
+		}
+		return o.Native.(*telaObj).getDadosMethod(v, o, "NEW", args)
+	}
+	n["MSGETDB"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		o := novo("MsGetDB", "getdados")
 		if len(args) == 0 {
 			return o, nil
 		}

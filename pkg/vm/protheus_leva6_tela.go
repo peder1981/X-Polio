@@ -40,6 +40,7 @@ func l6LarguraTexto(s string) int {
 
 func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaAx(n)
+	v.registerLeva6Tela2(n)
 	v.registerLeva6TelaCtl(n)
 	v.registerLeva6TelaModelo(n)
 	v.registerLeva6TelaPos(n)
