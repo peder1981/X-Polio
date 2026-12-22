@@ -8,6 +8,7 @@ import (
 	"net/textproto"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -356,7 +357,7 @@ User Function T()
     oP:Free()
 Return
 `, srv.addr(), dir))
-	esperado := "Maria\n20\n<p>Ola Maria, total 12.5</p><table><tr><td>Item</td></tr>" +
+	esperado := "Maria\n" + strconv.Itoa(10+len(l6bWFToken(time.Now()))) + "\n<p>Ola Maria, total 12.5</p><table><tr><td>Item</td></tr>" +
 		"<tr><td>A1</td><td>Caneta</td></tr><tr><td>B2</td><td>Lapis</td></tr></table>"
 	if out != esperado {
 		t.Fatalf("saída %q\nesperado %q", out, esperado)
