@@ -1055,7 +1055,7 @@ func (v *VM) registerNatives() {
 		// FWGETSX5(cTabela): tabelas genéricas SX5 — AdvPP não tem dicionário
 		// SX5 carregado; devolve array vazio (consulta válida, zero linhas).
 		"FWGETSX5": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewArray(nil), nil
+			return v.l6stFWGetSX5(args)
 		},
 		// SETRESTFAULT é registrado por registerWSRestfulNatives (depois
 		// deste mapa): devolve o objeto {code,error} e grava o fault
@@ -1699,7 +1699,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(""), nil
 		},
 		"FWX3TITULO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX3Titulo(args)
 		},
 		"FWUSREMP": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("01"), nil
@@ -1743,7 +1743,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(key), nil
 		},
 		"WSADVVALUE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stWSAdvValue(args)
 		},
 
 		// GetNames(oJson): array com as chaves do hash, na ordem de inserção.

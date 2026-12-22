@@ -482,3 +482,75 @@ func (v *VM) l6stMakeDir(args []advplrt.Value) advplrt.Value {
 	v.lastFError = 159
 	return advplrt.NewNumber(5)
 }
+
+// l6stWSAdvValue: WSAdvValue(oXml, cNo, ...) devolve o nó filho do XML
+// (medido no Protheus nos modos "S" e "O"); nó ausente ou sem objeto, Nil.
+// ponytail: a conversão dos tipos numérico/lógico/data não foi medida (o
+// Protheus fora de um WSCLIENT aborta a thread), então não é feita.
+func (v *VM) l6stWSAdvValue(args []advplrt.Value) (advplrt.Value, error) {
+	if _, ok := getArg(args, 0).(*advplrt.ObjectValue); !ok {
+		return advplrt.Nil, nil
+	}
+	no := strings.ToUpper(strings.TrimSpace(getArgString(args, 1, "")))
+	return v.callNat("XMLCHILDEX", getArg(args, 0), advplrt.NewString(no))
+}
+
+// l6stFWGetSX5: FWGetSX5(cTabela[, cChave]) -> {{X5_FILIAL, X5_TABELA,
+// X5_CHAVE, X5_DESCRI}, ...} da filial do SX5, por chave (medido: chave em 6
+// posições, descrição sem brancos à direita).
+func (v *VM) l6stFWGetSX5(args []advplrt.Value) (advplrt.Value, error) {
+	have := v.l4Cols("SX5")
+	if !have["X5_TABELA"] || !have["X5_CHAVE"] || !have["X5_DESCRI"] {
+		return advplrt.NewArray([]advplrt.Value{}), nil
+	}
+	fil, err := v.callNat("XFILIAL", advplrt.NewString("SX5"))
+	if err != nil {
+		return advplrt.Nil, err
+	}
+	q := "SELECT X5_TABELA, X5_CHAVE, X5_DESCRI FROM SX5 WHERE RTRIM(X5_TABELA) = ?" + notDel(have)
+	qa := []any{strings.TrimSpace(getArgString(args, 0, ""))}
+	if c := strings.TrimSpace(getArgString(args, 1, "")); c != "" {
+		q += " AND RTRIM(X5_CHAVE) = ?"
+		qa = append(qa, c)
+	}
+	if have["X5_FILIAL"] {
+		c, a := sqlEqTrim("X5_FILIAL", advplrt.ToString(fil))
+		q += " AND " + c
+		qa = append(qa, a...)
+	}
+	rows, err := v.l4Rows(q+" ORDER BY X5_CHAVE", qa...)
+	if err != nil {
+		return advplrt.Nil, catchable(err)
+	}
+	out := make([]advplrt.Value, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, advplrt.NewArray([]advplrt.Value{
+			fil,
+			advplrt.NewString(padR(rowGet(r, "X5_TABELA"), 2)),
+			advplrt.NewString(padR(rowGet(r, "X5_CHAVE"), 6)),
+			advplrt.NewString(strings.TrimRight(rowGet(r, "X5_DESCRI"), " ")),
+		}))
+	}
+	return advplrt.NewArray(out), nil
+}
+
+// l6stFWX3Titulo: FWX3Titulo(cCampo) — X3_TITULO em 12 posições; o campo
+// compara exato (medido: "a1_nome" e campo inexistente dão "").
+// ponytail: sem argumento o Protheus dá o título do registro corrente do SX3; aqui "".
+func (v *VM) l6stFWX3Titulo(args []advplrt.Value) (advplrt.Value, error) {
+	campo := getArgString(args, 0, "")
+	have := v.l4Cols("SX3")
+	if campo == "" || !have["X3_CAMPO"] || !have["X3_TITULO"] {
+		return advplrt.NewString(""), nil
+	}
+	rows, err := v.l4Rows("SELECT X3_CAMPO, X3_TITULO FROM SX3 WHERE RTRIM(X3_CAMPO) = ?"+notDel(have), strings.TrimSpace(campo))
+	if err != nil {
+		return advplrt.Nil, catchable(err)
+	}
+	for _, r := range rows {
+		if strings.TrimSpace(rowGet(r, "X3_CAMPO")) == campo {
+			return advplrt.NewString(padR(rowGet(r, "X3_TITULO"), 12)), nil
+		}
+	}
+	return advplrt.NewString(""), nil
+}

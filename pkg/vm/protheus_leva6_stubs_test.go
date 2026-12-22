@@ -243,3 +243,66 @@ Return
 		t.Fatal("MakeDir criou o pai")
 	}
 }
+
+// WSAdvValue(oXml, cNo, ...): o nó filho do XML (medido: :Text "Ana",
+// :RealName "NOME"); nó ausente Nil. GetResources() devolve Nil (medido).
+func TestL6stWSAdvValue(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cE := ""
+    Local cW := ""
+    Local oX := XmlParser("<R><NOME>Ana</NOME><SUB><X>1</X></SUB></R>", "_", @cE, @cW)
+    ConOut(WSAdvValue(oX:_R, "_NOME", "string", NIL, NIL, NIL, "S", NIL, NIL):Text)
+    ConOut(WSAdvValue(oX:_R, "_SUB", "SCHEMA", NIL, NIL, NIL, "O", NIL, NIL):_X:Text)
+    ConOut(ValType(WSAdvValue(oX:_R, "_NAOHA", "string", NIL, NIL, NIL, "S", NIL, NIL)) + ValType(WSAdvValue(NIL, "_NOME")) + ValType(GetResources()))
+Return
+`)
+	want := "Ana\n1\nUUU"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// FWGetSX5(cTabela[, cChave]): {X5_FILIAL, X5_TABELA, X5_CHAVE (6), X5_DESCRI
+// sem brancos} por chave; tabela sem itens {} (medido). FWX3Titulo(cCampo):
+// X3_TITULO em 12 posições; campo em minúsculas ou inexistente "" (medido).
+func TestL6stFWGetSX5X3Titulo(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local aR := {}
+    TCSqlExec("CREATE TABLE SX5 (X5_FILIAL TEXT, X5_TABELA TEXT, X5_CHAVE TEXT, X5_DESCRI TEXT, D_E_L_E_T_ TEXT DEFAULT ' ')")
+    TCSqlExec("INSERT INTO SX5 (X5_FILIAL,X5_TABELA,X5_CHAVE,X5_DESCRI) VALUES ('  ','12','SP','SAO PAULO   '), ('  ','12','RJ','RIO'), ('  ','01','1','000001')")
+    TCSqlExec("INSERT INTO SX5 (X5_FILIAL,X5_TABELA,X5_CHAVE,X5_DESCRI,D_E_L_E_T_) VALUES ('  ','12','MG','APAGADO','*')")
+    TCSqlExec("CREATE TABLE SX3 (X3_CAMPO TEXT, X3_TITULO TEXT, X3_TAMANHO REAL, D_E_L_E_T_ TEXT DEFAULT ' ')")
+    TCSqlExec("INSERT INTO SX3 (X3_CAMPO,X3_TITULO,X3_TAMANHO) VALUES ('A1_COD','Codigo',6), ('A1_FILIAL','Filial',2)")
+    aR := FWGetSX5("12")
+    ConOut(cValToChar(Len(aR)) + "|[" + aR[1][1] + "][" + aR[1][2] + "][" + aR[1][3] + "][" + aR[1][4] + "]|" + aR[2][3])
+    aR := FWGetSX5("12", "SP")
+    ConOut(cValToChar(Len(aR)) + "|" + aR[1][4] + "|" + cValToChar(Len(FWGetSX5("ZZ"))))
+    ConOut("[" + FWX3Titulo("A1_COD") + "][" + FWX3Titulo("a1_cod") + "][" + FWX3Titulo("ZZ_X") + "]")
+Return
+`)
+	want := "2|[  ][12][RJ    ][RIO]|SP    \n1|SAO PAULO|0\n[Codigo      ][][]"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// MenuDef/ViewDef do fonte resolvem antes das nativas (que só valem sem
+// definição no fonte e devolvem Nil).
+func TestL6stMenuDefDoFonte(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut(cValToChar(Len(MenuDef())) + ViewDef())
+Return
+
+Static Function MenuDef()
+Return {{"Incluir", "VIEWDEF.T", 0, 3, 0, NIL}}
+
+Static Function ViewDef()
+Return "V"
+`)
+	if out != "1V" {
+		t.Fatalf("saida %q", out)
+	}
+}
