@@ -74,6 +74,13 @@ Local x := &cArea.B1_GRUPO
 Local y := &cArea. + "1"
 Return
 `,
+		"funcao com nome qualificado": `User Function mod.sub.Nome()
+Return
+`,
+		"item vazio em codeblock": `User Function A()
+Local b := {|| x := 1,, y := 2 }
+Return
+`,
 		"user web function": `User Web Function Teste()
 Return "ok"
 `,

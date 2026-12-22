@@ -4217,6 +4217,11 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 				p.advance()
 			}
 			for p.peek().Type != lexer.TOKEN_RBRACE && p.peek().Type != lexer.TOKEN_EOF {
+				// item vazio (`{|| a,,b }`): o Protheus compila, sem efeito
+				if p.peek().Type == lexer.TOKEN_COMMA {
+					p.advance()
+					continue
+				}
 				expr, err := p.parseCodeBlockItem()
 				if err != nil {
 					return nil, err

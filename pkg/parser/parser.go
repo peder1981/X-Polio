@@ -645,6 +645,15 @@ func (p *Parser) parseFunction(isUser, isStatic bool) (*ast.FunctionDecl, error)
 	if err != nil {
 		return nil, err
 	}
+	// TLPP: `User Function modulo.sub.nome()` — nome qualificado por
+	// namespace; a função fica registrada pelo último trecho.
+	for p.peek().Type == lexer.TOKEN_DOT && p.peek().Line == nameTok.Line {
+		p.advance()
+		nameTok, err = p.expectName()
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	fn := &ast.FunctionDecl{
 		Loc:      p.posFromToken(startTok),
