@@ -24,3 +24,22 @@ Return
 		t.Fatalf("obtido %q\nesperado %q", out, want)
 	}
 }
+
+// ALIAS->(&cCampo) := v compila para FieldPut(FieldPos(cCampo), v).
+func TestLeva6AtribuicaoCampoMacro(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cCmp := "ZZ_COD"
+    TCSqlExec("CREATE TABLE ZZF (ZZ_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER)")
+    TCSqlExec("INSERT INTO ZZF VALUES ('X', ' ', 1)")
+    DbUseArea(.T., "TOPCONN", "ZZF", "ZZF", .T., .F.)
+    RecLock("ZZF", .F.)
+    ZZF->(&cCmp) := "MAC"
+    MsUnlock()
+    ConOut(ZZF->ZZ_COD)
+Return
+`)
+	if out != "MAC" {
+		t.Fatalf("obtido %q", out)
+	}
+}
