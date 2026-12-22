@@ -1,0 +1,108 @@
+package vm
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func rodaSemBanco7(t *testing.T, src string) (string, error) {
+	t.Helper()
+	v := NewVM(compilarPrg(t, src), false)
+	var out bytes.Buffer
+	v.SetOutputWriter(&out)
+	_, err := v.Run()
+	return strings.TrimSpace(out.String()), err
+}
+
+// Soma1 medido no Protheus 7.00.210324P.
+func TestLeva7Soma1(t *testing.T) {
+	casos := []struct{ arg, want string }{
+		{`"09"`, "10"}, {`"0009"`, "0010"}, {`"1"`, "2"}, {`"  9"`, "010"}, {`" 1"`, "02"},
+		{`"9"`, "A"}, {`"99"`, "9A"}, {`"999999999"`, "99999999A"},
+		{`"A"`, "B"}, {`"A9"`, "AA"}, {`"AZ"`, "B0"}, {`"Z9"`, "ZA"}, {`"A0"`, "A1"},
+		{`"1Z"`, "20"}, {`"00A"`, "00B"}, {`"AB"`, "AC"}, {`"a9"`, "aA"},
+		{`"Z"`, "000000"}, {`"ZZ"`, "000000"}, {`"ZZZ"`, "000000"}, {`"ZZZZZZZZ"`, "000000"},
+		{`"ZZ", 3`, "000"}, {`"Z", 1`, "0"}, {`"Z", 2`, "00"},
+		{`"A9", 3`, "AA"}, {`"9", 3`, "A"}, {`"AB", 5`, "AC"}, {`"1", 2`, "2"}, {`"99", 4`, "9A"},
+		{`""`, ""},
+	}
+	for _, c := range casos {
+		out, err := rodaSemBanco7(t, "User Function T()\n    ConOut(\"[\" + Soma1("+c.arg+") + \"]\")\nReturn\n")
+		if err != nil {
+			t.Fatalf("Soma1(%s): %v", c.arg, err)
+		}
+		if want := "[" + c.want + "]"; out != want {
+			t.Errorf("Soma1(%s) = %s, quer %s", c.arg, out, want)
+		}
+	}
+	_, err := rodaSemBanco7(t, "User Function T()\n    Local x := Nil\n    ConOut(Soma1(x))\nReturn\n")
+	if err == nil || !strings.Contains(err.Error(), "argument error in function Len() on FWSOMA1") {
+		t.Fatalf("Soma1(Nil): erro = %v", err)
+	}
+}
+
+// DataValida usa os feriados da tabela 63 do SX5 (medido no Protheus).
+func TestLeva7DataValidaFeriadosSX5(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cS := ""
+    TCSqlExec("CREATE TABLE SX5 (X5_FILIAL CHAR(2), X5_TABELA CHAR(2), X5_CHAVE CHAR(6), X5_DESCRI CHAR(60), D_E_L_E_T_ CHAR(1))")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','1','25/12 Natal',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','2','01/01 Ano novo',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','3','21/04/27 so em 2027',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','4','07/09',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','5','*USO RESERVADO LOCALIZACAO*',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','6','28/12 apagado','*')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','12','7','29/12 outra tabela',' ')")
+    TCSqlExec("INSERT INTO SX5 VALUES ('  ','63','8','21/04/26 so em 2026',' ')")
+    cS += DToS(DataValida(SToD("20261226"))) + "," + DToS(DataValida(SToD("20261226"), .F.)) + ","
+    cS += DToS(DataValida(SToD("20261225"))) + "," + DToS(DataValida(SToD("20261225"), .F.)) + ","
+    cS += DToS(DataValida(SToD("20270101"))) + "," + DToS(DataValida(SToD("20270421"))) + ","
+    cS += DToS(DataValida(SToD("20270907"))) + "," + DToS(DataValida(SToD("20261228"))) + ","
+    cS += DToS(DataValida(SToD("20260421"))) + "," + DToS(DataValida(SToD("20281229")))
+    ConOut(cS)
+Return
+`)
+	want := "20261228,20261224,20261228,20261224,20270104,20270422,20270908,20261228,20260422,20281229"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// Bof() fica .T. depois de DbSkip(-1) no primeiro registro; Recno continua 1
+// (medido no Protheus). Com filtro, o ponteiro vai ao 1º registro visível.
+func TestLeva7BofAposSkipNoTopo(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cS := ""
+    TCSqlExec("CREATE TABLE ZB1 (ZB_COD CHAR(2), ZB_VAL INTEGER, R_E_C_N_O_ INTEGER, D_E_L_E_T_ CHAR(1))")
+    TCSqlExec("INSERT INTO ZB1 VALUES ('A', 1, 1, ' ')")
+    TCSqlExec("INSERT INTO ZB1 VALUES ('B', 5, 2, ' ')")
+    TCSqlExec("INSERT INTO ZB1 VALUES ('C', 6, 3, ' ')")
+    DbUseArea(.T., "TOPCONN", "ZB1", "ZB1", .F., .F.)
+    DbGoTop()
+    cS += cValToChar(Bof()) + cValToChar(Eof()) + cValToChar(Recno()) + ","
+    DbSkip(-1)
+    cS += cValToChar(Bof()) + cValToChar(Eof()) + cValToChar(Recno()) + ","
+    DbSkip(-1)
+    cS += cValToChar(Bof()) + cValToChar(Recno()) + ","
+    DbSkip(1)
+    cS += cValToChar(Bof()) + cValToChar(Recno()) + ","
+    DbGoTop()
+    cS += cValToChar(Bof()) + "|"
+    DbSetFilter({|| ZB1->ZB_VAL > 1}, "ZB_VAL > 1")
+    DbGoTop()
+    cS += cValToChar(Recno()) + cValToChar(Bof()) + ","
+    DbSkip(-1)
+    cS += cValToChar(Recno()) + cValToChar(Bof()) + ","
+    DbSkip(1)
+    cS += cValToChar(Recno()) + cValToChar(Bof())
+    ConOut(cS)
+Return
+`)
+	want := ".F..F.1,.T..F.1,.T.1,.F.2,.F.|2.F.,2.T.,3.F."
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
