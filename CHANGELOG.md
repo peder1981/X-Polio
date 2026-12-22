@@ -39,8 +39,8 @@ Todas as mudanças relevantes no projeto X-Polio.
   `#command`.
 - `%exp:x%` fora de `BeginSql` vale `x` (medido) e `--n += 2` faz o
   pré-decremento e descarta o `+=` (medido: 10 vira 9).
-- No corpus de 24.381 fontes reais, as recusas que o Protheus compila caíram
-  de 20 para 6 (falhas totais de 132 para 107, nenhuma nova).
+- No corpus de 24.381 fontes reais, as recusas de fontes que o Protheus
+  compila caíram de 20 para 1 (falhas totais de 132 para 98, nenhuma nova).
 
 ### Leva 7 — Limitações conhecidas
 - `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...` (números soltos depois
