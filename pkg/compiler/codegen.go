@@ -30,6 +30,7 @@ import (
 // It tracks function contexts, loop boundaries, and symbol scopes.
 type Compiler struct {
 	bc              *Bytecode
+	areaTmp         int // contador dos locais ocultos de `ALIAS->(&campo) := v`
 	funcStack       []*funcContext
 	currentFunc     *funcContext
 	localIdx        map[string]int
@@ -1099,6 +1100,10 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 			break
 		}
 		c.emit(OP_FIELD_PUT, 0, 0, fieldRef(target), line)
+	case *ast.AreaExpr:
+		// `ALIAS->(campo) := v` / `(cAlias)->(&cCpo) := v`: a expressão
+		// interna é o alvo, resolvido com a área do alias selecionada.
+		return c.compileAreaStore(target, line)
 	case *ast.MacroExp:
 		// Macro/dynamic assignment (&cVar := x) has no addressable storage
 		// in this VM yet — drop the value rather than fail compilation.
@@ -1113,6 +1118,59 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		return fmt.Errorf("unsupported assignment target: %T at line %d", target, line)
 	}
 	return nil
+}
+
+// compileAreaStore grava o valor do topo da pilha no alvo de
+// `ALIAS->(expr) := v`. Dentro da área: nome sem variável declarada é o campo
+// da área; `&(expr)` é o nome do campo calculado em tempo de execução
+// (FieldPut(FieldPos(nome), v)); o resto (elemento de array, propriedade...)
+// é um alvo comum avaliado com a área selecionada.
+func (c *Compiler) compileAreaStore(target *ast.AreaExpr, line int) error {
+	if target.AliasExpr != nil {
+		if err := c.compileExpr(target.AliasExpr); err != nil {
+			return err
+		}
+		c.emit(OP_AREA_ENTER, 1, 0, "", line)
+	} else {
+		c.emit(OP_AREA_ENTER, 0, 0, target.Alias, line)
+	}
+	if err := c.compileAreaInnerStore(target.Expr, line); err != nil {
+		return err
+	}
+	c.emit(OP_AREA_LEAVE, 0, 0, "", line)
+	return nil
+}
+
+func (c *Compiler) compileAreaInnerStore(inner ast.Expression, line int) error {
+	switch in := inner.(type) {
+	case *ast.Ident:
+		_, isLocal := c.resolveLocal(in.Name)
+		_, isUp := c.resolveUpvalue(in.Name)
+		_, isStatic := c.fileStatic(in.Name)
+		if !isLocal && !isUp && !isStatic {
+			c.emit(OP_FIELD_PUT, 0, 0, in.Name, line)
+			return nil
+		}
+	case *ast.MacroExp:
+		if c.currentFunc == nil {
+			c.emit(OP_POP, 0, 0, "", line)
+			return nil
+		}
+		c.areaTmp++
+		tmp := fmt.Sprintf("$area%d", c.areaTmp)
+		idx := c.addLocal(tmp)
+		c.emit(OP_STORE_LOCAL, idx, 0, tmp, line)
+		put := &ast.CallExpr{Loc: in.Loc, Name: "FIELDPUT", Args: []ast.Expression{
+			&ast.CallExpr{Loc: in.Loc, Name: "FIELDPOS", Args: []ast.Expression{in.Expr}},
+			&ast.Ident{Loc: in.Loc, Name: tmp},
+		}}
+		if err := c.compileExpr(put); err != nil {
+			return err
+		}
+		c.emit(OP_POP, 0, 0, "", line)
+		return nil
+	}
+	return c.compileStoreTarget(inner, line)
 }
 
 func (c *Compiler) compileIf(s *ast.IfStmt) error {
