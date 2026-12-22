@@ -119,3 +119,15 @@ func TestIncludeCP1252ConvertidoComoORaiz(t *testing.T) {
 		t.Errorf("SourceToUTF8(UTF-8) = %q", got)
 	}
 }
+
+// BOM no começo é descartado, também quando o resto do arquivo é CP-1252.
+func TestSourceToUTF8DescartaBOM(t *testing.T) {
+	cp1252 := append([]byte{0xEF, 0xBB, 0xBF}, []byte("*** coment\xE1rio\nLocal x\n")...)
+	if got := SourceToUTF8(cp1252); got != "*** coment\u00E1rio\nLocal x\n" {
+		t.Errorf("CP-1252 com BOM: %q", got)
+	}
+	utf8bom := append([]byte{0xEF, 0xBB, 0xBF}, []byte("Local x\n")...)
+	if got := SourceToUTF8(utf8bom); got != "Local x\n" {
+		t.Errorf("UTF-8 com BOM: %q", got)
+	}
+}
