@@ -213,6 +213,22 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		return v.evalMacroString(nome + "():New()")
 	}
 
+	// ExistIni(cCampo, lPad): .T. se o campo tem inicializador padrão
+	// (X3_RELACAO preenchido) no SX3; sem dicionário ou campo, .F. O efeito de
+	// lPad não apareceu nas medições e é ignorado.
+	n["EXISTINI"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		campo, ok := getArg(args, 0).(*advplrt.StringValue)
+		have := v.l4Cols("SX3")
+		if !ok || !have["X3_CAMPO"] || !have["X3_RELACAO"] {
+			return advplrt.False, nil
+		}
+		rows, err := v.l4Rows("SELECT X3_RELACAO FROM SX3 WHERE RTRIM(X3_CAMPO) = ?"+notDel(have), strings.TrimSpace(advplrt.ToString(campo)))
+		if err != nil {
+			return advplrt.Nil, catchable(err)
+		}
+		return advplrt.NewBool(len(rows) > 0 && strings.TrimSpace(rowGet(rows[0], "X3_RELACAO")) != ""), nil
+	}
+
 	// GetSpName(cProg, cEmp): nome da stored procedure = programa + "_" + empresa.
 	n["GETSPNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(getArgString(args, 0, "") + "_" + getArgString(args, 1, "")), nil

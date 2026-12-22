@@ -289,3 +289,24 @@ User Function T()
 Return
 `, "O", "ana", "U")
 }
+
+// ExistIni(cCampo, lPad): .T. se o campo tem inicializador padrão (X3_RELACAO)
+// no SX3. Medido: A1_MSBLQL, C5_NUM e C5_EMISSAO .T.; A1_COD, campo inexistente,
+// Nil e minúsculas .F.
+func TestLeva6SisExistIni(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SX3 (X3_ARQUIVO TEXT, X3_CAMPO TEXT, X3_RELACAO TEXT, D_E_L_E_T_ TEXT)")
+    TCSqlExec("INSERT INTO SX3 VALUES ('SA1', 'A1_COD    ', '', ' ')")
+    TCSqlExec("INSERT INTO SX3 VALUES ('SA1', 'A1_MSBLQL ', '""2""', ' ')")
+    TCSqlExec("INSERT INTO SX3 VALUES ('SC5', 'C5_NUM    ', 'GetSXENum(""SC5"")', ' ')")
+    TCSqlExec("INSERT INTO SX3 VALUES ('SC5', 'C5_EMISSAO', 'dDataBase', '*')")
+    ConOut(cValToChar(ExistIni("A1_COD", .F.)))
+    ConOut(cValToChar(ExistIni("A1_MSBLQL", .F.)))
+    ConOut(cValToChar(ExistIni("C5_NUM")))
+    ConOut(cValToChar(ExistIni("C5_EMISSAO", .F.)))
+    ConOut(cValToChar(ExistIni("ZZZ_XX", .F.)))
+    ConOut(cValToChar(ExistIni(Nil, .F.)))
+Return
+`, ".F.", ".T.", ".T.", ".F.", ".F.", ".F.")
+}
