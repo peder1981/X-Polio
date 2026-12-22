@@ -244,3 +244,16 @@ Return
 `)
 	l6bConf(t, out, ".F.", ".T.", "U", "erro", "JOB threads doesn't support remote/visual components.")
 }
+
+// FReadLn com tamanho negativo ou absurdo não derruba o processo.
+func TestLeva6bFReadLnTamanhoInvalido(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local c := ""
+    ConOut(cValToChar(FReadLn(999, @c, -1)) + "|" + cValToChar(FReadLn(999, @c, 1e12)))
+Return
+`)
+	if !strings.Contains(out, "|") {
+		t.Fatalf("obtido %q", out)
+	}
+}

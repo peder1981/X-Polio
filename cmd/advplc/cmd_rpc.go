@@ -62,6 +62,8 @@ func rpcServidor(args []string) (*http.Server, *Options, error) {
 		Addr:              net.JoinHostPort(addr, port),
 		Handler:           v.RPCHandler(lista),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,  // corpo lento não prende a conexão
+		IdleTimeout:       120 * time.Second, // sem WriteTimeout: a função remota pode demorar
 	}, opts, nil
 }
 

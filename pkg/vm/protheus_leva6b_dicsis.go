@@ -188,7 +188,9 @@ func (v *VM) registerLeva6bDicsis(n map[string]nativeFn) {
 
 	// PswAdmin(cLogin, cSenha, cID): 0 administrador, 1 não administrador,
 	// 2 usuário inexistente. Por ID: administrador é o 000000 ou quem está no
-	// grupo 000000. Sem ID não há como conferir a senha: 2.
+	// grupo 000000. Sem ID não há como conferir a senha: 2. Com ID, login e
+	// senha são ignorados (medido: senha errada, vazia, login vazio ou
+	// inexistente com ID 000000 dão 0).
 	n["PSWADMIN"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		num := func(f float64) (advplrt.Value, error) { return advplrt.NewNumber(f), nil }
 		x := getArg(args, 2)

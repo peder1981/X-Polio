@@ -191,7 +191,9 @@ func (v *VM) registerLeva6bImpr(n map[string]nativeFn) {
 		if _, ok := getArg(args, 2).(*advplrt.NumberValue); !ok {
 			return advplrt.Nil, advplrt.NewError("argument #0 error, expected N->U,  function space")
 		}
-		max := int(advplrt.ToFloat(getArg(args, 2)))
+		// Space() negativo dá ""; acima de 1 MiB (limite de string do
+		// Protheus) corta no limite em vez de esgotar a memória.
+		max := int(min(max(advplrt.ToFloat(getArg(args, 2)), 0), 1<<20))
 		f, ok := v.fileHandles[int(advplrt.ToFloat(getArg(args, 0)))]
 		if !ok {
 			v.gravaRefArg(1, advplrt.NewString(strings.Repeat(" ", max)))

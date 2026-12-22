@@ -2,6 +2,7 @@ package vm
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -238,7 +239,7 @@ func (v *VM) RPCHandler(permitidas []string) http.Handler {
 		}
 		if u := os.Getenv("ADVPP_RPC_USER"); u != "" {
 			du, dp, _ := hr.BasicAuth()
-			if du != u || dp != os.Getenv("ADVPP_RPC_PASS") {
+			if subtle.ConstantTimeCompare([]byte(du), []byte(u)) != 1 || subtle.ConstantTimeCompare([]byte(dp), []byte(os.Getenv("ADVPP_RPC_PASS"))) != 1 {
 				http.Error(w, "nao autorizado", http.StatusUnauthorized)
 				return
 			}

@@ -502,6 +502,7 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 	}
 	n["RPCCLEARENV"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		v.filialAtiva = ""
+		v.opsProtheus = false // fecha o ambiente: aritmética do X-Polio
 		return advplrt.True, nil
 	}
 	// MsAdvSize(): área útil da janela {esq, topo, dir, fundo, larg, alt,

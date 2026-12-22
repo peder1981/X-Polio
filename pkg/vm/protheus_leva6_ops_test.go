@@ -118,3 +118,33 @@ Return
 		t.Fatalf("obtido %q", out)
 	}
 }
+
+// Datas longe de 1899: a conta de dias não pode estourar time.Duration
+// (~292 anos).
+func TestLeva6OperadoresDataDistante(t *testing.T) {
+	out := rodaComBanco(t, `
+#pragma OPERADORES PROTHEUS
+User Function T()
+    ConOut(cValToChar(SToD("23000101") - SToD("22990101")) + "|" + DToS(SToD("23000101") + 1) + "|" + DToS(SToD("15000101") + 1))
+Return
+`)
+	if out != "365|23000102|15000102" {
+		t.Fatalf("obtido %q", out)
+	}
+}
+
+
+// RpcClearEnv fecha o ambiente: a aritmética volta à do X-Polio.
+func TestLeva6OperadoresRpcClearEnv(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    RpcSetEnv("99", "01")
+    ConOut(ValType(1 - Nil))
+    RpcClearEnv()
+    ConOut(ValType(1 - Nil))
+Return
+`)
+	if out != "U\nN" {
+		t.Fatalf("obtido %q", out)
+	}
+}
