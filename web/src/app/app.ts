@@ -71,7 +71,10 @@ interface BrowseColumn { property: string; label: string; type: string; size: nu
 interface BrowseSpec { title: string; alias: string; columns: BrowseColumn[]; items: any[]; readOnly?: boolean; }
 // Espelho de dialogSpec do servidor (pkg/vm/dialog.go — MSDIALOG legado)
 interface DlgControl { kind: string; x: number; y: number; name?: string; text?: string; value?: string; picture?: string; index: number; options?: string[];
-  columns?: BrowseColumn[]; items?: any[]; mark?: boolean; }
+  columns?: BrowseColumn[]; items?: any[]; mark?: boolean;
+  edit?: boolean; editCols?: string[]; canAdd?: boolean; canDel?: boolean; max?: number; }
+// Linha da grade editável (aHeader/aCols): src 0 = linha nova
+interface EditRow { src: number; del: boolean; cells: Record<string, string>; }
 interface DialogSpec { title: string; rows: DlgControl[][]; buttons: DlgControl[]; }
 interface ServerEvent { type: string; id?: number; kind?: string; title?: string; text?: string; data?: any; resumed?: boolean; }
 // Espelho de menuSpec/inputSpec do servidor (pkg/webui/server.go)
@@ -205,6 +208,33 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
                        (change)="dlgValues[ctl.name!] = $any($event.target).checked ? 'T' : 'F'">
               } @else if (ctl.kind === 'grid') {
                 <!-- MsSelect/MBrowse/FWMarkBrowse: Data[name] leva os recnos marcados (ou o escolhido) -->
+                @if (ctl.edit || editRows[ctl.name!]) {
+                <table class="advpp-dlg-grid advpp-dlg-edit">
+                  <thead><tr><th></th>
+                    @for (c of ctl.columns ?? []; track c.property) { <th>{{ c.label }}</th> }
+                    @if (ctl.canDel) { <th>Excl.</th> }
+                  </tr></thead>
+                  <tbody>
+                    @for (r of editRows[ctl.name!]; track r; let i = $index) {
+                      <tr [class.advpp-dlg-sel]="editCur[ctl.name!] === i + 1" [style.opacity]="r.del ? 0.5 : 1">
+                        <td><button type="button" (click)="editCur[ctl.name!] = i + 1">{{ i + 1 }}</button></td>
+                        @for (c of ctl.columns ?? []; track c.property) {
+                          <td><input class="po-input" [value]="r.cells[c.property]"
+                                     [disabled]="!ctl.edit || !(ctl.editCols ?? []).includes(c.property)"
+                                     (focus)="editCur[ctl.name!] = i + 1"
+                                     (input)="r.cells[c.property] = $any($event.target).value"></td>
+                        }
+                        @if (ctl.canDel) {
+                          <td><input type="checkbox" [checked]="r.del" (change)="r.del = $any($event.target).checked"></td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+                @if (ctl.canAdd) {
+                  <button type="button" (click)="editAdd(ctl)">Incluir linha</button>
+                }
+                } @else {
                 <po-table class="advpp-dlg-grid"
                   [p-columns]="gridCols[ctl.name!]"
                   [p-items]="gridItems[ctl.name!]"
@@ -215,6 +245,7 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
                   (p-selected)="gridPick(ctl, $event)" (p-unselected)="gridUnpick(ctl, $event)"
                   (p-all-selected)="gridSync(ctl.name!)" (p-all-unselected)="gridSync(ctl.name!)">
                 </po-table>
+                }
               } @else if (ctl.kind === 'memo') {
                 <textarea class="po-input advpp-dlg-get" rows="4" [value]="dlgValues[ctl.name!]"
                           (input)="dlgValues[ctl.name!] = $any($event.target).value"></textarea>
@@ -465,9 +496,18 @@ export class App {
         this.dlgId = ev.id ?? 0;
         const spec = ev.data as DialogSpec;
         this.dlgValues = {};
+        this.editRows = {};
+        this.editCur = {};
         for (const row of spec.rows) {
           for (const ctl of row) {
-            if (ctl.kind === 'grid' && ctl.name) {
+            if (ctl.kind === 'grid' && ctl.name && ctl.edit) {
+              const cols = (ctl.columns ?? []).map(c => c.property);
+              this.editRows[ctl.name] = (ctl.items ?? []).map((i, k) => ({
+                src: k + 1, del: !!i['__del'],
+                cells: Object.fromEntries(cols.map(p => [p, String(i[p] ?? '')])) }));
+              this.editCur[ctl.name] = Number(ctl.value) || 1;
+            } else if (ctl.kind === 'grid' && ctl.name) {
+              delete this.editRows[ctl.name];
               this.gridItems[ctl.name] = (ctl.items ?? []).map(i => ({ ...i, $selected: !!i.__mark }));
               this.gridCols[ctl.name] = this.gridColumns(ctl);
               this.gridSync(ctl.name);
@@ -799,7 +839,21 @@ export class App {
     this.dlgValues[name] = (this.gridItems[name] ?? []).filter(i => i.$selected).map(i => i.recno).join(',');
   }
 
+  // grades editáveis do MSDIALOG: linhas, linha corrente e inclusão
+  protected editRows: Record<string, EditRow[]> = {};
+  protected editCur: Record<string, number> = {};
+  protected editAdd(ctl: DlgControl) {
+    const rows = this.editRows[ctl.name!];
+    if (ctl.max && rows.length >= ctl.max) { return; }
+    rows.push({ src: 0, del: false,
+      cells: Object.fromEntries((ctl.columns ?? []).map(c => [c.property, ''])) });
+    this.editCur[ctl.name!] = rows.length;
+  }
+
   protected dlgButton(index: number) {
+    for (const name of Object.keys(this.editRows)) {
+      this.dlgValues[name] = JSON.stringify({ n: this.editCur[name] ?? 1, rows: this.editRows[name] });
+    }
     this.legacyModal.close();
     this.dlg.set(null);
     this.reply(this.dlgId, JSON.stringify({

@@ -50,6 +50,13 @@ type dlgControl struct {
 	Columns []gridColumn     `json:"columns,omitempty"`
 	Items   []map[string]any `json:"items,omitempty"`
 	Mark    bool             `json:"mark,omitempty"`
+	// grade editável (aHeader/aCols): colunas editáveis, incluir/excluir
+	// linha e a linha corrente em Value; a resposta é o JSON de editGridResp.
+	Edit     bool     `json:"edit,omitempty"`
+	EditCols []string `json:"editCols,omitempty"`
+	CanAdd   bool     `json:"canAdd,omitempty"`
+	CanDel   bool     `json:"canDel,omitempty"`
+	Max      int      `json:"max,omitempty"`
 }
 
 type gridColumn struct {
@@ -199,6 +206,9 @@ func newDlgField(ctl *dlgControl) *dlgField {
 			return "F"
 		}}
 	case "grid":
+		if ctl.Edit {
+			return newEditGridField(ctl)
+		}
 		var labels, recnos []string
 		for i, it := range ctl.Items {
 			// o número da linha deixa o rótulo único (linhas iguais)

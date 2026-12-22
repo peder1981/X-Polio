@@ -2994,6 +2994,7 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 	p.advance()
 
 	args := []ast.Expression{x, y}
+	var setterArg ast.Expression
 	if !p.isAtClauseWord(p.peek()) && p.peek().Type != lexer.TOKEN_EOF && !p.isStatementBoundary(p.peek()) {
 		mainVal, err := p.parseOr()
 		if err != nil {
@@ -3002,14 +3003,23 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		// `@ x,y GET var` precisa do NOME da variável para o diálogo web
 		// escrever o valor digitado de volta (via FunctionInfo.LocalNames);
 		// vai como string antes do valor: AT_GET(x, y, "cNome", cNome, ...)
-		if verb == "GET" {
+		var setter ast.Expression
+		if verb == "GET" || verb == "MSGET" {
 			name := ""
 			if ident, ok := mainVal.(*ast.Ident); ok {
 				name = ident.Name
+			} else if name = getTargetSrc(mainVal); name != "" {
+				// alvo que não é variável (M->CAMPO, ALIAS->CAMPO, aCols[n][2]):
+				// o diálogo grava de volta por um bloco {|x| alvo := x}
+				setter = &ast.CodeBlock{Loc: p.posFromToken(tok), Params: []string{"__DLGX"},
+					Expr: &ast.AssignExpr{Loc: p.posFromToken(tok), Target: mainVal, Value: &ast.Ident{Loc: p.posFromToken(tok), Name: "__DLGX"}}}
 			}
 			args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: name})
 		}
 		args = append(args, mainVal)
+		if setter != nil {
+			setterArg = setter
+		}
 	}
 
 	for p.isAtClauseWord(p.peek()) ||
@@ -3105,6 +3115,9 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		args = append(args, vals...)
 	}
 
+	if setterArg != nil {
+		args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: "SETTER"}, setterArg)
+	}
 	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "AT_" + verb, Args: args}
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 }
