@@ -1091,6 +1091,11 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 			return err
 		}
 		c.emit(OP_ARRAY_SET, 0, 0, "", line)
+	case *ast.AssignExpr:
+		// `--n += 2`: o alvo não é endereçável. O valor já foi calculado
+		// com o alvo avaliado uma vez (o decremento aconteceu); o Protheus
+		// descarta o resultado (medido: n = 10 vira 9).
+		c.emit(OP_POP, 0, 0, "", line)
 	case *ast.SelfRef:
 		c.emit(OP_LOAD_SELF, 0, 0, "", line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)

@@ -33,3 +33,20 @@ Return &("cS + '!'")
 		t.Fatalf("obtido %q\nquero  %q", out, want)
 	}
 }
+
+// Medido no Protheus: %exp:x% fora de BeginSql vale x; `--n += 2` faz o
+// pré-decremento e descarta o += (n = 10 vira 9).
+func TestLeva7SintaxeMedida(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cB := "meio"
+    Local nV := 10
+    Local cA := "x" + %exp:cB% + "y" + "%exp:z%"
+    --nV += 2
+    ConOut(cA + "|" + cValToChar(nV))
+Return
+`)
+	if out != "xmeioy%exp:z%|9" {
+		t.Fatalf("obtido %q", out)
+	}
+}
