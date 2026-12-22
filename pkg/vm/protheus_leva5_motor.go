@@ -1,5 +1,231 @@
 package vm
 
-// Leva 5 — grupo motor.
+import (
+	"fmt"
+	"strings"
+	"sync"
+
+	advplrt "github.com/advpl/compiler/pkg/runtime"
+)
+
+// Leva 5 — grupo motor: mutex nomeado, MultLock, memo no SYP e GetSX8Num.
+
+// ponytail: trava nomeada em memória do processo. No Protheus o
+// LockByName também vale só dentro do AppServer (não entre servidores);
+// a trava de quem terminou sem UnLockByName só sai quando o processo acaba.
+var nameLocks = struct {
+	sync.Mutex
+	dono map[string]any
+}{dono: map[string]any{}}
+
+func tryNameLock(chave string, dono any) bool {
+	nameLocks.Lock()
+	defer nameLocks.Unlock()
+	if d, ok := nameLocks.dono[chave]; ok && d != dono {
+		return false
+	}
+	nameLocks.dono[chave] = dono
+	return true
+}
+
+func releaseNameLock(chave string, dono any) {
+	nameLocks.Lock()
+	defer nameLocks.Unlock()
+	if nameLocks.dono[chave] == dono {
+		delete(nameLocks.dono, chave)
+	}
+}
+
+// nameLockKey: o nome leva empresa e filial correntes quando lEmpresa e
+// lFilial são .T. (ponytail: padrão .T./.T., não medido).
+func (v *VM) nameLockKey(args []advplrt.Value) string {
+	k := strings.ToUpper(strings.TrimSpace(getArgString(args, 0, "")))
+	flag := func(i int) bool {
+		x := getArg(args, i)
+		return advplrt.IsNil(x) || advplrt.ToBool(x)
+	}
+	if flag(2) {
+		k = v.dynStr("CFILANT") + "|" + k
+	}
+	if flag(1) {
+		k = v.dynStr("CEMPANT") + "|" + k
+	}
+	return k
+}
+
+// sypTexto: no SYP a quebra de linha fica gravada como o texto "\13\10".
+// ponytail: convenção do Protheus não medida (a base de teste não tem SYP).
+const sypQuebra = `\13\10`
+
+func (v *VM) sypRows(eng SQLEngine, fis, chave string) ([]map[string]string, error) {
+	return l4Query(eng, "SELECT YP_SEQ, YP_TEXTO FROM "+fis+" WHERE RTRIM(YP_CHAVE) = ? AND D_E_L_E_T_ = ' ' ORDER BY YP_SEQ", strings.TrimSpace(chave))
+}
+
+func (v *VM) sypDelete(eng SQLEngine, fis, chave string) error {
+	return l4Exec(eng, "UPDATE "+fis+" SET D_E_L_E_T_ = '*', R_E_C_D_E_L_ = R_E_C_N_O_ WHERE RTRIM(YP_CHAVE) = ? AND D_E_L_E_T_ = ' '", strings.TrimSpace(chave))
+}
+
+// msmmLer devolve o memo inteiro, ou a linha nLin quebrada em nTam colunas.
+func (v *VM) msmmLer(eng SQLEngine, fis, chave string, nTam, nLin int) (string, error) {
+	if strings.TrimSpace(chave) == "" {
+		return "", nil
+	}
+	rows, err := v.sypRows(eng, fis, chave)
+	if err != nil {
+		return "", l4Err("MSMM: %v", err)
+	}
+	var b strings.Builder
+	for _, r := range rows {
+		b.WriteString(strings.TrimRight(rowGet(r, "YP_TEXTO"), " "))
+	}
+	txt := strings.ReplaceAll(b.String(), sypQuebra, "\r\n")
+	if nLin <= 0 || nTam <= 0 {
+		return txt, nil
+	}
+	r, err := v.callNat("MEMOLINE", advplrt.NewString(txt), advplrt.NewNumber(float64(nTam)), advplrt.NewNumber(float64(nLin)))
+	if err != nil {
+		return "", catchable(err)
+	}
+	return advplrt.ToString(r), nil
+}
+
+// msmmGravar grava o texto em pedaços de nTam e devolve a chave (nova quando
+// vazia, pelo GetSXENum do YP_CHAVE).
+func (v *VM) msmmGravar(eng SQLEngine, fis, chave, txt string, nTam int, campo string) (string, error) {
+	if strings.TrimSpace(chave) == "" {
+		c, err := v.getSXENum("SYP", "YP_CHAVE")
+		if err != nil {
+			return "", catchable(err)
+		}
+		if err := v.endSX8(true); err != nil {
+			return "", catchable(err)
+		}
+		chave = c
+	}
+	if err := v.sypDelete(eng, fis, chave); err != nil {
+		return "", l4Err("MSMM: %v", err)
+	}
+	if nTam <= 0 || nTam > 80 {
+		nTam = 80 // YP_TEXTO
+	}
+	fil, err := v.callNat("XFILIAL", advplrt.NewString("SYP"))
+	if err != nil {
+		return "", catchable(err)
+	}
+	pedacos := []rune(strings.ReplaceAll(txt, "\r\n", sypQuebra))
+	for seq := 1; len(pedacos) > 0; seq++ {
+		n := nTam
+		if n > len(pedacos) {
+			n = len(pedacos)
+		}
+		rec, err := mvcNextRecno(eng, fis)
+		if err != nil {
+			return "", l4Err("MSMM: %v", err)
+		}
+		texto := string(pedacos[:n])
+		pedacos = pedacos[n:]
+		if strings.TrimSpace(texto) == "" {
+			texto = " " // Oracle: '' vira NULL
+		}
+		if err := l4Exec(eng, "INSERT INTO "+fis+" (YP_FILIAL, YP_CHAVE, YP_SEQ, YP_TEXTO, YP_CAMPO, D_E_L_E_T_, R_E_C_N_O_) VALUES (?, ?, ?, ?, ?, ' ', ?)",
+			advplrt.ToString(fil), chave, fmt.Sprintf("%03d", seq), texto, padR(campo, 10), rec); err != nil {
+			return "", l4Err("MSMM: %v", err)
+		}
+	}
+	return chave, nil
+}
+
 func (v *VM) registerLeva5Motor(n map[string]nativeFn) {
+	// LockByName(cNome, [lEmpresa], [lFilial], [lMayIUseDisk])
+	n["LOCKBYNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return advplrt.NewBool(tryNameLock(v.nameLockKey(args), v)), nil
+	}
+	n["UNLOCKBYNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		releaseNameLock(v.nameLockKey(args), v)
+		return advplrt.Nil, nil
+	}
+
+	// MultLock(cAlias, aChaves, nOrdem): .T. se todas as chaves existem e o
+	// registro foi travado. ponytail: a trava do X-Polio é por área (uma só
+	// por alias), então travar o último registro achado cobre os demais.
+	n["MULTLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		alias := strings.TrimSpace(getArgString(args, 0, ""))
+		chaves, _ := getArg(args, 1).(*advplrt.ArrayValue)
+		ordem := int(advplrt.ToFloat(getArg(args, 2)))
+		if v.dbEngine == nil || alias == "" || chaves == nil {
+			return advplrt.False, nil
+		}
+		ok := true
+		err := v.inArea(alias, ordem, func() error {
+			for _, c := range chaves.Elements {
+				achou, err := v.seekArea(advplrt.ToString(c))
+				if err != nil {
+					return catchable(err)
+				}
+				if !achou {
+					ok = false
+					return nil
+				}
+			}
+			if t, isTry := v.dbEngine.(interface{ TryRecLock() (bool, error) }); isTry {
+				var err error
+				ok, err = t.TryRecLock()
+				return catchable(err)
+			}
+			ok = v.dbEngine.RecLock() == nil
+			return nil
+		})
+		return advplrt.NewBool(ok), err
+	}
+
+	// MSMM(cChave, nTam, nLin, cTexto, nOpc, nTamSize, lWrap, cAlias, cCpoChave)
+	// nOpc 1 grava (e põe a chave em cAlias->cCpoChave), 2 apaga, outro lê.
+	n["MSMM"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		eng, ok := v.tcSQLEngine()
+		if !ok {
+			return advplrt.NewString(""), nil
+		}
+		fis, err := v.mvcPhys("SYP")
+		if err != nil {
+			return advplrt.Nil, catchable(err)
+		}
+		chave := getArgString(args, 0, "")
+		nTam := int(advplrt.ToFloat(getArg(args, 1)))
+		switch int(advplrt.ToFloat(getArg(args, 4))) {
+		case 1:
+			nova, err := v.msmmGravar(eng, fis, chave, getArgString(args, 3, ""), nTam, getArgString(args, 8, ""))
+			if err != nil {
+				return advplrt.Nil, err
+			}
+			alias, campo := strings.TrimSpace(getArgString(args, 7, "")), strings.TrimSpace(getArgString(args, 8, ""))
+			if alias != "" && campo != "" && v.dbEngine != nil {
+				err = v.withArea(alias, func() error {
+					if err := v.dbEngine.RecLock(); err != nil {
+						return catchable(err)
+					}
+					if err := v.dbEngine.FieldPut(campo, advplrt.NewString(nova)); err != nil {
+						_ = v.dbEngine.MsUnlock()
+						return catchable(err)
+					}
+					return catchable(v.dbEngine.MsUnlock())
+				})
+			}
+			return advplrt.NewString(nova), err
+		case 2:
+			if strings.TrimSpace(chave) != "" {
+				if err := v.sypDelete(eng, fis, chave); err != nil {
+					return advplrt.Nil, l4Err("MSMM: %v", err)
+				}
+			}
+			return advplrt.Nil, nil
+		}
+		txt, err := v.msmmLer(eng, fis, chave, nTam, int(advplrt.ToFloat(getArg(args, 2))))
+		return advplrt.NewString(txt), err
+	}
+
+	// GetSX8Num(cAlias, cCampo, ...): o mesmo controle do GetSXENum.
+	n["GETSX8NUM"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		r, err := v.getSXENum(getArgString(args, 0, ""), getArgString(args, 1, ""))
+		return advplrt.NewString(r), catchable(err)
+	}
 }
