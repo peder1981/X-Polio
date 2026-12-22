@@ -791,8 +791,11 @@ func (v *VM) registerLeva6WF(n map[string]nativeFn, s *l6MailSess) {
 		return advplrt.NewString(string(data)), nil
 	}
 	n["WFSAVEFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		err := os.WriteFile(normPath(getArgString(args, 0, "")), []byte(getArgString(args, 1, "")), 0o644)
-		return advplrt.NewBool(err == nil), nil
+		// medido: .T. ao gravar; falha (ex.: pasta inexistente) devolve -1 numérico
+		if err := os.WriteFile(normPath(getArgString(args, 0, "")), []byte(getArgString(args, 1, "")), 0o644); err != nil {
+			return advplrt.NewNumber(-1), nil
+		}
+		return advplrt.True, nil
 	}
 	n["WFNOTIFYADMIN"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		m := l6Msg{to: l6Addrs(getArg(args, 0)), subject: getArgString(args, 1, ""), body: getArgString(args, 2, "")}

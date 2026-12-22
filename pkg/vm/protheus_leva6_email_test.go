@@ -314,9 +314,10 @@ User Function T()
     ConOut(cValToChar(WFSaveFile("%s/a.htm", "<p>ola</p>")))
     ConOut(WFLoadFile("%s/a.htm"))
     ConOut("<" + WFLoadFile("%s/nao.htm") + ">")
+    ConOut(cValToChar(WFSaveFile("%s/naoexiste/a.htm", "x")))
 Return
-`, dir, dir, dir))
-	if out != ".T.\n<p>ola</p>\n<>" {
+`, dir, dir, dir, dir))
+	if out != ".T.\n<p>ola</p>\n<>\n-1" {
 		t.Fatalf("saída %q", out)
 	}
 }
