@@ -1,6 +1,9 @@
 package vm
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLeva6TelaMedidoEmJob(t *testing.T) {
 	out := rodaComDlg(t, nil, `
@@ -254,6 +257,55 @@ Static Function MenuDef()
 Return {{"Incluir", "U_X", 0, 3}}
 `)
 	if out != "A UU\n1" {
+		t.Fatalf("saida %q", out)
+	}
+}
+
+func TestLeva6CodigoDeBarras(t *testing.T) {
+	w, err := l6Code128Larguras("A")
+	want := []int{2, 1, 1, 2, 1, 4, 1, 1, 1, 3, 2, 3, 1, 3, 1, 1, 2, 3, 2, 3, 3, 1, 1, 1, 2}
+	if err != nil || len(w) != len(want) {
+		t.Fatalf("larguras %v %v", w, err)
+	}
+	for i := range want {
+		if w[i] != want[i] {
+			t.Fatalf("larguras %v", w)
+		}
+	}
+	if tot := l6BarraTotal(w); tot != 11+11+11+13 { // início + A + verificador + parada
+		t.Fatalf("total %d", tot)
+	}
+	// só dígitos pares: CODE128-C (início 105)
+	if v, _ := l6Code128Valores("1234"); v[0] != 105 || v[1] != 12 || v[2] != 34 {
+		t.Fatalf("valores %v", v)
+	}
+	if _, err := l6Code39Larguras("ab-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l6Code39Larguras("a~"); err == nil {
+		t.Fatal("esperava erro")
+	}
+
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local oPr := TMSPrinter():New("barras")
+    oPr:StartPage()
+    MsBar("CODE128", 1, 1, "ABC123", oPr, Nil, Nil, Nil, 0.015, 0.7, Nil, Nil, Nil, .T., 1, 1)
+    MsBar3("CODE39", 3, 1, "ABC", oPr, 5, 1)
+    oPr:EndPage()
+    Try
+        MsBar("CODE128", 1, 1, "ABC123", Nil)
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+    Try
+        MsBar("XXX", 1, 1, "ABC123", oPr)
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`)
+	if !strings.HasPrefix(out, "variable is not an object  on MSBAR\nMsBar: tipo") {
 		t.Fatalf("saida %q", out)
 	}
 }
