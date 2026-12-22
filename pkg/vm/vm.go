@@ -1674,7 +1674,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.dynEnv[instr.Str] = advplrt.Nil
 	case compiler.OP_MACRO:
 		src := advplrt.ToString(v.pop())
-		result, err := v.evalMacroString(src)
+		result, err := v.evalMacroLocais(src, v.current)
 		if ev, ok := err.(*advplrt.ErrorValue); ok {
 			// erro de execução dentro da macro sobe e é capturável, como no
 			// Protheus (&("Inexistente()") cai no Recover/Catch)
