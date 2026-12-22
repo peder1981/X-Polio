@@ -192,6 +192,9 @@ indicado.
   processo (erro do bloco chega a quem chamou).
 - **ap5mail.ch:** variante `IN SERVER oRpcSrv` e comandos POP (`CONNECT POP
   SERVER`, `POP MESSAGE COUNT`, `RECEIVE MAIL MESSAGE`).
+- **POP3:** `MailPopOn`, `MailPopOff`, `PopMsgCount`, `MailReceive` e as
+  variantes `_PopMsgCount`/`_MailReceive` com POP3 real (porta 995 com TLS),
+  anexos gravados em `cPath` com nome saneado.
 - **Convivência:** queda da sessão com o License Server invalida as travas
   do X-Polio e avisa quem as segurava (erro capturável uma vez);
   `GetSXENum` e `LockByName` não são repetidos depois de reconectar.
@@ -229,8 +232,10 @@ indicado.
 - Não medidos no Protheus (seguem a documentação ou o uso): retornos das
   telas `Ax*`, medidas do `MsBar`, erro em job das classes visuais, o
   formato do ID de `TWFProcess:Start`, `FInfo` posições 12 e 15 a 29.
-- `MailPopOn`/`MailPopOff`/`PopMsgCount`/`MailReceive` não existem: os
-  comandos POP compilam mas dão função inexistente ao executar.
+- POP3 (`MailPopOn`, `PopMsgCount`, `MailReceive`, `MailPopOff`): medido no
+  Protheus só sem servidor (retornos e mensagens de `MailGetErr`); formato
+  de remetente, corpo e `aFiles` (`{caminho, tamanho}`) com servidor não foi
+  medido. O X-Polio aceita `host:porta`, que o Protheus recusa.
 - Macro não enxerga variáveis `Local`: `&("FreeObj(oLocal)")` não zera a
   variável.
 - `l6cache` do `xFilial`: gravação no SX2/SM0 por caminho que não seja
