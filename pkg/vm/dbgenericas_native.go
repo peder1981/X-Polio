@@ -129,6 +129,8 @@ type dbGenState struct {
 	keyExprs map[string]map[string]string
 	// areaNums: alias (maiúsculo) -> número da área aberta (Select/Alias(n)).
 	areaNums map[string]int
+	// sets: estado do Set(nSet) alterado pelo programa (padrões em l6stSetPadrao).
+	sets map[int]advplrt.Value
 }
 
 var (

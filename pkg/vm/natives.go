@@ -1096,7 +1096,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(err == nil && !info.IsDir()), nil
 		},
 		"MAKEDIR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stMakeDir(args), nil
 		},
 		"CURDIR": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1497,7 +1497,7 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"SET": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stSet(args)
 		},
 
 		// --- FreeObj ---

@@ -17,6 +17,9 @@
 package vm
 
 import (
+	"errors"
+	"io/fs"
+	"os"
 	"strings"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -406,4 +409,76 @@ func (v *VM) l6stLibera(args []advplrt.Value) advplrt.Value {
 		v.gravaRefArg(0, advplrt.Nil)
 	}
 	return advplrt.Nil
+}
+
+// l6stSetPadrao: valores do Set() (números do set.ch do Clipper/Protheus)
+// medidos no Protheus após RpcSetEnv; o formato de data é o do DToC do
+// X-Polio.
+var l6stSetPadrao = map[int]advplrt.Value{
+	1:  advplrt.False,                   // _SET_EXACT
+	2:  advplrt.False,                   // _SET_FIXED
+	3:  advplrt.NewNumber(2),            // _SET_DECIMALS
+	4:  advplrt.NewString("dd/mm/yyyy"), // _SET_DATEFORMAT
+	5:  advplrt.NewNumber(1950),         // _SET_EPOCH
+	9:  advplrt.False,                   // _SET_SOFTSEEK
+	11: advplrt.True,                    // _SET_DELETED
+}
+
+// l6stSet: Set(nSet[, xNovo]) devolve o valor corrente e, com xNovo,
+// grava-o. Opção lógica aceita "ON"/"OFF". Número desconhecido dá Nil.
+func (v *VM) l6stSet(args []advplrt.Value) (advplrt.Value, error) {
+	if len(args) == 0 {
+		return advplrt.Nil, advplrt.NewError("argument #0 error, expected N->U, function Set")
+	}
+	n := int(advplrt.ToFloat(getArg(args, 0)))
+	padrao, ok := l6stSetPadrao[n]
+	if !ok {
+		return advplrt.Nil, nil
+	}
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	atual := padrao
+	if x, ok := s.sets[n]; ok {
+		atual = x
+	}
+	if len(args) > 1 && !advplrt.IsNil(args[1]) {
+		novo := args[1]
+		if _, logico := padrao.(*advplrt.BoolValue); logico {
+			if c, ok := novo.(*advplrt.StringValue); ok {
+				novo = advplrt.NewBool(strings.EqualFold(strings.TrimSpace(c.Val), "ON"))
+			}
+		}
+		if novo.Type() == padrao.Type() {
+			if s.sets == nil {
+				s.sets = map[int]advplrt.Value{}
+			}
+			s.sets[n] = novo
+		}
+	}
+	return atual, nil
+}
+
+// l6stMakeDir: MakeDir(cDir) cria só o último nível. Medido: 0 criou (FError
+// 0); 5 já existe (FError 159); 3 caminho pai inexistente ou nome vazio
+// (FError 161). Outra falha do SO (permissão) dá 5.
+func (v *VM) l6stMakeDir(args []advplrt.Value) advplrt.Value {
+	p := normPath(getArgString(args, 0, ""))
+	err := errors.New("vazio")
+	if strings.TrimSpace(p) != "" {
+		err = os.Mkdir(p, 0o755)
+	}
+	switch {
+	case err == nil:
+		v.lastFError = 0
+		return advplrt.NewNumber(0)
+	case errors.Is(err, fs.ErrExist):
+		v.lastFError = 159
+		return advplrt.NewNumber(5)
+	case p == "" || errors.Is(err, fs.ErrNotExist):
+		v.lastFError = 161
+		return advplrt.NewNumber(3)
+	}
+	v.lastFError = 159
+	return advplrt.NewNumber(5)
 }

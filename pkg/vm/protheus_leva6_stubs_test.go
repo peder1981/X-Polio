@@ -1,6 +1,11 @@
 package vm
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
 
 // l6stDic cria SX2 (modos medidos no Protheus 99/01, leiaute FF) e SM0.
 const l6stDic = `
@@ -195,5 +200,46 @@ Return
 	want := "A.T.SA1\nUSA1"
 	if out != want {
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// Set(nSet[, xNovo]): devolve o valor (o anterior, ao trocar). Medido no
+// Protheus: 1 _SET_EXACT .F., 4 _SET_DATEFORMAT, 5 _SET_EPOCH 1950,
+// 11 _SET_DELETED .T., 3 _SET_DECIMALS 2, 2 _SET_FIXED .F., 9 _SET_SOFTSEEK
+// .F.; "ON"/"OFF" valem lógico; número desconhecido Nil. O formato de data
+// é o que o DToC do X-Polio usa (dd/mm/yyyy).
+func TestL6stSet(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut(cValToChar(Set(1)) + "|" + Set(4) + "|" + cValToChar(Set(5)) + "|" + cValToChar(Set(11)) + "|" + cValToChar(Set(3)) + "|" + cValToChar(Set(2)) + "|" + cValToChar(Set(9)))
+    ConOut(Set(4, "yyyy-mm-dd") + "|" + Set(4) + "|" + Set(4, "dd/mm/yyyy"))
+    ConOut(cValToChar(Set(11, .F.)) + "|" + cValToChar(Set(11)) + "|" + cValToChar(Set(11, "ON")) + "|" + cValToChar(Set(11)) + "|" + cValToChar(Set(1, .T.)) + "|" + cValToChar(Set(1)))
+    ConOut(ValType(Set(999)) + ValType(Set(0)))
+Return
+`)
+	want := ".F.|dd/mm/yyyy|1950|.T.|2|.F.|.F.\ndd/mm/yyyy|yyyy-mm-dd|yyyy-mm-dd\n.T.|.F.|.F.|.T.|.F.|.T.\nUU"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// MakeDir(cDir): 0 criou; 5 já existe (FError 159); 3 pai inexistente ou
+// nome vazio (FError 161). Não cria a árvore (medido).
+func TestL6stMakeDir(t *testing.T) {
+	base := filepath.ToSlash(t.TempDir())
+	out := rodaComBanco(t, strings.ReplaceAll(`
+User Function T()
+    Local cD := "BASE/novo"
+    ConOut(cValToChar(MakeDir(cD)) + "|" + cValToChar(FError()) + "|" + cValToChar(ExistDir(cD)))
+    ConOut(cValToChar(MakeDir(cD)) + "|" + cValToChar(FError()))
+    ConOut(cValToChar(MakeDir("BASE/nao/sub")) + "|" + cValToChar(FError()) + "|" + cValToChar(MakeDir("")))
+Return
+`, "BASE", base))
+	want := "0|0|.T.\n5|159\n3|161|3"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+	if _, err := os.Stat(filepath.Join(base, "nao")); err == nil {
+		t.Fatal("MakeDir criou o pai")
 	}
 }
