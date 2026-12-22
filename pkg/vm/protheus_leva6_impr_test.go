@@ -94,3 +94,49 @@ Return
 		t.Fatalf("obtido %q, esperado %q", out, want)
 	}
 }
+
+// TRPosition da seção posiciona a tabela antes de cada PrintLine: a célula
+// de SA1 sai com o nome do cliente da linha de VENDAS.
+func TestLeva6ImprTRPositionNoPrintLine(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("ADVPP_SPOOL_DIR", dir)
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local oReport, oSec
+    Prep()
+    TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT, A1_NOME TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SA1 (A1_COD,A1_NOME) VALUES ('ANA','ANA MARIA'), ('BIA','BIANCA')")
+    TCSqlExec("CREATE TABLE SIX (INDICE TEXT, ORDEM TEXT, CHAVE TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SIX (INDICE,ORDEM,CHAVE) VALUES ('SA1','1','A1_COD')")
+    DbUseArea(.T., "TOPCONN", "SA1", "SA1", .T., .F.)
+    oReport := TReport():New("RELPOS", "Posiciona", , {|oRep| Imprime(oRep)}, "Teste")
+    oSec := TRSection():New(oReport, "Vendas", {"VENDAS", "SA1"})
+    TRCell():New(oSec, "CLIENTE", "VENDAS", "Cliente", "@!", 8)
+    TRCell():New(oSec, "A1_NOME", "SA1", "Nome", "@!", 12)
+    TRPosition():New(oSec, "SA1", 1, {|| VENDAS->CLIENTE})
+    oReport:nDevice := 1
+    oReport:PrintDialog()
+Return
+
+Static Function Imprime(oReport)
+    Local oSec := oReport:Section(1)
+    DbSelectArea("VENDAS")
+    DbGoTop()
+    oSec:Init()
+    While !Eof()
+        oSec:PrintLine()
+        DbSkip()
+    EndDo
+    oSec:Finish()
+Return
+`+prepVendas)
+	if !strings.HasPrefix(out, "Arquivo gerado: "+dir) {
+		t.Fatalf("saida %q", out)
+	}
+	txt := lerArq(t, dir, "RELPOS.txt")
+	for _, w := range []string{"ANA      ANA MARIA", "BIA      BIANCA"} {
+		if !strings.Contains(txt, w) {
+			t.Errorf("relatório sem %q:\n%s", w, txt)
+		}
+	}
+}
