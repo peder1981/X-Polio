@@ -382,6 +382,9 @@ func (v *VM) l6stProcName(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(""), err
 	}
 	nome := strings.ToUpper(f.FuncName)
+	if strings.HasPrefix(nome, "STATIC:") { // chave interna STATIC:<arq>:<nome>
+		nome = nome[strings.LastIndex(nome, ":")+1:]
+	}
 	if info := v.bc.Functions[f.FuncName]; info.IsUser && !strings.HasPrefix(nome, "U_") {
 		nome = "U_" + nome
 	}
