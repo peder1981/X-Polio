@@ -160,12 +160,26 @@ func (v *VM) callTRPCMethod(obj *advplrt.ObjectValue, method string, args []advp
 		return advplrt.NewError("TRPC: objeto sem conexão")
 	}
 	switch method {
-	case "CALLPROC", "CALLPROCEX":
+	case "CALLPROC", "CALLPROCEX", "__CALLPROCEXEC":
 		if !r.vivo {
 			v.push(advplrt.Nil)
 			return nil
 		}
-		val, ok := r.chama(advplrt.ToString(getArg(args, 0)), args[min(1, len(args)):])
+		f := strings.ToUpper(strings.TrimSpace(advplrt.ToString(getArg(args, 0))))
+		if method != "__CALLPROCEXEC" && l6RpcEmbutida[f] {
+			// Medido: o Protheus resolve estas no compilador e não as acha
+			// pelo nome; devolve Nil e a conexão segue (PCOUNT a derruba).
+			// Sem ErrorBlock próprio o programa aborta com RPCERROR.
+			if f == "PCOUNT" {
+				r.vivo = false
+			}
+			if v.errorBlock == nil {
+				return advplrt.NewError("RPCERROR CallProc " + f + "\nRPCERROR: \nInvalid function call : " + f)
+			}
+			v.push(advplrt.Nil)
+			return nil
+		}
+		val, ok := r.chama(f, args[min(1, len(args)):])
 		if !ok {
 			r.vivo = false
 		}
@@ -268,6 +282,15 @@ func (v *VM) RPCHandler(permitidas []string) http.Handler {
 		}
 		responde(w, map[string]any{"ok": true, "ret": x})
 	})
+}
+
+// l6RpcEmbutida: funções que o compilador do Protheus resolve antes e que
+// o CallProc não acha pelo nome (medido no AppServer 20.3.2.14). TYPE não
+// entra: no Protheus o CallProc("TYPE") derruba o processo do chamador.
+var l6RpcEmbutida = map[string]bool{
+	"LEN": true, "SUBSTR": true, "SUBS": true, "UPPER": true, "LOWER": true,
+	"ALLTRIM": true, "TRIM": true, "LTRIM": true, "RTRIM": true, "ROUND": true,
+	"STRZERO": true, "VAL": true, "PCOUNT": true,
 }
 
 func (v *VM) rpcExecuta(f, emp, fil string, args []advplrt.Value) (ret advplrt.Value, err error) {

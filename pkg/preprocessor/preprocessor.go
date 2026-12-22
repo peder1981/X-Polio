@@ -37,6 +37,8 @@ type funcDefine struct {
 // Preprocessor represents a core AdvPP type.
 var tcsqlExecRe = regexp.MustCompile(`(?i)\bTCSqlExec\s*\(`)
 
+var callProcRe = regexp.MustCompile(`(?i):\s*CallProc\s*\(`)
+
 type Preprocessor struct {
 	avisos       []Aviso
 	includePaths []string
@@ -164,6 +166,18 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 				}
 				for j := i + 1; j < len(lines); j++ {
 					lines[j] = tcsqlExecRe.ReplaceAllString(lines[j], nome)
+				}
+			}
+			// #pragma CALLPROC EXECUTA: o CallProc do resto do arquivo executa
+			// também Len/SubStr/Upper..., que o Protheus não acha pelo nome.
+			if f := strings.Fields(upper); len(f) >= 3 && f[1] == "CALLPROC" {
+				if f[2] != "EXECUTA" && f[2] != "PROTHEUS" {
+					return "", fmt.Errorf("%s:%d: #pragma CALLPROC aceita EXECUTA ou PROTHEUS, não %q", fileName, i+1, f[2])
+				}
+				if f[2] == "EXECUTA" {
+					for j := i + 1; j < len(lines); j++ {
+						lines[j] = callProcRe.ReplaceAllString(lines[j], ":__CallProcExec(")
+					}
 				}
 			}
 			// #pragma OPERADORES XPOLIO|PROTHEUS segue até o parser (marca o fonte).

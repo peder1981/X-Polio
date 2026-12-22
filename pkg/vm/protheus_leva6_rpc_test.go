@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"path/filepath"
@@ -153,4 +154,72 @@ Return
 	if out != ".T.|99|01|9901|99|01\n.F.|.T." {
 		t.Fatalf("obtido %q", out)
 	}
+}
+
+// CallProc de função que o compilador do Protheus resolve antes (Len,
+// SubStr, Upper...): medido no AppServer 20.3.2.14, devolve Nil sem
+// executar e a conexão continua viva; sem ErrorBlock próprio é erro
+// "Invalid function call". PCOUNT derruba a conexão. #pragma CALLPROC
+// EXECUTA executa essas funções mesmo assim.
+func TestLeva6RpcCallProcEmbutida(t *testing.T) {
+	eng, err := db.NewSQLiteEngine(filepath.Join(t.TempDir(), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eng.Close()
+	sv := NewVM(compilarPrg(t, "User Function Um()\nReturn 1\n"), false)
+	sv.SetDBEngine(eng)
+	srv := httptest.NewServer(sv.RPCHandler([]string{"U_UM", "LEN", "PCOUNT"}))
+	defer srv.Close()
+	t.Setenv("ADVPP_RPC_MAP", "xp:1234="+srv.URL)
+
+	out := rodaComBanco(t, `
+User Function T()
+    Local oS := RpcConnect("xp", 1234, "P12", "99", "01")
+    Local bOld := ErrorBlock({|e| Break(e)})
+    ConOut(ValType(oS:CallProc("LEN", "abcd")) + cValToChar(oS:CallProc("U_UM")))
+    ConOut(ValType(oS:CallProc("PCOUNT")) + ValType(oS:CallProc("U_UM")))
+    ErrorBlock(bOld)
+Return
+`)
+	if out != "U1\nUU" {
+		t.Fatalf("obtido %q", out)
+	}
+
+	_, err = rodaComBancoErr(t, `
+User Function T()
+    Local oS := RpcConnect("xp", 1234, "P12", "99", "01")
+    oS:CallProc("Len", "abcd")
+Return
+`)
+	if err == nil || !strings.Contains(err.Error(), "Invalid function call : LEN") {
+		t.Fatalf("sem ErrorBlock: err = %v", err)
+	}
+
+	out = rodaComBanco(t, `
+#pragma CALLPROC EXECUTA
+User Function T()
+    Local oS := RpcConnect("xp", 1234, "P12", "99", "01")
+    ConOut(cValToChar(oS:CallProc("LEN", "abcd")))
+Return
+`)
+	if out != "4" {
+		t.Fatalf("pragma: %q", out)
+	}
+}
+
+// rodaComBancoErr: como rodaComBanco, mas devolve o erro da execução.
+func rodaComBancoErr(t *testing.T, src string) (string, error) {
+	t.Helper()
+	eng, err := db.NewSQLiteEngine(filepath.Join(t.TempDir(), "q.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eng.Close()
+	v := NewVM(compilarPrg(t, src), false)
+	v.SetDBEngine(eng)
+	var out bytes.Buffer
+	v.SetOutputWriter(&out)
+	_, err = v.Run()
+	return strings.TrimSpace(out.String()), err
 }
