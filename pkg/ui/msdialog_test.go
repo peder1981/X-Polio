@@ -20,6 +20,8 @@ import (
 	"encoding/json"
 	"testing"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 )
@@ -120,5 +122,35 @@ func TestDialogCamposNovosTipos(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("campo %d: %q, quer %q", i, got[i], want[i])
 		}
+	}
+}
+
+func TestDialogGradeEditavel(t *testing.T) {
+	test.NewApp()
+	ctl := &dlgControl{Kind: "grid", Edit: true, CanAdd: true, CanDel: true, Value: "1", EditCols: []string{"2"},
+		Columns: []gridColumn{{Property: "1", Label: "Cod"}, {Property: "2", Label: "Qtd"}},
+		Items:   []map[string]any{{"recno": 1, "1": "A", "2": "5", "__del": false}}}
+	f := newDlgField(ctl)
+	g := f.obj.(*container.Scroll).Content.(*fyne.Container)
+	// cabeçalho, 1 linha, botão de incluir
+	if len(g.Objects) != 3 {
+		t.Fatalf("objetos: %d", len(g.Objects))
+	}
+	linha := g.Objects[1].(*fyne.Container)
+	linha.Objects[2].(*fyne.Container).Objects[0].(*widget.Entry).SetText("9")
+	g.Objects[2].(*widget.Button).OnTapped()
+	var r struct {
+		N    int
+		Rows []struct {
+			Src   int
+			Del   bool
+			Cells map[string]string
+		}
+	}
+	if err := json.Unmarshal([]byte(f.get()), &r); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Rows) != 2 || r.Rows[0].Src != 1 || r.Rows[0].Cells["2"] != "9" || r.Rows[0].Cells["1"] != "A" || r.Rows[1].Src != 0 {
+		t.Fatalf("resposta: %+v", r)
 	}
 }
