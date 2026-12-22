@@ -94,6 +94,7 @@ func (v *VM) l6glbClear(pat string) int {
 
 func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 	v.registerLeva6SistemaXML(n)
+	v.registerLeva6XML(n)
 	n["TXMLMANAGER"] = func(args []advplrt.Value) (advplrt.Value, error) { return newL6xObject(), nil }
 	n["GLBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewBool(v.l6glb().lock(v)), nil
