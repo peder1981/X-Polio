@@ -42,29 +42,21 @@ func l6FmtNum(f float64) string {
 	return strconv.FormatFloat(f, 'f', -1, 64)
 }
 
-// fix monta a consulta final trocando cada "?" fora de literal.
+// fix monta a consulta final trocando TODO "?" em ordem, inclusive os que
+// estão dentro de literal (medido no Protheus: 'SELECT ”?” ...' recebe o
+// parâmetro 1); "?" sem parâmetro informado fica como está.
 func (s *l6Stmt) fix() string {
 	var b strings.Builder
 	idx := 0
-	var quote rune
 	for _, r := range s.query {
-		switch {
-		case quote != 0:
-			if r == quote {
-				quote = 0
-			}
+		if r != '?' {
 			b.WriteRune(r)
-		case r == '\'' || r == '"':
-			quote = r
-			b.WriteRune(r)
-		case r == '?':
-			idx++
-			if p, ok := s.params[idx]; ok {
-				b.WriteString(p)
-			} else {
-				b.WriteRune(r)
-			}
-		default:
+			continue
+		}
+		idx++
+		if p, ok := s.params[idx]; ok {
+			b.WriteString(p)
+		} else {
 			b.WriteRune(r)
 		}
 	}
@@ -114,7 +106,11 @@ func (v *VM) callL6StmtMethod(obj *advplrt.ObjectValue, method string, args []ad
 		if err != nil {
 			return catchable(err)
 		}
-		st.params[n] = l6Quote(advplrt.ToString(d))
+		ds := advplrt.ToString(d)
+		if strings.TrimSpace(ds) == "" {
+			ds = "        " // data vazia: oito espaços (medido)
+		}
+		st.params[n] = "'" + ds + "'"
 		v.push(advplrt.Nil)
 	case "SETIN":
 		n, err := pos()

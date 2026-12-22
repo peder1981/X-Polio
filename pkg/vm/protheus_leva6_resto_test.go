@@ -24,6 +24,11 @@ User Function T()
     ConOut(oS:GetFixQuery())
     oS := FWExecStatement():New("SELECT '?' AS A FROM T WHERE X = ?")
     oS:SetString(1, "q")
+    oS:SetString(2, "r")
+    ConOut(oS:GetFixQuery())
+    oS := FWExecStatement():New("SELECT A FROM T WHERE X = ? AND Y = ?")
+    oS:SetUnsafe(1, "%table%")
+    oS:SetDate(2, CToD(""))
     ConOut(oS:GetFixQuery())
 Return
 `)
@@ -31,7 +36,8 @@ Return
 		"SELECT A FROM T WHERE X = 'O''Brien' AND Y = 12.5 AND Z = '20240131'",
 		"SELECT A FROM T WHERE X = 'a\"b\\c%d;--' AND Y = -3 AND Z = 1234567.891",
 		"SELECT A FROM T WHERE X IN ('A','B''C','D') AND Y = ' '",
-		"SELECT '?' AS A FROM T WHERE X = 'q'",
+		"SELECT ''q'' AS A FROM T WHERE X = 'r'",
+		"SELECT A FROM T WHERE X = %table% AND Y = '        '",
 	}
 	if got := strings.Split(strings.TrimRight(out, "\n"), "\n"); strings.Join(got, "|") != strings.Join(esperado, "|") {
 		t.Fatalf("saída:\n%q\nesperado:\n%q", got, esperado)
@@ -94,5 +100,37 @@ Return
 `)
 	if got := strings.TrimSpace(out); got != ".T.\n2\n0" {
 		t.Fatalf("saída: %q", got)
+	}
+}
+
+// Valores medidos no Protheus real.
+func TestLeva6RestoTimeSub(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut(__TimeSub("10:00:00","09:30:15") + "|" + __TimeSub("09:00:00","10:30:00") + "|" + __TimeSub("09:30:00","10:00:00"))
+    ConOut(__TimeSub("12:34:56","01:02:03") + "|" + __TimeSub("1:5","0:3") + "|" + __TimeSub("","10:00:00") + "|" + __TimeSub("10:00:00","abc"))
+    ConOut(__TimeSub("999:00","1:00") + "|" + __TimeSub("10","5") + "|" + __TimeSub("23:59:59","00:00:01"))
+    ConOut(cValToChar(Len(JobInfo())) + "|" + cValToChar(HttpLeaveSession()))
+Return
+`)
+	if got, want := strings.TrimSpace(out), "00:30|-1:30|00:30\n11:32|01:20|-10:00|10:00\n998:00|05:00|23:59\n0|.T."; got != want {
+		t.Fatalf("obtido %q, esperado %q", got, want)
+	}
+}
+
+func TestLeva6RestoTCConType(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local oE
+    ConOut(ValType(TCConType("tcpip")))
+    Try
+        TCConType("TOPCONN")
+    Catch oE
+        ConOut(Left(oE:Description, 40))
+    EndTry
+Return
+`)
+	if got, want := strings.TrimSpace(out), "U\nUndefined type 'TOPCONN' - DB connection"; got != want {
+		t.Fatalf("obtido %q, esperado %q", got, want)
 	}
 }

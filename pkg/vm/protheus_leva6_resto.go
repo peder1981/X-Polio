@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"fmt"
 	"strings"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -46,6 +47,47 @@ func (v *VM) registerLeva6Resto(n map[string]nativeFn) {
 		return v.evalMacroString("{|x| IIf(PCount() == 0, M->" + nome + ", M->" + nome + " := x)}")
 	}
 
+	// TCConType(cTipo): define o tipo de conexão com o DBAccess (APPC, TCPIP ou
+	// NPIPE, sem distinguir caixa); devolve NIL. Tipo inválido e argumento
+	// não-texto dão erro, com a mensagem do Protheus.
+	n["TCCONTYPE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		a, ok := getArg(args, 0).(*advplrt.StringValue)
+		if !ok {
+			return advplrt.Nil, advplrt.NewError("argument #0 error, expected C->N, function TCConType")
+		}
+		switch strings.ToUpper(strings.TrimSpace(a.Val)) {
+		case "APPC", "TCPIP", "NPIPE":
+			return advplrt.Nil, nil
+		}
+		return advplrt.Nil, advplrt.NewError("Undefined type '" + a.Val + "' - DB connection (ConType) - Valid Values: APPC, TCPIP and NPIPE. Verify \\BIN\\appserver.ini")
+	}
+
+	// JobInfo(): lista os jobs do AppServer. O X-Polio não tem pool de jobs
+	// do servidor (o Protheus devolve um vetor por job, ignorando os
+	// argumentos): devolve o vetor vazio.
+	n["JOBINFO"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return advplrt.NewArray(nil), nil
+	}
+
+	// Classificar(...): medido devolvendo NIL para vetor, vazio e sem argumento.
+	n["CLASSIFICAR"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return advplrt.Nil, nil
+	}
+
+	// __TimeSub(cHora1, cHora2) -> "HH:MM" de cHora1 - cHora2. Segundos são
+	// ignorados; minutos de um dígito valem dezenas ("1:5" = 1:50); texto sem
+	// número vale 0; o sinal vai nas horas (com 0 hora o sinal se perde).
+	n["__TIMESUB"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		a := l6HoraMin(advplrt.ToString(getArg(args, 0)))
+		b := l6HoraMin(advplrt.ToString(getArg(args, 1)))
+		d := a - b
+		sinal := 1
+		if d < 0 {
+			sinal, d = -1, -d
+		}
+		return advplrt.NewString(fmt.Sprintf("%02d:%02d", sinal*(d/60), d%60)), nil
+	}
+
 	// __DbZap(): apaga todos os registros da área corrente.
 	n["__DBZAP"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.Nil, v.l6Truncate("")
@@ -78,4 +120,34 @@ func (v *VM) l6Truncate(filtro string) error {
 		return catchable(err)
 	}
 	return nil
+}
+
+// l6Digitos devolve o número formado pelos dígitos iniciais de s (0 sem eles).
+func l6Digitos(s string) int {
+	n := 0
+	for _, r := range strings.TrimSpace(s) {
+		if r < '0' || r > '9' {
+			break
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
+}
+
+// l6HoraMin converte "HH:MM[:SS]" em minutos.
+func l6HoraMin(s string) int {
+	p := strings.Split(strings.TrimSpace(s), ":")
+	h := l6Digitos(p[0])
+	m := 0
+	if len(p) > 1 {
+		mm := p[1]
+		if len(mm) > 2 {
+			mm = mm[:2]
+		}
+		if len(mm) == 1 {
+			mm += "0"
+		}
+		m = l6Digitos(mm)
+	}
+	return h*60 + m
 }
