@@ -1179,6 +1179,7 @@ func (v *VM) registerNatives() {
 		},
 		"MSUNLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
+				v.l6CacheLimpaArea()
 				return advplrt.Nil, v.dbEngine.MsUnlock()
 			}
 			return advplrt.Nil, nil
@@ -1383,6 +1384,7 @@ func (v *VM) registerNatives() {
 				dbaccessSetSQLErr("TCSqlExec: nenhum banco de dados conectado")
 				return advplrt.False, nil
 			}
+			v.l6CacheLimpa() // pode escrever no SX2/SM0/SX3
 			if err := sqlEng.Exec(query); err != nil {
 				dbaccessSetSQLErr(err.Error())
 				return advplrt.False, nil
@@ -1432,6 +1434,7 @@ func (v *VM) registerNatives() {
 				return advplrt.False, nil
 			}
 			v.filialAtiva = cFilial
+			v.l6CacheLimpa()
 			return advplrt.True, nil
 		},
 

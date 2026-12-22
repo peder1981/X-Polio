@@ -115,6 +115,18 @@ func (v *VM) l6uFilial(emp, fil string, args []advplrt.Value, ie, ifl int) (map[
 // l6uLayout: tamanhos {empresa, unidade, filial} do leiaute (letras E, U, F)
 // da empresa; vazio se a empresa não existe.
 func (v *VM) l6uLayout(emp string) (string, [3]int, error) {
+	c := v.l6Cache()
+	if e, ok := c.layout[emp]; ok {
+		return e.lay, e.n, nil
+	}
+	lay, n, err := v.l6uLayoutLe(emp)
+	if err == nil {
+		c.layout[emp] = l6LayEnt{lay, n}
+	}
+	return lay, n, err
+}
+
+func (v *VM) l6uLayoutLe(emp string) (string, [3]int, error) {
 	rows, err := v.l6uEmpresas()
 	if err != nil {
 		return "", [3]int{}, err
@@ -729,9 +741,14 @@ func (v *VM) l6uCompartilhada(tab string) (bool, error) {
 }
 
 func l6uSizeFil(v *VM) int {
+	c := v.l6Cache()
+	if c.tamFil > 0 {
+		return c.tamFil
+	}
 	x, err := v.callNat("FWSIZEFILIAL")
 	if err != nil {
 		return 2
 	}
-	return int(advplrt.ToFloat(x))
+	c.tamFil = int(advplrt.ToFloat(x))
+	return c.tamFil
 }

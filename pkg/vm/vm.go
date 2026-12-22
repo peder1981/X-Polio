@@ -191,6 +191,7 @@ type VM struct {
 	nomes10               map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
 	errorBlock            advplrt.Value     // ErrorBlock() desta VM (cada sessão tem o seu)
 	emErrorBlock          bool
+	l6cache               *l6Cache                      // cache do dicionário (SX2/SM0/SX3) de xFilial e afins; ver protheus_leva6_cache.go
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
