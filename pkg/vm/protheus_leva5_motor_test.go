@@ -1,6 +1,10 @@
 package vm
 
-import "testing"
+import (
+	"testing"
+
+	advplrt "github.com/advpl/compiler/pkg/runtime"
+)
 
 // LockByName: mutex nomeado por servidor (o Protheus trava por AppServer;
 // no X-Polio, por processo). A mesma execução retrava; outra não.
@@ -117,5 +121,46 @@ Return
 `)
 	if out != "FULANO|FULANO" {
 		t.Fatalf("saida %q", out)
+	}
+}
+
+// LockByName local com os padrões medidos no Protheus (License Server):
+// lEmpresa .T., lFilial .F., caixa do nome preservada; lFilial .T. leva a
+// empresa junto mesmo com lEmpresa .F..
+func TestLeva5LockByNamePadroes(t *testing.T) {
+	t.Setenv("ADVPP_LICENSE_SERVER", "")
+	vm := func(emp, fil string) *VM {
+		v := NewVM(compilarPrg(t, "User Function T()\nReturn\n"), false)
+		v.dynEnv["CEMPANT"], v.dynEnv["CFILANT"] = advplrt.NewString(emp), advplrt.NewString(fil)
+		t.Cleanup(v.CloseOwnedConnections)
+		return v
+	}
+	lock := func(v *VM, args ...advplrt.Value) bool {
+		t.Helper()
+		r, err := v.callNat("LOCKBYNAME", args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return advplrt.ToBool(r)
+	}
+	s, tr, f := advplrt.NewString, advplrt.True, advplrt.False
+	a, b, c := vm("99", "01"), vm("99", "02"), vm("98", "01")
+	if !lock(a, s("XplRot")) {
+		t.Fatal("a não travou")
+	}
+	if lock(b, s("XplRot")) {
+		t.Fatal("lFilial padrão .F.: outra filial da mesma empresa não pode travar")
+	}
+	if !lock(c, s("XplRot")) {
+		t.Fatal("lEmpresa padrão .T.: outra empresa trava o seu nome")
+	}
+	if !lock(b, s("XPLROT")) {
+		t.Fatal("caixa preservada: XPLROT é outro nome")
+	}
+	if !lock(a, s("XplFil"), f, tr) || !lock(c, s("XplFil"), f, tr) {
+		t.Fatal("lFilial .T. leva a empresa: empresas diferentes não colidem")
+	}
+	if !lock(a, s("XplGlob"), f, f) || lock(c, s("XplGlob"), f, f) {
+		t.Fatal("sem empresa nem filial o nome é do servidor")
 	}
 }
