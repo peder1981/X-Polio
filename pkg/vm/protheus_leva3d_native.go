@@ -306,7 +306,18 @@ func (v *VM) skipFiltered(dir int) error {
 		// Sem movimento: no começo da tabela (o engine prende no 1º registro)
 		// volta para o 1º visível; no fim já está em EOF.
 		if dir < 0 && (v.dbEngine.BOF() || v.dbEngine.RecNo() == antes) {
-			return v.skipFiltered(1)
+			// GoTop limpa o BOF do engine (filterOK o trata como "sem
+			// filtro"); depois de achar o 1º visível o BOF é remarcado.
+			if err := v.dbEngine.GoTop(); err != nil {
+				return err
+			}
+			if err := v.skipFiltered(1); err != nil {
+				return err
+			}
+			if b, ok := v.dbEngine.(interface{ SetBOF() }); ok && !v.dbEngine.EOF() {
+				b.SetBOF()
+			}
+			return nil
 		}
 		if dir > 0 && !v.dbEngine.EOF() && v.dbEngine.RecNo() == antes {
 			return fmt.Errorf("filtro: navegação parada no registro %d", antes)

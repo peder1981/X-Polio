@@ -650,8 +650,8 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		if !ok || !identRe.MatchString(table) {
 			return advplrt.Nil, nil
 		}
-		rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", table))
-		if err != nil {
+		cols, ok := dbGenStructCols(eng, table)
+		if !ok {
 			return advplrt.Nil, nil
 		}
 		s := v.dbGenStateFor()
@@ -659,20 +659,19 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		alias := v.dbGenAlias()
 		active := s.activeFlds[alias]
 		s.mu.Unlock()
-		elems := make([]advplrt.Value, 0, len(rows))
-		for _, r := range rows {
-			name := strings.ToUpper(strings.TrimSpace(r["NAME"]))
+		elems := make([]advplrt.Value, 0, len(cols))
+		for _, c := range cols {
+			c.name = strings.ToUpper(strings.TrimSpace(c.name))
 			if active != nil {
-				if vis, ok := active[name]; ok && !vis {
+				if vis, ok := active[c.name]; ok && !vis {
 					continue // campo inativo (DBSetActFld)
 				}
 			}
-			typ, size, dec := dbGenSQLiteType(r["TYPE"])
 			elems = append(elems, advplrt.NewArray([]advplrt.Value{
-				advplrt.NewString(name),
-				advplrt.NewString(typ),
-				advplrt.NewNumber(float64(size)),
-				advplrt.NewNumber(float64(dec)),
+				advplrt.NewString(c.name),
+				advplrt.NewString(c.advType),
+				advplrt.NewNumber(float64(c.size)),
+				advplrt.NewNumber(float64(c.dec)),
 			}))
 		}
 		return advplrt.NewArray(elems), nil
@@ -1789,6 +1788,64 @@ func dbGenSQLiteType(sqlType string) (typ string, size, dec int) {
 		}
 		return "C", size, 0
 	}
+}
+
+// dbGenStructCol é uma coluna da estrutura da tabela: tipo SQL como o banco
+// o informa, tipo AdvPL (C/N/D/L/M), tamanho e decimais.
+type dbGenStructCol struct {
+	name, sqlType, advType string
+	nullable               bool
+	size, dec              int
+}
+
+// dbGenDescriber: engine que lê a estrutura pelos metadados da consulta
+// (DBAccess via bridge, que não entende PRAGMA).
+type dbGenDescriber interface {
+	DescribeTable(table string) ([]db.FieldDesc, error)
+}
+
+// dbGenStructCols lê a estrutura da tabela: PRAGMA (SQLite e o emulado do
+// RemoteSQLEngine) ou, no DBAccess, os metadados da consulta.
+func dbGenStructCols(eng SQLEngine, table string) ([]dbGenStructCol, bool) {
+	if d, ok := eng.(dbGenDescriber); ok {
+		fs, err := d.DescribeTable(table)
+		if err != nil || len(fs) == 0 {
+			return nil, false
+		}
+		out := make([]dbGenStructCol, len(fs))
+		for i, f := range fs {
+			out[i] = dbGenStructCol{name: f.Name, sqlType: f.Type, nullable: true, size: f.Size, dec: f.Dec}
+			switch f.Type {
+			case "N", "F", "I":
+				out[i].advType = "N"
+			case "D", "T":
+				out[i].advType = "D"
+				out[i].size = 8
+			case "L":
+				out[i].advType = "L"
+				out[i].size = 1
+			case "M", "B":
+				out[i].advType = "M"
+				out[i].size = 10
+			default:
+				out[i].advType = "C"
+			}
+		}
+		return out, true
+	}
+	rows, err := eng.QueryRows(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return nil, false
+	}
+	out := make([]dbGenStructCol, 0, len(rows))
+	for _, r := range rows {
+		typ, size, dec := dbGenSQLiteType(r["TYPE"])
+		out = append(out, dbGenStructCol{
+			name: r["NAME"], sqlType: r["TYPE"],
+			nullable: r["NOTNULL"] != "1", advType: typ, size: size, dec: dec,
+		})
+	}
+	return out, true
 }
 
 // validRDD verifica se cRDD é um driver RDD oficial do Protheus (DBSetDriver).

@@ -673,6 +673,7 @@ type DbapiSQLEngine struct {
 	columns  []columnInfo
 	records  []map[string]advplrt.Value
 	current  int
+	bof      bool // Skip(-n) passou do 1º registro (modo memória)
 	isLocked bool
 
 	// modo workarea remota: waRemote > 0 quando SelectArea abriu a
@@ -848,6 +849,7 @@ func (e *DbapiSQLEngine) SelectArea(alias string) error {
 		e.records = append(e.records, record)
 	}
 	e.current = 0
+	e.bof = false
 	return nil
 }
 
@@ -1082,6 +1084,7 @@ func (e *DbapiSQLEngine) Seek(key string) (bool, error) {
 		for _, val := range record {
 			if fmt.Sprintf("%v", val) == key {
 				e.current = i
+				e.bof = false
 				return true, nil
 			}
 		}
@@ -1309,9 +1312,13 @@ func (e *DbapiSQLEngine) Skip(count int) error {
 	if len(e.records) == 0 {
 		return nil
 	}
+	if count != 0 {
+		e.bof = false
+	}
 	e.current += count
 	if e.current < 0 {
 		e.current = 0
+		e.bof = true // Skip(-n) além do 1º registro: BOF, o ponteiro fica no 1º
 	}
 	if e.current > len(e.records) {
 		e.current = len(e.records)
@@ -1323,11 +1330,13 @@ func (e *DbapiSQLEngine) GoTop() error {
 	if e.waRemote > 0 {
 		_, err := e.waNav("gotop")
 		e.current = 0
+		e.bof = false
 		return err
 	}
 	e.recordsMutex.Lock()
 	defer e.recordsMutex.Unlock()
 	e.current = 0
+	e.bof = false
 	return nil
 }
 
@@ -1335,12 +1344,14 @@ func (e *DbapiSQLEngine) GoBottom() error {
 	if e.waRemote > 0 {
 		_, err := e.waNav("gobottom")
 		e.current = e.RecCount() - 1
+		e.bof = false
 		return err
 	}
 	e.recordsMutex.Lock()
 	defer e.recordsMutex.Unlock()
 	if len(e.records) > 0 {
 		e.current = len(e.records) - 1
+		e.bof = false
 	}
 	return nil
 }
@@ -1362,7 +1373,7 @@ func (e *DbapiSQLEngine) BOF() bool {
 	}
 	e.recordsMutex.RLock()
 	defer e.recordsMutex.RUnlock()
-	return e.current < 0
+	return e.current < 0 || e.bof
 }
 
 func (e *DbapiSQLEngine) FieldGet(field string) (advplrt.Value, error) {
@@ -1721,4 +1732,46 @@ func (e *DbapiSQLEngine) Close() error {
 		releaseRemoteSlot()
 	})
 	return err
+}
+
+// SetBOF marca BOF com o ponteiro no registro corrente (filtro de navegação
+// da VM). Na área de trabalho remota (waRemote) o BOF é do servidor DBAccess
+// e não pode ser forçado daqui: não faz nada.
+func (e *DbapiSQLEngine) SetBOF() {
+	if e.waRemote > 0 {
+		return
+	}
+	e.recordsMutex.Lock()
+	defer e.recordsMutex.Unlock()
+	e.bof = true
+}
+
+// FieldDesc descreve uma coluna como o DBAccess a informa na consulta: tipo
+// em letra (C, N, F, D, L, M...), tamanho e decimais.
+type FieldDesc struct {
+	Name string
+	Type string
+	Size int
+	Dec  int
+}
+
+// DescribeTable lê a estrutura da tabela pelos metadados da consulta
+// (SELECT sem linhas): o DBAccess não entende PRAGMA nem expõe o catálogo do
+// banco por esse canal, mas devolve nome, tipo, tamanho e decimais de cada
+// coluna. O nome é resolvido como na abertura da área (SX2 -> nome físico).
+func (e *DbapiSQLEngine) DescribeTable(table string) ([]FieldDesc, error) {
+	table = strings.ToUpper(strings.TrimSpace(table))
+	if !identRe.MatchString(table) {
+		return nil, fmt.Errorf("DBACCESS: nome de tabela inválido: %q", table)
+	}
+	wa, cols, err := e.client.Query(e.connID, "SELECT * FROM "+e.resolveSQLName(table)+" WHERE 1 = 0")
+	if err != nil {
+		return nil, err
+	}
+	e.client.CloseWA(e.connID, wa)
+	out := make([]FieldDesc, len(cols))
+	for i, c := range cols {
+		out[i] = FieldDesc{Name: strings.ToUpper(strings.TrimSpace(c.name)), Type: strings.ToUpper(strings.TrimSpace(c.typ)), Size: c.size, Dec: c.dec}
+	}
+	return out, nil
 }

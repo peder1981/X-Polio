@@ -376,8 +376,8 @@ func (v *VM) registerLeva3cNatives(n map[string]nativeFn) {
 		}
 		return advplrt.NewDate(time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location())), nil
 	}
-	// DataValida(dData, [lProxima=.T.]) -> dia útil. ponytail: só fim de
-	// semana; feriados (SX5 tabela 63) entram quando houver o cadastro.
+	// DataValida(dData, [lProxima=.T.]) -> dia útil: pula fim de semana e os
+	// feriados da tabela 63 do SX5 (sem SX5 disponível, só fim de semana).
 	n["DATAVALIDA"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		t, ok := dateArg(args, 0)
 		if !ok {
@@ -387,7 +387,8 @@ func (v *VM) registerLeva3cNatives(n map[string]nativeFn) {
 		if x := getArg(args, 1); !advplrt.IsNil(x) && !advplrt.ToBool(x) {
 			passo = -1
 		}
-		for t.Weekday() == time.Saturday || t.Weekday() == time.Sunday {
+		fer := v.l7FeriadosSX5()
+		for i := 0; i < 3660 && (t.Weekday() == time.Saturday || t.Weekday() == time.Sunday || fer.eFeriado(t)); i++ {
 			t = t.AddDate(0, 0, passo)
 		}
 		return advplrt.NewDate(t), nil
