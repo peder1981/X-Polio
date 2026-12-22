@@ -106,3 +106,49 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+// ChangeQuery traduz a concatenação de texto "+" por banco; soma numérica e
+// literais ficam como estão.
+func TestLeva7ChangeQueryConcatenacao(t *testing.T) {
+	casos := []struct{ q, ora, my, ms string }{
+		{"SELECT A + 'x' FROM T", "SELECT A || 'x' FROM T", "SELECT CONCAT(A, 'x') FROM T", "SELECT A + 'x' FROM T"},
+		{"SELECT RTRIM(A) + '-' + RTRIM(B) AS K FROM T", "SELECT RTRIM(A) || '-' || RTRIM(B) AS K FROM T", "SELECT CONCAT(RTRIM(A), '-', RTRIM(B)) AS K FROM T", "SELECT RTRIM(A) + '-' + RTRIM(B) AS K FROM T"},
+		{"SELECT A.X + B.Y FROM T", "SELECT A.X + B.Y FROM T", "SELECT A.X + B.Y FROM T", "SELECT A.X + B.Y FROM T"},
+		{"SELECT A + 1, B + C FROM T WHERE D = 'a + b'", "SELECT A + 1, B + C FROM T WHERE D = 'a + b'", "SELECT A + 1, B + C FROM T WHERE D = 'a + b'", "SELECT A + 1, B + C FROM T WHERE D = 'a + b'"},
+		{"SELECT 1 * 2 + 'x' FROM T", "SELECT 1 * 2 + 'x' FROM T", "SELECT 1 * 2 + 'x' FROM T", "SELECT 1 * 2 + 'x' FROM T"},
+		{"WHERE A.F + B.C = 'x' + SUBSTRING(D, 1, 2) + 'y'", "WHERE A.F + B.C = 'x' || SUBSTR(D, 1, 2) || 'y'", "WHERE A.F + B.C = CONCAT('x', SUBSTRING(D, 1, 2), 'y')", "WHERE A.F + B.C = 'x' + SUBSTRING(D, 1, 2) + 'y'"},
+		{"SELECT UPPER(A + 'z') FROM T WHERE X > +1", "SELECT UPPER(A || 'z') FROM T WHERE X > +1", "SELECT UPPER(CONCAT(A, 'z')) FROM T WHERE X > +1", "SELECT UPPER(A + 'z') FROM T WHERE X > +1"},
+		{"SELECT 'it''s' + A FROM T", "SELECT 'it''s' || A FROM T", "SELECT CONCAT('it''s', A) FROM T", "SELECT 'it''s' + A FROM T"},
+	}
+	for _, c := range casos {
+		for db, want := range map[string]string{"ORACLE": c.ora, "MYSQL": c.my, "MSSQL": c.ms} {
+			got := changeQuery(c.q, db)
+			if got != want {
+				t.Errorf("%s: %s\n got %s\nwant %s", db, c.q, got, want)
+			}
+		}
+		// Postgres e SQLite usam "||" como o Oracle (SUBSTRING muda só no Oracle/SQLite)
+		pg := strings.ReplaceAll(c.ora, "SUBSTR(", "SUBSTRING(")
+		if got := changeQuery(c.q, "POSTGRES"); got != pg {
+			t.Errorf("POSTGRES: %s\n got %s\nwant %s", c.q, got, pg)
+		}
+		if got := changeQuery(c.q, "SQLITE"); got != c.ora {
+			t.Errorf("SQLITE: %s\n got %s\nwant %s", c.q, got, c.ora)
+		}
+	}
+}
+
+func TestLeva7ChangeQueryConcatenaNoSQLite(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local aR
+    TCSqlExec("CREATE TABLE ZCQ (A VARCHAR(5), N INTEGER)")
+    TCSqlExec("INSERT INTO ZCQ VALUES ('ab ', 4)")
+    aR := TCSqlQuery(ChangeQuery("SELECT RTRIM(A) + '-' + 'z' AS K, N + 1 AS M FROM ZCQ"))
+    ConOut(aR[1]:K + "|" + cValToChar(aR[1]:M))
+Return
+`)
+	if out != "ab-z|5" {
+		t.Fatalf("saida %q", out)
+	}
+}
