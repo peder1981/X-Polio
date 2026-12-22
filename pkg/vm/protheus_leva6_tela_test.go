@@ -205,3 +205,37 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+func TestLeva6BrowseEAtalhosMedidos(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local aK := GetKeys()
+    ConOut(cValToChar(Len(aK)) + ValType(aK[1]) + ValType(RestKeys(aK)) + ValType(MbrChgLoop(.T.)) + ValType(FWMbrwActive()) + ValType(MenuAddItem()))
+    ConOut(cValToChar(SndPlaySound("x.wav")) + cValToChar(IsMark("A1_OK", "x")))
+    Try
+        CloseBrowse(Nil)
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`)
+	if out != "13UUUUU\n.F..F.\nargument #0 error, expected O->U,  function GetClassName on CLOSEBROWSE" {
+		t.Fatalf("saida %q", out)
+	}
+}
+
+func TestLeva6IsMarkNoRegistro(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+`+l6AxPreparo+`
+    TCSqlExec("ALTER TABLE SA1 ADD COLUMN A1_OK TEXT")
+    TCSqlExec("UPDATE SA1 SET A1_OK = 'x'")
+    DbSelectArea("SA1")
+    DbGoTop()
+    ConOut(cValToChar(IsMark("A1_OK", "x")) + cValToChar(IsMark("A1_OK", "y")) + cValToChar(IsMark("A1_OK", "y", .T.)) + cValToChar(IsMark("A1_OK", "")))
+Return
+`)
+	if out != ".T..F..T..F." {
+		t.Fatalf("saida %q", out)
+	}
+}

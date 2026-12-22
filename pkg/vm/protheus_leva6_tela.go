@@ -7,6 +7,8 @@ package vm
 // components." (ApMsgNoYes, FWAlert*).
 
 import (
+	"strings"
+
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -41,6 +43,7 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaCtl(n)
 	v.registerLeva6TelaModelo(n)
 	v.registerLeva6TelaPos(n)
+	v.registerLeva6TelaBrw(n)
 	// ApMsgNoYes(cMsg, [cTitulo]) -> .T. se Sim (o padrão da tela é "Não").
 	n["APMSGNOYES"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if err := v.l6TelaVisual(); err != nil {
@@ -105,5 +108,46 @@ func (v *VM) registerLeva6TelaPos(n map[string]nativeFn) {
 			out = append(out, advplrt.NewArray(cols))
 		}
 		return advplrt.NewArray(out), nil
+	}
+}
+
+func (v *VM) registerLeva6TelaBrw(n map[string]nativeFn) {
+	nada := func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
+	// medido em job: devolvem Nil
+	n["FWMBRWACTIVE"] = nada
+	n["MENUADDITEM"] = nada
+	n["MBRCHGLOOP"] = nada
+	n["RESTKEYS"] = nada // as teclas de atalho (SetKey) não têm tela para restaurar
+	// MarkBRefresh recarrega a MarkBrow: a grade é relida a cada tela.
+	n["MARKBREFRESH"] = nada
+	// GetKeys() -> 13 posições (teclas de atalho salvas), todas Nil sem tela.
+	n["GETKEYS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		out := make([]advplrt.Value, 13)
+		for i := range out {
+			out[i] = advplrt.Nil
+		}
+		return advplrt.NewArray(out), nil
+	}
+	n["SNDPLAYSOUND"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.False, nil }
+	// IsMark(cCampo, [cMarca], [lInverte]): o campo do registro corrente está
+	// marcado (igual à marca; com lInverte, diferente). Sem marca dá .F.
+	n["ISMARK"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		campo, marca := strings.ToUpper(strings.TrimSpace(getArgString(args, 0, ""))), strings.TrimSpace(getArgString(args, 1, ""))
+		if campo == "" || v.dbEngine == nil {
+			return advplrt.False, nil
+		}
+		x, err := v.dbEngine.FieldGet(campo)
+		if err != nil {
+			return advplrt.False, nil
+		}
+		igual := marca != "" && strings.TrimSpace(advplrt.ToString(x)) == marca
+		return advplrt.NewBool(igual != advplrt.ToBool(getArg(args, 2))), nil
+	}
+	// CloseBrowse(oBrowse): fecha o browse; sem objeto é erro (medido).
+	n["CLOSEBROWSE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if _, ok := getArg(args, 0).(*advplrt.ObjectValue); !ok {
+			return advplrt.Nil, advplrt.NewError("argument #0 error, expected O->U,  function GetClassName on CLOSEBROWSE")
+		}
+		return advplrt.Nil, nil // a janela do browse fecha com o diálogo
 	}
 }
