@@ -121,7 +121,7 @@ User Function T()
     ConOut("[" + Array2Str({}) + "]")
 Return
 `)
-	want := "32 .T.\n[abc]\n[a-b_c.d 1 @x\t]\n[abc]\nU\n[A   C   a]\n[A   C   abC   c]\n[A   N                 1.5]\n[A    ]"
+	want := "32 .T.\n[abc]\n[a-b_c.d 1 @x\t]\n[abc]\nC\n[A\x01\x00\x00\x00C\x01\x00\x00\x00a]\n[A\x02\x00\x00\x00C\x02\x00\x00\x00abC\x01\x00\x00\x00c]\n[A\x01\x00\x00\x00N\x11\x00\x00\x00              1.5]\n[A\x00\x00\x00\x00]"
 	if out != want {
 		t.Fatalf("obtido %q, esperado %q", out, want)
 	}
