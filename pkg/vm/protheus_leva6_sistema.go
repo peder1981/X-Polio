@@ -2,6 +2,7 @@ package vm
 
 import (
 	"path"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,6 +88,7 @@ func (v *VM) l6glbClear(pat string) int {
 }
 
 func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
+	v.registerLeva6SistemaXML(n)
 	n["GLBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewBool(v.l6glb().lock(v)), nil
 	}
@@ -150,5 +152,92 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 			return nil, catchable(err)
 		}
 		return advplrt.True, nil
+	}
+}
+
+// l6xmlFilhos lista os filhos de um nó do XmlParser na ordem em que o Protheus
+// os enumera: cada nome distinto é UM filho (o de nome repetido é um array de
+// nós). Nós repetidos que o XmlParser só guarda em ARRAYNODES entram agrupados
+// por nome, depois dos demais.
+func l6xmlFilhos(o *advplrt.ObjectValue) (nomes []string, vals []advplrt.Value) {
+	for _, k := range o.Keys {
+		switch k {
+		case "REALNAME", "TYPE", "TEXT", "ARRAYNODES":
+			continue
+		}
+		switch o.Props[k].(type) {
+		case *advplrt.ObjectValue, *advplrt.ArrayValue:
+			nomes = append(nomes, k)
+			vals = append(vals, o.Props[k])
+		}
+	}
+	arr, _ := o.Props["ARRAYNODES"].(*advplrt.ArrayValue)
+	if arr == nil {
+		return
+	}
+	idx := map[string]int{}
+	var grupos [][]advplrt.Value
+	var chaves []string
+	for _, e := range arr.Elements {
+		no, ok := e.(*advplrt.ObjectValue)
+		if !ok {
+			continue
+		}
+		k := "_" + strings.ToUpper(advplrt.ToString(no.Props["REALNAME"]))
+		i, ok := idx[k]
+		if !ok {
+			i = len(grupos)
+			idx[k] = i
+			grupos = append(grupos, nil)
+			chaves = append(chaves, k)
+		}
+		grupos[i] = append(grupos[i], e)
+	}
+	for i, k := range chaves {
+		nomes = append(nomes, k)
+		vals = append(vals, advplrt.NewArray(grupos[i]))
+	}
+	return
+}
+
+func (v *VM) registerLeva6SistemaXML(n map[string]nativeFn) {
+	// XmlChildCount(oNode): quantidade de filhos (nomes distintos).
+	n["XMLCHILDCOUNT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		o, ok := getArg(args, 0).(*advplrt.ObjectValue)
+		if !ok {
+			return nil, advplrt.NewError("XmlChildCount: esperado nó XML")
+		}
+		nomes, _ := l6xmlFilhos(o)
+		return advplrt.NewNumber(float64(len(nomes))), nil
+	}
+	// XmlGetChild(oNode, nChild): o filho nChild (1..n); Nil acima do total;
+	// nChild < 1 é erro de execução (medido).
+	n["XMLGETCHILD"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		o, ok := getArg(args, 0).(*advplrt.ObjectValue)
+		i := int(advplrt.ToFloat(getArg(args, 1)))
+		if !ok || i < 1 {
+			return nil, advplrt.NewError("XmlGetChild: parâmetro inválido")
+		}
+		_, vals := l6xmlFilhos(o)
+		if i > len(vals) {
+			return advplrt.Nil, nil
+		}
+		return vals[i-1], nil
+	}
+	// XmlChildEx(oNode, cName): o filho de nome exato (diferencia maiúsculas,
+	// ex. "_IT") ou Nil; Nil também quando o primeiro parâmetro não é nó.
+	n["XMLCHILDEX"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		o, ok := getArg(args, 0).(*advplrt.ObjectValue)
+		if !ok {
+			return advplrt.Nil, nil
+		}
+		nome := advplrt.ToString(getArg(args, 1))
+		nomes, vals := l6xmlFilhos(o)
+		for i, k := range nomes {
+			if k == nome {
+				return vals[i], nil
+			}
+		}
+		return advplrt.Nil, nil
 	}
 }

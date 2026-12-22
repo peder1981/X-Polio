@@ -107,3 +107,26 @@ User Function T()
 Return
 `, "FIN002_10", "FIN002_10", "_", ".F.", "U", "<>", "U", "U", ".T.")
 }
+
+// XmlChildCount/XmlGetChild/XmlChildEx: medido com <raiz a="1"><it/><it/><x/></raiz>
+// (atributo conta como filho; repetidos formam um filho só, que é array).
+func TestLeva6SisXmlFilhos(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    Local oX := XmlParser('<raiz><it>A</it><it>B</it><x><y>Z</y></x></raiz>', "_", "", "")
+    ConOut(cValToChar(XmlChildCount(oX:_RAIZ)))
+    ConOut(cValToChar(XmlChildCount(oX)))
+    ConOut(ValType(XmlGetChild(oX:_RAIZ, 1)))
+    ConOut(XmlGetChild(XmlParser('<r><a>1</a><b>2</b></r>', "_", "", ""):_R, 2):REALNAME)
+    ConOut(ValType(XmlGetChild(oX:_RAIZ, 9)))
+    ConOut(ValType(XmlChildEx(oX:_RAIZ, "_IT")))
+    ConOut(cValToChar(Len(XmlChildEx(oX:_RAIZ, "_IT"))))
+    ConOut(ValType(XmlChildEx(oX:_RAIZ, "_X")))
+    ConOut(ValType(XmlChildEx(oX:_RAIZ, "_ZZ")))
+    ConOut(ValType(XmlChildEx(oX:_RAIZ, "_x")))
+    ConOut(ValType(XmlChildEx(oX, "_RAIZ")))
+    ConOut(ValType(XmlChildEx(Nil, "_RAIZ")))
+    ConOut(ValType(XmlChildEx("abc", "_RAIZ")))
+Return
+`, "2", "1", "O", "b", "U", "A", "2", "O", "U", "U", "O", "U", "U")
+}
