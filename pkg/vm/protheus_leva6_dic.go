@@ -1,7 +1,6 @@
 package vm
 
 import (
-	"strconv"
 	"strings"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -395,5 +394,5 @@ func (v *VM) registerLeva6Dic(n map[string]nativeFn) {
 		mask, cod := strings.TrimRight(advplrt.ToString(m), " "), strings.TrimRight(getArgString(args, 0, ""), " ")
 		return l6Bool(mask == "" || strings.HasPrefix(mask, cod)), nil
 	}
-	_ = strconv.Itoa
+	v.registerLeva6DicB(n)
 }

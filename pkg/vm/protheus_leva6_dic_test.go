@@ -84,3 +84,90 @@ Return
 		t.Fatalf("saida inesperada:\n%s\n--- esperado:\n%s", out, want)
 	}
 }
+
+func TestLeva6DicCalcFieldSize(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut(cValToChar(CalcFieldSize("C", 1, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", 10, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", 35, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", 100, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", 255, 0, "", "")))
+    ConOut(cValToChar(CalcFieldSize("N", 5, 0, "", "")) + "," + cValToChar(CalcFieldSize("N", 12, 2, "@E 999,999,999.99", "")) + "," + cValToChar(CalcFieldSize("N", 14, 2, "@E 99,999,999,999.99", "")) + "," + cValToChar(CalcFieldSize("N", 18, 4, "", "")))
+    ConOut(cValToChar(CalcFieldSize("D", 8, 0, "", "")) + "," + cValToChar(CalcFieldSize("L", 1, 0, "", "")) + "," + cValToChar(CalcFieldSize("M", 10, 0, "", "")) + "," + cValToChar(CalcFieldSize("X", 8, 0, "", "")) + "," + cValToChar(CalcFieldSize()))
+    ConOut(cValToChar(CalcFieldSize("C", 10, 0, "", "Nome")) + "," + cValToChar(CalcFieldSize("C", 3, 0, "", "Titulo com vinte ch")) + "," + cValToChar(CalcFieldSize("C", 30, 0, "@R 99.999.999/9999-99", "CNPJ")) + "," + cValToChar(CalcFieldSize("C", 10, 0, "@!", "")))
+    ConOut(cValToChar(CalcFieldSize("C", 0, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", -1, 0, "", "")) + "," + cValToChar(CalcFieldSize("C", 10.5, 0, "", "")) + "," + cValToChar(CalcFieldSize("D", 8, 0, "", "Data de emissao longa")))
+Return
+`)
+	want := "4,36,119,340,867\n22,50,59,66\n39,16,16,16,16\n36,66,63,36\n0,0,36,75"
+	if out != want {
+		t.Fatalf("saida inesperada:\n%s", out)
+	}
+}
+
+func TestLeva6DicClassesEHelp(t *testing.T) {
+	t.Setenv("ADVPP_PROFILE_DIR", t.TempDir())
+	out := rodaComBanco(t, leva6Dic+`
+User Function T()
+    Local oU
+    Local a
+    Local cErr := ""
+    Local oE
+    Dic6()
+    TCSqlExec("CREATE TABLE SX1 (X1_GRUPO TEXT, X1_ORDEM TEXT, X1_PERGUNT TEXT, X1_VAR01 TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SX1 (X1_GRUPO,X1_ORDEM,X1_PERGUNT,X1_VAR01) VALUES ('MTA010','01','Item 001','MV_CH1'), ('MTA010','02','Item 002','MV_CH2')")
+    ConOut(FWSX2Util():GetFile("SA1") + "|" + FWSX2Util():GetFile("sa1") + "|[" + FWSX2Util():GetFile("ZZZ") + "][" + FWSX2Util():GetFile("") + "]" + FWSX2Util():GetX2Name("SA1") + "[" + FWSX2Util():GetX2Name("ZZZ", .T.) + "]")
+    ConOut(cValToChar(FWSX2Util():SeekX2File("SA1")) + cValToChar(FWSX2Util():SeekX2File("ZZZ")) + cValToChar(FWSX2Util():SeekX2File("SA1990")) + cValToChar(FWSX2Util():SeekX2File("SA1010")) + cValToChar(FWSX2Util():SeekX2File("")) + cValToChar(FWSX2Util():SeekX2File("SA199")))
+    a := FWSX2Util():GetSX2data("SA1", {"X2_NOME", "x2_modo"})
+    ConOut(cValToChar(Len(a)) + a[1][1] + "=" + a[1][2] + "|" + a[2][1] + "=" + a[2][2] + "|" + cValToChar(Len(FWSX2Util():GetSX2data("ZZZ", {"X2_NOME"}))) + cValToChar(Len(FWSX2Util():GetSX2data("SA1"))))
+    Try
+        FWSX2Util():GetSX2data("SA1", {"X2_XXX"})
+    Catch oE
+        cErr := "ERRO"
+    EndTry
+    ConOut(cErr)
+    ConOut(cValToChar(FWSX6Util():ExistsParam("MV_CENT")) + cValToChar(FWSX6Util():ExistsParam("MV_NAOEXI")) + cValToChar(FWSX6Util():ExistsParam("")) + cValToChar(FWSX6Util():ExistsParam("mv_cent")) + cValToChar(FWSX6Util():ExistsParam(" MV_CENT")) + cValToChar(FWSX6Util():ExistsParam("MV_CENT", "01")))
+    oU := FWSX1Util():New()
+    oU:AddGroup("MTA010")
+    oU:SearchGroup()
+    a := oU:GetGroup("MTA010")
+    ConOut(a[1] + cValToChar(Len(a[2])) + a[2][1]:cX1_VAR01 + a[2][2]:cX1_PERGUNT + cValToChar(Len(oU:GetGroup("ZZZZZZ"))) + cValToChar(Len(oU:GetGroup(""))) + cValToChar(Len(oU:GetGroup("mta010"))) + cValToChar(Len(oU:GetGroup("MTA010    "))))
+    PutHelp("PA6_CODMUN ", {"Linha1", "Linha2"}, {}, {}, .T.)
+    PutHelp("SA6_CODMUN ", {"Solucao"}, {}, {}, .T.)
+    a := GetHlpSoluc("A6_CODMUN")
+    ConOut(StrTran(StrTran(a[1], Chr(13), "\r"), Chr(10), "\n") + "|" + StrTran(StrTran(a[2], Chr(13), "\r"), Chr(10), "\n") + "|")
+    PutHelp("PA6_CODMUN ", {"Novo"}, {}, {}, .F.)
+    ConOut(cValToChar(Len(GetHlpSoluc("A6_CODMUN")[1])))
+    PutHelp("PA6_CODMUN ", {"Novo"}, {}, {}, .T.)
+    ConOut(cValToChar(Len(GetHlpSoluc("A6_CODMUN")[1])) + cValToChar(Len(GetHlpSoluc("a6_codmun")[1])) + cValToChar(Len(GetHlpSoluc("")[1])) + cValToChar(Len(GetHlpSoluc("ZZZ")[2])) + cValToChar(Len(GetHlpSoluc())))
+    ConOut(cValToChar(SetMVValue("MTA010", "MV_PAR03", "XX")) + MV_PAR03 + cValToChar(SetMVValue("ZZZ", "MV_PAR01", 5)) + cValToChar(MV_PAR01))
+    ConOut(cValToChar(ParamLoad("XP6NAOEX", {{1, "x", Space(5), "@!", "", "", "", 5, .F.}}, 1, "DEF")) + cValToChar(ParamLoad("XP6NAOEX", {}, 3, 5)) + ValType(ParamLoad("XP6NAOEX", {}, 1)))
+    ParamSave("XP6ARQ", {{1, "x", "ABC", "@!"}, {1, "y", 7, ""}}, "1")
+    ConOut(ParamLoad("XP6ARQ", {}, 1, "DEF") + cValToChar(ParamLoad("XP6ARQ", {}, 2, 0)) + cValToChar(ParamLoad("XP6ARQ", {}, 3, "PAD")))
+    ConOut(cValToChar(Obrigatorio({}, {})) + cValToChar(Obrigatorio({}, Nil)))
+    cErr := ""
+    Try
+        FWAlertHelp()
+    Catch oE
+        cErr := "ERRO"
+    EndTry
+    FWAlertHelp("Problema", "Solucao")
+    HelpAutoma()
+    ConOut(cErr + ValType(ShowHelpCpo("A1_COD", {"texto"}, 5)) + ValType(ShowHelpDlg("T", {"p"}, 1, {"s"}, 1)) + cValToChar(GetTabExtra(, "01", "001", .F., .F.)))
+Return
+`)
+	want := "SA1990|SA1990|[][]Clientes[]\n" +
+		".T..F..T..F..T..T.\n" +
+		"2X2_NOME=Clientes|x2_modo=C|05\n" +
+		"ERRO\n" +
+		".T..F..F..T..F..T.\n" +
+		"MTA0102MV_CH1Item 0020000\n" +
+		"Linha1\\r\\nLinha2\\r\\n|Solucao\\r\\n|\n" +
+		"16\n" +
+		"60002\n" +
+		".T.XX.T.5\n" +
+		"DEF5U\n" +
+		"ABC7PAD\n" +
+		".T..T.\n" +
+		"ERROUU.F."
+	// as linhas "[HELP] ..." do FWAlertHelp/ShowHelp saem direto no stdout
+	if out != want {
+		t.Fatalf("saida inesperada:\n%s", out)
+	}
+}
