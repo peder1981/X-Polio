@@ -73,11 +73,11 @@ type projectProgram struct {
 // projectState acumula o que o CompileProject precisa entre o passe de
 // registro (todos os programas) e o passe de compilação (um por vez).
 type projectState struct {
-	programs   []*projectProgram
-	funcFiles  map[string]string // chave de função em maiúsculas -> arquivo de origem
-	classFiles map[string]string // chave de classe em maiúsculas -> arquivo de origem
+	programs    []*projectProgram
+	funcFiles   map[string]string // chave de função em maiúsculas -> arquivo de origem
+	classFiles  map[string]string // chave de classe em maiúsculas -> arquivo de origem
 	methodFiles map[string]string // "CLASSE::METODO" em maiúsculas -> arquivo
-	current    *projectProgram   // programa cujas funções estão sendo compiladas
+	current     *projectProgram   // programa cujas funções estão sendo compiladas
 }
 
 // progFileName: nome do arquivo-fonte do programa, com fallback para a
@@ -151,10 +151,10 @@ func New() *Compiler {
 			Classes:   make(map[string]*ClassInfo),
 			Code:      make([]Instruction, 0),
 		},
-		localIdx:        make(map[string]int),
-		globalIdx:       make(map[string]int),
-		funcIndices:     make(map[string]int),
-		methodDeclAnns:  make(map[string][]AnnotationInfo),
+		localIdx:       make(map[string]int),
+		globalIdx:      make(map[string]int),
+		funcIndices:    make(map[string]int),
+		methodDeclAnns: make(map[string][]AnnotationInfo),
 	}
 }
 
@@ -1894,34 +1894,36 @@ func (c *Compiler) compileMethodCall(e *ast.MethodCall) error {
 }
 
 var builtinClasses = map[string]bool{
-	"ERRORCLASS":        true,
-	"JSONOBJECT":        true,
-	"JSONARRAY":         true,
-	"FWFORMVIEW":        true,
-	"FWFORMMODEL":       true,
-	"FWFORMBROWSE":      true,
-	"FWGRIDPROCESS":     true,
-	"FWMBROWSE":         true,
-	"LLM":               true,
-	"MCPSERVER":         true,
-	"WSRESTSERVER":      true,
-	"TMAILMESSAGE":      true,
-	"TENSOR":            true,
-	"VARIABLE":          true,
-	"SGD":               true,
-	"ADAM":              true,
-	"LINEAR":            true,
-	"EMBEDDING":         true,
-	"TRUNDLL":           true,
-	"TPBKDF2":           true,
-	"THASHMAP":          true,
-	"TJSONPARSER":       true,
-	"TUNICODE":          true,
-	"TFTPCLIENT":        true,
-	"TGRPC":             true,
-	"FWTOTVSLINKCLIENT": true,
-	"GRPCSERVER":        true,
-	"DBCONNECTION":      true,
+	"ERRORCLASS":          true,
+	"JSONOBJECT":          true,
+	"JSONARRAY":           true,
+	"FWFORMVIEW":          true,
+	"FWFORMMODEL":         true,
+	"FWFORMBROWSE":        true,
+	"FWGRIDPROCESS":       true,
+	"FWMBROWSE":           true,
+	"LLM":                 true,
+	"MCPSERVER":           true,
+	"WSRESTSERVER":        true,
+	"TMAILMESSAGE":        true,
+	"TENSOR":              true,
+	"VARIABLE":            true,
+	"SGD":                 true,
+	"ADAM":                true,
+	"LINEAR":              true,
+	"EMBEDDING":           true,
+	"TRUNDLL":             true,
+	"TPBKDF2":             true,
+	"THASHMAP":            true,
+	"TJSONPARSER":         true,
+	"TUNICODE":            true,
+	"TFTPCLIENT":          true,
+	"TGRPC":               true,
+	"FWTOTVSLINKCLIENT":   true,
+	"GRPCSERVER":          true,
+	"DBCONNECTION":        true,
+	"FWEXECSTATEMENT":     true,
+	"FWPREPAREDSTATEMENT": true,
 	// Canal SmartClient↔Navegador do Protheus (corpus 12.1.2510):
 	// TWebChannel():New() / TWebEngine():New(...) — ver pkg/vm/twebengine.go.
 	"TWEBCHANNEL": true,

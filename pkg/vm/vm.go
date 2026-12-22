@@ -118,22 +118,22 @@ type VM struct {
 	frames                []*CallFrame
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
-	mvcActive             *mvcModel                // modelo MVC ativo (FWModelActive)
-	trans                 []tranEntry              // Begin Transaction abertos (o [0] é o mais externo)
+	mvcActive             *mvcModel                               // modelo MVC ativo (FWModelActive)
+	trans                 []tranEntry                             // Begin Transaction abertos (o [0] é o mais externo)
 	fieldTypes            map[string]map[string]dbaccessFieldType // TCSetField por alias (desta VM)
-	frameBase             int                      // frames guardados fora da pilha isolada de uma macro
-	tranDisarmed          bool                     // DisarmTransaction() chamado na transação aberta
-	sx8                   []sx8Res                 // números de GetSXENum ainda não confirmados
-	autoLog               []string                 // log da rotina automática (AutoGrLog/MostraErro)
-	autoDepth             int                      // > 0 dentro de MsExecAuto
-	funName               string                   // SetFunName
-	batchFecha            bool                     // FechaBatch() chamado no FormBatch aberto
-	legacyPrn             *legacyPrint             // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
-	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
-	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
-	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
-	bcOwned               atomic.Bool // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
-	macroCache            map[string]string        // fonte da macro -> função compilada
+	frameBase             int                                     // frames guardados fora da pilha isolada de uma macro
+	tranDisarmed          bool                                    // DisarmTransaction() chamado na transação aberta
+	sx8                   []sx8Res                                // números de GetSXENum ainda não confirmados
+	autoLog               []string                                // log da rotina automática (AutoGrLog/MostraErro)
+	autoDepth             int                                     // > 0 dentro de MsExecAuto
+	funName               string                                  // SetFunName
+	batchFecha            bool                                    // FechaBatch() chamado no FormBatch aberto
+	legacyPrn             *legacyPrint                            // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
+	workTables            []string                                // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
+	navFilter             map[string]advplrt.Value                // filtro de navegação por tabela física (DbSetFilter, IndRegua)
+	areaStack             []string                                // áreas a restaurar ao sair de ALIAS->(expr)
+	bcOwned               atomic.Bool                             // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
+	macroCache            map[string]string                       // fonte da macro -> função compilada
 	macroSeq              int
 	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
 	readVar               string        // ReadVar(): "M->CAMPO" em validação
@@ -158,39 +158,39 @@ type VM struct {
 	mvcUI                 MVCViewUI // tela do FWExecView (senão o uiProvider, se implementar)
 	mvcBrowses            map[int]*mvc.FWFormBrowse
 	mvcNextID             int
-	dbFactory             func() DBEngine               // cria um engine próprio por job (StartJob)
-	ownedLocalEngine      DBEngine                      // engine local criado pela fábrica DESTA VM-filha — fechado no releaseChild
-	jobs                  sync.WaitGroup                // jobs em background pendentes
-	outWriter             io.Writer                     // espelho opcional da saída de console (modo web)
-	curDialog             *webDialog                    // MSDIALOG em construção (fase 4 do renderer web)
-	poApp                 *poAppState                   // PoApp corrente (componentes PO-UI, poui*.go)
-	globals               []advplrt.Value               // locais do frame principal (Run): globais do arquivo
-	debugger              *Debugger                     // hook opcional (advplc debug); nil em execução normal
-	fileHandles           map[int]*os.File              // handles abertos por FOpen/FCreate
-	nextFH                int                           // próximo handle a distribuir
-	lastFError            int                           // último erro de IO (FError())
-	httpLastBody          string                        // último corpo de resposta HTTP (FWHttpBody)
-	httpLastStatus        int                           // último status HTTP (FWHttpStatus)
-	httpLastError         string                        // último erro HTTP (FWHttpError)
-	httpTimeoutSec        int                           // timeout em segundos p/ próxima requisição HTTP (FWHTTPTIMEOUT), 0 = default (30s)
-	httpHeaders           map[string]string             // headers custom aplicados às próximas requisições HTTP (FWHTTPHEADER), até FWHTTPCLEARHEADERS
-	legacyHTTPStatus      int                           // último status HTTP da família HTTP*/HTTPS* (HTTPGetStatus)
-	legacyHTTPHeader      string                        // último header de resposta da família HTTP*/HTTPS* (cHeaderGet/cHeaderRet)
-	legacyHTTPError       string                        // último erro HTTP da família HTTP*/HTTPS* (HTTPGetStatus @cError)
-	legacyHTTPUser        string                        // usuário de autenticação HTTP (HTTPSetPass)
-	legacyHTTPPass        string                        // senha de autenticação HTTP (HTTPSetPass)
-	legacyProxyServer     string                        // servidor de proxy HTTP (SetProxy)
-	legacyProxyPort       int                           // porta do proxy HTTP (SetProxy)
-	legacyProxyUser       string                        // usuário do proxy HTTP (SetProxy)
-	legacyProxyPass       string                        // senha do proxy HTTP (SetProxy)
-	legacyNoProxyFor      []string                      // domínios que não usam proxy (SetNoProxyFor), com curingas *
-	wsRestReq             *wsRestReq                    // requisição WSRESTFUL clássica em curso nesta VM (nil fora de dispatch REST)
-	restReq               *rest.Request                 // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
-	leva4                 *leva4State                   // estado das funções da leva 4 (PswSeek...)
-	leva5Impr *imprEstado // impressão MSCB/OLE da leva 5
-	nomes10   map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
-	errorBlock   advplrt.Value // ErrorBlock() desta VM (cada sessão tem o seu)
-	emErrorBlock bool
+	dbFactory             func() DBEngine   // cria um engine próprio por job (StartJob)
+	ownedLocalEngine      DBEngine          // engine local criado pela fábrica DESTA VM-filha — fechado no releaseChild
+	jobs                  sync.WaitGroup    // jobs em background pendentes
+	outWriter             io.Writer         // espelho opcional da saída de console (modo web)
+	curDialog             *webDialog        // MSDIALOG em construção (fase 4 do renderer web)
+	poApp                 *poAppState       // PoApp corrente (componentes PO-UI, poui*.go)
+	globals               []advplrt.Value   // locais do frame principal (Run): globais do arquivo
+	debugger              *Debugger         // hook opcional (advplc debug); nil em execução normal
+	fileHandles           map[int]*os.File  // handles abertos por FOpen/FCreate
+	nextFH                int               // próximo handle a distribuir
+	lastFError            int               // último erro de IO (FError())
+	httpLastBody          string            // último corpo de resposta HTTP (FWHttpBody)
+	httpLastStatus        int               // último status HTTP (FWHttpStatus)
+	httpLastError         string            // último erro HTTP (FWHttpError)
+	httpTimeoutSec        int               // timeout em segundos p/ próxima requisição HTTP (FWHTTPTIMEOUT), 0 = default (30s)
+	httpHeaders           map[string]string // headers custom aplicados às próximas requisições HTTP (FWHTTPHEADER), até FWHTTPCLEARHEADERS
+	legacyHTTPStatus      int               // último status HTTP da família HTTP*/HTTPS* (HTTPGetStatus)
+	legacyHTTPHeader      string            // último header de resposta da família HTTP*/HTTPS* (cHeaderGet/cHeaderRet)
+	legacyHTTPError       string            // último erro HTTP da família HTTP*/HTTPS* (HTTPGetStatus @cError)
+	legacyHTTPUser        string            // usuário de autenticação HTTP (HTTPSetPass)
+	legacyHTTPPass        string            // senha de autenticação HTTP (HTTPSetPass)
+	legacyProxyServer     string            // servidor de proxy HTTP (SetProxy)
+	legacyProxyPort       int               // porta do proxy HTTP (SetProxy)
+	legacyProxyUser       string            // usuário do proxy HTTP (SetProxy)
+	legacyProxyPass       string            // senha do proxy HTTP (SetProxy)
+	legacyNoProxyFor      []string          // domínios que não usam proxy (SetNoProxyFor), com curingas *
+	wsRestReq             *wsRestReq        // requisição WSRESTFUL clássica em curso nesta VM (nil fora de dispatch REST)
+	restReq               *rest.Request     // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
+	leva4                 *leva4State       // estado das funções da leva 4 (PswSeek...)
+	leva5Impr             *imprEstado       // impressão MSCB/OLE da leva 5
+	nomes10               map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
+	errorBlock            advplrt.Value     // ErrorBlock() desta VM (cada sessão tem o seu)
+	emErrorBlock          bool
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
@@ -2289,29 +2289,31 @@ var nativeHeritageNames = map[string]string{
 	// MSDIALOG fora de propósito: o estado webDialog nasce na função nativa
 	// MSDIALOG() (e prende v.curDialog), não existe fábrica para subclasse —
 	// `Class X FROM MSDIALOG` não teria como receber obj.Native viável.
-	"LLM":               "LLM",
-	"MCPSERVER":         "MCPServer",
-	"WSRESTSERVER":      "WSRestServer",
-	"TMAILMESSAGE":      "TMailMessage",
-	"DBCONNECTION":      "DbConnection",
-	"TENSOR":            "Tensor",
-	"VARIABLE":          "Variable",
-	"SGD":               "SGD",
-	"ADAM":              "Adam",
-	"LINEAR":            "Linear",
-	"EMBEDDING":         "Embedding",
-	"TRUNDLL":           "TRunDll",
-	"TPBKDF2":           "TPBKDF2",
-	"TJWT":              "TJWT",
-	"TAMQP":             "TAMQP",
-	"THASHMAP":          "THASHMAP",
-	"TJSONPARSER":       "TJSONPARSER",
-	"TUNICODE":          "TUNICODE",
-	"TFTPCLIENT":        "TFTPCLIENT",
-	"TGRPC":             "TGRPC",
-	"FWTOTVSLINKCLIENT": "FWTOTVSLINKCLIENT",
-	"GRPCSERVER":        "GRPCSERVER",
-	"ERRORCLASS":        "ErrorClass",
+	"LLM":                 "LLM",
+	"MCPSERVER":           "MCPServer",
+	"WSRESTSERVER":        "WSRestServer",
+	"TMAILMESSAGE":        "TMailMessage",
+	"DBCONNECTION":        "DbConnection",
+	"FWEXECSTATEMENT":     "FWExecStatement",
+	"FWPREPAREDSTATEMENT": "FWPreparedStatement",
+	"TENSOR":              "Tensor",
+	"VARIABLE":            "Variable",
+	"SGD":                 "SGD",
+	"ADAM":                "Adam",
+	"LINEAR":              "Linear",
+	"EMBEDDING":           "Embedding",
+	"TRUNDLL":             "TRunDll",
+	"TPBKDF2":             "TPBKDF2",
+	"TJWT":                "TJWT",
+	"TAMQP":               "TAMQP",
+	"THASHMAP":            "THASHMAP",
+	"TJSONPARSER":         "TJSONPARSER",
+	"TUNICODE":            "TUNICODE",
+	"TFTPCLIENT":          "TFTPCLIENT",
+	"TGRPC":               "TGRPC",
+	"FWTOTVSLINKCLIENT":   "FWTOTVSLINKCLIENT",
+	"GRPCSERVER":          "GRPCSERVER",
+	"ERRORCLASS":          "ErrorClass",
 }
 
 // bcClassInfo localiza uma classe de bytecode pelo nome, sem diferenciar
@@ -2693,6 +2695,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callTMailMessageMethod(obj, upperMethod, args)
 	case "DbConnection":
 		return v.callDbConnectionMethod(obj, upperMethod, args)
+	case "FWExecStatement", "FWPreparedStatement":
+		return v.callL6StmtMethod(obj, upperMethod, args)
 	case "Tensor":
 		return v.callTensorMethod(obj, upperMethod, args)
 	case "Variable":
@@ -3021,6 +3025,10 @@ func (v *VM) builtinNativeObject(upperName string) (*advplrt.ObjectValue, bool) 
 		return newTMailMessageObject(), true
 	case "DBCONNECTION":
 		return newDbConnectionObject(), true
+	case "FWEXECSTATEMENT":
+		return newFWExecStatementObject(), true
+	case "FWPREPAREDSTATEMENT":
+		return newFWPreparedStatementObject(), true
 	case "TENSOR":
 		return newTensorObject(), true
 	case "VARIABLE":

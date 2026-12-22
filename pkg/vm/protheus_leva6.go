@@ -11,5 +11,6 @@ func (v *VM) registerLeva6Natives(n map[string]nativeFn) {
 	v.registerLeva6Impr(n)
 	v.registerLeva6Sistema(n)
 	v.registerLeva6Motor(n)
+	v.registerLeva6Resto(n)
 	v.registerLeva6Conviv(n) // depois das versões locais, que viram o caminho sem License Server
 }
