@@ -531,6 +531,14 @@ func (e *SQLiteEngine) FieldPos(field string) int {
 	return 0
 }
 
+// FieldName devolve o nome do campo na posição 1-based ("" fora da faixa).
+func (e *SQLiteEngine) FieldName(pos int) string {
+	if pos < 1 || pos > len(e.columns) {
+		return ""
+	}
+	return e.columns[pos-1].name
+}
+
 // RecCount returns the total number of records in the current work area
 // Thread-safe via read-only lock (CWE-362)
 func (e *SQLiteEngine) RecCount() int {

@@ -1297,13 +1297,25 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(alias), nil
 		},
 		"USED": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.False, nil
+			return advplrt.NewBool(v.dbEngine != nil && v.currentAlias != ""), nil
 		},
 		"FIELDGET": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			name := v.campoPorPosicao(getArg(args, 0))
+			if name == "" {
+				return advplrt.Nil, nil
+			}
+			return v.dbEngine.FieldGet(name)
 		},
 		"FIELDPUT": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			name := v.campoPorPosicao(getArg(args, 0))
+			if name == "" {
+				return advplrt.Nil, nil
+			}
+			val := getArg(args, 1)
+			if err := v.dbEngine.FieldPut(name, val); err != nil {
+				return advplrt.Nil, err
+			}
+			return val, nil
 		},
 		"FIELDPOS": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
@@ -1313,7 +1325,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewNumber(0), nil
 		},
 		"FIELDNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return advplrt.NewString(v.campoPorPosicao(getArg(args, 0))), nil
 		},
 		"XFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString(""), nil

@@ -490,6 +490,14 @@ func (e *RemoteSQLEngine) FieldPos(field string) int {
 	return 0
 }
 
+// FieldName devolve o nome do campo na posição 1-based ("" fora da faixa).
+func (e *RemoteSQLEngine) FieldName(pos int) string {
+	if pos < 1 || pos > len(e.columns) {
+		return ""
+	}
+	return e.columns[pos-1].name
+}
+
 func (e *RemoteSQLEngine) RecCount() int {
 	e.recordsMutex.RLock()
 	defer e.recordsMutex.RUnlock()

@@ -1616,6 +1616,22 @@ func (e *DbapiSQLEngine) RecallRecord() error {
 	return err
 }
 
+// FieldName devolve o nome do campo na posição 1-based ("" fora da faixa).
+func (e *DbapiSQLEngine) FieldName(pos int) string {
+	if e.waRemote > 0 {
+		for name, idx := range e.waIdx {
+			if idx == pos {
+				return name
+			}
+		}
+		return ""
+	}
+	if pos < 1 || pos > len(e.columns) {
+		return ""
+	}
+	return e.columns[pos-1].name
+}
+
 func (e *DbapiSQLEngine) FieldPos(field string) int {
 	field = strings.ToUpper(field)
 	if e.waRemote > 0 {
