@@ -130,3 +130,103 @@ User Function T()
 Return
 `, "2", "1", "O", "b", "U", "A", "2", "O", "U", "U", "O", "U", "U")
 }
+
+// TXMLManager: valores medidos no Protheus (sonda XP6SIS3/XP6SIS4).
+func TestLeva6SisTXMLManagerDOM(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    Local oT := TXMLManager():New()
+    Local cX := '<?xml version="1.0"?><raiz a="1"><it id="1">A</it><it id="2">B</it><x><y>Z</y></x></raiz>'
+    ConOut(cValToChar(oT:Parse(cX)))
+    ConOut("<" + oT:Error() + "><" + oT:Warning() + ">")
+    ConOut(oT:cName + "|" + oT:cPath + "|" + oT:cText)
+    ConOut(cValToChar(oT:DomChildCount()))
+    ConOut(cValToChar(oT:DomHasChildNode()))
+    ConOut(cValToChar(oT:DomChildNode()))
+    ConOut(oT:cName + "|" + oT:cPath + "|" + oT:cText)
+    ConOut(cValToChar(oT:DomHasPrevNode()))
+    ConOut(cValToChar(oT:DomHasAtt()))
+    ConOut(oT:DomGetAtt("id"))
+    ConOut(oT:DomGetAttArray()[1][1] + "=" + oT:DomGetAttArray()[1][2])
+    ConOut(cValToChar(Len(oT:DomGetChildArray())))
+    ConOut(cValToChar(oT:DomNextNode()))
+    ConOut(oT:cName + "|" + oT:cPath + "|" + oT:cText)
+    ConOut(cValToChar(oT:DomNextNode()))
+    ConOut(cValToChar(oT:DomNextNode()))
+    ConOut(cValToChar(oT:DomHasNextNode()))
+    ConOut(oT:cName + "|" + oT:cPath)
+    ConOut(cValToChar(oT:DomPrevNode()))
+    ConOut(oT:cPath)
+    ConOut(cValToChar(oT:DomParentNode()))
+    ConOut(cValToChar(oT:DomParentNode()))
+    ConOut(oT:cName)
+    ConOut(cValToChar(oT:Parse("<a><b></a>")))
+    ConOut(cValToChar(oT:Parse("")))
+Return
+`, ".T.", "<><>", "raiz|/raiz|A", "3", ".T.", ".T.", "it|/raiz/it[1]|A", ".F.", ".T.", "1", "id=1", "0",
+		".T.", "it|/raiz/it[2]|B", ".T.", ".F.", ".F.", "x|/raiz/x", ".T.", "/raiz/it[2]", ".T.", ".F.", "raiz", ".F.", ".F.")
+}
+
+func TestLeva6SisTXMLManagerXPath(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    Local oT := TXMLManager():New()
+    Local cX := '<?xml version="1.0"?><raiz a="1"><it id="1">A</it><it id="2">B</it><x><y>Z</y></x></raiz>'
+    oT:Parse(cX)
+    ConOut(cValToChar(oT:XPathHasNode("/raiz")))
+    ConOut(cValToChar(oT:XPathHasNode("/raiz/x/y")))
+    ConOut(cValToChar(oT:XPathHasNode("/raiz/it")))
+    ConOut(cValToChar(oT:XPathHasNode("/raiz/zz")))
+    ConOut(cValToChar(oT:XPathHasNode("//y")))
+    ConOut(oT:XPathGetNodeValue("//y"))
+    ConOut(oT:XPathGetNodeValue("/raiz/it"))
+    ConOut(oT:XPathGetNodeValue("/raiz/it[2]"))
+    ConOut(oT:XPathGetNodeValue("/raiz/it[last()]"))
+    ConOut(oT:XPathGetNodeValue("/raiz"))
+    ConOut("<" + oT:XPathGetNodeValue("/raiz/@a") + ">")
+    ConOut("<" + oT:XPathGetNodeValue("/raiz/zz") + ">")
+    ConOut(cValToChar(oT:XPathChildCount("/raiz")))
+    ConOut(cValToChar(oT:XPathChildCount("/raiz/it")))
+    ConOut(cValToChar(oT:XPathChildCount("/raiz/zz")))
+    ConOut(oT:XPathGetAtt("/raiz", "a"))
+    ConOut(oT:XPathGetAtt("/raiz/it[2]", "id"))
+    ConOut("<" + oT:XPathGetAtt("/raiz", "zz") + ">")
+    ConOut(cValToChar(Len(oT:XPathGetAttArray("/raiz/it"))))
+    ConOut(oT:XPathGetAttArray("/raiz")[1][1] + "=" + oT:XPathGetAttArray("/raiz")[1][2])
+    ConOut(cValToChar(Len(oT:XPathGetChildArray("/raiz"))))
+    ConOut(oT:XPathGetChildArray("/raiz")[1][1] + "|" + oT:XPathGetChildArray("/raiz")[1][2] + "|" + oT:XPathGetChildArray("/raiz")[1][3])
+    ConOut(cValToChar(oT:XPathAddNode("/raiz/zz", "q", "")))
+    ConOut(cValToChar(oT:XPathAddNode("/raiz/x", "w", "1")))
+    ConOut(cValToChar(oT:XPathAddNode("/raiz/x", "w", "2")))
+    ConOut(cValToChar(oT:XPathChildCount("/raiz/x")))
+    ConOut(cValToChar(oT:XPathSetNode("/raiz/x/w", "w", "9")))
+    ConOut(oT:XPathGetNodeValue("/raiz/x/w"))
+    ConOut(cValToChar(oT:XPathAddNode("/raiz", "n:t", "")))
+    ConOut(cValToChar(oT:XPathAddAtt("/raiz/x", "k", "v")))
+    ConOut(cValToChar(oT:XPathSetAtt("/raiz/x", "k", "z")))
+    ConOut(oT:XPathGetAtt("/raiz/x", "k"))
+    ConOut(StrTran(oT:Save2String(), Chr(10), "\n"))
+    ConOut(cValToChar(oT:XPathDelAtt("/raiz/x", "k")))
+    ConOut(cValToChar(oT:XPathDelNode("/raiz/x")))
+    ConOut(cValToChar(oT:XPathHasNode("/raiz/x")))
+Return
+`, ".T.", ".T.", ".F.", ".F.", ".T.", "Z", "A", "B", "B", "A", "<>", "<>", "3", "-1", "-1", "1", "2", "<>", "0", "a=1", "3",
+		"it|/raiz/it[1]|A", ".F.", ".T.", ".T.", "3", ".F.", "1", ".T.", ".T.", ".T.", "z",
+		`<?xml version="1.0"?>\n<raiz a="1"><it id="1">A</it><it id="2">B</it><x k="z"><y>Z</y><w>1</w><w>2</w></x><n:t/></raiz>\n`,
+		".T.", ".T.", ".F.")
+}
+
+func TestLeva6SisTXMLManagerNamespace(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    Local oT := TXMLManager():New()
+    oT:Parse('<a xmlns="urn:x"><b>1</b></a>')
+    ConOut(cValToChar(oT:XPathHasNode("/a/b")))
+    ConOut(cValToChar(oT:XPathRegisterNs("x", "urn:x")))
+    ConOut(cValToChar(oT:XPathHasNode("/x:a/x:b")))
+    ConOut(oT:XPathGetNodeValue("/x:a/x:b"))
+    ConOut(cValToChar(Len(oT:XPathGetRootNsList())))
+    ConOut(oT:XPathGetRootNsList()[1][1] + "|" + oT:XPathGetRootNsList()[1][2])
+Return
+`, ".F.", ".T.", ".T.", "1", "1", "xmlns|urn:x")
+}
