@@ -395,4 +395,5 @@ func (v *VM) registerLeva6Dic(n map[string]nativeFn) {
 		return l6Bool(mask == "" || strings.HasPrefix(mask, cod)), nil
 	}
 	v.registerLeva6DicB(n)
+	v.registerLeva6DicC(n)
 }

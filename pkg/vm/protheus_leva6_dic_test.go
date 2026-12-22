@@ -13,6 +13,7 @@ Static Function Dic6()
     TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO,X3_ORDEM,X3_CAMPO,X3_TIPO,X3_TAMANHO,X3_DECIMAL,X3_TITULO,X3_DESCRIC,X3_PICTURE,X3_F3,X3_USADO,X3_RESERV,X3_RELACAO,X3_CBOX) VALUES ('SA1','03','A1_ULTCOM','D',8,0,'Ult.Compra','Ultima Compra','','','" + cUso + "','    xx x        ','','')")
     TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO,X3_ORDEM,X3_CAMPO,X3_TIPO,X3_TAMANHO,X3_DECIMAL,X3_TITULO,X3_DESCRIC,X3_PICTURE,X3_F3,X3_USADO,X3_RESERV,X3_RELACAO,X3_CBOX) VALUES ('SA1','04','A1_EST','C',2,0,'Estado','Estado','@!','12','" + cUso + "','     x          ','','')")
     TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO,X3_ORDEM,X3_CAMPO,X3_TIPO,X3_TAMANHO,X3_DECIMAL,X3_TITULO,X3_DESCRIC,X3_PICTURE,X3_F3,X3_USADO,X3_RESERV,X3_RELACAO,X3_CBOX) VALUES ('SA1','05','A1_PESSOA','C',1,0,'Pessoa','Tipo de pessoa','','','" + cUso + "','','','F=Fisica;J=Juridica')")
+    TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO,X3_ORDEM,X3_CAMPO,X3_TIPO,X3_TAMANHO,X3_DECIMAL,X3_TITULO,X3_DESCRIC,X3_PICTURE,X3_F3,X3_USADO,X3_RESERV,X3_RELACAO,X3_CBOX) VALUES ('SA1','06','A1_NOME','C',10,0,'Nome','Nome','@!','','" + cUso + "','     xx         ','','')")
     TCSqlExec("CREATE TABLE SX2 (X2_CHAVE TEXT, X2_ARQUIVO TEXT, X2_NOME TEXT, X2_MODO TEXT, X2_UNICO TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
     TCSqlExec("INSERT INTO SX2 (X2_CHAVE,X2_ARQUIVO,X2_NOME,X2_MODO,X2_UNICO) VALUES ('SA1','SA1990','Clientes','C','A1_FILIAL+A1_COD+A1_LOJA')")
     TCSqlExec("CREATE TABLE SX6 (X6_FIL TEXT, X6_VAR TEXT, X6_TIPO TEXT, X6_CONTEUD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
@@ -167,6 +168,88 @@ Return
 		".T..T.\n" +
 		"ERROUU.F."
 	// as linhas "[HELP] ..." do FWAlertHelp/ShowHelp saem direto no stdout
+	if out != want {
+		t.Fatalf("saida inesperada:\n%s", out)
+	}
+}
+
+// aHeader/aCols: 17 posições por campo e as colunas WT no fim (medido no SA1).
+func TestLeva6DicGdMonta(t *testing.T) {
+	out := rodaComBanco(t, leva6Dic+`
+User Function T()
+    Local nU := 0
+    Local aV := {}
+    Local aVi := {}
+    Local aR := {}
+    Local aH
+    Local aC
+    Dic6()
+    aH := GdMontaHeader(@nU, @aV, @aVi, "SA1", {"A1_COD", "A1_LC", "A1_ULTCOM", "ZZ_NAO"}, .F., .F., .F., .T., .F.)
+    ConOut(cValToChar(Len(aH)) + cValToChar(nU) + cValToChar(Len(aV)) + cValToChar(Len(aVi)) + cValToChar(Len(aH[1])))
+    ConOut(aH[1][1] + "|" + aH[1][2] + "|" + aH[1][3] + "|" + cValToChar(aH[1][4]) + "|" + cValToChar(aH[1][5]) + "|" + aH[1][8] + "|" + cValToChar(aH[1][17]) + "|" + cValToChar(aH[2][17]) + "|" + cValToChar(aH[2][5]))
+    ConOut(aH[4][1] + "|" + aH[4][2] + "|" + cValToChar(aH[4][4]) + "|" + aH[4][8] + "|" + aH[4][9] + "|" + aH[4][10] + "|" + aH[5][2] + "|" + cValToChar(aH[5][4]) + "|" + aH[5][8] + "|" + cValToChar(aV[1]) + cValToChar(aVi[2]))
+    aH := GdMontaHeader(@nU, @aV, @aVi, "SA1", {"A1_COD"}, .F., .T., .F., .T., .F.)
+    ConOut(cValToChar(Len(aH)) + cValToChar(nU) + cValToChar(Len(aV)))
+    aH := GdMontaHeader(@nU, @aV, @aVi, "ZZZ", {}, .F., .F., .F., NIL, .T.)
+    ConOut(cValToChar(Len(aH)) + cValToChar(nU))
+    aH := GdMontaHeader(@nU, @aV, @aVi, "SA1", {"A1_COD", "A1_LC", "A1_ULTCOM"}, .F., .F., .F., .T., .F.)
+    aC := GdMontaCols(@aH, @nU, @aV, @aVi, "SA1", NIL, @aR, NIL, NIL, NIL, NIL, .F., .F., .T.)
+    ConOut(cValToChar(Len(aC)) + cValToChar(Len(aR)) + cValToChar(Len(aC[1])) + "[" + aC[1][1] + "]" + cValToChar(aC[1][2]) + DtoS(aC[1][3]) + "|" + aC[1][4] + cValToChar(aC[1][5]) + cValToChar(aC[1][6]))
+    TCSqlExec("CREATE TABLE SIX (INDICE TEXT, ORDEM TEXT, CHAVE TEXT)")
+    TCSqlExec("INSERT INTO SIX VALUES ('SA1','1','A1_FILIAL+A1_COD')")
+    TCSqlExec("CREATE TABLE SA1 (A1_FILIAL TEXT, A1_COD TEXT, A1_LC REAL, A1_ULTCOM TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SA1 (A1_FILIAL,A1_COD,A1_LC,A1_ULTCOM) VALUES ('01','000001',10.5,'20260101'), ('01','000002',20,'20260102'), ('01','000003',30,'20260103'), ('02','000009',1,'')")
+    aC := GdMontaCols(@aH, @nU, @aV, @aVi, "SA1", NIL, @aR, "SA1", "01NAOEXISTE", NIL, NIL, .T., .F., .F.)
+    ConOut(cValToChar(Len(aC)) + cValToChar(Len(aR)))
+    DbSelectArea("SA1")
+    DbSetOrder(1)
+    ConOut(cValToChar(DbSeek("01")) + cValToChar(DbSeek("01000002")) + cValToChar(Eof()))
+    aC := GdMontaCols(@aH, @nU, @aV, @aVi, "SA1", NIL, @aR, "SA1", "01", NIL, NIL, .T., .F., .F.)
+    ConOut(cValToChar(Len(aC)) + cValToChar(Len(aR)) + "|" + aC[1][1] + cValToChar(aC[1][2]) + "|" + aC[3][1] + cValToChar(aC[3][2]) + "|" + aC[2][4] + cValToChar(aC[2][5]) + cValToChar(aC[2][6]) + cValToChar(aR[1]) + cValToChar(aR[3]))
+Return
+`)
+	want := "552217\n" +
+		"Codigo|A1_COD|@!|6|0|C|.T.|.F.|2\n" +
+		"Alias WT|A1_ALI_WT|3|C|SA1|V|A1_REC_WT|10|N|A1_ALI_WTA1_REC_WT\n" +
+		"110\n" +
+		"00\n" +
+		"106[      ]0        |SA10.F.\n" +
+		"10\n" +
+		".T..T..F.\n" +
+		"33|00000110.5|00000330|SA12.F.13"
+	if out != want {
+		t.Fatalf("saida inesperada:\n%s", out)
+	}
+}
+
+func TestLeva6DicRunTrigger(t *testing.T) {
+	out := rodaComBanco(t, leva6Dic+`
+User Function T()
+    Private aHeader := {{"x", "A1_COD", "", 6, 0}, {"y", "A1_NOME", "", 10, 0}}
+    Private aCols := {{"AB", "ZZ", .F.}}
+    Private N := 1
+    Dic6()
+    TCSqlExec("INSERT INTO SX7 (X7_CAMPO,X7_SEQUENC,X7_REGRA,X7_CDOMIN,X7_TIPO,X7_SEEK,X7_ALIAS,X7_ORDEM,X7_CHAVE,X7_CONDIC) VALUES ('A1_LC','001','M->A1_LC * 2','A1_ULTCOM','P','N','',0,'',''), ('A1_LC','002','''nao''','A1_EST','P','N','',0,'','.F.')")
+    Private M->A1_COD := "123"
+    Private M->A1_NOME := "ZZZ"
+    Private M->A1_LC := 5
+    Private M->A1_ULTCOM := 0
+    Private M->A1_EST := "SP"
+    RunTrigger(1, NIL, NIL, NIL, "A1_COD")
+    ConOut("[" + M->A1_NOME + "]" + cValToChar(Len(M->A1_NOME)))
+    M->A1_NOME := "ZZZ"
+    RunTrigger(1, NIL, NIL, "A1_COD")
+    RunTrigger(0, NIL, NIL, NIL, "A1_COD")
+    RunTrigger(1, NIL, NIL, NIL, "A1_NAOEX")
+    ConOut(M->A1_NOME)
+    RunTrigger(1, NIL, NIL, NIL, "A1_LC")
+    ConOut(cValToChar(M->A1_ULTCOM) + M->A1_EST)
+    RunTrigger(2, 1, NIL, NIL, "A1_COD")
+    ConOut("[" + aCols[1][2] + "]" + cValToChar(Len(aCols[1][2])))
+    ConOut(ValType(EvalTrigger()))
+Return
+`)
+	want := "[X         ]10\nZZZ\n10SP\n[X         ]10\nU"
 	if out != want {
 		t.Fatalf("saida inesperada:\n%s", out)
 	}
