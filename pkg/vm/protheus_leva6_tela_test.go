@@ -145,3 +145,37 @@ Return
 		t.Fatalf("sem interface %q", sem)
 	}
 }
+
+func TestLeva6Modelo2e3(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		clica(0, map[string]string{"A1_COD": "000009", "A1_NOME": "Novo"}),
+		clica(0, map[string]string{"CNOME": "Maria", "NQTD": "3"}),
+		clica(1, nil),
+	}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Local lR
+    Private aHeader := {{"Qtd", "QTD", "", 3, 0, "", "", "N"}}
+    Private aCols := {{5, .F.}, {7, .F.}}
+    Private n := 1
+    Private cNome := Space(10)
+    Private nQtd := 0
+    Private A1_COD := Space(6)
+    Private A1_NOME := Space(20)
+`+l6AxPreparo+`
+    lR := Modelo3("Pedido", "SA1", "SA1", , "AllwaysTrue()", "AllwaysTrue()", 3, 3)
+    ConOut(cValToChar(lR) + " " + A1_COD + "|" + Trim(A1_NOME))
+    lR := Modelo2("Doc", {{"cNome", {10, 5}, "Nome", "C", "@!", "", Nil, .T.}}, {{"nQtd", {10, 5}, "Qtd", "N", "999", "", Nil, .T.}}, {40, 5, 120, 190}, 3, "AllwaysTrue()", "nQtd > 0")
+    ConOut(cValToChar(lR) + " " + Trim(cNome) + "|" + cValToChar(nQtd))
+    lR := Modelo2("Doc", {{"cNome", {10, 5}, "Nome", "C", "@!", "", Nil, .T.}}, {}, {40, 5, 120, 190}, 3)
+    ConOut(cValToChar(lR))
+Return
+`)
+	want := ".T. 000009|Novo\n.T. Maria|3\n.F."
+	if out != want {
+		t.Fatalf("saida %q", out)
+	}
+	if len(ui.specs) != 3 || gridDoSpec(ui.specs[0]) == nil {
+		t.Fatalf("specs %d", len(ui.specs))
+	}
+}
