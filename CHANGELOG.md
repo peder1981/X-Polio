@@ -100,8 +100,6 @@ indicado.
   (`advplc serve`), vindos da sessão do bridge `dbapi.so`.
 
 ### Leva 5 — Limitações conhecidas
-- `MsGetDados`: sem edição de célula; `cLinhaOk`/`cTudoOk` rodam quando o
-  programa chama `LinhaOk()`/`TudoOk()`, não impedem fechar o diálogo.
 - `MSMM`: a quebra de linha é gravada como `\13\10` no `YP_TEXTO`
   (convenção não medida); uma sequência de espaços maior que o pedaço perde
   os espaços do fim do pedaço.
@@ -112,6 +110,87 @@ indicado.
 - `GetUserInfo` devolve só a execução atual.
 - Não medidos: posições 8, 10 a 16 do `AvSX3`, `FWFilialName` com tipo
   diferente de 2, `GetRemoteType` com interface (5), `GetVersao` completo.
+
+### Leva 6 — Added
+Comportamento medido no Protheus real (build 7.00.210324P, Docker) onde
+indicado.
+- **Nomes de função:** User Function e funções do programa valem pelos 10
+  primeiros caracteres, como no RPO do Protheus; aceita as abreviações de
+  funções internas que o Protheus aceita (`SPAC`, `STRZ`, `UPPE`, `RECN`,
+  `TRAN`, `REPLI`, `SUBS`, `DBSELECTAR`...).
+- **Erros:** função inexistente gera o erro capturável do Protheus
+  (`InterFunctionCall: cannot find function X in AppMap`), também dentro de
+  macro. `Recover Using` recebe o valor do `Break(x)`; `ErrorBlock` é por
+  processo e é chamado antes do `Recover`/`Catch`.
+- **Ponte com o Protheus:** função que o X-Polio não tem é executada no
+  Protheus quando `ADVPP_PROTHEUS_REST` aponta o REST do AppServer
+  (`ADVPP_PROTHEUS_USER`/`ADVPP_PROTHEUS_PASS` para Basic auth). O serviço do
+  lado Protheus está em `tools/protheus-ponte/XPOLIOPONTE.tlpp`. Texto,
+  número, lógico, data e array vão e voltam; bloco de código e objeto não.
+- **Convivência com o Protheus:** com `ADVPP_LICENSE_SERVER=host:porta` (e
+  `PROTHEUS_ENVIRONMENT`), `LockByName`/`UnLockByName` e
+  `GetSXENum`/`GetSX8Num`/`ConfirmSX8`/`RollBackSX8` usam o License Server,
+  como o Protheus na configuração padrão: as travas se bloqueiam e os números
+  não se repetem entre X-Polio e Protheus em paralelo.
+- **Sintaxe:** `ALIAS->(campo) := v` e `ALIAS->(&cCampo) := v`, `PREPARE
+  ENVIRONMENT ... USER ... PASSWORD`, abreviação de comando a 4 letras,
+  `. And.` com espaço, `User Web Function`, `class X from Object`, nome que
+  começa com dígito, função TLPP com nome qualificado, `TRY EXCEPTION`,
+  `DEFAULT ::a[n]:b := x`, macro com texto colado (`&cVar.TEXTO`), item
+  vazio em codeblock e cláusulas vazias de `@`.
+- **Banco e áreas:** `FieldGet`/`FieldPut`/`FieldName`/`Used` (eram stubs),
+  `GetArea`/`RestArea` com ordem e registro, `Select`/`Alias(n)` com número
+  de área, `DbCloseArea` fecha de fato, `xFilial`/`FWxFilial` pelo modo de
+  compartilhamento do SX2 e o leiaute do SM0, `FWModeAccess`,
+  `SaveArea1`/`RestArea1`, `RetOrder`, `TCInternal`, `ChkVazio`,
+  `FieldBlock`/`FieldWBlock`, `__DbZap`, `__DbPack`, `InTransaction`,
+  classes `FWExecStatement` e `FWPreparedStatement` (SQL final igual ao do
+  Protheus).
+- **Dicionário:** `RetSX3Box`, `CalcFieldSize`, `FWTamSX3`, `TamSXG`,
+  `X3Obrigat`, `X3Usado`, `ExisteSX6`, `ExistTrigger`, `GdMontaHeader`,
+  `GdMontaCols`, `RunTrigger`, `FWSX1Util`, `FWSX2Util`, `FWSX6Util`,
+  `FWGetSX5`, `FWX3Titulo`, `FWX2Unico` e outras.
+- **Pilha e ambiente:** `ProcName`/`ProcLine`, `Set(n[,x])` com estado,
+  `MakeDir`, `FreeObj`/`FWFreeObj`/`FWFreeArray`/`FWFreeVar`, `MemVarBlock`,
+  `_SetNamedPrvt`/`_SetOwnerPrvt`.
+- **Texto, usuário e sistema:** funções dos grupos texto e usuário,
+  `GlbLock`/`GlbUnlock`/`ClearGlbValue`, `WaitRunSrv` (sem shell),
+  perfil (`OpenProfile`, `RetProfDef`...), `Formula`, `WsClassNew`,
+  `ExistIni`, `__TimeSub`, `TCConType`.
+- **XML:** `XmlParser`/`XmlParserFile` como o Protheus (atributos como
+  `_NOME`, nós repetidos em array, mensagens de erro por referência),
+  `XmlNode2Arr`, `XmlSaveStr`, `XmlChildCount`/`XmlGetChild`/`XmlChildEx`,
+  classe `TXMLManager`.
+- **E-mail e workflow:** `MailSmtpOn`/`MailAuth`/`MailSend`/`MailGetErr`/
+  `MailSmtpOff` com SMTP real (TLS e STARTTLS), comandos `CONNECT SMTP
+  SERVER`, `SEND MAIL`, `GET MAIL ERROR`, `DISCONNECT SMTP SERVER`, classe
+  `TMailManager` e `TMailMessage:Send`, `FTPConnect` e afins, `WFLoadFile`,
+  `WFSaveFile`, `WFNotifyAdmin`, classes `TWFProcess`, `TWFHtml` e
+  `TNewProcess`.
+- **Telas:** `MsGetDados`, `MsGetDB`, `MsMGet`, `Enchoice` e `@ MSGET`
+  gravam o digitado em `M->CAMPO`, no `aCols` e no campo da tabela, com
+  validação de campo e de linha e gatilhos; `AxInclui`/`AxAltera`/
+  `AxVisual`/`AxDeleta`, `Modelo2`/`Modelo3`, `MsBar` (CODE128 e CODE39),
+  `ApMsgNoYes`/`FWAlertYesNo` e afins, e classes visuais (`TBtnBmp2`,
+  `TMeter`, `FWLegend`, `DbTree`...).
+- **Impressão:** `TRPosition` (posiciona a tabela a cada linha do
+  `TReport`), `TRepInUse`, `SetPgEject`, `_PROW`/`_PCOL`/`_DEVPOS`,
+  `PrintOut`, `IsPrinter`, `FWPrinterXlsx`.
+
+### Leva 6 — Limitações conhecidas
+- A ponte chama a função no Protheus sem o contexto de quem chama:
+  variáveis `Private`, `aCols` e a área corrente do X-Polio não vão junto.
+- Convivência pelo DBAccess (Protheus com `LEGACYLOCKBYNAME=0` e
+  `LEGACYAUTONUM=0`) não é usada; o bridge tem os comandos, mas neste build
+  do Protheus o `RpcSetEnv` em job falha nesse modo.
+- `XmlSaveStr` escreve os atributos na ordem do documento; o Protheus usa a
+  ordem de hash do nome.
+- Não medidos no Protheus (seguem a documentação ou o uso): retornos das
+  telas `Ax*`, medidas do `MsBar`, erro em job das classes visuais, o
+  formato do ID de `TWFProcess:Start`, `FInfo` posições 12 e 15 a 29.
+- Não implementadas: `SPF_*`, `__DbApp`, `__Quit`, `ApOleClient` real,
+  `MPUserAccount`, `FWTableAtt`, `JobInfo` (devolve vazio), `FWPrintSetup` e
+  `TAvPrinter` (não existem no RPO medido).
 
 ## [6.2.0] - 2026-12-21
 
