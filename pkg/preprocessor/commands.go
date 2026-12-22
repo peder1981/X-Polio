@@ -42,6 +42,7 @@ import "strings"
 type commandRule struct {
 	pattern []patToken
 	result  string
+	exact   bool // #xcommand/#xtranslate: palavra exata, sem abreviatura de 4 letras
 }
 
 type patTokenKind int
@@ -67,7 +68,7 @@ type patToken struct {
 // uma string literal do resultado quebraria isto, mas não ocorre nestas
 // definições reais). Retorna ok=false se não achar "=>" ou o padrão vier
 // vazio.
-func parseCommandDef(def string) (commandRule, bool) {
+func parseCommandDef(def string, exact bool) (commandRule, bool) {
 	idx := strings.Index(def, "=>")
 	if idx < 0 {
 		return commandRule{}, false
@@ -85,7 +86,7 @@ func parseCommandDef(def string) (commandRule, bool) {
 	if len(pattern) == 0 {
 		return commandRule{}, false
 	}
-	return commandRule{pattern: pattern, result: resStr}, true
+	return commandRule{pattern: pattern, result: resStr, exact: exact}, true
 }
 
 // compilePattern tokeniza uma string de padrão em literais/marcadores/
@@ -298,14 +299,14 @@ type matchResult struct {
 // `[<sayClauses,...>] VTGET ...`: o marcador de lista dentro do grupo tem de
 // parar em "VTGET", que só o chamador conhece). Retorna o número de tokens
 // consumidos e as capturas, ou ok=false se não bateu.
-func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (int, matchResult, bool) {
+func matchPattern(pattern []patToken, srcTokens []string, outerStops []string, exact bool) (int, matchResult, bool) {
 	res := matchResult{vars: map[string]string{}, flags: map[string]bool{}, repeatOpt: -1}
 	pos := 0
 	for pi := 0; pi < len(pattern); pi++ {
 		pt := pattern[pi]
 		switch pt.kind {
 		case patLit:
-			if pos >= len(srcTokens) || !kwMatch(srcTokens[pos], pt.text) {
+			if pos >= len(srcTokens) || !kwMatch(srcTokens[pos], pt.text, exact) {
 				return 0, res, false
 			}
 			pos++
@@ -345,7 +346,7 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (
 					g := run[gi]
 					if len(g.flagLits) > 0 && len(g.sub) == 1 {
 						// grupo é só uma flag: "[<nome: LIT[, LIT...]>]"
-						if pos < len(srcTokens) && matchesAnyFold(srcTokens[pos], g.flagLits) {
+						if pos < len(srcTokens) && matchesAnyFold(srcTokens[pos], g.flagLits, exact) {
 							res.flags[g.flagName] = true
 							res.vars[g.flagName] = srcTokens[pos]
 							pos++
@@ -357,10 +358,10 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (
 					// grupo genérico: só tenta se um literal de abertura
 					// dele aparecer na posição atual.
 					openLits := firstLiterals(g.sub)
-					if len(openLits) > 0 && (pos >= len(srcTokens) || !matchesAnyFold(srcTokens[pos], openLits)) {
+					if len(openLits) > 0 && (pos >= len(srcTokens) || !matchesAnyFold(srcTokens[pos], openLits, exact)) {
 						continue
 					}
-					consumed, subRes, ok := matchPattern(g.sub, srcTokens[pos:], runStops)
+					consumed, subRes, ok := matchPattern(g.sub, srcTokens[pos:], runStops, exact)
 					if !ok || consumed == 0 {
 						continue
 					}
@@ -400,7 +401,7 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (
 			// marcador restrito "<nome: LIT1, LIT2>": casa exatamente uma
 			// das palavras, capturando a que casou.
 			if len(pt.flagLits) > 0 {
-				if pos >= len(srcTokens) || !matchesAnyFold(srcTokens[pos], pt.flagLits) {
+				if pos >= len(srcTokens) || !matchesAnyFold(srcTokens[pos], pt.flagLits, exact) {
 					return 0, res, false
 				}
 				res.flags[pt.name] = true
@@ -435,7 +436,7 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (
 						depth--
 					}
 				}
-				if depth == 0 && matchesAnyFold(t, stops) {
+				if depth == 0 && matchesAnyFold(t, stops, exact) {
 					break
 				}
 				pos++
@@ -520,20 +521,21 @@ func nextLiterals(pattern []patToken) []string {
 
 // kwMatch compara a palavra do fonte com o literal do padrão como o
 // pré-processador Clipper: sem diferenciar caixa, e aceitando a palavra
-// abreviada a 4 ou mais letras (`PICT` casa com `PICTURE`).
-func kwMatch(tok, lit string) bool {
+// abreviada a 4 ou mais letras (`PICT` casa com `PICTURE`), exceto em
+// #xcommand/#xtranslate (exact), que exigem a palavra inteira.
+func kwMatch(tok, lit string, exact bool) bool {
 	if strings.EqualFold(tok, lit) {
 		return true
 	}
-	if len(tok) < 4 || len(tok) >= len(lit) || !isWordToken(tok) || !isWordToken(lit) {
+	if exact || len(tok) < 4 || len(tok) >= len(lit) || !isWordToken(tok) || !isWordToken(lit) {
 		return false
 	}
 	return strings.EqualFold(tok, lit[:len(tok)])
 }
 
-func matchesAnyFold(tok string, lits []string) bool {
+func matchesAnyFold(tok string, lits []string, exact bool) bool {
 	for _, l := range lits {
-		if kwMatch(tok, l) {
+		if kwMatch(tok, l, exact) {
 			return true
 		}
 	}
@@ -760,7 +762,7 @@ func (p *Preprocessor) applyCommandRulesDepth(line string, depth int) string {
 	// ganhar). Itera em ordem reversa de definição.
 	for i := len(p.commandRules) - 1; i >= 0; i-- {
 		rule := p.commandRules[i]
-		consumed, res, ok := matchPattern(rule.pattern, tokens, nil)
+		consumed, res, ok := matchPattern(rule.pattern, tokens, nil, rule.exact)
 		if !ok || consumed == 0 {
 			continue
 		}
