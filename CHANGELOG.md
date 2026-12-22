@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.4.0] — 2026-12-22
 
 ### Added
 - **`advplc deploy <fonte...> [--perfil xpolio-deploy.ini] [-I pasta]`:**

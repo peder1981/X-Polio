@@ -118,7 +118,8 @@
 | `run` | Compila e executa um fonte X-Polio | `advplc run programa.prw` |
 | `compile` | Compila para bytecode (.abf JSON) | `advplc compile programa.prw -o out.abf` |
 | `exec` | Executa bytecode já compilado | `advplc exec out.abf` |
-| `check` | Verifica sintaxe sem executar (multi-arquivo) | `advplc check a.prw b.prw c.prw` |
+| `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus | `advplc check a.prw b.prw c.prw` |
+| `deploy` | Roda o `check` e entrega os fontes a um compilador externo descrito num perfil | `advplc deploy a.prw b.prw --perfil xpolio-deploy.ini` |
 | `serve` | Modo web — UI no browser via X-Polio/Angular | `advplc serve programa.prw --port 9000` |
 | `debug` | DAP server para IDE debugging | `advplc debug` (pipe stdin/stdout do editor) |
 | `build` | Build executável standalone | `advplc build programa.prw -o Programa` |
