@@ -67,7 +67,7 @@ func (p *Parser) ignoraOrfao() {
 // NewParser creates a new parser for the given token stream.
 // The defines map contains preprocessor defines for conditional parsing.
 func NewParser(tokens []lexer.Token, fileName string, defines map[string]string) *Parser {
-	tokens = lexer.FilterTokens(tokens)
+	tokens = juntaEndTransaction(lexer.FilterTokens(tokens))
 	return &Parser{
 		tokens:      tokens,
 		pos:         0,
@@ -670,6 +670,7 @@ func (p *Parser) parseFunction(isUser, isStatic bool) (*ast.FunctionDecl, error)
 
 	if p.peek().Type == lexer.TOKEN_LPAREN {
 		p.advance()
+		abre := p.peekAt(-1)
 		for p.peek().Type != lexer.TOKEN_RPAREN && p.peek().Type != lexer.TOKEN_EOF {
 			param, err := p.parseParameter()
 			if err != nil {
@@ -678,7 +679,15 @@ func (p *Parser) parseFunction(isUser, isStatic bool) (*ast.FunctionDecl, error)
 			fn.Params = append(fn.Params, param)
 			if p.peek().Type == lexer.TOKEN_COMMA {
 				p.advance()
+			} else if p.peek().Type != lexer.TOKEN_RPAREN {
+				break
 			}
+		}
+		// Sem ")" o Protheus recusa (C2002 unbalanced parentesis); antes a
+		// linha seguinte virava parâmetro e o check passava.
+		if p.peek().Type != lexer.TOKEN_RPAREN {
+			return nil, fmt.Errorf("lista de parâmetros aberta na linha %d sem ')' (em %s:%d:%d)",
+				abre.Line, p.fileName, abre.Line, abre.Col)
 		}
 		p.advance()
 	}
@@ -713,6 +722,7 @@ func (p *Parser) parseProcedure() (*ast.FunctionDecl, error) {
 
 	if p.peek().Type == lexer.TOKEN_LPAREN {
 		p.advance()
+		abre := p.peekAt(-1)
 		for p.peek().Type != lexer.TOKEN_RPAREN && p.peek().Type != lexer.TOKEN_EOF {
 			param, err := p.parseParameter()
 			if err != nil {
@@ -721,7 +731,15 @@ func (p *Parser) parseProcedure() (*ast.FunctionDecl, error) {
 			fn.Params = append(fn.Params, param)
 			if p.peek().Type == lexer.TOKEN_COMMA {
 				p.advance()
+			} else if p.peek().Type != lexer.TOKEN_RPAREN {
+				break
 			}
+		}
+		// Sem ")" o Protheus recusa (C2002 unbalanced parentesis); antes a
+		// linha seguinte virava parâmetro e o check passava.
+		if p.peek().Type != lexer.TOKEN_RPAREN {
+			return nil, fmt.Errorf("lista de parâmetros aberta na linha %d sem ')' (em %s:%d:%d)",
+				abre.Line, p.fileName, abre.Line, abre.Col)
 		}
 		p.advance()
 	}
@@ -798,7 +816,10 @@ func (p *Parser) parseFunctionBody() ([]ast.Statement, ast.Expression, error) {
 
 		if p.isKeyword(tok, "RETURN") {
 			p.advance()
-			if p.peek().Type != lexer.TOKEN_EOF &&
+			// O valor do Return fica na mesma linha: o que vem na linha de
+			// baixo é outro comando (código morto), nunca o valor — antes um
+			// `ConOut(...)` na linha seguinte virava o valor e era executado.
+			if p.peek().Type != lexer.TOKEN_EOF && p.peek().Line == tok.Line &&
 				p.peek().Type != lexer.TOKEN_SEMICOLON &&
 				p.peek().Type != lexer.TOKEN_AT &&
 				!p.isStatementBoundary(p.peek()) &&
@@ -810,6 +831,22 @@ func (p *Parser) parseFunctionBody() ([]ast.Statement, ast.Expression, error) {
 					return body, nil, err
 				}
 				retExpr = expr
+			}
+			// O que sobra até a próxima função é código morto: o Protheus
+			// compila (a sintaxe tem de valer), mas nunca executa.
+			for p.peek().Type != lexer.TOKEN_EOF && !p.isFunctionBoundary(p.peek()) &&
+				p.peek().Type != lexer.TOKEN_AT { // `@Get(...)` é da próxima função
+				if p.isStatementBoundary(p.peek()) {
+					p.ignoraOrfao()
+					continue
+				}
+				if p.isKeyword(p.peek(), "RETURN") {
+					p.advance()
+					continue
+				}
+				if _, err := p.parseStatement(); err != nil {
+					return body, nil, err
+				}
 			}
 			break
 		}
@@ -1528,4 +1565,23 @@ func (p *Parser) parseOperatorImpl() (*ast.MethodImpl, error) {
 	method.Body = body
 	method.ReturnExpr = retExpr
 	return method, nil
+}
+
+// endTransaction é o token único que substitui `END TRANSACTION`: no
+// Protheus é comando do pré-processador (vira EndTran()), não fechamento de
+// bloco, então não pode fechar If/While/Do Case por ser um `End`.
+const endTransaction = "END TRANSACTION"
+
+func juntaEndTransaction(toks []lexer.Token) []lexer.Token {
+	out := toks[:0:0]
+	for i := 0; i < len(toks); i++ {
+		t := toks[i]
+		if t.Type == lexer.TOKEN_KEYWORD && strings.EqualFold(t.Value, "END") && i+1 < len(toks) &&
+			strings.EqualFold(toks[i+1].Value, "TRANSACTION") && toks[i+1].Line == t.Line {
+			t.Type, t.Value = lexer.TOKEN_IDENT, endTransaction
+			i++
+		}
+		out = append(out, t)
+	}
+	return out
 }

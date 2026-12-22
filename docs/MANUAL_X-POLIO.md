@@ -123,6 +123,14 @@ advplc check a.prw b.prw --format json
 
 Quando o erro tem posição, `line`/`col` trazem linha e coluna e `message` traz o
 texto sem o sufixo de arquivo (é o que o `AdvCodeEditor` usa para marcar o erro).
+
+O `check` recusa o que o compilador do Protheus recusa na estrutura do fonte:
+bloco sem fechamento (`If`, `While`, `For`, `Do Case`, `Begin Sequence`, `Try`)
+dá `If aberto na linha N sem fechamento (EndIf)`, e lista de parâmetros sem `)`
+dá `lista de parâmetros aberta na linha N sem ')'` (no Protheus, C2024 e C2002).
+Aceita o que o Protheus aceita: fechamento abreviado a 4 letras (`EndI`,
+`EndD`, `EndC`, `Retu`, `Othe`), `End Try` e `EndSequence`, `Begin Transaction`
+fechado fora da estrutura em que abriu e código morto depois do `Return`.
 Sem posição reconhecível, só `message`.
 
 Avisos não reprovam o arquivo: o código compila (como no ERP de referência), mas merece
