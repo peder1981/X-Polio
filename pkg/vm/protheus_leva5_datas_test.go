@@ -84,3 +84,28 @@ Return
 		t.Fatalf("saída %q, esperado %q", got, esperado)
 	}
 }
+
+// Valores da segunda medição no Protheus real (revisão da leva 5).
+func TestLeva5DatasMedicao2(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut("x" + Extenso(1200) + "|" + Extenso(1001000) + "|" + Extenso(2500000) + "|" + Extenso(1100))
+    ConOut(Extenso(100) + "|" + Extenso(101) + "|[" + Extenso(0) + "]|[" + Extenso(-5) + "]|" + Extenso(0.01))
+    ConOut(Extenso(1000000000000000) + "|" + Extenso(1000000000) + "|" + Extenso(2000001) + "|" + Extenso(10, .F., 3) + "|" + Extenso(2.5, .T.))
+    ConOut(Extenso(1234.56))
+    ConOut(Modulo11("6") + Modulo11("123456789", 2, 7) + Modulo11("123456789", 2, 9) + cValToChar(Modulo11("12A4")))
+    ConOut(MesExtenso(3) + MesExtenso("03") + MesExtenso(12))
+    ConOut(cValToChar(DateDiffMonth(SToD("20260131"), SToD("20260228"))) + cValToChar(DateDiffYear(SToD("20240229"), SToD("20250228"))))
+Return
+`)
+	want := "x UM MIL E DUZENTOS REAIS| UM MILHAO E UM MIL REAIS| DOIS MILHOES E QUINHENTOS MIL REAIS| UM MIL E CEM REAIS\n" +
+		" CEM REAIS| CENTO E UM REAIS|[]|[]| UM CENTAVO\n" +
+		"  REAIS| UM BILHAO DE REAIS| DOIS MILHOES E UM REAIS| DEZ REAIS| DOIS\n" +
+		" UM MIL, DUZENTOS E TRINTA E QUATRO REAIS E CINQUENTA E SEIS CENTAVOS\n" +
+		"027.F.\n" +
+		"MarcoMarcoDezembro\n" +
+		"10"
+	if out != want {
+		t.Fatalf("saida\n%q\nesperado\n%q", out, want)
+	}
+}

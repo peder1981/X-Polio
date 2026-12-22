@@ -8,6 +8,7 @@ package vm
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 )
 
 var l5Meses = []string{"Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
-	"Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"} // ponytail: grafia "Marco" não confirmada na TDN (consulta indisponível); a medição só cobre Fevereiro.
+	"Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"} // grafia medida no Protheus ("Marco", sem cedilha)
 
 // l5AddMonths soma meses ajustando o dia ao último do mês de destino.
 func l5AddMonths(t time.Time, n int) time.Time {
@@ -78,6 +79,18 @@ func l5Extenso(n int64) string {
 	// grupos de 3 dígitos: 1=MIL, 2=MILHAO, 3=BILHAO, 4=TRILHAO.
 	sing := []string{"", "MIL", "MILHAO", "BILHAO", "TRILHAO"}
 	plur := []string{"", "MIL", "MILHOES", "BILHOES", "TRILHOES"}
+	if n >= 1000000000000000 {
+		return "" // o Protheus não escreve além de trilhões (medido: "  REAIS")
+	}
+	// " E " antes do último grupo quando ele é menor que 100 ou centena
+	// redonda; ", " nos demais (medido: 1234, 1200, 1001000, 2500000, 2000001)
+	ultimo := int64(0)
+	for i := 0; i <= 4; i++ {
+		if g := (n / int64(math.Pow(1000, float64(i)))) % 1000; g != 0 {
+			ultimo = g
+			break
+		}
+	}
 	var b strings.Builder
 	first := true
 	for i := 4; i >= 0; i-- {
@@ -87,8 +100,7 @@ func l5Extenso(n int64) string {
 			continue
 		}
 		if !first {
-			// " E " antes de um trecho até 100; ", " antes do resto maior.
-			if n%(div*1000) <= 100 {
+			if n%div == 0 && (g < 100 || g%100 == 0) && g == ultimo {
 				b.WriteString(" E ")
 			} else {
 				b.WriteString(", ")
@@ -117,6 +129,8 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 			m = int(t.Month())
 		} else if x, ok := getArg(args, 0).(*advplrt.NumberValue); ok {
 			m = int(x.Val)
+		} else if c, ok := getArg(args, 0).(*advplrt.StringValue); ok { // MesExtenso("03")
+			m, _ = strconv.Atoi(strings.TrimSpace(c.Val))
 		}
 		if m < 1 || m > 12 {
 			return str(" "), nil
@@ -199,8 +213,9 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 		}
 		return advplrt.NewNumber(float64(d)), nil
 	}
-	// ponytail: não medido no Protheus — meses/anos completos entre as datas
-	// (contagem pelo dia do mês/ano, sem fração); só o caso 20260101..20260215 foi medido.
+	// DateDiffMonth conta meses de calendário, sem olhar o dia (medido:
+	// 31/01 a 28/02 = 1); DateDiffYear conta anos completos (29/02/2024 a
+	// 28/02/2025 = 0).
 	n["DATEDIFFMONTH"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		a, ok1 := dateArg(args, 0)
 		b, ok2 := dateArg(args, 1)
@@ -209,12 +224,8 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 		}
 		a, b = l5Ordena(a, b)
 		m := (b.Year()-a.Year())*12 + int(b.Month()) - int(a.Month())
-		if b.Day() < a.Day() {
-			m--
-		}
 		return advplrt.NewNumber(float64(m)), nil
 	}
-	// ponytail: não medido no Protheus — mesma regra de DateDiffMonth, em anos.
 	n["DATEDIFFYEAR"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		a, ok1 := dateArg(args, 0)
 		b, ok2 := dateArg(args, 1)
@@ -229,11 +240,12 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 		return advplrt.NewNumber(float64(y)), nil
 	}
 	n["EXTENSO"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		// ponytail: não medido no Protheus — valor negativo ("MENOS") e
-		// quantidade fracionada (lQuantidade) truncados na parte inteira.
+		// medido: zero e negativo devolvem ""; lQuantidade trunca a fração
 		x := advplrt.ToFloat(getArg(args, 0))
-		neg := x < 0
-		total := int64(math.Round(math.Abs(x) * 100))
+		total := int64(math.Round(x * 100))
+		if total <= 0 {
+			return str(""), nil
+		}
 		inteiro, cents := total/100, total%100
 		soQtd := advplrt.ToBool(getArg(args, 1))
 		moeda := 1
@@ -244,7 +256,7 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 		if soQtd {
 			s = l5Extenso(inteiro)
 		} else {
-			// ponytail: não medido no Protheus — moedas além de 1 (REAL) e 2 (DOLAR) usam REAL.
+			// medido: moeda 3 também sai em REAIS
 			nomeInt, nomeIntPl, nomeCent := "REAL", "REAIS", "CENTAVO"
 			if moeda == 2 {
 				nomeInt, nomeIntPl = "DOLAR", "DOLARES"
@@ -261,7 +273,7 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 				if moeda != 2 && inteiro == 1 {
 					p = "UM REAL"
 				}
-				if inteiro > 0 && inteiro%1000000 == 0 {
+				if inteiro > 0 && inteiro%1000000 == 0 && inteiro < 1000000000000000 {
 					p = l5Extenso(inteiro) + " DE " + plural(inteiro, nomeInt, nomeIntPl)
 				}
 				parts = append(parts, p)
@@ -271,26 +283,34 @@ func (v *VM) registerLeva5Datas(n map[string]nativeFn) {
 			}
 			s = strings.Join(parts, " E ")
 		}
-		if neg {
-			s = "MENOS " + s
-		}
 		return str(" " + s), nil
 	}
+	// Modulo11(cNum, [nPesoIni=2], [nPesoFim=9]): pesos da direita para a
+	// esquerda; resto 0 ou 1 dá "0"; letra no número devolve .F. (medido).
 	n["MODULO11"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		num := advplrt.ToString(getArg(args, 0))
-		soma, peso := 0, 2
+		ini, fim := 2, 9
+		if x := getArg(args, 1); !advplrt.IsNil(x) {
+			ini = int(advplrt.ToFloat(x))
+		}
+		if x := getArg(args, 2); !advplrt.IsNil(x) {
+			fim = int(advplrt.ToFloat(x))
+		}
+		if fim < ini {
+			fim = ini
+		}
+		soma, peso := 0, ini
 		for i := len(num) - 1; i >= 0; i-- {
 			c := num[i]
 			if c < '0' || c > '9' {
-				continue // ponytail: não medido no Protheus — caracteres não numéricos são ignorados.
+				return advplrt.False, nil
 			}
 			soma += int(c-'0') * peso
 			peso++
-			if peso > 9 {
-				peso = 2
+			if peso > fim {
+				peso = ini
 			}
 		}
-		// ponytail: resto 0 ou 1 vira "0" (regra 10/11 -> 0 do Modulo 11); os 3 valores medidos batem.
 		resto := soma % 11
 		if resto <= 1 {
 			return str("0"), nil

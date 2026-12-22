@@ -168,6 +168,11 @@ func (v *VM) gridLoad(g *gridState) ([]browseColumn, []map[string]any, error) {
 	}
 	var items []map[string]any
 	if g.array != nil {
+		if g.owner != nil { // o desenho passa linha a linha pelo nAt; volta ao de antes
+			if antes, ok := g.owner.Props["NAT"]; ok {
+				defer g.owner.SetProp("NAT", antes)
+			}
+		}
 		for i := range g.array.Elements {
 			if i >= gridMaxRows {
 				break

@@ -39,25 +39,30 @@ func (v *VM) l5Sx3Row(campo string) (map[string]string, bool, error) {
 	return rows[0], true, nil
 }
 
-// l5Block monta {|| expr}; expressão vazia ou inválida vira {|| .T.}.
-func (v *VM) l5Block(expr string) advplrt.Value {
+// l5Block monta {|| expr}; vazio vira {|| .T.}. Expressão inválida é erro:
+// uma validação quebrada não pode passar a aceitar tudo.
+func (v *VM) l5Block(expr string) (advplrt.Value, error) {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
 		expr = ".T."
 	}
 	b, err := v.evalMacroString("{|| " + expr + "}")
 	if err != nil {
-		b, _ = v.evalMacroString("{|| .T.}")
+		return advplrt.Nil, l4Err("AvSX3: expressão inválida no dicionário (%s): %v", expr, err)
 	}
-	return b
+	return b, nil
 }
 
-func (v *VM) l5Avsx3(campo string) []advplrt.Value {
+func (v *VM) l5Avsx3(campo string) ([]advplrt.Value, error) {
 	s, num := advplrt.NewString, func(f float64) advplrt.Value { return advplrt.NewNumber(f) }
 	r, ok, err := v.l5Sx3Row(campo)
-	if err != nil || !ok {
-		return []advplrt.Value{s("0"), s("C"), num(0), num(0), s("#Erro"), s(""), v.l5Block(""),
-			s(""), num(0), s(""), s(""), s(""), v.l5Block(""), s(""), s("")}
+	if err != nil {
+		return nil, catchable(err)
+	}
+	if !ok {
+		vazio, _ := v.l5Block("")
+		return []advplrt.Value{s("0"), s("C"), num(0), num(0), s("#Erro"), s(""), vazio,
+			s(""), num(0), s(""), s(""), s(""), vazio, s(""), s("")}, nil
 	}
 	g := func(c string) string { return strings.TrimRight(rowGet(r, c), " ") }
 	pic := g("X3_PICTURE")
@@ -65,37 +70,51 @@ func (v *VM) l5Avsx3(campo string) []advplrt.Value {
 	if pic != "" { // ponytail: não medido no Protheus — posição 14 montada como Transform(ALIAS->CAMPO,'pict'); a origem real é desconhecida
 		ini = "Transform(" + g("X3_ARQUIVO") + "->" + strings.ToUpper(strings.TrimSpace(campo)) + ",'" + pic + "')"
 	}
+	valid, err := v.l5Block(g("X3_VALID"))
+	if err != nil {
+		return nil, err
+	}
+	when, err := v.l5Block(g("X3_WHEN"))
+	if err != nil {
+		return nil, err
+	}
 	return []advplrt.Value{
 		s(g("X3_ORDEM")), s(g("X3_TIPO")), num(l4Num(rowGet(r, "X3_TAMANHO"))), num(l4Num(rowGet(r, "X3_DECIMAL"))),
-		s(g("X3_TITULO")), s(pic), v.l5Block(g("X3_VALID")),
+		s(g("X3_TITULO")), s(pic), valid,
 		s(padR(g("X3_F3"), 6)), // ponytail: posições 8, 10, 11, 12, 13, 15 e 16 mapeadas por semelhança com os valores medidos (F3, OBRIGAT, BROWSE, CBOX, WHEN, FOLDER, TRIGGER)
 		num(l4Num(rowGet(r, "X3_NIVEL"))), s(padR(g("X3_OBRIGAT"), 1)), s(g("X3_BROWSE")), s(g("X3_CBOX")),
-		v.l5Block(g("X3_WHEN")), s(ini), s(g("X3_FOLDER")), s(padR(g("X3_TRIGGER"), 1)), s(g("X3_ARQUIVO")),
-	}
+		when, s(ini), s(g("X3_FOLDER")), s(padR(g("X3_TRIGGER"), 1)), s(g("X3_ARQUIVO")),
+	}, nil
 }
 
-func (v *VM) l5Sm0Row(emp, fil string) map[string]string {
+func (v *VM) l5Sm0Row(emp, fil string) (map[string]string, error) {
 	fis := v.sm0Phys()
 	if fis == "" {
-		return nil
+		return nil, nil
 	}
 	have := v.l4Cols(fis)
 	if !have["M0_CODFIL"] {
-		return nil
+		return nil, nil
 	}
 	rows, err := v.l4Rows("SELECT M0_NOME, M0_FILIAL FROM "+fis+" WHERE RTRIM(M0_CODIGO) = ? AND RTRIM(M0_CODFIL) = ?"+notDel(have),
 		strings.TrimSpace(emp), strings.TrimSpace(fil))
-	if err != nil || len(rows) == 0 {
-		return nil
+	if err != nil {
+		return nil, l4Err("SM0: %v", err)
 	}
-	return rows[0]
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return rows[0], nil
 }
 
 func (v *VM) registerLeva5Dic(n map[string]nativeFn) {
 	str := advplrt.NewString
 
 	n["AVSX3"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		a := v.l5Avsx3(getArgString(args, 0, ""))
+		a, err := v.l5Avsx3(getArgString(args, 0, ""))
+		if err != nil {
+			return advplrt.Nil, err
+		}
 		if len(args) > 1 && !advplrt.IsNil(args[1]) {
 			p := int(advplrt.ToFloat(args[1]))
 			if p < 1 || p > len(a) {
@@ -121,9 +140,17 @@ func (v *VM) registerLeva5Dic(n map[string]nativeFn) {
 	n["X3TITULO"] = func(args []advplrt.Value) (advplrt.Value, error) { return corrente("SX3", "X3_TITULO", 12) }
 	n["X3DESCRIC"] = func(args []advplrt.Value) (advplrt.Value, error) { return corrente("SX3", "X3_DESCRIC", 25) }
 	n["X5DESCRI"] = func(args []advplrt.Value) (advplrt.Value, error) { return corrente("SX5", "X5_DESCRI", 0) }
-	// ponytail: não medido no Protheus — X3_USADO é codificado (bits por módulo); aqui qualquer valor não vazio vale .T.
+	// X3Uso(cUsado): o X3_USADO tem 120 posições, 15 grupos de 8 ("x" marca o
+	// início do grupo); o campo é usado quando o último grupo tem alguma
+	// posição marcada além do "x" (regra medida nos 59 campos do SA1 no
+	// Protheus). ponytail: o uso por módulo (nModulo) não é considerado; valor
+	// curto (dicionário fora do padrão) vale .T. se não for vazio.
 	n["X3USO"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.NewBool(strings.TrimSpace(getArgString(args, 0, "")) != ""), nil
+		u := getArgString(args, 0, "")
+		if len(u) >= 120 {
+			return advplrt.NewBool(strings.TrimSpace(u[113:120]) != ""), nil
+		}
+		return advplrt.NewBool(strings.TrimSpace(u) != ""), nil
 	}
 
 	n["TABELA"] = func(args []advplrt.Value) (advplrt.Value, error) {
@@ -167,7 +194,10 @@ func (v *VM) registerLeva5Dic(n map[string]nativeFn) {
 	n["FWSIZEFILIAL"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if have := v.l4Cols("SX3"); have["X3_CAMPO"] && have["X3_TAMANHO"] {
 			rows, err := v.l4Rows("SELECT X3_TAMANHO FROM SX3 WHERE X3_CAMPO LIKE '%_FILIAL%'" + notDel(have))
-			if err == nil && len(rows) > 0 {
+			if err != nil {
+				return advplrt.Nil, l4Err("FWSizeFilial: %v", err)
+			}
+			if len(rows) > 0 {
 				return advplrt.NewNumber(l4Num(rowGet(rows[0], "X3_TAMANHO"))), nil
 			}
 		}
@@ -194,7 +224,10 @@ func (v *VM) registerLeva5Dic(n map[string]nativeFn) {
 	}
 	n["FWFILIALNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		emp, fil := getArgString(args, 0, v.dynStr("CEMPANT")), getArgString(args, 1, v.dynStr("CFILANT"))
-		r := v.l5Sm0Row(emp, fil)
+		r, err := v.l5Sm0Row(emp, fil)
+		if err != nil {
+			return advplrt.Nil, err
+		}
 		if r == nil {
 			return str(""), nil
 		}

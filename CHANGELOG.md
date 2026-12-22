@@ -62,6 +62,57 @@ função no Protheus real (build 7.00.210324P, em container Docker).
 - `GetMark` disputando o mesmo número com outro processo dentro de
   `Begin Transaction` no Postgres invalida a transação (caso raro).
 
+### Leva 5 — Added
+Comportamento medido no Protheus real (build 7.00.210324P, Docker) onde
+indicado.
+- **Datas e texto:** `MesExtenso` (também com caractere, grafia "Marco"),
+  `MesAno`, `FirstDay`, `LastDate`, `DaySum`/`DaySub`, `MonthSum`/`MonthSub`
+  e `YearSum`/`YearSub` (ajustam ao último dia do mês), `DateDiffDay`,
+  `DateDiffMonth` (meses de calendário), `DateDiffYear` (anos completos),
+  `Extenso` (regras de "E" e vírgula, milhão/bilhão "DE REAIS", zero e
+  negativo devolvem vazio, moeda 2 em dólares), `Modulo11` (pesos opcionais;
+  letra devolve `.F.`), `MsDate`, `AlwaysTrue`/`AlwaysFalse`, `Transf`,
+  `Replic`.
+- **Dicionário e filial:** `AvSX3` (17 posições; campo inexistente com
+  "#Erro"), `X3Titulo`, `X3Descric`, `X3Uso` (pelo `X3_USADO` de 120
+  posições), `X5Descri`, `Tabela`, `MsDecimais`, `FWSizeFilial`, `FWCodEmp`,
+  `FWFilial`, `FWFilialName`, `Contar`, `SqlOrder`, `SaveOrd`/`RestOrd`,
+  `DbClearFil`, `MsGoto`.
+- **Utilitários:** `FWJsonSerialize` (data como `Date(<ms>)` da meia-noite
+  UTC), `FWMakeDir`, `MontaDir`, `FWFilExist`, `MsFCreate`, `GetRemoteType`,
+  `GetVersao`, `ExistFunc`, `LastKey`, `ApMsgInfo`/`ApMsgAlert`/`ApMsgStop`,
+  `MsgNoYes`, `GetUserInfo`, `FWWriteProfString`/`FWGetProfString`,
+  `DescFun`, `ConvUm`.
+- **Tela:** `MsGetDados` (sobre `aHeader`/`aCols`, `LinhaOk`/`TudoOk`),
+  `FWDialogModal`, `FWLayer`, `TWBrowse`/`TCBrowse`, `GetWndDefault`,
+  `SysRefresh`, `MsProcTxt`, `FilBrowse`/`EndFilBrw`, `GetDRefresh`.
+- **Impressão:** `Impr`, `AvalImp`, `ReadDriver`, `__PrtThinLine`; etiquetas
+  Zebra `MSCBPrinter`, `MSCBBegin`, `MSCBSay`, `MSCBSayBar`, `MSCBBox`,
+  `MSCBLineH`/`V`, `MSCBEnd`, `MSCBClosePrinter` (gera ZPL em arquivo de
+  spool); Word `OLE_CreateLink`, `OLE_NewFile`, `OLE_SetDocumentVar`,
+  `OLE_UpdateFields`, `OLE_SaveAsFile`, `OLE_PrintFile`, `OLE_CloseFile`,
+  `OLE_CloseLink` sobre modelos `.docx`/`.dotx`, sem precisar do Word.
+- **Motor:** `LockByName`/`UnLockByName` (por processo, como o AppServer;
+  soltas no fim da execução), `MultLock`, `MSMM` (memo no `SYP`) e
+  `GetSX8Num`.
+- **DBAccess:** consultas com parâmetros (bind no servidor, ou literais
+  escapados quando o driver não aceita bind) e o protocolo `webapp`
+  (`advplc serve`), vindos da sessão do bridge `dbapi.so`.
+
+### Leva 5 — Limitações conhecidas
+- `MsGetDados`: sem edição de célula; `cLinhaOk`/`cTudoOk` rodam quando o
+  programa chama `LinhaOk()`/`TudoOk()`, não impedem fechar o diálogo.
+- `MSMM`: a quebra de linha é gravada como `\13\10` no `YP_TEXTO`
+  (convenção não medida); uma sequência de espaços maior que o pedaço perde
+  os espaços do fim do pedaço.
+- `MSCB*` grava o ZPL em arquivo; o envio direto à impressora (porta ou
+  rede) não existe. `OLE_*` não aceita `.dot` binário (Word 97-2003) nem
+  macros.
+- `X3Uso` não considera o uso por módulo (`nModulo`).
+- `GetUserInfo` devolve só a execução atual.
+- Não medidos: posições 8, 10 a 16 do `AvSX3`, `FWFilialName` com tipo
+  diferente de 2, `GetRemoteType` com interface (5), `GetVersao` completo.
+
 ## [6.2.0] - 2026-12-21
 
 Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.

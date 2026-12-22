@@ -10,9 +10,9 @@ import (
 
 // Leva 5 — grupo motor: mutex nomeado, MultLock, memo no SYP e GetSX8Num.
 
-// ponytail: trava nomeada em memória do processo. No Protheus o
-// LockByName também vale só dentro do AppServer (não entre servidores);
-// a trava de quem terminou sem UnLockByName só sai quando o processo acaba.
+// Trava nomeada em memória do processo: no Protheus o LockByName também vale
+// só dentro do AppServer. A de quem terminou sem UnLockByName sai no fim da
+// execução (CloseOwnedConnections).
 var nameLocks = struct {
 	sync.Mutex
 	dono map[string]any
@@ -33,6 +33,16 @@ func releaseNameLock(chave string, dono any) {
 	defer nameLocks.Unlock()
 	if nameLocks.dono[chave] == dono {
 		delete(nameLocks.dono, chave)
+	}
+}
+
+func releaseNameLocksOf(dono any) {
+	nameLocks.Lock()
+	defer nameLocks.Unlock()
+	for k, d := range nameLocks.dono {
+		if d == dono {
+			delete(nameLocks.dono, k)
+		}
 	}
 }
 
@@ -57,12 +67,35 @@ func (v *VM) nameLockKey(args []advplrt.Value) string {
 // ponytail: convenção do Protheus não medida (a base de teste não tem SYP).
 const sypQuebra = `\13\10`
 
+// sypOnde: chave na filial corrente do SYP (como o dbSeek(xFilial("SYP")+cChave)).
+func (v *VM) sypOnde(chave string) (string, []any, error) {
+	fil, err := v.callNat("XFILIAL", advplrt.NewString("SYP"))
+	if err != nil {
+		return "", nil, catchable(err)
+	}
+	cf, af := sqlEqTrim("YP_FILIAL", advplrt.ToString(fil))
+	ck, ak := sqlEqTrim("YP_CHAVE", chave)
+	return cf + " AND " + ck + " AND D_E_L_E_T_ = ' '", append(af, ak...), nil
+}
+
 func (v *VM) sypRows(eng SQLEngine, fis, chave string) ([]map[string]string, error) {
-	return l4Query(eng, "SELECT YP_SEQ, YP_TEXTO FROM "+fis+" WHERE RTRIM(YP_CHAVE) = ? AND D_E_L_E_T_ = ' ' ORDER BY YP_SEQ", strings.TrimSpace(chave))
+	onde, a, err := v.sypOnde(chave)
+	if err != nil {
+		return nil, err
+	}
+	return l4Query(eng, "SELECT YP_SEQ, YP_TEXTO FROM "+fis+" WHERE "+onde+" ORDER BY YP_SEQ", a...)
 }
 
 func (v *VM) sypDelete(eng SQLEngine, fis, chave string) error {
-	return l4Exec(eng, "UPDATE "+fis+" SET D_E_L_E_T_ = '*', R_E_C_D_E_L_ = R_E_C_N_O_ WHERE RTRIM(YP_CHAVE) = ? AND D_E_L_E_T_ = ' '", strings.TrimSpace(chave))
+	onde, a, err := v.sypOnde(chave)
+	if err != nil {
+		return err
+	}
+	set := "D_E_L_E_T_ = '*'"
+	if v.l4Cols(fis)["R_E_C_D_E_L_"] {
+		set += ", R_E_C_D_E_L_ = R_E_C_N_O_"
+	}
+	return l4Exec(eng, "UPDATE "+fis+" SET "+set+" WHERE "+onde, a...)
 }
 
 // msmmLer devolve o memo inteiro, ou a linha nLin quebrada em nTam colunas.
@@ -117,6 +150,13 @@ func (v *VM) msmmGravar(eng SQLEngine, fis, chave, txt string, nTam int, campo s
 		n := nTam
 		if n > len(pedacos) {
 			n = len(pedacos)
+		}
+		// o YP_TEXTO é CHAR e a leitura apara a direita: o pedaço não pode
+		// terminar em espaço, então o corte recua até antes dos espaços (que
+		// começam o pedaço seguinte). ponytail: uma sequência de espaços
+		// maior que nTam perde os que caem no fim do pedaço.
+		for n < len(pedacos) && n > 1 && pedacos[n-1] == ' ' {
+			n--
 		}
 		rec, err := mvcNextRecno(eng, fis)
 		if err != nil {
@@ -183,6 +223,9 @@ func (v *VM) registerLeva5Motor(n map[string]nativeFn) {
 	n["MSMM"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		eng, ok := v.tcSQLEngine()
 		if !ok {
+			if int(advplrt.ToFloat(getArg(args, 4))) == 1 {
+				return advplrt.Nil, l4Err("MSMM: sem banco de dados para gravar o memo")
+			}
 			return advplrt.NewString(""), nil
 		}
 		fis, err := v.mvcPhys("SYP")

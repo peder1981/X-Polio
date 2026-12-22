@@ -11,11 +11,10 @@ import (
 
 // Leva 5 — grupo util.
 
-// utilPath converte o caminho AdvPP ("\") para o separador do SO.
-// ponytail: não medido no Protheus — o X-Polio não tinha conversão
-// central (FILE/FCREATE usam o caminho cru); aqui só troca "\" por "/".
+// utilPath converte o caminho AdvPL para o SO, com a mesma regra das funções
+// de arquivo (normPath: "\" vira "/" e a letra de unidade sai fora do Windows).
 func utilPath(s string) string {
-	return filepath.FromSlash(strings.ReplaceAll(strings.TrimSpace(s), `\`, "/"))
+	return filepath.FromSlash(normPath(strings.TrimSpace(s)))
 }
 
 func (v *VM) registerLeva5Util(n map[string]nativeFn) {
@@ -83,12 +82,26 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 		return v.callNat("GETUSERINFOARRAY")
 	}
 	n["FWWRITEPROFSTRING"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		ok, err := iniSetKey(utilIni(args), getArgString(args, 0, ""), getArgString(args, 1, ""), getArgString(args, 2, ""))
-		return advplrt.NewBool(ok && err == nil), nil
+		ini, err := utilIni(args)
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		ok, err := iniSetKey(ini, getArgString(args, 0, ""), getArgString(args, 1, ""), getArgString(args, 2, ""))
+		if err != nil {
+			return advplrt.Nil, l4Err("FWWriteProfString: %v", err)
+		}
+		return advplrt.NewBool(ok), nil
 	}
 	n["FWGETPROFSTRING"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		val, err := iniGetKey(utilIni(args), getArgString(args, 0, ""), getArgString(args, 1, ""))
-		if err != nil || val == "" {
+		ini, err := utilIni(args)
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		val, err := iniGetKey(ini, getArgString(args, 0, ""), getArgString(args, 1, ""))
+		if err != nil && !os.IsNotExist(err) {
+			return advplrt.Nil, l4Err("FWGetProfString: %v", err)
+		}
+		if val == "" {
 			return advplrt.NewString(getArgString(args, 2, "")), nil
 		}
 		return advplrt.NewString(val), nil
@@ -98,7 +111,7 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 		const nao = "** Nao Cadastrado **"
 		fis, err := v.mvcPhys("SRA")
 		if err != nil {
-			return advplrt.NewString(nao), nil
+			return advplrt.Nil, catchable(err)
 		}
 		cFil, aFil := sqlEqTrim("RA_FILIAL", getArgString(args, 1, ""))
 		cMat, aMat := sqlEqTrim("RA_MAT", getArgString(args, 0, ""))
@@ -115,7 +128,7 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 	n["CONVUM"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		fis, err := v.mvcPhys("SB1")
 		if err != nil {
-			return advplrt.NewNumber(0), nil
+			return advplrt.Nil, catchable(err)
 		}
 		cols := v.l4Cols(fis)
 		q, qa := sqlEqTrim("B1_COD", getArgString(args, 0, ""))
@@ -159,7 +172,7 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 // utilIni: arquivo .ini no diretório de perfil (ADVPP_PROFILE_DIR).
 // ponytail: não medido no Protheus — o Protheus grava em arquivo de perfil
 // do usuário; aqui, <perfil>/ini/<nome>.
-func utilIni(args []advplrt.Value) string {
+func utilIni(args []advplrt.Value) (string, error) {
 	dir := os.Getenv("ADVPP_PROFILE_DIR")
 	if dir == "" {
 		if b, err := os.UserConfigDir(); err == nil {
@@ -168,14 +181,17 @@ func utilIni(args []advplrt.Value) string {
 	}
 	nome := profKeyRe.ReplaceAllString(getArgString(args, 3, "fwprofile.ini"), "_")
 	d := filepath.Join(dir, "ini")
-	_ = os.MkdirAll(d, 0o755)
-	return filepath.Join(d, nome)
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		return "", l4Err("perfil: %v", err)
+	}
+	return filepath.Join(d, nome), nil
 }
 
 func utilJSON(sb *strings.Builder, val advplrt.Value) {
 	switch x := val.(type) {
 	case *advplrt.DateValue:
-		jsonEscalar(sb, "Date("+itoa64(x.Val.UTC().UnixMilli())+")")
+		// meia-noite UTC do dia (medido: a hora do Date() não entra)
+		jsonEscalar(sb, "Date("+itoa64(l5DayNum(x.Val)*86400000)+")")
 	case *advplrt.ObjectValue:
 		sb.WriteByte('{')
 		for i, k := range x.Keys {

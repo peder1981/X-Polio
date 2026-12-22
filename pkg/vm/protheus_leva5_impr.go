@@ -27,21 +27,18 @@ type imprEstado struct {
 	prox int
 }
 
+// imprSeq numera os arquivos de spool (único no processo).
 var (
-	imprMu      sync.Mutex
-	imprEstados = map[*VM]*imprEstado{}
-	imprSeq     int
+	imprMu  sync.Mutex
+	imprSeq int
 )
 
+// imprEst: estado de impressão da VM (no campo da VM: some junto com ela).
 func (v *VM) imprEst() *imprEstado {
-	imprMu.Lock()
-	defer imprMu.Unlock()
-	e := imprEstados[v]
-	if e == nil {
-		e = &imprEstado{ole: map[int]*oleDoc{}}
-		imprEstados[v] = e
+	if v.leva5Impr == nil {
+		v.leva5Impr = &imprEstado{ole: map[int]*oleDoc{}}
 	}
-	return e
+	return v.leva5Impr
 }
 
 // ---------------------------------------------------------------- MSCB
@@ -133,7 +130,7 @@ func (v *VM) registerMSCB(n map[string]nativeFn) {
 			m.qtde = 1
 		}
 		m.lbl = &bytes.Buffer{}
-		m.lbl.WriteString("^XA\n")
+		m.lbl.WriteString("^XA\n^CI28\n") // ^CI28: o texto vai em UTF-8
 		if vel := int(advplrt.ToFloat(getArg(args, 1))); vel > 0 {
 			fmt.Fprintf(m.lbl, "^PR%d\n", vel)
 		}
@@ -205,7 +202,11 @@ func (v *VM) registerMSCB(n map[string]nativeFn) {
 		tipo := zplBarra(getArgString(args, 4, ""))
 		fmt.Fprintf(m.lbl, "^FO%d,%d\n", m.dots(advplrt.ToFloat(getArg(args, 0))), m.dots(advplrt.ToFloat(getArg(args, 1))))
 		fmt.Fprintf(m.lbl, "^BY%d,%.1f,%d\n", int(larg), rel, m.dots(alt))
-		fmt.Fprintf(m.lbl, "%s%s,%d,%s,%s\n", tipo, zplRot(getArgString(args, 3, "N")), m.dots(alt), txt, acima)
+		if tipo == "^B3" { // ^B3o,e,h,f,g: o 2º campo é o dígito verificador
+			fmt.Fprintf(m.lbl, "^B3%s,N,%d,%s,%s\n", zplRot(getArgString(args, 3, "N")), m.dots(alt), txt, acima)
+		} else {
+			fmt.Fprintf(m.lbl, "%s%s,%d,%s,%s\n", tipo, zplRot(getArgString(args, 3, "N")), m.dots(alt), txt, acima)
+		}
 		fmt.Fprintf(m.lbl, "^FD%s^FS\n", zplTexto(strings.TrimSpace(getArgString(args, 2, ""))))
 		return advplrt.Nil, nil
 	}
@@ -294,7 +295,11 @@ type oleDoc struct {
 
 func (v *VM) oleDocDe(args []advplrt.Value) (*oleDoc, *imprEstado, error) {
 	e := v.imprEst()
-	d := e.ole[int(advplrt.ToFloat(getArg(args, 0)))]
+	h := getArg(args, 0)
+	if c, ok := h.(*advplrt.StringValue); ok { // o handle é caractere, como no Protheus
+		h = advplrt.NewNumber(float64(l4Num(c.Val)))
+	}
+	d := e.ole[int(advplrt.ToFloat(h))]
 	if d == nil {
 		return nil, e, l4Err("OLE: handle inválido (OLE_CreateLink não chamado ou já fechado)")
 	}
@@ -307,7 +312,8 @@ const (
 )
 
 var (
-	reSimples = regexp.MustCompile(`(?s)<w:fldSimple\b[^>]*\bw:instr="([^"]*)"[^>]*>.*?</w:fldSimple>`)
+	reSimples = regexp.MustCompile(`(?s)<w:fldSimple\b[^>]*?\bw:instr="([^"]*)"[^>]*?(?:/>|>.*?</w:fldSimple>)`)
+	reInstr   = regexp.MustCompile(`(?s)<w:instrText[^>]*>(.*?)</w:instrText>`)
 	reRPr     = regexp.MustCompile(`(?s)<w:rPr>.*?</w:rPr>`)
 )
 
@@ -407,7 +413,7 @@ func oleSubstitui(xml string, vars map[string]string) string {
 		}
 		campo := xml[ini:fim]
 		var instr strings.Builder
-		for _, m := range regexp.MustCompile(`(?s)<w:instrText[^>]*>(.*?)</w:instrText>`).FindAllStringSubmatch(campo, -1) {
+		for _, m := range reInstr.FindAllStringSubmatch(campo, -1) {
 			instr.WriteString(m[1])
 		}
 		out.WriteString(xml[pos:ini])
@@ -458,7 +464,8 @@ func (v *VM) registerOLE(n map[string]nativeFn) {
 		e := v.imprEst()
 		e.prox++
 		e.ole[e.prox] = &oleDoc{numero: e.prox, vars: map[string]string{}}
-		return advplrt.NewNumber(float64(e.prox)), nil
+		// caractere: os fontes testam If oWord < "0"
+		return advplrt.NewString(strconv.Itoa(e.prox)), nil
 	}
 	n["OLE_NEWFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		d, _, err := v.oleDocDe(args)
@@ -481,7 +488,8 @@ func (v *VM) registerOLE(n map[string]nativeFn) {
 			if err != nil {
 				return advplrt.Nil, l4Err("OLE_NewFile: %v", err)
 			}
-			b, err := io.ReadAll(r)
+			// ponytail: 64 MiB por parte do .docx, contra zip bomb
+			b, err := io.ReadAll(io.LimitReader(r, 64<<20))
 			r.Close()
 			if err != nil {
 				return advplrt.Nil, l4Err("OLE_NewFile: %v", err)
