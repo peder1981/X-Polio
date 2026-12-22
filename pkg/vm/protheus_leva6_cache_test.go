@@ -77,7 +77,7 @@ User Function T()
     cFilAnt := "02"
     ConOut("[" + xFilial("A11") + "]")
     TCSqlExec("UPDATE SM0 SET M0_LEIAUTE = 'FFFF'")
-    ConOut("[" + FWSizeFilial() + "]")
+    ConOut("[" + cValToChar(FWSizeFilial()) + "]")
 Return
 `)
 	want := "[01][01]\n[  ]\n[02]\n[2]"

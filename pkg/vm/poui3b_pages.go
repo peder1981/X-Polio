@@ -119,7 +119,6 @@ func (v *VM) po3bPageMethod(c *poComp, method string, args []advplrt.Value) (boo
 	default:
 		return false, advplrt.Nil, nil
 	}
-	v.push(ret)
 	return true, ret, nil
 }
 
