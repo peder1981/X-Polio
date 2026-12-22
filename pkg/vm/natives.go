@@ -1544,11 +1544,12 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.NewString(""), nil
 		},
+		// FWGetUserName(cId): nome completo do usuário (medido "Administrador" para 000000).
 		"FWGETUSERNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("USER"), nil
+			return v.callNat("USRFULLNAME", args...)
 		},
 		"FWRETIDIOM": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("PORTUGUESE"), nil
+			return advplrt.NewString("pt-br"), nil // medido no Protheus
 		},
 		"MSRETPATH": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1721,7 +1722,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(true), nil
 		},
 		"RESTINTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return advplrt.True, nil // medido no Protheus
 		},
 		"SAVEINTER": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.Nil, nil

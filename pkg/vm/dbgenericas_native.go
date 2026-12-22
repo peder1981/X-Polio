@@ -1280,24 +1280,15 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		return advplrt.NewString(cols[nPos-1]), nil
 	}
 
-	// =========================================================================
-	// FieldBlock(cField) -> bRet
-	//   Retorna um codeblock get/set do campo no alias corrente. A infra de
-	//   codeblocks deste VM exige bytecode sintetizado (FuncName + bc.Functions),
-	//   inexistente em runtime — por isso retorna NIL, documentado (mesma
-	//   limitação de DBFilterCB).
-	// =========================================================================
+	// FieldBlock(cField) -> bRet: bloco get/set do campo na área corrente
+	// (medido no Protheus: Eval sem argumento dá o valor do campo).
 	natives["FIELDBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return v.l6stFieldBlock(getArgString(args, 0, ""), "")
 	}
 
-	// =========================================================================
-	// FieldWBlock(cField, nWorkArea) -> bRet
-	//   Idem FieldBlock, para a área de trabalho informada. Mesma limitação de
-	//   infra de codeblocks — retorna NIL documentado.
-	// =========================================================================
+	// FieldWBlock(cField, nWorkArea) -> bRet: idem, na área de número nWorkArea.
 	natives["FIELDWBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return v.l6stFieldBlock(getArgString(args, 0, ""), v.l6stAliasDe(int(advplrt.ToFloat(getArg(args, 1)))))
 	}
 
 	// =========================================================================
@@ -1472,7 +1463,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 	//   "não altera fisicamente a ordem dos registros na tabela").
 	// =========================================================================
 	natives["ORDDESCEND"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return advplrt.False, nil // medido no Protheus: .F. (ordem crescente)
 	}
 
 	// =========================================================================

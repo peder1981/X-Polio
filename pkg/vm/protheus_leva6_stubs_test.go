@@ -306,3 +306,30 @@ Return "V"
 		t.Fatalf("saida %q", out)
 	}
 }
+
+// FieldBlock(cCampo)/FieldWBlock(cCampo, nArea): bloco que lê (sem
+// argumento) e grava (com argumento) o campo (medido: ValType "B", Eval dá
+// o valor do campo). OrdDescend() .F., RestInter() .T., FWRetIdiom()
+// "pt-br", FWGetUserName(cId) o nome completo do usuário (medido).
+func TestL6stFieldBlockEConstantes(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local bB := NIL
+    TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT, A1_NOME TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("CREATE TABLE SB1 (B1_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SA1 (A1_COD, A1_NOME) VALUES ('000001', 'ANA')")
+    DbSelectArea("SA1")
+    DbGoTop()
+    bB := FieldBlock("A1_NOME")
+    ConOut(ValType(bB) + Eval(bB))
+    DbSelectArea("SB1")
+    bB := FieldWBlock("A1_COD", Select("SA1"))
+    ConOut(ValType(bB) + Eval(bB) + Alias())
+    ConOut(cValToChar(OrdDescend()) + cValToChar(RestInter()) + FWRetIdiom())
+Return
+`)
+	want := "BANA\nB000001SB1\n.F..T.pt-br"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}

@@ -554,3 +554,17 @@ func (v *VM) l6stFWX3Titulo(args []advplrt.Value) (advplrt.Value, error) {
 	}
 	return advplrt.NewString(""), nil
 }
+
+// l6stFieldBlock monta o bloco {|x| ...} que lê (x Nil) ou grava o campo,
+// na área do alias dado ("" = área corrente na hora do Eval).
+func (v *VM) l6stFieldBlock(campo, alias string) (advplrt.Value, error) {
+	campo = strings.TrimSpace(campo)
+	if campo == "" || strings.ContainsAny(campo, "'\"()|{}") {
+		return advplrt.Nil, nil
+	}
+	corpo := "If(x == NIL, FieldGet(FieldPos('" + campo + "')), FieldPut(FieldPos('" + campo + "'), x))"
+	if alias != "" {
+		corpo = alias + "->(" + corpo + ")"
+	}
+	return v.evalMacroString("{|x| " + corpo + "}")
+}
