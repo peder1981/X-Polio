@@ -254,3 +254,22 @@ Return
 		t.Fatalf("saida inesperada:\n%s", out)
 	}
 }
+
+func TestLeva6DicSX2SX3Correntes(t *testing.T) {
+	out := rodaComBanco(t, leva6Dic+`
+User Function T()
+    Dic6()
+    DbSelectArea("SX2")
+    ConOut("[" + X2Nome() + "]" + cValToChar(Len(X2Nome())))
+    DbSelectArea("SX3")
+    ConOut("[" + X3CBox() + "]")
+    DbGoTo(5)
+    ConOut(AllTrim(X3CBox()) + "|" + cValToChar(X3Usado()))
+    ConOut(cValToChar(SetMV("MV_CENT", 4)) + cValToChar(GetMV("MV_CENT")))
+Return
+`)
+	want := "[Clientes                      ]30\n[]\nF=Fisica;J=Juridica|.T.\n.T.4"
+	if out != want {
+		t.Fatalf("saida inesperada:\n%s", out)
+	}
+}
