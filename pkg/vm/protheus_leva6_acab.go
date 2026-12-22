@@ -299,7 +299,19 @@ func (v *VM) registerLeva6Acab(n map[string]nativeFn) {
 	if rpc := n["RPCSETENV"]; rpc != nil {
 		n["RPCSETENV"] = func(args []advplrt.Value) (advplrt.Value, error) {
 			if len(args) >= 2 {
+				// Forma do Protheus: abre o ambiente da empresa/filial e
+				// preenche as Public do framework.
+				emp := strings.TrimSpace(advplrt.ToString(args[0]))
+				fil := advplrt.ToString(args[1])
+				if emp == "" {
+					return advplrt.False, nil
+				}
 				v.l6acAmbiente()
+				v.dynEnv["CEMPANT"] = advplrt.NewString(emp)
+				v.dynEnv["CFILANT"] = advplrt.NewString(fil)
+				v.dynEnv["CNUMEMP"] = advplrt.NewString(emp + fil)
+				v.l6CacheLimpa()
+				return advplrt.True, nil
 			}
 			return rpc(args)
 		}

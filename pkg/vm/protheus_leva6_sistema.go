@@ -121,7 +121,6 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		n[nome] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.False, nil }
 	}
 	n["GETWEBJOB"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewString(""), nil }
-	n["RPCDISCONNECT"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
 
 	// WaitRunSrv(cCmd, lWait, cPath): executa no servidor SEM shell (mesma
 	// análise de linha do WaitRun, com aspas e redirecionamentos feitos em Go,

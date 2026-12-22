@@ -227,7 +227,12 @@ func (v *VM) registerLeva3cNatives(n map[string]nativeFn) {
 		ok, err := v.sx6Put(getArgString(args, 0, ""), getArg(args, 1))
 		return advplrt.NewBool(ok), err
 	}
+	// FWCodFil: a filial aberta (cFilAnt, do RpcSetEnv/PREPARE ENVIRONMENT);
+	// sem ela, a filial ativa da forma própria do X-Polio.
 	n["FWCODFIL"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if f, ok := v.dynEnv["CFILANT"]; ok && advplrt.ToString(f) != "" {
+			return str(advplrt.ToString(f)), nil
+		}
 		return str(v.filialAtiva), nil
 	}
 

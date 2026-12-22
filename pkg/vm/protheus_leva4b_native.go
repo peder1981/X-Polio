@@ -269,9 +269,6 @@ func (v *VM) registerLeva4bNatives(n map[string]nativeFn) {
 	n["PUTSX1"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.Nil, v.putSX1(args)
 	}
-	// RpcConnect: conexão RPC proprietária entre AppServers Protheus — não
-	// existe no X-Polio; devolve Nil, que é o retorno de conexão recusada.
-	n["RPCCONNECT"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
 
 	// --- tela ---
 	yesNo := func(fn string) nativeFn {

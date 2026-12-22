@@ -2705,6 +2705,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callDbConnectionMethod(obj, upperMethod, args)
 	case "FWExecStatement", "FWPreparedStatement":
 		return v.callL6StmtMethod(obj, upperMethod, args)
+	case "TRPC":
+		return v.callTRPCMethod(obj, upperMethod, args)
 	case "Tensor":
 		return v.callTensorMethod(obj, upperMethod, args)
 	case "Variable":

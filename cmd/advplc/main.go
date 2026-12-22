@@ -243,6 +243,12 @@ func main() {
 	case "peer":
 		cmdPeer(os.Args[2:])
 
+	case "rpc":
+		if err := cmdRPC(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
 	case "crypto":
 		if err := cmdCrypto(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -1282,6 +1288,8 @@ Commands:
   build     Compile to a standalone desktop executable (Fyne) with embedded
             bytecode (use -o for output; run from within the repo or set
             ADVPP_SRC so the stub can find a checkout of this module)
+  rpc       RPC server for RpcConnect/CallProc from another X-Polio
+            (rpc <src|dir> [--port 1234] [--addr 127.0.0.1] --allow F1,F2)
   debug     Serve a Debug Adapter Protocol (DAP) session over stdio, for
             editor "Run and Debug" integration (breakpoints, step, locals)
   ast       Print the AST structure
