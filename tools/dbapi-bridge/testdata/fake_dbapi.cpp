@@ -43,6 +43,8 @@ public:
     int GetKeyNames(short, char*);
     int FLock(short);
     int FUnLock(short);
+    int InternalF(char, char*, short, short);
+    int Config(const char*, char*, short);
 };
 int tBasicClient::IsConnected() { return 0; }
 int tTOPClient::Connect(const char*, char*, char*, short, int) { return 0; }
@@ -82,5 +84,7 @@ int tTOPClient::Pack(short) { return 0; }
 int tTOPClient::GetKeyNames(short, char*) { return 0; }
 int tTOPClient::FLock(short) { return 0; }
 int tTOPClient::FUnLock(short) { return 0; }
+int tTOPClient::InternalF(char, char*, short, short) { return 0; }
+int tTOPClient::Config(const char*, char*, short) { return 0; }
 extern "C" X void* v40TC_GetTopConn(int, short) { return nullptr; }
 extern "C" X void v40TC_Release(void*) {}

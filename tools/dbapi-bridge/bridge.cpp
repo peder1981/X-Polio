@@ -169,6 +169,11 @@ typedef short (*SqlFreeFn)(void* self, short file);
 typedef short (*BlobReadFn)(void* self, short file, short blobId, long long rrn, char* buf, int len);
 typedef short (*BlobWriteFn)(void* self, short file, short blobId, char* buf, int len);
 typedef short (*SetApiVersionFn)(void* who); // v40TC_SetApiVersion: manda a versão embutida no dbapi
+// funções internas do DBAccess (as mesmas que o AppServer usa para as LS_*
+// com LegacyLockByName=0 / LegacyAutoNum=0): InternalF(op, buf, len, max)
+// e Config("CMD=args", saida, tamanho).
+typedef short (*InternalFFn)(void* self, char op, char* buf, short len, short max);
+typedef short (*ConfigFn)(void* self, const char* cmd, char* out, short size);
 
 struct DbApi {
     void* h = nullptr;
@@ -219,6 +224,8 @@ struct DbApi {
     BlobReadFn   BlobRead   = nullptr;
     BlobWriteFn  BlobWrite  = nullptr;
     SetApiVersionFn SetApiVersion = nullptr;
+    InternalFFn  InternalF  = nullptr;
+    ConfigFn     Config     = nullptr;
 };
 
 static DbApi g_api;
@@ -392,6 +399,8 @@ static bool loadDbApi(const char* path) {
     g_api.BlobRead     = (BlobReadFn)   osym(h, "_ZN10tTOPClient9Blob_ReadEssxPci");
     g_api.BlobWrite    = (BlobWriteFn)  osym(h, "_ZN10tTOPClient10Blob_WriteEssPci");
     g_api.SetApiVersion= (SetApiVersionFn) osym(h, "v40TC_SetApiVersion");
+    g_api.InternalF    = (InternalFFn)  osym(h, "_ZN10tTOPClient9InternalFEcPcss");
+    g_api.Config       = (ConfigFn)     osym(h, "_ZN10tTOPClient6ConfigEPKcPcs");
     bool ok = g_api.GetTopConn && g_api.Connect && g_api.Query &&
               g_api.GetFieldN && g_api.Skip && g_api.Eof && g_api.Release;
     if (!ok) fprintf(stderr, "[bridge] símbolos obrigatórios ausentes\n");
@@ -874,6 +883,32 @@ static void handleWaCmd(Ctx& c, const std::vector<Field>& in) {
         int rc = g_api.GetFieldDesc(cli, waOf(), (short)idx, name, type, &a, &b, &d);
         if (rc != 0) { respondErr(c.fd, "wacmd fielddesc: rc=" + std::to_string(rc)); return; }
         respond(c.fd, 0, okFields({name, type, std::to_string(a), std::to_string(b), std::to_string(d)}));
+        return;
+    }
+
+    // internalf/config: trava nomeada e numeração do próprio DBAccess, pelo
+    // mesmo caminho do AppServer (libaplinux: tLS_LockName -> InternalF(51,
+    // "LS_"+nome, len, 50); tLS_UnlockName -> InternalF(52, ...);
+    // tLS_CreateNum etc. -> Config("CREATENUM=<dsn>|chave,valor")).
+    // internalf: p1 = op, p2 = buffer de entrada, p3 = max. Responde [rc, buf].
+    if (cmd == "internalf") {
+        if (!g_api.InternalF) { respondErr(c.fd, "wacmd internalf: indisponivel"); return; }
+        std::vector<char> buf(1024, 0);
+        if (p2.size() >= buf.size()) { respondErr(c.fd, "wacmd internalf: buffer grande demais"); return; }
+        memcpy(buf.data(), p2.data(), p2.size());
+        short mx = p3.empty() ? 50 : (short)num(p3);
+        short rc = g_api.InternalF(cli, (char)num(p1), buf.data(), (short)p2.size(), mx);
+        buf.back() = 0;
+        respond(c.fd, 0, okFields({std::to_string(rc), std::string(buf.data())}));
+        return;
+    }
+    // config: p1 = comando ("CREATENUM=..."). Responde [rc, saida].
+    if (cmd == "config") {
+        if (!g_api.Config) { respondErr(c.fd, "wacmd config: indisponivel"); return; }
+        std::vector<char> out(4097, 0);
+        short rc = g_api.Config(cli, p1.c_str(), out.data(), 4096);
+        out.back() = 0;
+        respond(c.fd, 0, okFields({std::to_string(rc), std::string(out.data())}));
         return;
     }
 
