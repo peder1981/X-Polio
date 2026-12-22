@@ -1501,6 +1501,35 @@ func (e *DbapiSQLEngine) RecLock() error {
 	return nil
 }
 
+// TryRecLock é o RecLock sem esperar (SimpleLock): false quando outro
+// cliente do DBAccess (outro processo X-Polio ou um AppServer) já tem o
+// registro.
+func (e *DbapiSQLEngine) TryRecLock() (bool, error) {
+	if e.waRemote == 0 {
+		if err := e.RecLock(); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	if e.isLocked {
+		return true, nil
+	}
+	rec, err := e.waNav("recno")
+	if err != nil {
+		return false, err
+	}
+	if _, err := e.client.WaCmd(e.connID, "lock", strconv.Itoa(e.waRemote), rec); err != nil {
+		// rc=-31: registro travado por outro cliente do DBAccess (medido
+		// contra o dbaccess64 do Docker; a resposta vem sem espera).
+		if strings.Contains(err.Error(), "rc=-31") {
+			return false, nil
+		}
+		return false, err
+	}
+	e.isLocked = true
+	return true, nil
+}
+
 // MsUnlock: em workarea remota grava o buffer (Update no recno, ou
 // Write se veio de Append) e libera o lock real. No modo memória
 // mantém o comportamento anterior (só libera o lock em processo).
