@@ -91,15 +91,22 @@ func TestDbapiLockCoexistencia(t *testing.T) {
 // XPLCK990 já criada; o roteiro de quem roda cria e apaga.
 //
 // Estado medido em 21/12/2026: FALHA de propósito. O Protheus respeita a
-// trava do X-Polio, mas o tTOPClient::Lock do X-Polio não enxerga a do
-// AppServer, que trava pelo servidor de travas (tLockClient::RLock no
-// dbapi.so). O teste é a meta da integração com esse servidor.
+// trava do X-Polio (DBRLock devolve .F.), mas o X-Polio não enxerga a do
+// AppServer. Os dois chamam o mesmo tTOPClient::Lock (operação 0x13); não é
+// SoftLock (0x77 não é exclusiva) nem a grafia do ambiente
+// (ADVPP_PROTHEUS_SVC=POSTGRES/PROTHEUS dá o mesmo). Hipótese a provar: o
+// AppServer guarda a trava num servidor de travas próprio
+// (TC_EmbeddedLockServer / tLockClient) e só consulta o DBAccess.
 func TestDbapiLockProtheus(t *testing.T) {
+	svc := os.Getenv("ADVPP_PROTHEUS_SVC")
+	if svc == "" {
+		svc = "POSTGRES/protheus"
+	}
 	logf := os.Getenv("ADVPP_PROTHEUS_LOG")
 	if os.Getenv("ADVPP_PROTHEUS_IT") != "1" || logf == "" {
 		t.Skip("defina ADVPP_PROTHEUS_IT=1 e ADVPP_PROTHEUS_LOG com a sonda XPPROB7 rodando")
 	}
-	e, err := NewDbapiEngineFrom(ConnConfig{Host: "127.0.0.1", Port: 7890, Service: "POSTGRES/protheus"})
+	e, err := NewDbapiEngineFrom(ConnConfig{Host: "127.0.0.1", Port: 7890, Service: svc})
 	if err != nil {
 		t.Fatal(err)
 	}
