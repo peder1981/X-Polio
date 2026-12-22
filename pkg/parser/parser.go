@@ -629,15 +629,30 @@ func (p *Parser) parseFunction(isUser, isStatic bool) (*ast.FunctionDecl, error)
 	startTok := p.peek()
 	if isUser {
 		p.advance()
+		// `User Web Function` (rotina chamada por página AdvPL ASP): o Web é
+		// só um qualificador, o resto é User Function comum.
+		if p.isWord(p.peek(), "WEB") && p.isKeyword(p.peekAt(1), "FUNCTION") {
+			p.advance()
+		}
 	}
 	if _, err := p.expect(lexer.TOKEN_KEYWORD); err != nil {
 		return nil, err
 	}
 
-	// nome de função pode colidir com keyword (`Static Function Add`)
-	nameTok, err := p.expectName()
+	// nome de função pode colidir com keyword (`Static Function Add`) e,
+	// no Protheus, pode começar com dígito (`User Function 15Cpi`, `U_15Cpi`)
+	nameTok, err := p.parseWSMemberName()
 	if err != nil {
 		return nil, err
+	}
+	// TLPP: `User Function modulo.sub.nome()` — nome qualificado por
+	// namespace; a função fica registrada pelo último trecho.
+	for p.peek().Type == lexer.TOKEN_DOT && p.peek().Line == nameTok.Line {
+		p.advance()
+		nameTok, err = p.expectName()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	fn := &ast.FunctionDecl{
@@ -822,11 +837,14 @@ func (p *Parser) parseClass() (*ast.ClassDecl, error) {
 
 	if p.isKeyword(p.peek(), "FROM") {
 		p.advance()
-		parentTok, err := p.expect(lexer.TOKEN_IDENT)
+		parentTok, err := p.expectName()
 		if err != nil {
 			return nil, err
 		}
-		class.Parent = parentTok.Value
+		// `from Object` é a base implícita de toda classe: sem herança.
+		if !strings.EqualFold(parentTok.Value, "OBJECT") {
+			class.Parent = parentTok.Value
+		}
 	}
 
 	var pendingAnnotations []*ast.Annotation
@@ -1082,8 +1100,9 @@ func (p *Parser) parseMethodImpl() (*ast.MethodImpl, error) {
 func (p *Parser) parseWSClient() (*ast.ClassDecl, error) {
 	startTok := p.advance() // WSCLIENT / WSSTRUCT / WSRESTFUL
 	// Nome pode colidir com keyword (`WSRESTFUL Data`, RHNP02 do corpus
-	// 2510) — expectName aceita IDENT e KEYWORD.
-	nameTok, err := p.expectName()
+	// 2510) — expectName aceita IDENT e KEYWORD; nome começando com dígito
+	// (`WSRESTFUL 4MDGAPI`) também vale.
+	nameTok, err := p.parseWSMemberName()
 	if err != nil {
 		return nil, err
 	}
@@ -1434,7 +1453,7 @@ func (p *Parser) parseWSMethodImpl() (*ast.MethodImpl, error) {
 			p.parseWSNameList()
 		case p.isWSClientOpener(p.peek()) || p.isWord(p.peek(), "WSREST"):
 			p.advance()
-			classTok, err := p.expectName()
+			classTok, err := p.parseWSMemberName()
 			if err != nil {
 				return nil, err
 			}

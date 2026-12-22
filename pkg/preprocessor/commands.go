@@ -305,7 +305,7 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string) (
 		pt := pattern[pi]
 		switch pt.kind {
 		case patLit:
-			if pos >= len(srcTokens) || !strings.EqualFold(srcTokens[pos], pt.text) {
+			if pos >= len(srcTokens) || !kwMatch(srcTokens[pos], pt.text) {
 				return 0, res, false
 			}
 			pos++
@@ -518,9 +518,22 @@ func nextLiterals(pattern []patToken) []string {
 	return lits
 }
 
+// kwMatch compara a palavra do fonte com o literal do padrão como o
+// pré-processador Clipper: sem diferenciar caixa, e aceitando a palavra
+// abreviada a 4 ou mais letras (`PICT` casa com `PICTURE`).
+func kwMatch(tok, lit string) bool {
+	if strings.EqualFold(tok, lit) {
+		return true
+	}
+	if len(tok) < 4 || len(tok) >= len(lit) || !isWordToken(tok) || !isWordToken(lit) {
+		return false
+	}
+	return strings.EqualFold(tok, lit[:len(tok)])
+}
+
 func matchesAnyFold(tok string, lits []string) bool {
 	for _, l := range lits {
-		if strings.EqualFold(tok, l) {
+		if kwMatch(tok, l) {
 			return true
 		}
 	}
