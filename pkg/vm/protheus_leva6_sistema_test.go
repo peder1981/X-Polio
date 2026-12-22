@@ -230,3 +230,24 @@ User Function T()
 Return
 `, ".F.", ".T.", ".T.", "1", "1", "xmlns|urn:x")
 }
+
+func TestLeva6SisExtractFileEPerfil(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    ConOut(ExtractFile("c:\dir\f.txt"))
+    ConOut(ExtractFile("/a/b/c.txt"))
+    ConOut("<" + ExtractFile("dir/") + ">")
+    ConOut("<" + ExtractFile("") + ">")
+    ConOut(ExtractFile("a/b\c.txt"))
+    ConOut(ExtractFile("nome.ext"))
+    ConOut(cValToChar(OpenProfile()))
+    ConOut(cValToChar(FindProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME")))
+    ConOut("<" + RetProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME") + ">")
+    ConOut(cValToChar(WriteProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME", "000000", "PARAMSX1", "XPXX", "IMPRIME", "1")))
+    ConOut(cValToChar(FindProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME")))
+    ConOut("<" + RetProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME") + ">")
+    ConOut(cValToChar(EraseProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME")))
+    ConOut(cValToChar(FindProfDef("000000", "PARAMSX1", "XPXX", "IMPRIME")))
+Return
+`, "f.txt", "c.txt", "<>", "<>", "c.txt", "nome.ext", ".T.", ".F.", "<>", ".T.", ".T.", "<1>", ".T.", ".F.")
+}

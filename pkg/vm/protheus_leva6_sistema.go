@@ -140,6 +140,41 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		return advplrt.NewBool(advplrt.ToFloat(r) != -1), nil
 	}
 
+	// ExtractFile(cPath): nome do arquivo (depois da última / ou \).
+	n["EXTRACTFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		c := getArgString(args, 0, "")
+		if i := strings.LastIndexAny(c, `/\`); i >= 0 {
+			c = c[i+1:]
+		}
+		return advplrt.NewString(c), nil
+	}
+
+	// Perfil de usuário (profile): chave usuário+programa+tarefa+tipo. Fica em
+	// memória do processo (o Protheus grava em tabela de perfil).
+	n["OPENPROFILE"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.True, nil }
+	n["FINDPROFDEF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		_, ok := l6profLoad(args, 0)
+		return advplrt.NewBool(ok), nil
+	}
+	n["RETPROFDEF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		val, _ := l6profLoad(args, 0)
+		return advplrt.NewString(val), nil
+	}
+	// WriteProfDef(cUser,cProg,cTask,cType, cNewUser,cNewProg,cNewTask,cNewType, cValue)
+	n["WRITEPROFDEF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		l6profMu.Lock()
+		defer l6profMu.Unlock()
+		delete(l6prof, l6profKey(args, 0))
+		l6prof[l6profKey(args, 4)] = getArgString(args, 8, "")
+		return advplrt.True, nil
+	}
+	n["ERASEPROFDEF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		l6profMu.Lock()
+		defer l6profMu.Unlock()
+		delete(l6prof, l6profKey(args, 0))
+		return advplrt.True, nil
+	}
+
 	// GetSpName(cProg, cEmp): nome da stored procedure = programa + "_" + empresa.
 	n["GETSPNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(getArgString(args, 0, "") + "_" + getArgString(args, 1, "")), nil
@@ -864,4 +899,24 @@ func newL6xObject() *advplrt.ObjectValue {
 	obj.Native = m
 	m.sync(obj)
 	return obj
+}
+
+var (
+	l6profMu sync.Mutex
+	l6prof   = map[string]string{}
+)
+
+func l6profKey(args []advplrt.Value, ini int) string {
+	var p [4]string
+	for i := range p {
+		p[i] = strings.ToUpper(strings.TrimSpace(getArgString(args, ini+i, "")))
+	}
+	return strings.Join(p[:], "\x00")
+}
+
+func l6profLoad(args []advplrt.Value, ini int) (string, bool) {
+	l6profMu.Lock()
+	defer l6profMu.Unlock()
+	v, ok := l6prof[l6profKey(args, ini)]
+	return v, ok
 }
