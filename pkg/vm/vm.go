@@ -132,6 +132,10 @@ type VM struct {
 	workTables            []string                                // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
 	navFilter             map[string]advplrt.Value                // filtro de navegação por tabela física (DbSetFilter, IndRegua)
 	areaStack             []string                                // áreas a restaurar ao sair de ALIAS->(expr)
+	macroFora             [][]*CallFrame                          // pilhas de frames do chamador guardadas pelas macros em curso (ProcName)
+	dataFmt               string                                  // Set(_SET_DATEFORMAT); "" = padrão do X-Polio (l6acFmtPadrao)
+	dataSecDesl           bool                                    // __SetCentury() desligado (padrão ligado)
+	dataEpoca             int                                     // Set(_SET_EPOCH); 0 = 1950
 	bcOwned               atomic.Bool                             // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
 	macroCache            map[string]string                       // fonte da macro -> função compilada
 	macroSeq              int
@@ -3355,12 +3359,35 @@ func splitFieldRef(ref string) (alias, field string) {
 // área com invalidação em escrita quando o custo aparecer.
 // selectImplicit troca de área sem reler a tabela quando o engine sabe
 // (SelectAreaCached): ALIAS->CAMPO, ALIAS->(expr), RecLock(cAlias).
+// selectImplicit seleciona a área de ALIAS->campo / ALIAS->(expr) sem
+// DbSelectArea. Como no Protheus, a área assim aberta ganha número no
+// Select (medido: SA2->A2_COD dá Select("SA2") > 0).
 func (v *VM) selectImplicit(alias string) error {
-	alias = v.physAlias(alias)
+	fis := v.physAlias(alias)
+	var err error
 	if e, ok := v.dbEngine.(interface{ SelectAreaCached(string) error }); ok {
-		return e.SelectAreaCached(alias)
+		err = e.SelectAreaCached(fis)
+	} else {
+		err = v.dbEngine.SelectArea(fis)
 	}
-	return v.dbEngine.SelectArea(alias)
+	if err == nil {
+		v.l6stAbre(alias)
+	}
+	return err
+}
+
+// areaFechada: a área do alias foi fechada dentro de ALIAS->(expr) — ao sair
+// da expressão não se volta para ela (medido: (cA)->(DbCloseArea()) com cA
+// corrente deixa Alias() vazio, não reabre a área).
+func (v *VM) areaFechada(alias string) {
+	if alias == "" {
+		return
+	}
+	for i, p := range v.areaStack {
+		if strings.EqualFold(p, alias) {
+			v.areaStack[i] = ""
+		}
+	}
 }
 
 func (v *VM) withArea(alias string, fn func() error) error {

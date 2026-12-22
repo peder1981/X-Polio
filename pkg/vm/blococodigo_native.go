@@ -76,7 +76,12 @@ func (v *VM) registerManipulacaodoblocodecodigoNatives(natives map[string]func(a
 			}
 			// Executa o codeblock com (elemento, índice)
 			// O índice passado para o codeblock é 1-based
-			_, _ = v.evalBlock(block, array.Elements[i], advplrt.NewNumber(float64(i+1)))
+			// Na própria VM (não numa filha): o bloco enxerga a pilha de
+			// chamadas (ProcName(1) = quem chamou o AEval, medido) e o
+			// erro dele chega ao chamador, como no Protheus.
+			if _, err := v.callBlockSync(block, array.Elements[i], advplrt.NewNumber(float64(i+1))); err != nil {
+				return advplrt.Nil, err
+			}
 		}
 
 		// Retorna uma cópia do array
@@ -251,8 +256,11 @@ func (v *VM) registerManipulacaodoblocodecodigoNatives(natives map[string]func(a
 			return advplrt.Nil, fmt.Errorf("GetCbSource: argumento deve ser um bloco de código")
 		}
 
-		// Retorna o nome da função que implementa o codeblock
-		// Em bytecode, não temos o source original, apenas o FuncName
+		// Texto do bloco guardado pelo compilador (como o Protheus o
+		// mostra); bloco sem texto (montado pelo compilador): o nome interno.
+		if info, ok := v.bc.Functions[block.FuncName]; ok && info.Source != "" {
+			return advplrt.NewString(info.Source), nil
+		}
 		return advplrt.NewString(block.FuncName), nil
 	}
 }

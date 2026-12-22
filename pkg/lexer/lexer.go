@@ -203,13 +203,16 @@ func (l *Lexer) lastTokenEndsOperand() bool {
 // Tokenize scans the source code and returns a slice of tokens.
 // It returns an error if the source contains invalid syntax (e.g., unclosed strings).
 func (l *Lexer) Tokenize() ([]Token, error) {
+	fim, ini, n := 0, 0, 0 // fim do último token; início e 1º índice dos tokens da volta anterior
 	for l.pos < len(l.source) {
+		fim = l.marcaFonte(fim, ini, n)
 		l.skipWhitespace()
 		if l.pos >= len(l.source) {
 			break
 		}
 
 		line, col := l.line, l.col
+		ini, n = l.pos, len(l.tokens)
 		ch := l.peek()
 
 		// Comments
@@ -303,12 +306,27 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 		}
 	}
 
+	l.marcaFonte(fim, ini, n)
 	l.tokens = append(l.tokens, Token{
 		Type: TOKEN_EOF, Value: "",
 		Line: l.line, Col: l.col, FileName: l.fileName,
 	})
 
 	return l.tokens, nil
+}
+
+// marcaFonte grava Pre/Raw nos tokens criados na última volta do Tokenize
+// (a partir do índice n, lidos de ini até a posição corrente) e devolve o
+// novo fim do último token.
+func (l *Lexer) marcaFonte(fim, ini, n int) int {
+	if n >= len(l.tokens) || ini < fim || l.pos > len(l.source) {
+		return fim
+	}
+	l.tokens[n].Pre = l.source[fim:ini]
+	if len(l.tokens) == n+1 {
+		l.tokens[n].Raw = l.source[ini:l.pos]
+	}
+	return l.pos
 }
 
 // tryBeginContent detects `BeginContent var <name>` at the current position

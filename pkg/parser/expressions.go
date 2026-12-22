@@ -109,6 +109,11 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "DATE") && p.isWord(p.peekAt(2), "FORMAT") {
 		return p.parseSetCommand()
 	}
+	// `SET DATE [TO] BRITISH|AMERICAN|...` (stdwin.ch): o país vai como
+	// texto para SET_DATE.
+	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "DATE") && setDatePais(p.peekAt(2)) {
+		return p.parseSetCommand()
+	}
 	// `SET BROWSE <var> ARRAY <expr>` — DSL mobile FDA: vincula o array de
 	// dados ao browse; parseado e descartado.
 	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "BROWSE") {
@@ -2771,6 +2776,19 @@ done:
 // `SET <option> ON|OFF` family (SET DEVICE TO SCREEN, SET FILTER TO ...,
 // SET DELETED ON, ...), desugaring to a dropped `SET_<OPTION>(value)` call —
 // this interpreter doesn't model any of these runtime options.
+// setDatePais: a palavra é um dos países do `SET DATE [TO] <país>` do
+// stdwin.ch.
+func setDatePais(t lexer.Token) bool {
+	if t.Type != lexer.TOKEN_IDENT && t.Type != lexer.TOKEN_KEYWORD {
+		return false
+	}
+	switch strings.ToUpper(t.Value) {
+	case "AMERICAN", "ANSI", "BRITISH", "FRENCH", "GERMAN", "ITALIAN", "JAPANESE", "USA":
+		return true
+	}
+	return false
+}
+
 func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	tok := p.advance() // SET
 	// nameTok pode ser reservado (`SET DELETE ON`, `SET FUNCTION ...`), não
@@ -2791,8 +2809,20 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	}
 	// `SET DATE FORMAT <expr>` — sem TO, "FORMAT" já é o valor-clausula
 	// completo (não há mais nada a consumir depois do valor).
+	if p.isWord(nameTok, "DATE") && p.isWord(p.peek(), "TO") && setDatePais(p.peekAt(1)) {
+		p.advance() // TO
+	}
+	if p.isWord(nameTok, "DATE") && setDatePais(p.peek()) {
+		pais := p.advance()
+		args = append(args, &ast.StringLit{Loc: p.posFromToken(pais), Value: strings.ToUpper(pais.Value)})
+		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "SET_DATE", Args: args}
+		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	}
 	if p.isWord(nameTok, "DATE") && p.isWord(p.peek(), "FORMAT") {
 		p.advance() // FORMAT
+		if p.isKeyword(p.peek(), "TO") || p.isWord(p.peek(), "TO") {
+			p.advance() // SET DATE FORMAT TO <c>
+		}
 		val, err := p.parseOr()
 		if err != nil {
 			return nil, err
@@ -4168,6 +4198,7 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 		return &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}, nil
 
 	case lexer.TOKEN_LBRACE:
+		iniBloco := p.pos
 		p.advance()
 		// Code block: {|| ...} or {|params| ...}
 		if p.peek().Type == lexer.TOKEN_PIPE {
@@ -4222,7 +4253,8 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 			if _, err := p.expect(lexer.TOKEN_RBRACE); err != nil {
 				return nil, err
 			}
-			return &ast.CodeBlock{Loc: p.posFromToken(tok), Params: params, Expr: singleExpr, Body: bodyStmts}, nil
+			return &ast.CodeBlock{Loc: p.posFromToken(tok), Params: params, Expr: singleExpr, Body: bodyStmts,
+				Source: p.fonteBloco(p.tokens[iniBloco:p.pos])}, nil
 		}
 
 		// JSON inline: { "key" : value, ... }

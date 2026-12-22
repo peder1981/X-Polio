@@ -1196,6 +1196,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewNumber(0), nil
 		},
 		"DBCLOSEAREA": func(args []advplrt.Value) (advplrt.Value, error) {
+			v.areaFechada(v.currentAlias)
 			return advplrt.Nil, nil
 		},
 		"DBSETORDER": func(args []advplrt.Value) (advplrt.Value, error) {
@@ -2179,6 +2180,7 @@ func (v *VM) registerNatives() {
 	v.registerMvcViewNatives(natives)
 	v.registerLeva3Natives(natives)
 	v.registerLeva6Stubs(natives)
+	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

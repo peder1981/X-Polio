@@ -241,6 +241,7 @@ type FunctionInfo struct {
 	LocalNames  map[string]int // nome da local → slot (writeback do @ GET web)
 	Annotations []AnnotationInfo
 	Upvals      []UpvalDesc // closures: origem de cada upvalue capturado por este codeblock
+	Source      string      `json:",omitempty"` // codeblock: texto do bloco (GetCBSource, ProcName)
 }
 
 // UpvalDesc descreve a origem de um upvalue capturado por um codeblock (closure).
