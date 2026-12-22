@@ -134,3 +134,31 @@ func TestLicenseServerReal(t *testing.T) {
 	}
 	b.UnlockName(nome)
 }
+
+// Conexão que cai no meio de uma chamada encerra a sessão (Broken): o
+// servidor já soltou as travas dela e o fluxo ficou sem sincronia.
+func TestLicenseSessaoQueCai(t *testing.T) {
+	fake, err := NewFakeLicenseServer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fake.Close()
+	c, err := DialLicenseServer(fake.Addr(), 1, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if ok, err := c.LockName("XPLQ"); err != nil || !ok || c.Broken() {
+		t.Fatalf("lock: %v %v", ok, err)
+	}
+	fake.DropOn(lsCmdGetNum)
+	if _, _, err := c.GetNum("XPLK"); err == nil || !c.Broken() {
+		t.Fatalf("GetNum com queda: %v broken=%v", err, c.Broken())
+	}
+	if _, err := c.UnlockName("XPLQ"); err == nil {
+		t.Fatal("sessão encerrada aceitou chamada")
+	}
+	if fake.Count(lsCmdGetNum) != 1 {
+		t.Fatalf("GetNum executado %d vezes", fake.Count(lsCmdGetNum))
+	}
+}

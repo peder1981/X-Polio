@@ -18,6 +18,9 @@ type FakeLicenseServer struct {
 	mu    sync.Mutex
 	locks map[string]net.Conn
 	nums  map[string]*fakeNum
+	conns map[net.Conn]bool
+	drop  map[uint16]bool // comando que derruba a conexão depois de executado, sem responder
+	count map[uint16]int  // comandos executados
 }
 
 type fakeNum struct {
@@ -30,7 +33,8 @@ func NewFakeLicenseServer() (*FakeLicenseServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &FakeLicenseServer{ln: ln, locks: map[string]net.Conn{}, nums: map[string]*fakeNum{}}
+	s := &FakeLicenseServer{ln: ln, locks: map[string]net.Conn{}, nums: map[string]*fakeNum{},
+		conns: map[net.Conn]bool{}, drop: map[uint16]bool{}, count: map[uint16]int{}}
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -46,10 +50,38 @@ func NewFakeLicenseServer() (*FakeLicenseServer, error) {
 func (s *FakeLicenseServer) Addr() string { return s.ln.Addr().String() }
 func (s *FakeLicenseServer) Close() error { return s.ln.Close() }
 
+// DropAll derruba todas as sessões abertas (o servidor solta as travas delas).
+func (s *FakeLicenseServer) DropAll() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.conns {
+		c.Close()
+	}
+}
+
+// DropOn: a próxima chamada do comando cmd é executada e a conexão cai sem
+// resposta (como um timeout depois de o servidor ter feito a operação).
+func (s *FakeLicenseServer) DropOn(cmd uint16) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.drop[cmd] = true
+}
+
+// Count: quantas vezes o comando cmd foi executado.
+func (s *FakeLicenseServer) Count(cmd uint16) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.count[cmd]
+}
+
 func (s *FakeLicenseServer) serve(c net.Conn) {
+	s.mu.Lock()
+	s.conns[c] = true
+	s.mu.Unlock()
 	defer func() {
 		c.Close()
 		s.mu.Lock()
+		delete(s.conns, c)
 		for k, d := range s.locks {
 			if d == c {
 				delete(s.locks, k)
@@ -82,6 +114,13 @@ func (s *FakeLicenseServer) serve(c net.Conn) {
 				return
 			}
 			out = lsFakeReply(s.handle(c, cmd, args))
+			s.mu.Lock()
+			cai := s.drop[cmd]
+			delete(s.drop, cmd)
+			s.mu.Unlock()
+			if cai {
+				return
+			}
 		}
 		frame := binary.LittleEndian.AppendUint32(nil, uint32(len(out)))
 		if _, err := c.Write(append(frame, out...)); err != nil {
@@ -122,6 +161,7 @@ func (s *FakeLicenseServer) handle(c net.Conn, cmd uint16, a []any) any {
 	str := func(i int) string { x, _ := a[i].(string); return x }
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.count[cmd]++
 	switch cmd {
 	case lsCmdLockName:
 		if d, ok := s.locks[str(0)]; ok && d != c {
@@ -173,3 +213,10 @@ func fakeSoma1(s string) string {
 	}
 	return fmt.Sprintf("%0*d", len(s), n+1)
 }
+
+// Comandos para DropOn/Count nos testes de outros pacotes.
+const (
+	FakeCmdLockName = lsCmdLockName
+	FakeCmdUnlock   = lsCmdUnlock
+	FakeCmdGetNum   = lsCmdGetNum
+)

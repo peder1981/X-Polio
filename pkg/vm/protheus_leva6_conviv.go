@@ -29,37 +29,83 @@ const l6LSMarca = "\x00LS|" // prefixo das reservas do License Server em v.sx8
 
 var l6LS = struct {
 	sync.Mutex
-	addr string
-	cli  *db.LicenseClient
-	dono map[string]*VM // nome travado -> VM que travou (para soltar no fim)
-}{dono: map[string]*VM{}}
+	addr     string
+	cli      *db.LicenseClient
+	dono     map[string]*VM // nome travado -> VM que travou (para soltar no fim)
+	perdidos map[string]*VM // nome solto pela queda da sessão -> VM que o segurava
+	avisar   map[*VM]bool   // execução que perdeu travas e ainda não recebeu o erro
+}{dono: map[string]*VM{}, perdidos: map[string]*VM{}, avisar: map[*VM]bool{}}
+
+// l6LSTimeout: limite da conexão e de cada chamada ao License Server. Curto
+// porque a sessão é uma só no processo: quem espera segura as outras execuções.
+const l6LSTimeout = 5 * time.Second
+
+const l6MsgPerda = "License Server: sessão perdida, travas liberadas"
 
 func l6LicenseAddr() string { return strings.TrimSpace(os.Getenv("ADVPP_LICENSE_SERVER")) }
 
+// l6Perde fecha a sessão (com l6LS travado). O License Server solta as travas
+// de uma sessão que fecha (medido), então as travas registradas deixam de
+// valer: o nome fica em perdidos (UnLockByName devolve .F.) e a execução dona
+// recebe o erro l6MsgPerda na próxima operação.
+func l6Perde() {
+	if l6LS.cli != nil {
+		l6LS.cli.Close()
+		l6LS.cli = nil
+	}
+	for k, d := range l6LS.dono {
+		l6LS.perdidos[k] = d
+		l6LS.avisar[d] = true
+		releaseNameLock(l6LSMarca+k, d)
+		delete(l6LS.dono, k)
+	}
+}
+
+func l6ErrPerda(causa error) error {
+	if causa == nil {
+		return advplrt.NewError(l6MsgPerda)
+	}
+	return advplrt.NewError(l6MsgPerda + " (" + causa.Error() + ")")
+}
+
 // l6LicenseCall roda fn com a sessão do processo (uma só, como o AppServer
-// tem uma conexão com o License Server); refaz a sessão uma vez se caiu.
-func l6LicenseCall(fn func(*db.LicenseClient) error) error {
+// tem uma conexão com o License Server). fn roda com l6LS travado: o mutex
+// protege só o socket e o estado das travas — nada de banco dentro de fn.
+// Sessão que cai é refeita, mas a chamada só se repete quando idem (a
+// operação pode ter sido feita antes da queda: GetNum e LockName não se
+// repetem). v (pode ser nil) é a execução que chama: se ela perdeu travas,
+// recebe o erro l6MsgPerda uma vez.
+func l6LicenseCall(v *VM, idem bool, fn func(*db.LicenseClient) error) error {
 	addr := l6LicenseAddr()
 	l6LS.Lock()
 	defer l6LS.Unlock()
+	if v != nil && l6LS.avisar[v] {
+		delete(l6LS.avisar, v)
+		return l6ErrPerda(nil)
+	}
 	for tent := 0; ; tent++ {
-		if l6LS.cli == nil || l6LS.addr != addr {
-			if l6LS.cli != nil {
-				l6LS.cli.Close()
-			}
-			c, err := db.DialLicenseServer(addr, 0, 10*time.Second)
+		if l6LS.cli != nil && (l6LS.addr != addr || l6LS.cli.Broken()) {
+			l6Perde()
+		}
+		if l6LS.cli == nil {
+			c, err := db.DialLicenseServer(addr, 0, l6LSTimeout)
 			if err != nil {
-				l6LS.cli = nil
 				return err
 			}
 			l6LS.cli, l6LS.addr = c, addr
 		}
 		err := fn(l6LS.cli)
-		if err == nil || tent > 0 {
+		if err == nil || !l6LS.cli.Broken() {
 			return err
 		}
-		l6LS.cli.Close() // sessão perdida: reabre e tenta de novo
-		l6LS.cli = nil
+		l6Perde()
+		if v != nil && l6LS.avisar[v] {
+			delete(l6LS.avisar, v)
+			return l6ErrPerda(err)
+		}
+		if !idem || tent > 0 {
+			return err
+		}
 	}
 }
 
@@ -155,9 +201,13 @@ func l6Soma1(s string) (string, error) {
 	return "", fmt.Errorf("GetSXENum: Soma1(%q) não suportado", s)
 }
 
+// l6AntesCriaSXE: gancho de teste (concorrência com a consulta do valor inicial).
+var l6AntesCriaSXE = func() {}
+
 // l6CriaSXE: valor inicial de uma chave nova, como o CRIASXE medido: o maior
 // código da filial + 1, ou "0...01" no tamanho do campo (SX3) se não houver.
 func (v *VM) l6CriaSXE(alias, campo string) (string, error) {
+	l6AntesCriaSXE()
 	tam := int(l4Num(v.sx3Value(campo, "X3_TAMANHO")))
 	maior := ""
 	if eng, ok := v.tcSQLEngine(); ok && identRe.MatchString(campo) {
@@ -221,28 +271,35 @@ func (v *VM) l6GetSXENum(alias, campo string) (string, error) {
 		return "", err
 	}
 	var num string
-	err = l6LicenseCall(func(c *db.LicenseClient) error {
-		n, ok, err := c.GetNum(chave)
-		if err != nil || ok {
-			num = n
-			return err
-		}
+	var ok bool
+	getNum := func(c *db.LicenseClient) error {
+		var err error
+		num, ok, err = c.GetNum(chave)
+		return err
+	}
+	if err := l6LicenseCall(v, false, getNum); err != nil {
+		return "", catchable(err)
+	}
+	if !ok {
+		// valor inicial fora da trava do License Server: a consulta no
+		// banco pode esperar uma transação aberta de outra execução
 		ini, err := v.l6CriaSXE(alias, campo)
 		if err != nil {
-			return err
+			return "", catchable(err)
 		}
-		if _, err := c.CreateNum(chave, ini); err != nil { // -12: outro criou antes
+		err = l6LicenseCall(v, true, func(c *db.LicenseClient) error {
+			_, err := c.CreateNum(chave, ini) // -12: outro criou antes
 			return err
+		})
+		if err == nil {
+			err = l6LicenseCall(v, false, getNum)
 		}
-		n, ok, err = c.GetNum(chave)
 		if err == nil && !ok {
 			err = fmt.Errorf("GetSXENum: chave %q não criada no License Server", chave)
 		}
-		num = n
-		return err
-	})
-	if err != nil {
-		return "", catchable(err)
+		if err != nil {
+			return "", catchable(err)
+		}
 	}
 	v.sx8 = append(v.sx8, sx8Res{l6LSMarca + chave, num})
 	return num, nil
@@ -258,7 +315,8 @@ func (v *VM) l6EndSX8(confirm bool) (bool, error) {
 	r := v.sx8[n-1]
 	v.sx8 = v.sx8[:n-1]
 	chave := strings.TrimPrefix(r.key, l6LSMarca)
-	err := l6LicenseCall(func(c *db.LicenseClient) error {
+	// Confirm repetido não muda nada; RollBack repetido devolveria o número duas vezes
+	err := l6LicenseCall(v, confirm, func(c *db.LicenseClient) error {
 		var err error
 		if confirm {
 			_, err = c.ConfirmNum(chave, r.num)
@@ -283,8 +341,16 @@ func l6ReleaseNameLocks(v *VM) {
 	}
 	l6LS.Unlock()
 	for _, k := range nomes {
-		_ = l6LicenseCall(func(c *db.LicenseClient) error { _, err := c.UnlockName(k); return err })
+		_ = l6LicenseCall(nil, true, func(c *db.LicenseClient) error { _, err := c.UnlockName(k); return err })
 	}
+	l6LS.Lock()
+	for k, d := range l6LS.perdidos {
+		if d == v {
+			delete(l6LS.perdidos, k)
+		}
+	}
+	delete(l6LS.avisar, v)
+	l6LS.Unlock()
 }
 
 func (v *VM) registerLeva6Conviv(n map[string]nativeFn) {
@@ -303,41 +369,65 @@ func (v *VM) registerLeva6Conviv(n map[string]nativeFn) {
 			return advplrt.False, nil
 		}
 		var ok bool
-		err := l6LicenseCall(func(c *db.LicenseClient) error {
+		err := l6LicenseCall(v, false, func(c *db.LicenseClient) error {
 			var err error
-			ok, err = c.LockName(nome)
+			if ok, err = c.LockName(nome); ok && err == nil {
+				l6LS.dono[nome] = v // junto com a chamada: uma queda depois já a vê
+				delete(l6LS.perdidos, nome)
+			}
 			return err
 		})
 		if err != nil || !ok {
 			releaseNameLock(l6LSMarca+nome, v)
 			return advplrt.False, catchable(err)
 		}
-		l6LS.Lock()
-		l6LS.dono[nome] = v
-		l6LS.Unlock()
 		return advplrt.True, nil
 	}
 	// UnLockByName devolve .T. mesmo quando o nome não estava travado
-	// (medido: o License Server responde 0 e o Protheus devolve .T.).
+	// (medido: o License Server responde 0 e o Protheus devolve .T.). A
+	// trava que a queda da sessão soltou devolve .F. (a exclusão não valeu).
 	n["UNLOCKBYNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if l6LicenseAddr() == "" {
 			return prev["UNLOCKBYNAME"](args)
 		}
 		nome := v.l6LockName(args)
+		perdeu := func() bool {
+			l6LS.Lock()
+			defer l6LS.Unlock()
+			if l6LS.perdidos[nome] == v {
+				delete(l6LS.perdidos, nome)
+				return true
+			}
+			return false
+		}
+		if perdeu() {
+			return advplrt.False, nil
+		}
 		l6LS.Lock()
 		meu := l6LS.dono[nome] == v
-		if meu {
-			delete(l6LS.dono, nome)
-		}
 		l6LS.Unlock()
 		if !meu { // de outra execução do processo (ou de ninguém): não solta
 			return advplrt.True, nil
 		}
-		releaseNameLock(l6LSMarca+nome, v)
-		err := l6LicenseCall(func(c *db.LicenseClient) error { _, err := c.UnlockName(nome); return err })
+		err := l6LicenseCall(nil, true, func(c *db.LicenseClient) error {
+			if l6LS.dono[nome] != v {
+				return nil // a sessão caiu no meio: a trava já saiu
+			}
+			_, err := c.UnlockName(nome)
+			if err == nil {
+				delete(l6LS.dono, nome)
+			}
+			return err
+		})
+		if perdeu() {
+			return advplrt.False, nil
+		}
 		if err != nil {
 			return advplrt.Nil, catchable(err)
 		}
+		// a trava em memória sai depois do License Server: outra execução do
+		// processo não pega o nome antes de ele ser solto lá
+		releaseNameLock(l6LSMarca+nome, v)
 		return advplrt.True, nil
 	}
 	for _, k := range []string{"GETSXENUM", "GETSX8NUM"} {
