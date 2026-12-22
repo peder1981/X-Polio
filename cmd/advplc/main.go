@@ -717,7 +717,7 @@ func runFile(sourceFile string, opts *Options) error {
 		}
 	}
 	_, err = v.Run()
-	return err
+	return fimNormal(err)
 }
 
 // attachDatabase conecta o VM ao banco SQLite compartilhado entre todas as
@@ -1173,7 +1173,7 @@ func execBytecode(bytecodeFile string, opts *Options) error {
 		}
 	}
 	_, err = v.Run()
-	return err
+	return fimNormal(err)
 }
 
 func buildStandalone(sourceFile, outputFile string, opts *Options) error {
@@ -1398,8 +1398,16 @@ Examples:
 // separados.
 func executaPrograma(v *vm.VM, main string) error {
 	if _, err := v.Run(); err != nil || main == "" {
-		return err
+		return fimNormal(err)
 	}
 	_, err := v.RunFunction(main, nil)
+	return fimNormal(err)
+}
+
+// fimNormal: __Quit() encerra o programa sem erro (código de saída 0).
+func fimNormal(err error) error {
+	if errors.Is(err, vm.ErrQuit) {
+		return nil
+	}
 	return err
 }
