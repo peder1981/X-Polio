@@ -799,6 +799,41 @@ func (p *Parser) parseTypeName() string {
 	return ""
 }
 
+// anotacaoAdiante diz se o token atual abre uma anotação de função
+// (`@Get("/x")`, `@Post`): `@nome` com argumentos entre parênteses
+// opcionais e NADA mais na linha. `@Prow()+2,000 PSAY x` tem o mesmo início
+// mas é o comando `@ x,y`, que continua na linha.
+func (p *Parser) anotacaoAdiante() bool {
+	if p.peek().Type != lexer.TOKEN_AT {
+		return false
+	}
+	linha := p.peek().Line
+	i := 2
+	if p.peekAt(1).Type != lexer.TOKEN_IDENT && p.peekAt(1).Type != lexer.TOKEN_KEYWORD {
+		return true
+	}
+	if p.peekAt(2).Type == lexer.TOKEN_LPAREN {
+		prof := 0
+		for ; ; i++ {
+			t := p.peekAt(i)
+			if t.Type == lexer.TOKEN_EOF {
+				return true
+			}
+			if t.Type == lexer.TOKEN_LPAREN {
+				prof++
+			} else if t.Type == lexer.TOKEN_RPAREN {
+				prof--
+				if prof == 0 {
+					i++
+					break
+				}
+			}
+		}
+	}
+	t := p.peekAt(i)
+	return t.Type == lexer.TOKEN_EOF || t.Line != linha
+}
+
 func (p *Parser) parseFunctionBody() ([]ast.Statement, ast.Expression, error) {
 	var body []ast.Statement
 	var retExpr ast.Expression
@@ -835,7 +870,7 @@ func (p *Parser) parseFunctionBody() ([]ast.Statement, ast.Expression, error) {
 			// O que sobra até a próxima função é código morto: o Protheus
 			// compila (a sintaxe tem de valer), mas nunca executa.
 			for p.peek().Type != lexer.TOKEN_EOF && !p.isFunctionBoundary(p.peek()) &&
-				p.peek().Type != lexer.TOKEN_AT { // `@Get(...)` é da próxima função
+				!p.anotacaoAdiante() { // `@Get(...)` é da próxima função
 				if p.isStatementBoundary(p.peek()) {
 					p.ignoraOrfao()
 					continue
