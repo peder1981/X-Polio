@@ -583,40 +583,10 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 			}
 		}
 	}
-	// `GET MAIL ERROR <var>` — recupera a mensagem de erro do último SEND
-	// MAIL; parseado e descartado.
-	if p.isWord(tok, "GET") && p.isWord(p.peekAt(1), "MAIL") && p.isWord(p.peekAt(2), "ERROR") {
-		getTok := p.advance() // GET
-		p.advance()           // MAIL
-		p.advance()           // ERROR
-		if _, err := p.expectName(); err != nil {
-			return nil, err
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(getTok), Name: "GET_MAIL_ERROR", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(getTok), Expr: call}, nil
-	}
-	// `SEND MAIL FROM <expr> TO <expr,...> [CC ...] [BCC ...] SUBJECT
-	// <expr> BODY <expr> [ATTACHMENT <expr,...>] [RESULT <var>]` — DSL de
-	// e-mail do workflow; parseado e descartado.
-	if p.isWord(tok, "SEND") && p.isWord(p.peekAt(1), "MAIL") {
-		sendTok := p.advance() // SEND
-		p.advance()            // MAIL
-		for {
-			cur := p.peek()
-			switch {
-			case p.isKeyword(cur, "FROM"), p.isKeyword(cur, "TO"), p.isWord(cur, "CC"),
-				p.isWord(cur, "BCC"), p.isWord(cur, "SUBJECT"), p.isWord(cur, "BODY"),
-				p.isWord(cur, "ATTACHMENT"), p.isWord(cur, "RESULT"), p.isWord(cur, "SERVER"),
-				p.isWord(cur, "ACCOUNT"), p.isWord(cur, "PASSWORD"):
-				p.advance()
-				if _, err := p.parseCommaValues(); err != nil {
-					return nil, err
-				}
-			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(sendTok), Name: "SEND_MAIL", Args: nil}
-				return &ast.ExprStmt{Loc: p.posFromToken(sendTok), Expr: call}, nil
-			}
-		}
+	// Comandos de e-mail do AP5MAIL.CH (CONNECT/DISCONNECT SMTP, SEND MAIL,
+	// GET MAIL ERROR): traduzidos para MailSmtpOn/MailSend/MailGetErr/MailSmtpOff.
+	if p.mailCmdStart(tok) {
+		return p.parseMailCommand()
 	}
 	// `Release Object <name>` / `Release All [Like <mask>]` — libera
 	// memvars/objetos; parseado e descartado. Só com OBJECT/ALL para não

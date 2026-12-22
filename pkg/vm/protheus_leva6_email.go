@@ -81,6 +81,13 @@ func l6SplitAddr(server string) (host, port string) {
 // l6Dial abre a conexão SMTP: porta 465 usa TLS implícito; nas demais, se o
 // servidor oferece STARTTLS a sessão é promovida.
 func l6Dial(server string, timeout time.Duration) (*smtp.Client, error) {
+	_, port := l6SplitAddr(server)
+	return l6DialOpt(server, timeout, port == "465", true)
+}
+
+// l6DialOpt abre a conexão SMTP com TLS implícito (ssl) e/ou promoção por
+// STARTTLS quando o servidor a oferece (tls).
+func l6DialOpt(server string, timeout time.Duration, ssl, tls_ bool) (*smtp.Client, error) {
 	host, port := l6SplitAddr(server)
 	if host == "" {
 		return nil, errors.New("servidor SMTP não informado")
@@ -90,7 +97,7 @@ func l6Dial(server string, timeout time.Duration) (*smtp.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	if port == "465" {
+	if ssl {
 		conn = tls.Client(conn, &tls.Config{ServerName: host})
 	}
 	_ = conn.SetDeadline(time.Now().Add(timeout))
@@ -103,7 +110,7 @@ func l6Dial(server string, timeout time.Duration) (*smtp.Client, error) {
 		cl.Close()
 		return nil, err
 	}
-	if ok, _ := cl.Extension("STARTTLS"); ok && port != "465" {
+	if ok, _ := cl.Extension("STARTTLS"); ok && !ssl && tls_ {
 		if err := cl.StartTLS(&tls.Config{ServerName: host}); err != nil {
 			cl.Close()
 			return nil, err
