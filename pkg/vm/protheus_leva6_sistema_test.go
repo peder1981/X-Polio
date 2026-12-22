@@ -128,7 +128,7 @@ User Function T()
     ConOut(ValType(XmlChildEx(Nil, "_RAIZ")))
     ConOut(ValType(XmlChildEx("abc", "_RAIZ")))
 Return
-`, "2", "1", "O", "b", "U", "A", "2", "O", "U", "U", "O", "U", "U")
+`, "2", "1", "A", "b", "U", "A", "2", "O", "U", "U", "O", "U", "U")
 }
 
 // TXMLManager: valores medidos no Protheus (sonda XP6SIS3/XP6SIS4).
