@@ -2,6 +2,29 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+### Leva 7 — Dados
+- **`Soma1`** como no Protheus (medido no 7.00.210324P): só dígitos soma em
+  decimal na mesma largura (espaço vale zero); com letra, ou só noves, soma
+  em base 36 (0-9, A-Z) com vai-um; estouro dá `nTam` zeros (seis sem
+  `nTam`); `Soma1(Nil)` dá erro. `z` minúsculo com vai-um não foi medido
+  (tratado como `Z`).
+- **`DataValida`** pula também os feriados da tabela 63 do SX5 (`DD/MM`
+  anual ou `DD/MM/AA` num ano só), lidos uma vez por empresa/filial. Sem
+  SX5, só fim de semana.
+- **`Bof()`** fica `.T.` depois de `DbSkip(-1)` no primeiro registro (o
+  `Recno()` não muda), em SQLite, motores remotos, bridge DBAccess (modo
+  memória) e com filtro. Na área remota do DBAccess vale o `Bof` do servidor.
+- **`ChangeQuery`** traduz concatenação de texto com `+`: `||` no Oracle,
+  Postgres e SQLite, `CONCAT(...)` no MySQL; MSSQL fica como está. Só os
+  casos inequívocos (um operando é literal, função de texto, `CAST` para
+  caractere); soma numérica e literais não mudam. MySQL ganha também
+  `ISNULL`, `LEN` e `GETDATE()`.
+- **`DBSTRUCT`/`TCSTRUCT`** leem a estrutura pelo DBAccess (metadados da
+  consulta da bridge: nome, tipo, tamanho, decimais). No `TCSTRUCT` via
+  DBAccess a coluna "nulo" vem sempre `.T.` (a bridge não informa).
+
 ## [6.4.0] — 2026-12-22
 
 ### Added
@@ -548,14 +571,9 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
 
 ### Limitações conhecidas
 - `SayBitmap` e código de barras nas impressoras não desenham nada.
-- `DataValida` pula só fim de semana (sem feriados).
-- `Soma1` aceita só sequência numérica.
 - `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
-- `DBSTRUCT`/`TCSTRUCT` ainda não leem a estrutura via DBAccess.
-- `ChangeQuery` não traduz concatenação com `+` (no Oracle/Postgres é `||`).
 - `%Exp:x%` com `x` entre `%...%` entra como trecho SQL, como no Protheus:
   valor digitado pelo usuário não deve chegar assim.
-- `Bof()` não fica verdadeiro depois de `DbSkip(-1)` no primeiro registro.
 
 ## [6.1.3] - 2026-12-13
 
