@@ -1245,23 +1245,19 @@ func (v *VM) registerDbaccessNatives(natives map[string]func(args []advplrt.Valu
 		if !ok {
 			return advplrt.NewArray([]advplrt.Value{}), nil
 		}
-		rows, err := c.sqlEng.QueryRows("PRAGMA table_info(" + cName + ")")
-		if err != nil || len(rows) == 0 {
+		cols, ok := dbGenStructCols(c.sqlEng, cName)
+		if !ok || len(cols) == 0 {
 			return advplrt.NewArray([]advplrt.Value{}), nil
 		}
-		elems := make([]advplrt.Value, 0, len(rows))
-		for _, r := range rows {
-			name := r["NAME"]
-			sqlType := r["TYPE"]
-			nullable := r["NOTNULL"] != "1"
-			advType, size, dec := dbGenSQLiteType(sqlType)
+		elems := make([]advplrt.Value, 0, len(cols))
+		for _, col := range cols {
 			elems = append(elems, advplrt.NewArray([]advplrt.Value{
-				advplrt.NewString(name),
-				advplrt.NewString(sqlType),
-				advplrt.NewBool(nullable),
-				advplrt.NewNumber(float64(size)),
-				advplrt.NewNumber(float64(dec)),
-				advplrt.NewString(advType),
+				advplrt.NewString(col.name),
+				advplrt.NewString(col.sqlType),
+				advplrt.NewBool(col.nullable),
+				advplrt.NewNumber(float64(col.size)),
+				advplrt.NewNumber(float64(col.dec)),
+				advplrt.NewString(col.advType),
 			}))
 		}
 		return advplrt.NewArray(elems), nil

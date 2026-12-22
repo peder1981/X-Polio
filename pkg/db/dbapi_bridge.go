@@ -1745,3 +1745,33 @@ func (e *DbapiSQLEngine) SetBOF() {
 	defer e.recordsMutex.Unlock()
 	e.bof = true
 }
+
+// FieldDesc descreve uma coluna como o DBAccess a informa na consulta: tipo
+// em letra (C, N, F, D, L, M...), tamanho e decimais.
+type FieldDesc struct {
+	Name string
+	Type string
+	Size int
+	Dec  int
+}
+
+// DescribeTable lê a estrutura da tabela pelos metadados da consulta
+// (SELECT sem linhas): o DBAccess não entende PRAGMA nem expõe o catálogo do
+// banco por esse canal, mas devolve nome, tipo, tamanho e decimais de cada
+// coluna. O nome é resolvido como na abertura da área (SX2 -> nome físico).
+func (e *DbapiSQLEngine) DescribeTable(table string) ([]FieldDesc, error) {
+	table = strings.ToUpper(strings.TrimSpace(table))
+	if !identRe.MatchString(table) {
+		return nil, fmt.Errorf("DBACCESS: nome de tabela inválido: %q", table)
+	}
+	wa, cols, err := e.client.Query(e.connID, "SELECT * FROM "+e.resolveSQLName(table)+" WHERE 1 = 0")
+	if err != nil {
+		return nil, err
+	}
+	e.client.CloseWA(e.connID, wa)
+	out := make([]FieldDesc, len(cols))
+	for i, c := range cols {
+		out[i] = FieldDesc{Name: strings.ToUpper(strings.TrimSpace(c.name)), Type: strings.ToUpper(strings.TrimSpace(c.typ)), Size: c.size, Dec: c.dec}
+	}
+	return out, nil
+}

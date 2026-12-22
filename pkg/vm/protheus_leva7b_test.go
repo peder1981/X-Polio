@@ -2,8 +2,13 @@ package vm
 
 import (
 	"bytes"
+	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/advpl/compiler/pkg/db"
+	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
 func rodaSemBanco7(t *testing.T, src string) (string, error) {
@@ -150,5 +155,70 @@ Return
 `)
 	if out != "ab-z|5" {
 		t.Fatalf("saida %q", out)
+	}
+}
+
+// motorDBAccessFalso imita o DBAccess pela bridge: não entende PRAGMA e só
+// informa a estrutura pelos metadados da consulta (DescribeTable).
+type motorDBAccessFalso struct {
+	*db.SQLiteEngine
+}
+
+func (m motorDBAccessFalso) QueryRows(q string, args ...any) ([]map[string]string, error) {
+	if strings.HasPrefix(strings.ToUpper(q), "PRAGMA") {
+		return nil, errors.New("PRAGMA não suportado")
+	}
+	return m.SQLiteEngine.QueryRows(q, args...)
+}
+
+func (m motorDBAccessFalso) DescribeTable(table string) ([]db.FieldDesc, error) {
+	if table != "ZST" {
+		return nil, errors.New("tabela inexistente")
+	}
+	return []db.FieldDesc{{Name: "ZS_COD", Type: "C", Size: 6}, {Name: "ZS_VAL", Type: "N", Size: 12, Dec: 2},
+		{Name: "ZS_DT", Type: "D", Size: 8}, {Name: "R_E_C_N_O_", Type: "F", Size: 10}}, nil
+}
+
+func TestLeva7DBStructTCStructViaDBAccess(t *testing.T) {
+	sq, err := db.NewSQLiteEngine(filepath.Join(t.TempDir(), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sq.Close()
+	eng := motorDBAccessFalso{sq}
+	v := NewVM(compilarPrg(t, "User Function T()\nReturn\n"), false)
+	v.SetDBEngine(eng)
+	nat := map[string]func([]advplrt.Value) (advplrt.Value, error){}
+	v.registerDbgenericasNatives(nat)
+	v.registerDbaccessNatives(nat)
+	v.currentAlias = "ZST"
+	got, err := nat["DBSTRUCT"](nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var linhas []string
+	for _, r := range got.(*advplrt.ArrayValue).Elements {
+		e := r.(*advplrt.ArrayValue).Elements
+		linhas = append(linhas, advplrt.ToString(e[0])+":"+advplrt.ToString(e[1])+":"+advplrt.ToString(e[2])+":"+advplrt.ToString(e[3]))
+	}
+	if want := "ZS_COD:C:6:0 ZS_VAL:N:12:2 ZS_DT:D:8:0 R_E_C_N_O_:N:10:0"; strings.Join(linhas, " ") != want {
+		t.Fatalf("DBSTRUCT = %q, quer %q", strings.Join(linhas, " "), want)
+	}
+	dbstate.mu.Lock()
+	dbstate.conns[998] = &dbstateConn{id: 998, driver: "DBACCESS", engine: eng, sqlEng: eng, remote: true}
+	dbstate.active = 998
+	dbstate.mu.Unlock()
+	defer func() { dbstate.mu.Lock(); delete(dbstate.conns, 998); dbstate.mu.Unlock() }()
+	got, err = nat["TCSTRUCT"]([]advplrt.Value{advplrt.NewString("ZST")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := got.(*advplrt.ArrayValue)
+	if len(r.Elements) != 4 {
+		t.Fatalf("TCSTRUCT linhas = %d, quer 4", len(r.Elements))
+	}
+	e := r.Elements[1].(*advplrt.ArrayValue).Elements
+	if advplrt.ToString(e[0]) != "ZS_VAL" || advplrt.ToString(e[1]) != "N" || advplrt.ToFloat(e[3]) != 12 || advplrt.ToFloat(e[4]) != 2 || advplrt.ToString(e[5]) != "N" {
+		t.Fatalf("TCSTRUCT[2] = %v", e)
 	}
 }
