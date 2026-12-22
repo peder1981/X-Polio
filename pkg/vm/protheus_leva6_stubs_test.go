@@ -88,3 +88,38 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+// Select(cAlias): número da área do alias aberto (0 fechado), sem caixa e
+// sem aparar espaços; Select() e Select("") a área corrente; Select(NIL) 0.
+// DbCloseArea fecha a área: Select dá 0 e Alias() fica vazio. Número livre
+// é reaproveitado (medido: a área da query fechada foi dada à SA1). Os
+// números do Protheus começam depois das áreas do dicionário (72); aqui
+// começam em 1.
+func TestL6stSelect(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cQ := GetNextAlias()
+    TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT)")
+    TCSqlExec("CREATE TABLE SB1 (B1_COD TEXT)")
+    ConOut(cValToChar(Select("SA1")) + "|" + cValToChar(Select()))
+    DbUseArea(.T., "TOPCONN", TCGenQry(,, "SELECT A1_COD FROM SA1"), cQ, .F., .T.)
+    ConOut(cValToChar(Select(cQ)))
+    (cQ)->(DbCloseArea())
+    ConOut(cValToChar(Select(cQ)) + "|" + Alias())
+    DbSelectArea("SA1")
+    ConOut(cValToChar(Select("SA1")) + "|" + cValToChar(Select()))
+    DbSelectArea("SB1")
+    ConOut(cValToChar(Select("SB1")) + "|" + cValToChar(Select()) + "|" + cValToChar(Select("sa1")) + "|" + cValToChar(Select(" SA1 ")) + "|" + cValToChar(Select("ZZZ")) + "|" + cValToChar(Select("")) + "|" + cValToChar(Select(NIL)))
+    ConOut(Alias(Select("SA1")) + "|" + Alias(2) + "|" + Alias(99) + "|")
+    DbSelectArea("SA1")
+    DbCloseArea()
+    ConOut(cValToChar(Select("SA1")) + "|" + cValToChar(Select()) + "|" + Alias() + "|" + cValToChar(Used()) + "|" + cValToChar(Select("SB1")))
+    DbCloseAll()
+    ConOut(cValToChar(Select("SB1")))
+Return
+`)
+	want := "0|0\n1\n0|\n1|1\n2|2|1|0|0|2|0\nSA1|SB1||\n0|0||.F.|2\n0"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}

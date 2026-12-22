@@ -194,3 +194,151 @@ func (v *VM) l6stModeAccess(args []advplrt.Value) (advplrt.Value, error) {
 	}
 	return advplrt.NewString(modos[nivel-1]), nil
 }
+
+// l6stAbre dá número à área do alias (o menor livre, a partir de 1) e o devolve.
+func (v *VM) l6stAbre(alias string) int {
+	alias = strings.ToUpper(alias)
+	if alias == "" {
+		return 0
+	}
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n, ok := s.areaNums[alias]; ok {
+		return n
+	}
+	if s.areaNums == nil {
+		s.areaNums = map[string]int{}
+	}
+	usados := map[int]bool{}
+	for _, n := range s.areaNums {
+		usados[n] = true
+	}
+	n := 1
+	for usados[n] {
+		n++
+	}
+	s.areaNums[alias] = n
+	return n
+}
+
+// l6stFecha tira o número da área do alias.
+func (v *VM) l6stFecha(alias string) {
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	delete(s.areaNums, strings.ToUpper(alias))
+	s.mu.Unlock()
+}
+
+// l6stNumero: número da área do alias (0 se não aberta). A área corrente
+// conta como aberta mesmo se foi selecionada sem DbSelectArea (ALIAS->).
+func (v *VM) l6stNumero(alias string) int {
+	if alias == "" {
+		return 0
+	}
+	if strings.EqualFold(alias, v.currentAlias) {
+		return v.l6stAbre(alias)
+	}
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.areaNums[strings.ToUpper(alias)]
+}
+
+// l6stAliasDe: o alias da área de número n ("" se nenhuma).
+func (v *VM) l6stAliasDe(n int) string {
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for a, x := range s.areaNums {
+		if x == n {
+			return a
+		}
+	}
+	return ""
+}
+
+// registerLeva6Stubs liga as áreas de trabalho ao número de área (Select,
+// Alias(n), DbSelectArea(n)): abrir dá número, fechar tira.
+func (v *VM) registerLeva6Stubs(n map[string]nativeFn) {
+	// Select([cAlias]): medido no Protheus — sem argumento ou "" a área
+	// corrente; Nil 0; alias sem caixa, sem aparar espaços.
+	n["SELECT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if len(args) == 0 {
+			return advplrt.NewNumber(float64(v.l6stNumero(v.currentAlias))), nil
+		}
+		switch a := args[0].(type) {
+		case *advplrt.StringValue:
+			if a.Val == "" {
+				return advplrt.NewNumber(float64(v.l6stNumero(v.currentAlias))), nil
+			}
+			return advplrt.NewNumber(float64(v.l6stNumero(a.Val))), nil
+		case nil:
+			return advplrt.NewNumber(0), nil
+		default:
+			if advplrt.IsNil(a) {
+				return advplrt.NewNumber(0), nil
+			}
+			return advplrt.Nil, advplrt.NewError("argument #0 error, expected C->U, function Select")
+		}
+	}
+
+	// Alias([nArea]): sem argumento o alias corrente; com número, o da área.
+	alias := n["ALIAS"]
+	n["ALIAS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if x, ok := getArg(args, 0).(*advplrt.NumberValue); ok {
+			if int(x.Val) == 0 {
+				return advplrt.NewString(v.currentAlias), nil
+			}
+			return advplrt.NewString(v.l6stAliasDe(int(x.Val))), nil
+		}
+		return alias(args)
+	}
+
+	sel := n["DBSELECTAREA"]
+	n["DBSELECTAREA"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if x, ok := getArg(args, 0).(*advplrt.NumberValue); ok {
+			a := v.l6stAliasDe(int(x.Val))
+			if a == "" {
+				return advplrt.Nil, nil
+			}
+			args = []advplrt.Value{advplrt.NewString(a)}
+		}
+		r, err := sel(args)
+		if err == nil {
+			v.l6stAbre(v.currentAlias)
+		}
+		return r, err
+	}
+
+	use := n["DBUSEAREA"]
+	n["DBUSEAREA"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		r, err := use(args)
+		if err == nil {
+			v.l6stAbre(v.currentAlias)
+		}
+		return r, err
+	}
+
+	// DbCloseArea fecha a área corrente: Select dela dá 0 e Alias() fica
+	// vazio (medido).
+	closeArea := n["DBCLOSEAREA"]
+	n["DBCLOSEAREA"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		a := v.currentAlias
+		r, err := closeArea(args)
+		if err == nil && a != "" {
+			v.l6stFecha(a)
+			if v.currentAlias == a {
+				v.currentAlias = ""
+			}
+			// (cAlias)->(DbCloseArea()): ao sair da expressão não volta
+			// para a área que acabou de fechar.
+			for i, p := range v.areaStack {
+				if strings.EqualFold(p, a) {
+					v.areaStack[i] = ""
+				}
+			}
+		}
+		return r, err
+	}
+}

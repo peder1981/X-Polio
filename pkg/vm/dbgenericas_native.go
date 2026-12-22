@@ -127,6 +127,8 @@ type dbGenState struct {
 	rdds map[string]string
 	// keyExprs: alias -> ordem -> expressão da chave (OrdCreate/IndexKey/OrdKey).
 	keyExprs map[string]map[string]string
+	// areaNums: alias (maiúsculo) -> número da área aberta (Select/Alias(n)).
+	areaNums map[string]int
 }
 
 var (
@@ -922,6 +924,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		s.lastFound = make(map[string]bool)
 		s.rdds = make(map[string]string)
 		s.keyExprs = make(map[string]map[string]string)
+		s.areaNums = nil
 		s.netErr = false
 		s.mu.Unlock()
 		v.currentAlias = ""
