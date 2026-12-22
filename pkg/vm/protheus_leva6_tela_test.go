@@ -239,3 +239,21 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+func TestLeva6MenuDefEModelo(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local a := FWLoadMenuDef("TESTE")
+    ConOut(ValType(a) + " " + ValType(FWModelActivate()) + ValType(PtSetTheme("TEMAP10")))
+    If ValType(a) == "A"
+        ConOut(cValToChar(Len(a)))
+    EndIf
+Return
+
+Static Function MenuDef()
+Return {{"Incluir", "U_X", 0, 3}}
+`)
+	if out != "A UU\n1" {
+		t.Fatalf("saida %q", out)
+	}
+}

@@ -44,6 +44,7 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaModelo(n)
 	v.registerLeva6TelaPos(n)
 	v.registerLeva6TelaBrw(n)
+	v.registerLeva6TelaMenu(n)
 	// ApMsgNoYes(cMsg, [cTitulo]) -> .T. se Sim (o padrão da tela é "Não").
 	n["APMSGNOYES"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if err := v.l6TelaVisual(); err != nil {
@@ -149,5 +150,27 @@ func (v *VM) registerLeva6TelaBrw(n map[string]nativeFn) {
 			return advplrt.Nil, advplrt.NewError("argument #0 error, expected O->U,  function GetClassName on CLOSEBROWSE")
 		}
 		return advplrt.Nil, nil // a janela do browse fecha com o diálogo
+	}
+}
+
+func (v *VM) registerLeva6TelaMenu(n map[string]nativeFn) {
+	// medido em job: PtSetTheme(cTema) -> Nil (o tema é do Smart Client)
+	n["PTSETTHEME"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
+	// FWLoadMenuDef(cFonte) -> o aRotina da MenuDef do fonte (Nil se o fonte
+	// não tem MenuDef).
+	n["FWLOADMENUDEF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if k := v.resolveDef(getArgString(args, 0, ""), "MENUDEF"); k != "" {
+			r, err := v.callFuncSync(k)
+			return r, catchable(err)
+		}
+		return advplrt.Nil, nil
+	}
+	// medido em job: FWModelActivate() sem modelo -> Nil; com modelo ativa-o.
+	n["FWMODELACTIVATE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if m, ok := mvcModelOf(getArg(args, 0)); ok {
+			ok, err := v.mvcActivate(m)
+			return advplrt.NewBool(ok), catchable(err)
+		}
+		return advplrt.Nil, nil
 	}
 }
