@@ -188,6 +188,9 @@ type VM struct {
 	restReq               *rest.Request                 // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
 	leva4                 *leva4State                   // estado das funções da leva 4 (PswSeek...)
 	leva5Impr *imprEstado // impressão MSCB/OLE da leva 5
+	nomes10   map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
+	errorBlock   advplrt.Value // ErrorBlock() desta VM (cada sessão tem o seu)
+	emErrorBlock bool
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
@@ -909,7 +912,9 @@ func (v *VM) runLoop() (advplrt.Value, error) {
 				if v.handleCatch(advErr) {
 					continue
 				}
-				return advplrt.Nil, fmt.Errorf("%s", advErr.String())
+				// o próprio erro (mesmo texto): quem chamou — uma macro, por
+				// exemplo — ainda pode capturá-lo
+				return advplrt.Nil, advErr
 			}
 			return advplrt.Nil, err
 		}
@@ -957,6 +962,14 @@ func (v *VM) catchAbove(err error, baseDepth int) bool {
 }
 
 func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
+	errVal = v.passaErrorBlock(errVal)
+	var caught advplrt.Value = errVal
+	if errVal.IsBreak {
+		caught = errVal.Payload
+		if caught == nil {
+			caught = advplrt.Nil
+		}
+	}
 	for len(v.frames) > 0 {
 		frame := v.frames[len(v.frames)-1]
 		if len(frame.TryCatches) > 0 {
@@ -967,7 +980,7 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 				v.stack = v.stack[:tc.StackBase]
 			}
 			if tc.CatchVarIdx >= 0 && tc.CatchVarIdx < len(frame.Locals) {
-				frame.Locals[tc.CatchVarIdx] = errVal
+				frame.Locals[tc.CatchVarIdx] = caught
 			}
 			frame.IP = tc.CatchIP
 			v.current = frame
@@ -1354,6 +1367,15 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.current.TryDepth--
 	case compiler.OP_THROW:
 		val := v.pop()
+		if instr.Str == "break" {
+			// Break(x) leva x ao Recover Using (medido no Protheus)
+			e := advplrt.NewError(advplrt.ToString(val))
+			if ev, ok := val.(*advplrt.ErrorValue); ok {
+				e.Description = ev.Description
+			}
+			e.Payload, e.IsBreak = val, true
+			return e
+		}
 		if errVal, ok := val.(*advplrt.ErrorValue); ok {
 			return errVal
 		}
@@ -1645,6 +1667,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_MACRO:
 		src := advplrt.ToString(v.pop())
 		result, err := v.evalMacroString(src)
+		if ev, ok := err.(*advplrt.ErrorValue); ok {
+			// erro de execução dentro da macro sobe e é capturável, como no
+			// Protheus (&("Inexistente()") cai no Recover/Catch)
+			return ev
+		}
 		if err != nil {
 			// Macro malformada ou fonte não-expressão (ex.: fragmento de
 			// comando, não de expressão) — mesma tolerância já usada em
@@ -1949,13 +1976,20 @@ func (v *VM) callFunc(name string, argCount int) error {
 }
 
 func (v *VM) callNative(name string, argCount int) error {
-	upperName := strings.ToUpper(name)
-	fn, ok := v.natives[upperName]
+	upperName, ok := v.nomeNativo(name)
 	if !ok {
+		// User Function de outro nome com os mesmos 10 primeiros caracteres
+		if k, achou := v.bc.ResolveFunc(name); achou {
+			return v.callFunc(k, argCount)
+		}
+		if ponteURL() != "" {
+			return v.chamaProtheus(name, argCount)
+		}
 		v.namedArgs = v.namedArgs[:0]
 		v.argCounter = 0
-		return fmt.Errorf("unknown function: %s", name)
+		return advplrt.NewError("InterFunctionCall: cannot find function " + strings.ToUpper(name) + " in AppMap")
 	}
+	fn := v.natives[upperName]
 
 	args := make([]advplrt.Value, argCount)
 	refs := make([]*advplrt.RefValue, argCount)

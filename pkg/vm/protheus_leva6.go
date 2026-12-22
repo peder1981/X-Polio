@@ -10,4 +10,5 @@ func (v *VM) registerLeva6Natives(n map[string]nativeFn) {
 	v.registerLeva6Tela(n)
 	v.registerLeva6Impr(n)
 	v.registerLeva6Sistema(n)
+	v.registerLeva6Motor(n)
 }

@@ -307,5 +307,23 @@ func (bc *Bytecode) ResolveFunc(name string) (string, bool) {
 			return k, true
 		}
 	}
+	// Nome de função vale pelos 10 primeiros caracteres (medido no
+	// Protheus: U_XP6NOMELOXX chama a User Function XP6NOMELONGO). Com mais
+	// de uma candidata, a menor em ordem alfabética, para ser determinístico.
+	if len(upper) >= 10 {
+		achou := ""
+		for k, fi := range bc.Functions {
+			nome := strings.ToUpper(k)
+			if fi.IsUser && strings.HasPrefix(upper, "U_") {
+				nome = "U_" + nome
+			}
+			if len(nome) >= 10 && nome[:10] == upper[:10] && (achou == "" || k < achou) {
+				achou = k
+			}
+		}
+		if achou != "" {
+			return achou, true
+		}
+	}
 	return "", false
 }

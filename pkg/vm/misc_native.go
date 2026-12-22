@@ -304,11 +304,9 @@ func (v *VM) registerMiscNatives(natives map[string]func(args []advplrt.Value) (
 	// handler é mantido em estado global do pacote: com argumento, define o
 	// novo handler e devolve o anterior; sem argumento, devolve o corrente.
 	natives["ERRORBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		miscErrorBlockMu.Lock()
-		defer miscErrorBlockMu.Unlock()
-		prev := miscErrorBlock
+		prev := v.errorBlock
 		if len(args) > 0 {
-			miscErrorBlock = args[0]
+			v.errorBlock = args[0]
 		}
 		if prev == nil {
 			return advplrt.Nil, nil
@@ -349,11 +347,6 @@ var (
 	miscNextDLL    int64
 )
 
-// miscErrorBlock é o bloco de tratamento de erro corrente do ErrorBlock.
-var (
-	miscErrorBlockMu sync.Mutex
-	miscErrorBlock   advplrt.Value
-)
 
 // shellOpenCommand devolve o comando de "abrir com a associação padrão" do SO.
 // openArgv: comando que abre o arquivo/URL pelo programa padrão do SO. No
