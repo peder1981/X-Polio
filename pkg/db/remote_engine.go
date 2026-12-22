@@ -302,6 +302,25 @@ func (e *RemoteSQLEngine) FieldPut(field string, val advplrt.Value) error {
 	return nil
 }
 
+// TryRecLock é o RecLock sem esperar (SimpleLock): false se outra área
+// tem a tabela travada; a área que já tem a trava segue com ela.
+func (e *RemoteSQLEngine) TryRecLock() (bool, error) {
+	e.recordsMutex.RLock()
+	if e.current < 0 || e.current >= len(e.records) {
+		e.recordsMutex.RUnlock()
+		return false, nil
+	}
+	e.recordsMutex.RUnlock()
+	if e.isLocked {
+		return true, nil
+	}
+	if !getTableLock(e.alias).TryLock() {
+		return false, nil
+	}
+	e.isLocked = true
+	return true, nil
+}
+
 func (e *RemoteSQLEngine) RecLock() error {
 	e.recordsMutex.RLock()
 	if e.current < 0 || e.current >= len(e.records) {

@@ -37,7 +37,7 @@ func (v *VM) callSM0UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		return nil
 	case "GETSM0DATA":
 	default:
-		return fmt.Errorf("unknown method %s on FWSM0Util", method)
+		return l4Err("unknown method %s on FWSM0Util", method)
 	}
 	// GetSM0Data([cEmp], [cFil], aCampos) -> {{campo, valor}, ...}
 	fis := v.sm0Phys()
@@ -57,7 +57,7 @@ func (v *VM) callSM0UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		}
 		rows, err := v.l4Rows("SELECT * FROM "+fis+" WHERE "+where+" ORDER BY M0_CODIGO, M0_CODFIL", qa...)
 		if err != nil {
-			return fmt.Errorf("FWSM0Util: %w", err)
+			return l4Err("FWSM0Util: %w", err)
 		}
 		for _, e := range campos.Elements {
 			c := strings.ToUpper(strings.TrimSpace(advplrt.ToString(e)))
@@ -85,6 +85,16 @@ func (v *VM) putSX1(args []advplrt.Value) error {
 		return advplrt.NewError("PutSX1: nenhum banco de dados conectado")
 	}
 	have := tableCols(eng, "SX1")
+	padrao := func() map[string]bool { // colunas do SX1 que o PutSX1 cria
+		m := map[string]bool{"X1_HELP": true, "D_E_L_E_T_": true, "R_E_C_N_O_": true}
+		for _, c := range sx1Cols {
+			m[c] = true
+		}
+		return m
+	}
+	if len(have) == 0 && tableExists(eng, "SX1") {
+		have = padrao() // DBAccess com SX1 vazio: não lê a estrutura
+	}
 	if len(have) == 0 {
 		var defs []string
 		for _, c := range sx1Cols {
@@ -97,17 +107,17 @@ func (v *VM) putSX1(args []advplrt.Value) error {
 			}
 			defs = append(defs, c+" "+t)
 		}
-		defs = append(defs, "X1_HELP VARCHAR(250)", "D_E_L_E_T_ VARCHAR(1) DEFAULT ' '")
-		if err := eng.Exec("CREATE TABLE SX1 (" + strings.Join(defs, ", ") + ")"); err != nil && len(tableCols(eng, "SX1")) == 0 {
-			return fmt.Errorf("PutSX1: criar SX1: %w", err)
+		defs = append(defs, "X1_HELP VARCHAR(250)", "D_E_L_E_T_ VARCHAR(1) DEFAULT ' '", "R_E_C_N_O_ NUMERIC(10)")
+		if err := eng.Exec("CREATE TABLE SX1 (" + strings.Join(defs, ", ") + ")"); err != nil && !tableExists(eng, "SX1") {
+			return l4Err("PutSX1: criar SX1: %w", err)
 		}
-		have = tableCols(eng, "SX1")
+		have = padrao()
 	}
 	grupo, ordem := getArgString(args, 0, ""), getArgString(args, 1, "")
-	rows, err := eng.QueryRows("SELECT X1_ORDEM FROM SX1 WHERE RTRIM(X1_GRUPO) = ? AND RTRIM(X1_ORDEM) = ?"+notDel(have),
+	rows, err := l4Query(eng, "SELECT X1_ORDEM FROM SX1 WHERE RTRIM(X1_GRUPO) = ? AND RTRIM(X1_ORDEM) = ?"+notDel(have),
 		strings.TrimSpace(grupo), strings.TrimSpace(ordem))
 	if err != nil {
-		return fmt.Errorf("PutSX1: %w", err)
+		return l4Err("PutSX1: %w", err)
 	}
 	if len(rows) > 0 {
 		return nil // já existe: o PutSX1 não altera pergunta gravada
@@ -154,8 +164,8 @@ func (v *VM) putSX1(args []advplrt.Value) error {
 		}
 		cols, marks, vals = append(cols, "R_E_C_N_O_"), append(marks, "?"), append(vals, n)
 	}
-	if err := eng.Exec("INSERT INTO SX1 ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(marks, ", ")+")", vals...); err != nil {
-		return fmt.Errorf("PutSX1: %w", err)
+	if err := l4Exec(eng, "INSERT INTO SX1 ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(marks, ", ")+")", vals...); err != nil {
+		return l4Err("PutSX1: %w", err)
 	}
 	return nil
 }
@@ -204,16 +214,21 @@ func (v *VM) registerLeva4bNatives(n map[string]nativeFn) {
 			if v.dbEngine.EOF() || v.dbEngine.RecNo() <= 0 {
 				return nil
 			}
-			// já travado por esta área (mesma VM): o Protheus devolve .T.
-			err := v.dbEngine.RecLock()
-			ok = err == nil || strings.Contains(err.Error(), "already locked")
+			// sem esperar: .F. se outra área tem a tabela travada
+			if t, isTry := v.dbEngine.(interface{ TryRecLock() (bool, error) }); isTry {
+				var err error
+				ok, err = t.TryRecLock()
+				return catchable(err)
+			}
+			ok = v.dbEngine.RecLock() == nil
 			return nil
 		})
 		return advplrt.NewBool(ok), err
 	}
 	// FWLogMsg(cSeveridade, cTransacao, cGrupo, cCategoria, cPasso, cMsgId,
 	// cMensagem, nMedida, nTempo, aMensagem): uma linha estruturada no log
-	// do X-Polio (ADVPP_LOG, padrão advpp.log na pasta temporária). O
+	// do X-Polio (ADVPP_LOG, padrão x-polio/advpp.log na pasta de cache do
+	// usuário). O
 	// AppServer padrão não escreve nada no console.
 	n["FWLOGMSG"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		campos := []string{time.Now().Format(time.RFC3339)}
@@ -229,11 +244,21 @@ func (v *VM) registerLeva4bNatives(n map[string]nativeFn) {
 				campos = append(campos, advplrt.ToString(e))
 			}
 		}
+		// padrão na pasta de cache do usuário (privada): na pasta temporária
+		// compartilhada, outro usuário poderia criar o arquivo antes
 		logPath := os.Getenv("ADVPP_LOG")
 		if logPath == "" {
-			logPath = filepath.Join(os.TempDir(), "advpp.log")
+			dir, err := os.UserCacheDir()
+			if err != nil {
+				return advplrt.Nil, nil
+			}
+			dir = filepath.Join(dir, "x-polio")
+			if os.MkdirAll(dir, 0o700) != nil {
+				return advplrt.Nil, nil
+			}
+			logPath = filepath.Join(dir, "advpp.log")
 		}
-		f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
 			return advplrt.Nil, nil // log é best-effort, como o LogMsg
 		}

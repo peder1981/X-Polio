@@ -195,7 +195,14 @@ func (v *VM) gridLoad(g *gridState) ([]browseColumn, []map[string]any, error) {
 		}
 		for !v.dbEngine.EOF() && len(items) < gridMaxRows {
 			r := v.dbEngine.RecNo()
-			ok := permitidos == nil || permitidos[r]
+			ok := true
+			if permitidos != nil { // o filtro SQL devolve o R_E_C_N_O_ físico
+				fr := r
+				if x, err := v.dbEngine.FieldGet("R_E_C_N_O_"); err == nil && !advplrt.IsNil(x) {
+					fr = int(advplrt.ToFloat(x))
+				}
+				ok = permitidos[fr]
+			}
 			if ok && g.filtro != nil && !advplrt.IsNil(g.filtro) {
 				x, err := v.evalGrid(g.filtro)
 				if err != nil {
@@ -226,7 +233,7 @@ func (v *VM) gridFiltroSQL(g *gridState) (map[int]bool, error) {
 	}
 	rows, err := v.l4Rows("SELECT R_E_C_N_O_ FROM " + v.gridPhys(g.alias) + " WHERE " + g.filtroSQL)
 	if err != nil {
-		return nil, fmt.Errorf("filtro do browse: %w", err)
+		return nil, l4Err("filtro do browse: %w", err)
 	}
 	out := map[int]bool{}
 	for _, r := range rows {
@@ -295,6 +302,16 @@ func (v *VM) gridApply(g *gridState, raw string) error {
 		_, err := v.callNat("DBGOTO", advplrt.NewNumber(float64(rec)))
 		return err
 	})
+}
+
+// gridMarca gera a marca da grade quando o programa não deu uma (GetMark).
+func (v *VM) gridMarca(g *gridState) error {
+	r, err := v.callNat("GETMARK")
+	if err != nil {
+		return catchable(err)
+	}
+	g.marca = advplrt.ToString(r)
+	return nil
 }
 
 // gridControl é o controle "grid" que vai no spec do diálogo.
@@ -401,8 +418,8 @@ func (v *VM) runRotina(it rotinaItem, alias string, recno int) error {
 		_, err := v.evalMacroString(nome)
 		return err
 	}
-	if !identRe.MatchString(nome) {
-		return advplrt.NewError("aRotina: ação inválida " + nome)
+	if !identRe.MatchString(nome) || (alias != "" && !identRe.MatchString(alias)) {
+		return advplrt.NewError("aRotina: ação ou alias inválido: " + nome + " " + alias)
 	}
 	_, err := v.evalMacroString(fmt.Sprintf("%s(%q, %d, %d)", nome, alias, recno, it.opc))
 	return err
@@ -418,7 +435,7 @@ func (v *VM) runJanelaBrowse(fn, titulo string, g *gridState, rotina []rotinaIte
 	for {
 		ctl := &dlgControl{Kind: "grid", Name: "__GRID", grid: g}
 		if err := v.gridControl(ctl); err != nil {
-			return err
+			return catchable(err)
 		}
 		spec := dialogSpec{Title: titulo, Rows: [][]*dlgControl{{ctl}}}
 		for i, it := range rotina {
@@ -434,11 +451,15 @@ func (v *VM) runJanelaBrowse(fn, titulo string, g *gridState, rotina []rotinaIte
 			return nil
 		}
 		if err := v.gridApply(g, act.Data["__GRID"]); err != nil {
-			return err
+			return catchable(err)
 		}
 		switch {
 		case act.Index < len(rotina):
-			if err := v.runRotina(rotina[act.Index], g.alias, g.selRecno); err != nil {
+			reg := g.selRecno
+			if reg == 0 && g.array == nil && v.dbEngine != nil { // sem linha escolhida: o registro atual
+				_ = v.withArea(g.alias, func() error { reg = v.dbEngine.RecNo(); return nil })
+			}
+			if err := v.runRotina(rotina[act.Index], g.alias, reg); err != nil {
 				return err
 			}
 		case legenda && len(g.cores) > 0 && act.Index == len(rotina):
@@ -514,6 +535,7 @@ type fwBrowse struct {
 	rotina   advplrt.Value
 	ownerDlg *webDialog
 	mark     bool
+	query    string
 }
 
 func (v *VM) fwBrowseRotina(b *fwBrowse) []rotinaItem {
@@ -533,7 +555,7 @@ func (v *VM) fwBrowseRotina(b *fwBrowse) []rotinaItem {
 func (v *VM) callFWBrowseMethod(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
 	b, _ := obj.Native.(*fwBrowse)
 	if b == nil {
-		return fmt.Errorf("%s: objeto sem estado interno", obj.ClassName)
+		return l4Err("%s: objeto sem estado interno", obj.ClassName)
 	}
 	g := b.g
 	arg := func(i int) string { return getArgString(args, i, "") }
@@ -568,11 +590,7 @@ func (v *VM) callFWBrowseMethod(obj *advplrt.ObjectValue, method string, args []
 	case "SETARRAY":
 		g.array, _ = getArg(args, 0).(*advplrt.ArrayValue)
 	case "SETQUERY":
-		// ponytail: a query vira área de trabalho com o alias do browse
-		if _, err := v.callNat("DBUSEAREA", advplrt.True, advplrt.NewString("TOPCONN"),
-			advplrt.NewString(arg(0)), advplrt.NewString(g.alias), advplrt.False, advplrt.True); err != nil {
-			return err
-		}
+		b.query = arg(0) // aberta no Activate, com o alias do browse
 	case "MARK":
 		r = advplrt.NewString(g.marca)
 	case "ISMARK":
@@ -622,13 +640,28 @@ func (v *VM) callFWBrowseMethod(obj *advplrt.ObjectValue, method string, args []
 
 func (v *VM) activateFWBrowse(obj *advplrt.ObjectValue, b *fwBrowse) error {
 	g := b.g
-	if b.mark && g.marca == "" {
-		k, err := v.nextMark()
+	if b.query != "" {
+		if g.alias == "" {
+			r, err := v.callNat("GETNEXTALIAS")
+			if err != nil {
+				return catchable(err)
+			}
+			g.alias = advplrt.ToString(r)
+		}
+		q, err := v.callNat("TCGENQRY", advplrt.Nil, advplrt.Nil, advplrt.NewString(b.query))
 		if err != nil {
+			return catchable(err)
+		}
+		if _, err := v.callNat("DBUSEAREA", advplrt.True, advplrt.NewString("TOPCONN"), q,
+			advplrt.NewString(g.alias), advplrt.False, advplrt.True); err != nil {
+			return catchable(err)
+		}
+		b.query = ""
+	}
+	if b.mark && g.marca == "" {
+		if err := v.gridMarca(g); err != nil {
 			return err
 		}
-		k %= 36 * 36
-		g.marca = string([]byte{base36[k/36], base36[k%36]})
 	}
 	if b.ownerDlg != nil {
 		b.ownerDlg.controls = append(b.ownerDlg.controls, &dlgControl{Kind: "grid", Name: fmt.Sprintf("__GRID%d", len(b.ownerDlg.controls)), grid: g})
@@ -672,7 +705,7 @@ func colObject(c gridCol) *advplrt.ObjectValue {
 func (v *VM) callBrwColumnMethod(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
 	c, _ := obj.Native.(*gridCol)
 	if c == nil {
-		return fmt.Errorf("FWBrwColumn: objeto sem estado interno")
+		return l4Err("FWBrwColumn: objeto sem estado interno")
 	}
 	var r advplrt.Value = advplrt.Nil
 	switch method {
@@ -750,8 +783,15 @@ func (v *VM) registerLeva4cNatives(n map[string]nativeFn) {
 			markField: strings.ToUpper(strings.TrimSpace(getArgString(args, 1, ""))),
 			invert:    advplrt.ToBool(getArg(args, 4)),
 			marca:     getArgString(args, 5, ""),
+			filtroSQL: getArgString(args, 12, ""),
+			cores:     gridCores(getArg(args, 14)),
 		}
 		g.cols = msSelectCampos(getArg(args, 3), g.markField)
-		return advplrt.Nil, v.runJanelaBrowse("MarkBrow", advplrt.ToString(v.dynEnv["CCADASTRO"]), g, lerRotina(v.dynEnv["AROTINA"]), false)
+		if strings.TrimSpace(g.marca) == "" {
+			if err := v.gridMarca(g); err != nil {
+				return advplrt.Nil, err
+			}
+		}
+		return advplrt.Nil, v.runJanelaBrowse("MarkBrow", advplrt.ToString(v.dynEnv["CCADASTRO"]), g, lerRotina(v.dynEnv["AROTINA"]), true)
 	}
 }

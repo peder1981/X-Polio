@@ -216,7 +216,11 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	// marcas e linha escolhida das grades valem também ao fechar
 	for _, ctl := range dlg.controls {
 		if ctl.Kind == "grid" {
-			if err := v.gridApply(ctl.grid, act.Data[ctl.Name]); err != nil {
+			raw, ok := act.Data[ctl.Name]
+			if !ok {
+				continue // fechou sem devolver a grade (Esc): marcas ficam como estão
+			}
+			if err := v.gridApply(ctl.grid, raw); err != nil {
 				return err
 			}
 		}

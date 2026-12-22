@@ -206,13 +206,13 @@ interface InputSpec { prompt: string; def: string; pw?: boolean; }
               } @else if (ctl.kind === 'grid') {
                 <!-- MsSelect/MBrowse/FWMarkBrowse: Data[name] leva os recnos marcados (ou o escolhido) -->
                 <po-table class="advpp-dlg-grid"
-                  [p-columns]="gridColumns(ctl)"
+                  [p-columns]="gridCols[ctl.name!]"
                   [p-items]="gridItems[ctl.name!]"
                   [p-selectable]="true"
                   [p-single-select]="!ctl.mark"
                   [p-striped]="true"
                   [p-height]="320"
-                  (p-selected)="gridSync(ctl.name!)" (p-unselected)="gridSync(ctl.name!)"
+                  (p-selected)="gridPick(ctl, $event)" (p-unselected)="gridUnpick(ctl, $event)"
                   (p-all-selected)="gridSync(ctl.name!)" (p-all-unselected)="gridSync(ctl.name!)">
                 </po-table>
               } @else if (ctl.kind === 'memo') {
@@ -469,6 +469,7 @@ export class App {
           for (const ctl of row) {
             if (ctl.kind === 'grid' && ctl.name) {
               this.gridItems[ctl.name] = (ctl.items ?? []).map(i => ({ ...i, $selected: !!i.__mark }));
+              this.gridCols[ctl.name] = this.gridColumns(ctl);
               this.gridSync(ctl.name);
             } else if (ctl.kind !== 'say' && ctl.name) { this.dlgValues[ctl.name] = ctl.value ?? ''; }
           }
@@ -778,10 +779,21 @@ export class App {
 
   // grades do MSDIALOG (controle "grid"): linhas com $selected do po-table
   protected gridItems: Record<string, any[]> = {};
-  protected gridColumns(ctl: DlgControl): PoTableColumn[] {
+  protected gridCols: Record<string, PoTableColumn[]> = {};
+  private gridColumns(ctl: DlgControl): PoTableColumn[] {
     const cols: PoTableColumn[] = (ctl.columns ?? []).map(c => ({ property: c.property, label: c.label || c.property }));
     if ((ctl.items ?? []).some(i => i.__cor)) { cols.unshift({ property: '__cor', label: 'Legenda' }); }
     return cols;
+  }
+  // seleção simples: o po-table emite p-selected antes de desmarcar a linha
+  // anterior, então vale a linha do evento
+  protected gridPick(ctl: DlgControl, row: any) {
+    if (ctl.mark) { this.gridSync(ctl.name!); return; }
+    this.dlgValues[ctl.name!] = row ? String(row.recno) : '';
+  }
+  protected gridUnpick(ctl: DlgControl, row: any) {
+    if (ctl.mark) { this.gridSync(ctl.name!); return; }
+    if (this.dlgValues[ctl.name!] === String(row?.recno)) { this.dlgValues[ctl.name!] = ''; }
   }
   protected gridSync(name: string) {
     this.dlgValues[name] = (this.gridItems[name] ?? []).filter(i => i.$selected).map(i => i.recno).join(',');

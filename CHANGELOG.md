@@ -46,16 +46,21 @@ função no Protheus real (build 7.00.210324P, em container Docker).
 ### Limitações conhecidas
 - `RpcConnect` (RPC entre AppServers Protheus) não existe no X-Polio: devolve
   `Nil`, o retorno de conexão recusada.
-- `PswRet`: `aUser[11]` (superiores) vem vazio e `aCfg` traz os valores
-  padrão medidos (horários livres, spool, driver, acessos), sem ler as
-  tabelas de configuração do usuário. `PswSeek` de grupo busca no cadastro
-  de usuários.
+- `PswRet`: `aUser[11]` (superiores) vem vazio, e `aCfg` traz os valores
+  padrão medidos (horários livres, spool, driver), menos os acessos
+  (`aCfg[5]`), que vêm do `SYS_USR_ACCESS`. `PswSeek(x, .F.)` busca no
+  `SYS_GRP_GROUP`.
 - `Rastro` com `MV_RASTRO = "S"` e `RecMoeda` da moeda 1 não foram medidos
   no Protheus (a base de teste não tinha esses dados).
 - A grade carrega até 5000 linhas. Edição na célula (`FWBrwColumn:SetEdit`)
   e os ajustes de aparência do framework são ignorados.
-- `FWLogMsg` grava no log do X-Polio (`ADVPP_LOG`), não no console: o
-  AppServer padrão também não escreve nada no console.
+- `FWLogMsg` grava no log do X-Polio (`ADVPP_LOG`; padrão
+  `x-polio/advpp.log` na pasta de cache do usuário, só leitura do dono), não
+  no console: o AppServer padrão também não escreve nada no console.
+- `xMoeda` sem casas decimais usa as da moeda de destino (`MV_CENT`,
+  `MV_CENT2`...), ou 2.
+- `GetMark` disputando o mesmo número com outro processo dentro de
+  `Begin Transaction` no Postgres invalida a transação (caso raro).
 
 ## [6.2.0] - 2026-12-21
 

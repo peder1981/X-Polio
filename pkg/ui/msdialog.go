@@ -200,38 +200,47 @@ func newDlgField(ctl *dlgControl) *dlgField {
 		}}
 	case "grid":
 		var labels, recnos []string
-		for _, it := range ctl.Items {
-			labels, recnos = append(labels, gridRowText(ctl, it)), append(recnos, gridRecno(it))
+		for i, it := range ctl.Items {
+			// o número da linha deixa o rótulo único (linhas iguais)
+			labels = append(labels, fmt.Sprintf("%d. %s", i+1, gridRowText(ctl, it)))
+			recnos = append(recnos, gridRecno(it))
 		}
 		size := fyne.NewSize(520, 300)
 		if ctl.Mark {
-			checks := make([]*widget.Check, len(labels))
-			box := container.NewVBox()
-			for i, l := range labels {
-				checks[i] = widget.NewCheck(l, nil)
-				checks[i].SetChecked(ctl.Items[i]["__mark"] == true)
-				box.Add(checks[i])
+			marcado := make([]bool, len(labels))
+			for i := range marcado {
+				marcado[i] = ctl.Items[i]["__mark"] == true
 			}
-			scroll := container.NewVScroll(box)
-			scroll.SetMinSize(size)
-			return &dlgField{obj: scroll, box: scroll, get: func() string {
+			// widget.List recicla as linhas: aguenta as 5000 da grade
+			list := widget.NewList(func() int { return len(labels) },
+				func() fyne.CanvasObject { return widget.NewCheck("", nil) },
+				func(id widget.ListItemID, o fyne.CanvasObject) {
+					c := o.(*widget.Check)
+					c.OnChanged = nil
+					c.SetText(labels[id])
+					c.SetChecked(marcado[id])
+					c.OnChanged = func(b bool) { marcado[id] = b }
+				})
+			box := container.NewGridWrap(size, list)
+			return &dlgField{obj: list, box: box, get: func() string {
 				var sel []string
-				for i, c := range checks {
-					if c.Checked {
+				for i, m := range marcado {
+					if m {
 						sel = append(sel, recnos[i])
 					}
 				}
 				return strings.Join(sel, ",")
 			}}
 		}
-		r := widget.NewRadioGroup(labels, nil)
-		scroll := container.NewVScroll(r)
-		scroll.SetMinSize(size)
-		return &dlgField{obj: scroll, box: scroll, get: func() string {
-			for i, l := range labels {
-				if l == r.Selected {
-					return recnos[i]
-				}
+		escolhido := -1
+		list := widget.NewList(func() int { return len(labels) },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(id widget.ListItemID, o fyne.CanvasObject) { o.(*widget.Label).SetText(labels[id]) })
+		list.OnSelected = func(id widget.ListItemID) { escolhido = id }
+		box := container.NewGridWrap(size, list)
+		return &dlgField{obj: list, box: box, get: func() string {
+			if escolhido >= 0 && escolhido < len(recnos) {
+				return recnos[escolhido]
 			}
 			return ""
 		}}

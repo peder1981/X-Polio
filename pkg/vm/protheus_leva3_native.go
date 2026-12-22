@@ -248,11 +248,11 @@ func (v *VM) endSX8(confirm bool) error {
 // GetSXENum (DDL comum aos 4 bancos). ponytail: no Oracle o CREATE faz
 // commit implícito — só acontece uma vez por banco.
 func sxeTable(eng SQLEngine) error {
-	if tableCols(eng, "XPOLIO_SXE")["CHAVE"] {
+	if tableExists(eng, "XPOLIO_SXE") {
 		return nil
 	}
 	err := eng.Exec("CREATE TABLE XPOLIO_SXE (CHAVE VARCHAR(80) NOT NULL, NUM VARCHAR(40) NOT NULL, PRIMARY KEY (CHAVE, NUM))")
-	if err != nil && !tableCols(eng, "XPOLIO_SXE")["CHAVE"] { // outro processo pode ter criado
+	if err != nil && !tableExists(eng, "XPOLIO_SXE") { // outro processo pode ter criado
 		return fmt.Errorf("GetSXENum: tabela de controle: %w", err)
 	}
 	return nil
@@ -265,7 +265,7 @@ func (v *VM) sx3Value(campo, col string) string {
 	if !ok || !identRe.MatchString(col) {
 		return ""
 	}
-	rows, err := eng.QueryRows("SELECT "+col+" AS V FROM SX3 WHERE X3_CAMPO = ?", campo)
+	rows, err := l4Query(eng, "SELECT "+col+" AS V FROM SX3 WHERE RTRIM(X3_CAMPO) = ?", campo)
 	if err != nil || len(rows) == 0 {
 		return ""
 	}

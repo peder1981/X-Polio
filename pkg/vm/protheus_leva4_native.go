@@ -47,14 +47,77 @@ func l4Num(s string) float64 {
 	return f
 }
 
-// l4Rows roda a consulta no banco da VM (nil sem banco ou com erro de SQL
-// em tabela que não existe — quem chama checa a tabela antes).
+// l4Rows roda a consulta no banco da VM (nil sem banco).
 func (v *VM) l4Rows(q string, args ...any) ([]map[string]string, error) {
 	eng, ok := v.tcSQLEngine()
 	if !ok {
 		return nil, nil
 	}
-	return eng.QueryRows(q, args...)
+	return l4Query(eng, q, args...)
+}
+
+// l4Query/l4Exec trocam cada ? por literal escapado: o DBAccess não aceita
+// parâmetros, e o literal funciona nos quatro bancos.
+func l4Query(eng SQLEngine, q string, args ...any) ([]map[string]string, error) {
+	return eng.QueryRows(inlineArgs(q, args))
+}
+
+func l4Exec(eng SQLEngine, q string, args ...any) error {
+	return eng.Exec(inlineArgs(q, args))
+}
+
+func inlineArgs(q string, args []any) string {
+	if len(args) == 0 {
+		return q
+	}
+	var b strings.Builder
+	i := 0
+	for _, r := range q {
+		if r == '?' && i < len(args) {
+			b.WriteString(sqlLit(args[i]))
+			i++
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func sqlLit(x any) string {
+	switch t := x.(type) {
+	case int:
+		return strconv.Itoa(t)
+	case int64:
+		return strconv.FormatInt(t, 10)
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	}
+	return "'" + strings.ReplaceAll(fmt.Sprint(x), "'", "''") + "'"
+}
+
+// l4Err é o erro capturável por Try/Catch (o fmt.Errorf aborta o programa).
+func l4Err(format string, a ...any) error {
+	return advplrt.NewError(fmt.Sprintf(strings.ReplaceAll(format, "%w", "%v"), a...))
+}
+
+// catchable torna capturável o erro do motor de banco.
+func catchable(err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, ok := err.(*advplrt.ErrorValue); ok {
+		return err
+	}
+	return advplrt.NewError(err.Error())
+}
+
+// tableExists vale também sob o DBAccess, que não lê a estrutura de tabela vazia.
+func tableExists(eng SQLEngine, table string) bool {
+	if len(tableCols(eng, table)) > 0 {
+		return true
+	}
+	_, err := eng.QueryRows("SELECT COUNT(*) AS N FROM " + table)
+	return err == nil
 }
 
 func (v *VM) l4Cols(table string) map[string]bool {
@@ -96,10 +159,10 @@ func (v *VM) sx3Campos(alias string) ([]sx3Campo, error) {
 	if have["X3_ORDEM"] {
 		order = " ORDER BY X3_ORDEM"
 	}
-	rows, err := v.l4Rows("SELECT "+sel+" FROM SX3 WHERE X3_ARQUIVO = ?"+notDel(have)+order,
+	rows, err := v.l4Rows("SELECT "+sel+" FROM SX3 WHERE RTRIM(X3_ARQUIVO) = ?"+notDel(have)+order,
 		strings.ToUpper(strings.TrimSpace(alias)))
 	if err != nil {
-		return nil, fmt.Errorf("SX3 %s: %w", alias, err)
+		return nil, l4Err("SX3 %s: %w", alias, err)
 	}
 	out := make([]sx3Campo, 0, len(rows))
 	for _, r := range rows {
@@ -131,10 +194,10 @@ func (v *VM) sx3Campo1(campo string) (sx3Campo, bool, error) {
 			sel += ", " + c
 		}
 	}
-	rows, err := v.l4Rows("SELECT "+sel+" FROM SX3 WHERE X3_CAMPO = ?"+notDel(have),
+	rows, err := v.l4Rows("SELECT "+sel+" FROM SX3 WHERE RTRIM(X3_CAMPO) = ?"+notDel(have),
 		strings.ToUpper(strings.TrimSpace(campo)))
 	if err != nil {
-		return sx3Campo{}, false, fmt.Errorf("SX3 %s: %w", campo, err)
+		return sx3Campo{}, false, l4Err("SX3 %s: %w", campo, err)
 	}
 	if len(rows) == 0 {
 		return sx3Campo{}, false, nil
@@ -149,9 +212,9 @@ func (v *VM) aliasInDic(alias string) (bool, error) {
 		return false, nil
 	}
 	if have := v.l4Cols("SX2"); have["X2_CHAVE"] {
-		rows, err := v.l4Rows("SELECT X2_CHAVE FROM SX2 WHERE X2_CHAVE = ?"+notDel(have), alias)
+		rows, err := v.l4Rows("SELECT X2_CHAVE FROM SX2 WHERE RTRIM(X2_CHAVE) = ?"+notDel(have), alias)
 		if err != nil {
-			return false, fmt.Errorf("SX2 %s: %w", alias, err)
+			return false, l4Err("SX2 %s: %w", alias, err)
 		}
 		return len(rows) > 0, nil
 	}
@@ -188,7 +251,7 @@ func (v *VM) pswSeek(chave string, ordem int) (map[string]string, error) {
 	if !have["USR_ID"] {
 		return nil, nil
 	}
-	where := "USR_ID = ?"
+	where := "RTRIM(USR_ID) = ?"
 	arg := strings.TrimSpace(chave)
 	if ordem == 2 {
 		where = "UPPER(RTRIM(USR_CODIGO)) = ?"
@@ -196,12 +259,51 @@ func (v *VM) pswSeek(chave string, ordem int) (map[string]string, error) {
 	}
 	rows, err := v.l4Rows("SELECT * FROM SYS_USR WHERE "+where+notDel(have), arg)
 	if err != nil {
-		return nil, fmt.Errorf("PswSeek: %w", err)
+		return nil, l4Err("PswSeek: %w", err)
 	}
 	if len(rows) == 0 {
 		return nil, nil
 	}
 	return rows[0], nil
+}
+
+// pswSeekGrupo acha o grupo e o devolve com as chaves do cadastro de
+// usuários (ID, código, nome, bloqueio), para o PswRet montar o aUser.
+func (v *VM) pswSeekGrupo(chave string, ordem int) (map[string]string, error) {
+	have := v.l4Cols("SYS_GRP_GROUP")
+	if !have["GR__ID"] {
+		return nil, nil
+	}
+	where, arg := "RTRIM(GR__ID) = ?", strings.TrimSpace(chave)
+	if ordem == 2 {
+		where, arg = "UPPER(RTRIM(GR__CODIGO)) = ?", strings.ToUpper(arg)
+	}
+	rows, err := v.l4Rows("SELECT * FROM SYS_GRP_GROUP WHERE "+where+notDel(have), arg)
+	if err != nil || len(rows) == 0 {
+		return nil, catchable(err)
+	}
+	g := rows[0]
+	return map[string]string{"USR_ID": rowGet(g, "GR__ID"), "USR_CODIGO": rowGet(g, "GR__CODIGO"),
+		"USR_NOME": rowGet(g, "GR__NOME"), "USR_MSBLQL": rowGet(g, "GR__MSBLQL")}, nil
+}
+
+// pswAcessos: aCfg[5], 512 posições S/N pelo SYS_USR_ACCESS (USR_CODACESSO
+// é a posição); sem a linha do acesso, "N".
+func (v *VM) pswAcessos(id string) (string, error) {
+	acc := []byte(strings.Repeat("N", 512))
+	have := v.l4Cols("SYS_USR_ACCESS")
+	if have["USR_CODACESSO"] && id != "" {
+		rows, err := v.l4Rows("SELECT USR_CODACESSO, USR_ACESSO FROM SYS_USR_ACCESS WHERE RTRIM(USR_ID) = ?"+notDel(have), id)
+		if err != nil {
+			return "", l4Err("PswRet: %w", err)
+		}
+		for _, r := range rows {
+			if i := int(l4Num(rowGet(r, "USR_CODACESSO"))); i >= 1 && i <= len(acc) && strings.TrimSpace(rowGet(r, "USR_ACESSO")) == "T" {
+				acc[i-1] = 'S'
+			}
+		}
+	}
+	return string(acc), nil
 }
 
 func (v *VM) l4Date(s string) advplrt.Value {
@@ -243,9 +345,9 @@ func (v *VM) pswRet() (*advplrt.ArrayValue, error) {
 		}
 		vinc := strings.Repeat(" ", 20)
 		if have := v.l4Cols("SYS_USR_VINCFUNC"); have["USR_ID"] {
-			rows, err := v.l4Rows("SELECT * FROM SYS_USR_VINCFUNC WHERE USR_ID = ?"+notDel(have), id)
+			rows, err := v.l4Rows("SELECT * FROM SYS_USR_VINCFUNC WHERE RTRIM(USR_ID) = ?"+notDel(have), id)
 			if err != nil {
-				return nil, fmt.Errorf("PswRet: %w", err)
+				return nil, l4Err("PswRet: %w", err)
 			}
 			if len(rows) > 0 {
 				vinc = padR(rowGet(rows[0], "USR_GRPEMP"), 2) + padR(rowGet(rows[0], "USR_FILIAL"), 12) + padR(rowGet(rows[0], "USR_CODFUNC"), 6)
@@ -273,10 +375,13 @@ func (v *VM) pswRet() (*advplrt.ArrayValue, error) {
 		horas[i] = "00:00|23:59"
 	}
 	// ponytail: aCfg com os valores padrão medidos no Protheus (horários
-	// livres, spool, driver, acessos); as tabelas de configuração do usuário
-	// não são lidas.
+	// livres, spool, driver), menos os acessos ([5], do SYS_USR_ACCESS).
+	acessos, err := v.pswAcessos(st.pswID)
+	if err != nil {
+		return nil, err
+	}
 	cfg := []advplrt.Value{strsArr(horas...), num(1), str(padR(`\SPOOL\`, 100)), str(padR("EPSON.DRV", 80)),
-		str(strings.Repeat("S", 512)), strsArr("@@@@"), str(""), num(1), num(1), num(1), advplrt.False,
+		str(acessos), strsArr("@@@@"), str(""), num(1), num(1), num(1), advplrt.False,
 		str(strings.Repeat(" ", 80)), advplrt.False}
 	menus, err := v.pswMenus(st.pswID)
 	if err != nil {
@@ -296,9 +401,9 @@ func (v *VM) l4List(table, col, id string) ([]string, error) {
 	if have["R_E_C_N_O_"] {
 		order = " ORDER BY R_E_C_N_O_"
 	}
-	rows, err := v.l4Rows("SELECT "+col+" FROM "+table+" WHERE USR_ID = ?"+notDel(have)+order, id)
+	rows, err := v.l4Rows("SELECT "+col+" FROM "+table+" WHERE RTRIM(USR_ID) = ?"+notDel(have)+order, id)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", table, err)
+		return nil, l4Err("%s: %w", table, err)
 	}
 	out := make([]string, len(rows))
 	for i, r := range rows {
@@ -312,9 +417,9 @@ func (v *VM) l4List(table, col, id string) ([]string, error) {
 func (v *VM) pswMenus(id string) (*advplrt.ArrayValue, error) {
 	mods := map[int]map[string]string{}
 	if have := v.l4Cols("SYS_USR_MODULE"); have["USR_ID"] && id != "" {
-		rows, err := v.l4Rows("SELECT * FROM SYS_USR_MODULE WHERE USR_ID = ?"+notDel(have), id)
+		rows, err := v.l4Rows("SELECT * FROM SYS_USR_MODULE WHERE RTRIM(USR_ID) = ?"+notDel(have), id)
 		if err != nil {
-			return nil, fmt.Errorf("SYS_USR_MODULE: %w", err)
+			return nil, l4Err("SYS_USR_MODULE: %w", err)
 		}
 		for _, r := range rows {
 			mods[int(l4Num(rowGet(r, "USR_MODULO")))] = r
@@ -326,7 +431,7 @@ func (v *VM) pswMenus(id string) (*advplrt.ArrayValue, error) {
 		// sem menu (o padrão do Protheus para nível)
 		nivel, menu := "5", ""
 		if r, ok := mods[i]; ok {
-			nivel = strings.TrimSpace(rowGet(r, "USR_NIVEL"))
+			nivel = strconv.Itoa(int(l4Num(rowGet(r, "USR_NIVEL"))))
 			if strings.TrimSpace(rowGet(r, "USR_ARQMENU")) != "" {
 				menu = strings.TrimSpace(rowGet(r, "USR_CODMOD"))
 			}
@@ -396,7 +501,7 @@ func (v *VM) taxaMoeda(moeda int, data advplrt.Value) (float64, error) {
 	d, _ := v.callNat("DTOS", data)
 	rows, err := v.l4Rows("SELECT "+col+" AS T FROM "+fis+" WHERE M2_DATA = ?"+notDel(have), advplrt.ToString(d))
 	if err != nil {
-		return 0, fmt.Errorf("SM2: %w", err)
+		return 0, l4Err("SM2: %w", err)
 	}
 	if len(rows) == 0 {
 		return 0, nil
@@ -408,7 +513,8 @@ func (v *VM) taxaMoeda(moeda int, data advplrt.Value) (float64, error) {
 // 525.7777 com as casas padrão.
 func noRound(x float64, dec int) float64 {
 	p := math.Pow(10, float64(dec))
-	return math.Trunc(x*p+math.Copysign(1e-9, x)) / p
+	y := x * p
+	return math.Trunc(y+math.Copysign(1e-9+math.Abs(y)*1e-12, y)) / p
 }
 
 // --- GetMark ---
@@ -430,9 +536,9 @@ func (v *VM) nextMark() (int, error) {
 		return 0, err
 	}
 	for range 50 {
-		rows, err := eng.QueryRows("SELECT NUM FROM XPOLIO_SXE WHERE CHAVE = 'GETMARK'")
+		rows, err := l4Query(eng, "SELECT NUM FROM XPOLIO_SXE WHERE CHAVE = 'GETMARK'")
 		if err != nil {
-			return 0, fmt.Errorf("GetMark: %w", err)
+			return 0, l4Err("GetMark: %w", err)
 		}
 		atual := 0
 		for _, r := range rows {
@@ -441,15 +547,17 @@ func (v *VM) nextMark() (int, error) {
 			}
 		}
 		prox := atual + 1
-		if eng.Exec("INSERT INTO XPOLIO_SXE (CHAVE, NUM) VALUES ('GETMARK', ?)", strconv.Itoa(prox)) == nil {
-			if atual > 0 { // só o último número importa
-				_ = eng.Exec("DELETE FROM XPOLIO_SXE WHERE CHAVE = 'GETMARK' AND NUM <> ?", strconv.Itoa(prox))
+		// ponytail: dois processos no mesmo instante disputam o número e o
+		// perdedor tenta o seguinte; no Postgres, dentro de Begin Transaction,
+		// essa disputa invalidaria a transação do programa (raro).
+		if l4Exec(eng, "INSERT INTO XPOLIO_SXE (CHAVE, NUM) VALUES ('GETMARK', ?)", strconv.Itoa(prox)) == nil {
+			if atual > 0 { // só o último número importa: apaga o que este processo leu
+				_ = l4Exec(eng, "DELETE FROM XPOLIO_SXE WHERE CHAVE = 'GETMARK' AND NUM = ?", strconv.Itoa(atual))
 			}
 			return prox, nil
 		}
-		// outro processo pegou o mesmo número: tenta o seguinte
 	}
-	return 0, fmt.Errorf("GetMark: não conseguiu reservar marca")
+	return 0, l4Err("GetMark: não conseguiu reservar marca")
 }
 
 const base36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -468,7 +576,7 @@ type fileReader struct {
 func (v *VM) callFileReaderMethod(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
 	fr, _ := obj.Native.(*fileReader)
 	if fr == nil {
-		return fmt.Errorf("FWFileReader: objeto sem estado interno")
+		return l4Err("FWFileReader: objeto sem estado interno")
 	}
 	var r advplrt.Value = advplrt.Nil
 	switch method {
@@ -518,7 +626,7 @@ func (v *VM) callFileReaderMethod(obj *advplrt.ObjectValue, method string, args 
 		e.SetProp("MESSAGE", advplrt.NewString(fr.err))
 		r = e
 	default:
-		return fmt.Errorf("unknown method %s on FWFileReader", method)
+		return l4Err("unknown method %s on FWFileReader", method)
 	}
 	v.push(r)
 	return nil
@@ -567,7 +675,7 @@ func (v *VM) callSX3UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		}
 		r = advplrt.NewArray(out)
 	default:
-		return fmt.Errorf("unknown method %s on FWSX3Util", method)
+		return l4Err("unknown method %s on FWSX3Util", method)
 	}
 	v.push(r)
 	return nil
@@ -713,11 +821,14 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 		return advplrt.NewNumber(float64(o)), nil
 	}
 	// PswSeek(cChave, [lUsuario]): ordem 1 pelo ID, 2 pelo login (sem
-	// diferenciar maiúscula). ponytail: lUsuario .F. (grupo) busca no mesmo
-	// cadastro — o único caso medido (grupo "000000") devolveu o usuário.
+	// diferenciar maiúscula); lUsuario .F. busca o grupo (SYS_GRP_GROUP).
 	n["PSWSEEK"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		st := v.l4()
-		r, err := v.pswSeek(getArgString(args, 0, ""), st.pswOrder)
+		seek := v.pswSeek
+		if x := getArg(args, 1); !advplrt.IsNil(x) && !advplrt.ToBool(x) {
+			seek = v.pswSeekGrupo
+		}
+		r, err := seek(getArgString(args, 0, ""), st.pswOrder)
 		if err != nil {
 			return advplrt.False, err
 		}
@@ -787,7 +898,15 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 		if tDe == 0 || tPara == 0 {
 			return advplrt.NewNumber(0), nil
 		}
+		// casas padrão: as da moeda de destino (MV_CENT, MV_CENT2...), ou 2
 		dec := 2
+		par := "MV_CENT"
+		if para > 1 {
+			par += strconv.Itoa(para)
+		}
+		if x, ok, err := v.sx6Get(par); err == nil && ok {
+			dec = int(advplrt.ToFloat(x))
+		}
 		if x := getArg(args, 4); !advplrt.IsNil(x) {
 			dec = int(advplrt.ToFloat(x))
 		}
@@ -812,14 +931,14 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 		if !have["B1_RASTRO"] {
 			return advplrt.False, nil
 		}
-		where, qa := "B1_COD = ?"+notDel(have), []any{getArgString(args, 0, "")}
+		where, qa := "RTRIM(B1_COD) = ?"+notDel(have), []any{strings.TrimSpace(getArgString(args, 0, ""))}
 		if have["B1_FILIAL"] {
 			fil, err := v.callNat("XFILIAL", str("SB1"))
 			if err != nil {
 				return advplrt.False, err
 			}
-			where += " AND B1_FILIAL = ?"
-			qa = append(qa, advplrt.ToString(fil))
+			where += " AND RTRIM(B1_FILIAL) = ?"
+			qa = append(qa, strings.TrimSpace(advplrt.ToString(fil)))
 		}
 		rows, err := v.l4Rows("SELECT B1_RASTRO FROM "+fis+" WHERE "+where, qa...)
 		if err != nil || len(rows) == 0 {
