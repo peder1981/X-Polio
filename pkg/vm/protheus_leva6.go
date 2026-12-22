@@ -17,5 +17,6 @@ func (v *VM) registerLeva6Natives(n map[string]nativeFn) {
 	v.registerLeva6bDicsis(n)
 	v.registerLeva6bImpr(n)
 	v.registerLeva6bTexto(n)
+	v.registerLeva6bWeb(n)
 	v.registerLeva6Conviv(n) // depois das versões locais, que viram o caminho sem License Server
 }
