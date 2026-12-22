@@ -67,3 +67,64 @@ Return
 		t.Fatalf("saída %q", out)
 	}
 }
+
+// TMailManager + TMailMessage:Send(oServer) contra SMTP falso em loopback.
+func TestLeva6TMailManagerEnvia(t *testing.T) {
+	srv := newL6FakeSMTP(t)
+	host, port, _ := net.SplitHostPort(srv.addr())
+	out := rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    Local oS := TMailManager():New()
+    Local oM := TMailMessage():New()
+    Local nR := 0
+    ConOut(cValToChar(oS:Init("", "%s", "usr", "pwd", 0, %s)))
+    ConOut(cValToChar(oS:SetSMTPTimeout(5)))
+    oS:SetUseSSL(.F.)
+    oS:SetUseTLS(.F.)
+    ConOut(cValToChar(oS:SMTPAuth("usr", "pwd")))
+    ConOut(cValToChar(oS:SMTPConnect()))
+    ConOut(cValToChar(oS:SMTPAuth("usr", "pwd")))
+    oM:Clear()
+    oM:cFrom := "de@x.com"
+    oM:cTo := "a@y.com"
+    oM:cSubject := "Assunto"
+    oM:cBody := "<b>oi</b>"
+    nR := oM:Send(oS)
+    ConOut(cValToChar(nR) + " " + oS:GetErrorString(nR))
+    ConOut(cValToChar(oS:SMTPDisconnect()))
+    nR := oM:Send(oS)
+    ConOut(cValToChar(nR) + " " + oS:GetErrorString(nR))
+    ConOut(oS:GetErrorString(2))
+    ConOut(oS:GetErrorString(150))
+    ConOut(cValToChar(oM:AttachFile("/nao/existe.txt")))
+Return
+`, host, port))
+	want := "0\n0\n1\n0\n0\n0 Operation completed successfully.\n0\n12 There was no response from the server.\nThe connection failed.\nError code (150) is unexpected.\n-1"
+	if out != want {
+		t.Fatalf("saída %q", out)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.msgs) != 1 || l6bodyOf(srv.msgs[0]) != "<b>oi</b>" || strings.Join(srv.auth, ",") != "|usr|pwd" {
+		t.Errorf("msgs %q auth %q", srv.msgs, srv.auth)
+	}
+}
+
+func TestLeva6TMailManagerFalhaConexao(t *testing.T) {
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	ln.Close()
+	out := rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    Local oS := TMailManager():New()
+    oS:Init("", "127.0.0.1", "", "", 0, %s)
+    oS:SetSMTPTimeout(2)
+    ConOut(cValToChar(oS:SMTPConnect()))
+    oS:Init("", "", "", "", 0, 25)
+    ConOut(cValToChar(oS:SMTPConnect()))
+Return
+`, port))
+	if out != "1\n1" {
+		t.Fatalf("saída %q", out)
+	}
+}

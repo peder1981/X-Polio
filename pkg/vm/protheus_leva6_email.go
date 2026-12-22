@@ -291,7 +291,8 @@ func (v *VM) registerLeva6Email(n map[string]nativeFn) {
 	sess := &l6MailSess{}
 	v.registerLeva6Mail(n, sess)
 	for nome, fab := range map[string]func() *advplrt.ObjectValue{
-		"TWFPROCESS": l6NewWFProcess, "TWFHTML": newWFHtmlObject, "TNEWPROCESS": l6NewTNewProcess} {
+		"TWFPROCESS": l6NewWFProcess, "TWFHTML": newWFHtmlObject, "TNEWPROCESS": l6NewTNewProcess,
+		"TMAILMANAGER": l6NewMailMgr} {
 		fab := fab
 		n[nome] = func(args []advplrt.Value) (advplrt.Value, error) { return fab(), nil }
 	}
