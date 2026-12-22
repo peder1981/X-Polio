@@ -180,6 +180,10 @@ func (v *VM) axMem(op int, vals map[string]advplrt.Value) func() {
 // axRoda abre a tela do cadastro e devolve os valores digitados; ok=false se
 // cancelou. A validação (cTudoOk) roda com M->CAMPO e, recusada, reabre.
 func (v *VM) axRoda(fn, titulo string, op int, campos []sx3Campo, vals map[string]advplrt.Value, editaveis map[string]bool, tudoOk advplrt.Value) (map[string]advplrt.Value, bool, error) {
+	// sem interface: o erro de job (medido para as telas do Protheus)
+	if err := v.l6TelaVisual(); err != nil {
+		return nil, false, err
+	}
 	ui, err := v.dialogUI(fn)
 	if err != nil {
 		return nil, false, err

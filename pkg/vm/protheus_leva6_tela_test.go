@@ -110,7 +110,38 @@ User Function T()
         ConOut(oE:Description)
     EndTry
 Return
-`); sem != "AxInclui: requer interface com o usuário (sem interface, verifique IsBlind())" {
+`); sem != l6TelaErroJob {
 		t.Fatalf("sem interface: %q", sem)
+	}
+}
+
+func TestLeva6ControlesVisuais(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{clica(0, nil)}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Local oDlg, oBtn, oM
+    Private cQuem := "nada"
+    DEFINE MSDIALOG oDlg TITLE "T" FROM 0,0 TO 100,200 PIXEL
+    oBtn := TBtnBmp2():New(1, 1, 20, 20, "ok", "ok", "ok", {|| cQuem := "clicou"}, oDlg, "Gravar")
+    oM := TMeter():New(10, 10, {|u| 0}, 100, oDlg, 100, 10)
+    oM:Set(5)
+    ACTIVATE MSDIALOG oDlg CENTERED
+    ConOut(cQuem + " " + ValType(oM))
+Return
+`)
+	if out != "clicou O" || len(ui.specs[0].Buttons) != 1 || ui.specs[0].Buttons[0].Text != "Gravar" {
+		t.Fatalf("saida %q", out)
+	}
+	sem := rodaComDlg(t, nil, `
+User Function T()
+    Try
+        TBtnBmp2():New(1, 1, 20, 20, "ok")
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`)
+	if sem != l6TelaErroJob {
+		t.Fatalf("sem interface %q", sem)
 	}
 }
