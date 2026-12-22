@@ -290,6 +290,39 @@ type Bytecode struct {
 // alcançada por "U_U_X"); sem prefixo, casa o nome sem diferenciar
 // maiúsculas. Devolve a chave em Functions.
 func (bc *Bytecode) ResolveFunc(name string) (string, bool) {
+	if k, ok := bc.ResolveFuncExato(name); ok {
+		return k, true
+	}
+	upper := strings.ToUpper(name)
+	// Nome de função vale pelos 10 primeiros caracteres (medido no
+	// Protheus: U_XP6NOMELOXX chama a User Function XP6NOMELONGO). User
+	// Function só é alcançada com U_. Com mais de uma candidata, a menor
+	// em ordem alfabética, para ser determinístico.
+	if len(upper) < 10 {
+		return "", false
+	}
+	comU := strings.HasPrefix(upper, "U_")
+	achou := ""
+	for k, fi := range bc.Functions {
+		if fi.IsUser != comU {
+			continue
+		}
+		nome := strings.ToUpper(k)
+		if comU {
+			nome = "U_" + nome
+		}
+		if len(nome) >= 10 && nome[:10] == upper[:10] && (achou == "" || k < achou) {
+			achou = k
+		}
+	}
+	return achou, achou != ""
+}
+
+// ResolveFuncExato é o ResolveFunc sem o casamento pelos 10 primeiros
+// caracteres: o compilador usa este, para que uma função do fonte não
+// capture a chamada a uma função interna de nome exato (a VM tenta o
+// casamento truncado só depois das internas).
+func (bc *Bytecode) ResolveFuncExato(name string) (string, bool) {
 	upper := strings.ToUpper(name)
 	if strings.HasPrefix(upper, "U_") {
 		trimmed := upper[2:]
@@ -305,24 +338,6 @@ func (bc *Bytecode) ResolveFunc(name string) (string, bool) {
 	for k := range bc.Functions {
 		if strings.ToUpper(k) == upper {
 			return k, true
-		}
-	}
-	// Nome de função vale pelos 10 primeiros caracteres (medido no
-	// Protheus: U_XP6NOMELOXX chama a User Function XP6NOMELONGO). Com mais
-	// de uma candidata, a menor em ordem alfabética, para ser determinístico.
-	if len(upper) >= 10 {
-		achou := ""
-		for k, fi := range bc.Functions {
-			nome := strings.ToUpper(k)
-			if fi.IsUser && strings.HasPrefix(upper, "U_") {
-				nome = "U_" + nome
-			}
-			if len(nome) >= 10 && nome[:10] == upper[:10] && (achou == "" || k < achou) {
-				achou = k
-			}
-		}
-		if achou != "" {
-			return achou, true
 		}
 	}
 	return "", false

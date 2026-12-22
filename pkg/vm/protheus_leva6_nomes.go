@@ -12,12 +12,8 @@ var l6Abrev = map[string]string{
 	"FT_FLASTRE": "FT_FLASTREC", "MAKESQLEXP": "MAKESQLEXPR",
 }
 
-// nomeNativo acha o nativo chamado por name: nome exato, abreviação medida
-// ou, com 10 caracteres ou mais, pelos 10 primeiros (como o Protheus faz
-// com as funções do RPO).
-// ponytail: o truncamento vale para todos os nativos; no Protheus as
-// internas mais longas que o nome real dão erro (DbSelectAreaZZ). Aqui
-// passam — mais permissivo, nunca quebra fonte que roda lá.
+// nomeNativo acha a função interna chamada por name: nome exato ou
+// abreviação medida.
 func (v *VM) nomeNativo(name string) (string, bool) {
 	up := strings.ToUpper(name)
 	if _, ok := v.natives[up]; ok {
@@ -28,6 +24,16 @@ func (v *VM) nomeNativo(name string) (string, bool) {
 			return full, true
 		}
 	}
+	return "", false
+}
+
+// nomeNativo10 acha a interna pelos 10 primeiros caracteres (medido:
+// GetSx3CachXYZ chama GetSx3Cache). A VM só tenta isto depois do nome
+// exato e das funções do fonte.
+// ponytail: vale para todas as internas; no Protheus as do binário mais
+// longas que o nome real dão erro (DbSelectAreaZZ). Aqui passam.
+func (v *VM) nomeNativo10(name string) (string, bool) {
+	up := strings.ToUpper(name)
 	if len(up) < 10 {
 		return "", false
 	}

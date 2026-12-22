@@ -975,7 +975,10 @@ func (v *VM) registerNatives() {
 			if _, ok := v.nomeNativo(name); ok {
 				return advplrt.True, nil
 			}
-			_, ok := v.bc.ResolveFunc(name)
+			if _, ok := v.bc.ResolveFunc(name); ok {
+				return advplrt.True, nil
+			}
+			_, ok := v.nomeNativo10(name)
 			return advplrt.NewBool(ok), nil
 		},
 		// StartJob(cFunc, cEnv, lWait, params...) — executa a função em um

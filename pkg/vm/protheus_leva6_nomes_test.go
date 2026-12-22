@@ -66,3 +66,23 @@ Return
 		t.Fatalf("obtido %q", out)
 	}
 }
+
+// Uma função do fonte com o mesmo prefixo de 10 letras não pode capturar a
+// chamada a uma nativa de nome exato (GetNextAlias), nem uma User Function
+// ser alcançada sem U_ pelo nome truncado.
+func TestLeva6NomeDezNaoSequestraNativa(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    ConOut(Left(GetNextAlias(), 3) + "|" + U_GETNEXTALIAS9())
+Return
+
+User Function GetNextAliasZ()
+Return "HIJACK"
+
+Static Function GetNextAliasX()
+Return "HIJACK2"
+`)
+	if out != "XPA|HIJACK" {
+		t.Fatalf("obtido %q", out)
+	}
+}

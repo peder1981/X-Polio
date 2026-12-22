@@ -1982,6 +1982,9 @@ func (v *VM) callNative(name string, argCount int) error {
 		if k, achou := v.bc.ResolveFunc(name); achou {
 			return v.callFunc(k, argCount)
 		}
+		upperName, ok = v.nomeNativo10(name)
+	}
+	if !ok {
 		if ponteURL() != "" {
 			return v.chamaProtheus(name, argCount)
 		}
