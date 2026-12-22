@@ -1002,10 +1002,10 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"PROCNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stProcName(args)
 		},
 		"PROCLINE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(0), nil
+			return v.l6stProcLine(args)
 		},
 		"GETMV": func(args []advplrt.Value) (advplrt.Value, error) {
 			return getArg(args, 1), nil
@@ -1055,7 +1055,7 @@ func (v *VM) registerNatives() {
 		// FWGETSX5(cTabela): tabelas genéricas SX5 — AdvPP não tem dicionário
 		// SX5 carregado; devolve array vazio (consulta válida, zero linhas).
 		"FWGETSX5": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewArray(nil), nil
+			return v.l6stFWGetSX5(args)
 		},
 		// SETRESTFAULT é registrado por registerWSRestfulNatives (depois
 		// deste mapa): devolve o objeto {code,error} e grava o fault
@@ -1096,7 +1096,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(err == nil && !info.IsDir()), nil
 		},
 		"MAKEDIR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stMakeDir(args), nil
 		},
 		"CURDIR": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1328,7 +1328,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(v.campoPorPosicao(getArg(args, 0))), nil
 		},
 		"XFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stXFilial(args, false)
 		},
 		// TCSqlExec/TCSqlQuery: acesso SQL direto exposto a User Function —
 		// a API clássica de work-area (DbAppend/RecLock/FieldPut/MsUnlock)
@@ -1419,9 +1419,7 @@ func (v *VM) registerNatives() {
 		// X2_FILIAL_COMPART, uma tabela por instalacao, nao por alias
 		// dentro do mesmo banco.
 		"FWXFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			alias := advplrt.ToString(getArg(args, 0))
-			sqlEng, _ := v.dbEngine.(SQLEngine)
-			return advplrt.NewString(v.resolveFilial(sqlEng, alias)), nil
+			return v.l6stXFilial(args, true)
 		},
 
 		// --- MVC ---
@@ -1499,21 +1497,21 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"SET": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stSet(args)
 		},
 
 		// --- FreeObj ---
 		"FREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEARRAY": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEVAR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWINPUTBOX": func(args []advplrt.Value) (advplrt.Value, error) {
 			defaultValue := getArgString(args, 2, "")
@@ -1546,11 +1544,12 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.NewString(""), nil
 		},
+		// FWGetUserName(cId): nome completo do usuário (medido "Administrador" para 000000).
 		"FWGETUSERNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("USER"), nil
+			return v.callNat("USRFULLNAME", args...)
 		},
 		"FWRETIDIOM": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("PORTUGUESE"), nil
+			return advplrt.NewString("pt-br"), nil // medido no Protheus
 		},
 		"MSRETPATH": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1562,7 +1561,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(false), nil
 		},
 		"FWMODEACCESS": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(1), nil
+			return v.l6stModeAccess(args)
 		},
 		"FWHASACCMODE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewBool(true), nil
@@ -1579,11 +1578,13 @@ func (v *VM) registerNatives() {
 			alias := advplrt.ToString(getArg(args, 1))
 			return advplrt.NewString(field + "_" + alias), nil
 		},
+		// FWGetArea/FWRestArea são o GetArea/RestArea (medido: mesmo array).
 		"FWRESTAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			_, err := v.callNat("RESTAREA", args...)
+			return advplrt.Nil, err
 		},
 		"FWGETAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.callNat("GETAREA", args...)
 		},
 		"FWAPPSTACK": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString(""), nil
@@ -1696,10 +1697,10 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(""), nil
 		},
 		"FWX2UNICO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX2Unico(args)
 		},
 		"FWX3TITULO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX3Titulo(args)
 		},
 		"FWUSREMP": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("01"), nil
@@ -1721,7 +1722,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(true), nil
 		},
 		"RESTINTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return advplrt.True, nil // medido no Protheus
 		},
 		"SAVEINTER": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.Nil, nil
@@ -1743,7 +1744,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(key), nil
 		},
 		"WSADVVALUE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stWSAdvValue(args)
 		},
 
 		// GetNames(oJson): array com as chaves do hash, na ordem de inserção.
@@ -2154,6 +2155,7 @@ func (v *VM) registerNatives() {
 	registerMvcAutoNatives(v, natives)
 	v.registerMvcViewNatives(natives)
 	v.registerLeva3Natives(natives)
+	v.registerLeva6Stubs(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

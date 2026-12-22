@@ -80,7 +80,7 @@ func (v *VM) registerLeva3eNatives(n map[string]nativeFn) {
 	}
 	// Imagens/recursos do RPO: sem efeito fora da tela clássica.
 	n["GETRESOURCES"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.NewString(""), nil
+		return advplrt.Nil, nil // medido no Protheus: Nil (só repassado a LoadBitmap)
 	}
 	n["LOADBITMAP"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(getArgString(args, 1, "")), nil

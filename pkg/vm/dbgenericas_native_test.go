@@ -1025,15 +1025,15 @@ func TestFieldBlockEWBlock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FIELDBLOCK erro: %v", err)
 	}
-	if !advplrt.IsNil(got) {
-		t.Fatalf("FIELDBLOCK()=%v, esperado NIL (infra de codeblock runtime inexistente)", got)
+	if _, ok := got.(*advplrt.CodeBlockValue); !ok {
+		t.Fatalf("FIELDBLOCK()=%v, esperado bloco (medido no Protheus: ValType B)", got)
 	}
 	got, err = natives["FIELDWBLOCK"]([]advplrt.Value{advplrt.NewString("NOME"), advplrt.NewNumber(1)})
 	if err != nil {
 		t.Fatalf("FIELDWBLOCK erro: %v", err)
 	}
-	if !advplrt.IsNil(got) {
-		t.Fatalf("FIELDWBLOCK()=%v, esperado NIL (infra de codeblock runtime inexistente)", got)
+	if _, ok := got.(*advplrt.CodeBlockValue); !ok {
+		t.Fatalf("FIELDWBLOCK()=%v, esperado bloco (medido no Protheus: ValType B)", got)
 	}
 }
 
