@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.3.0] — 2026-12-22
 
 Compatibilidade Protheus, leva 4. O comportamento foi medido rodando cada
 função no Protheus real (build 7.00.210324P, em container Docker).
@@ -325,6 +325,14 @@ indicado.
   `FWExecModalView`, `WriteNewProf`, `Condicao`, `FWCutOff`, `IsMoney`,
   `FWPrintSetup` e `TAvPrinter` (as duas últimas não existem no RPO
   medido).
+- `#pragma OPERADORES` vale para o arquivo inteiro e só no nível do
+  arquivo (fora das funções); macro `&` compilada em execução não herda o
+  modo do fonte que a chama (segue o ambiente: Protheus depois do
+  `RpcSetEnv(cEmp, cFil)`). `#pragma CALLPROC EXECUTA` reescreve o texto
+  `:CallProc(` também dentro de strings, comentários e `::CallProc(` de
+  classe própria, e um `#pragma CALLPROC PROTHEUS` posterior não o desfaz.
+- `TRPC:StartJob(..., .F.)` não espera o envio: se o programa termina logo
+  depois, o job pode não chegar ao servidor.
 - Leva 6b, não medidos no Protheus: `MSOpenPort`/`MSClosePort`/`MSRead`
   (seguem o uso); `Array2Str` com encriptação (2º argumento `.T.` é
   ignorado); `GridHeader`/`GridLinesEx` e `EventInsert` dentro de requisição
