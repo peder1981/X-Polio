@@ -96,3 +96,26 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+// Filial em branco: no Oracle RTRIM('  ') é NULL, então a comparação não
+// pode ser RTRIM(col) = ”.
+func TestLeva5SqlEqTrimBranco(t *testing.T) {
+	c, a := sqlEqTrim("B1_FILIAL", "  ")
+	if c != "(RTRIM(B1_FILIAL) IS NULL OR RTRIM(B1_FILIAL) = '')" || len(a) != 0 {
+		t.Fatalf("%q %v", c, a)
+	}
+	c, a = sqlEqTrim("B1_COD", " P1 ")
+	if c != "RTRIM(B1_COD) = ?" || a[0] != "P1" {
+		t.Fatalf("%q %v", c, a)
+	}
+	out := rodaComBanco(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SRA (RA_FILIAL TEXT, RA_MAT TEXT, RA_NOME TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SRA (RA_FILIAL, RA_MAT, RA_NOME) VALUES ('  ', '000001', 'FULANO   ')")
+    ConOut(DescFun("000001", "  ") + "|" + DescFun("000001  ", ""))
+Return
+`)
+	if out != "FULANO|FULANO" {
+		t.Fatalf("saida %q", out)
+	}
+}

@@ -138,8 +138,9 @@ func (v *VM) registerLeva5Dic(n map[string]nativeFn) {
 		q, qa := "SELECT X5_DESCRI FROM SX5 WHERE RTRIM(X5_TABELA) = ? AND RTRIM(X5_CHAVE) = ?"+notDel(have), []any{
 			strings.TrimSpace(getArgString(args, 0, "")), strings.TrimSpace(getArgString(args, 1, ""))}
 		if have["X5_FILIAL"] {
-			q += " AND RTRIM(X5_FILIAL) = ?"
-			qa = append(qa, strings.TrimSpace(advplrt.ToString(fil)))
+			c, a := sqlEqTrim("X5_FILIAL", advplrt.ToString(fil))
+			q += " AND " + c
+			qa = append(qa, a...)
 		}
 		rows, err := v.l4Rows(q, qa...)
 		if err != nil {

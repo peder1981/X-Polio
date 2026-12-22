@@ -95,6 +95,17 @@ func sqlLit(x any) string {
 	return "'" + strings.ReplaceAll(fmt.Sprint(x), "'", "''") + "'"
 }
 
+// sqlEqTrim compara campo CHAR do Protheus (gravado com espaços à direita)
+// com um valor, nos quatro bancos. Valor em branco precisa de cuidado: no
+// Oracle RTRIM('  ') é NULL, e no Postgres/MSSQL/SQLite é ”.
+func sqlEqTrim(col, val string) (string, []any) {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return "(RTRIM(" + col + ") IS NULL OR RTRIM(" + col + ") = '')", nil
+	}
+	return "RTRIM(" + col + ") = ?", []any{val}
+}
+
 // l4Err é o erro capturável por Try/Catch (o fmt.Errorf aborta o programa).
 func l4Err(format string, a ...any) error {
 	return advplrt.NewError(fmt.Sprintf(strings.ReplaceAll(format, "%w", "%v"), a...))
@@ -937,8 +948,9 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 			if err != nil {
 				return advplrt.False, err
 			}
-			where += " AND RTRIM(B1_FILIAL) = ?"
-			qa = append(qa, strings.TrimSpace(advplrt.ToString(fil)))
+			c, a := sqlEqTrim("B1_FILIAL", advplrt.ToString(fil))
+			where += " AND " + c
+			qa = append(qa, a...)
 		}
 		rows, err := v.l4Rows("SELECT B1_RASTRO FROM "+fis+" WHERE "+where, qa...)
 		if err != nil || len(rows) == 0 {

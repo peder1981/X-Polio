@@ -100,9 +100,13 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 		if err != nil {
 			return advplrt.NewString(nao), nil
 		}
-		rows, err := v.l4Rows("SELECT RA_NOME FROM "+fis+" WHERE RA_FILIAL = ? AND RA_MAT = ?"+notDel(v.l4Cols(fis)),
-			strings.TrimSpace(getArgString(args, 1, "")), strings.TrimSpace(getArgString(args, 0, "")))
-		if err != nil || len(rows) == 0 {
+		cFil, aFil := sqlEqTrim("RA_FILIAL", getArgString(args, 1, ""))
+		cMat, aMat := sqlEqTrim("RA_MAT", getArgString(args, 0, ""))
+		rows, err := v.l4Rows("SELECT RA_NOME FROM "+fis+" WHERE "+cFil+" AND "+cMat+notDel(v.l4Cols(fis)), append(aFil, aMat...)...)
+		if err != nil {
+			return advplrt.Nil, l4Err("DescFun: %v", err)
+		}
+		if len(rows) == 0 {
 			return advplrt.NewString(nao), nil
 		}
 		return advplrt.NewString(strings.TrimSpace(rowGet(rows[0], "RA_NOME"))), nil
@@ -114,16 +118,22 @@ func (v *VM) registerLeva5Util(n map[string]nativeFn) {
 			return advplrt.NewNumber(0), nil
 		}
 		cols := v.l4Cols(fis)
-		q, qa := "SELECT B1_CONV, B1_TIPCONV FROM "+fis+" WHERE B1_COD = ?"+notDel(cols), []any{strings.TrimSpace(getArgString(args, 0, ""))}
+		q, qa := sqlEqTrim("B1_COD", getArgString(args, 0, ""))
+		q = "SELECT B1_CONV, B1_TIPCONV FROM " + fis + " WHERE " + q + notDel(cols)
 		if cols["B1_FILIAL"] {
 			fil, err := v.callNat("FWXFILIAL", advplrt.NewString("SB1"))
-			if err == nil {
-				q += " AND B1_FILIAL = ?"
-				qa = append(qa, advplrt.ToString(fil))
+			if err != nil {
+				return advplrt.Nil, catchable(err)
 			}
+			c, a := sqlEqTrim("B1_FILIAL", advplrt.ToString(fil))
+			q += " AND " + c
+			qa = append(qa, a...)
 		}
 		rows, err := v.l4Rows(q, qa...)
-		if err != nil || len(rows) == 0 {
+		if err != nil {
+			return advplrt.Nil, l4Err("ConvUm: %v", err)
+		}
+		if len(rows) == 0 {
 			return advplrt.NewNumber(0), nil
 		}
 		fator, _ := strconv.ParseFloat(strings.TrimSpace(rowGet(rows[0], "B1_CONV")), 64)
