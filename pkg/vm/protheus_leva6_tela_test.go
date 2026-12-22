@@ -34,3 +34,83 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+const l6AxPreparo = `
+    TCSqlExec("CREATE TABLE SX3 (X3_ARQUIVO TEXT, X3_ORDEM TEXT, X3_CAMPO TEXT, X3_TIPO TEXT, X3_TAMANHO INTEGER, X3_DECIMAL INTEGER, X3_TITULO TEXT, X3_DESCRIC TEXT, X3_CONTEXT TEXT)")
+    TCSqlExec("INSERT INTO SX3 VALUES ('SA1','01','A1_FILIAL','C',2,0,'Filial','Filial',''), ('SA1','02','A1_COD','C',6,0,'Codigo','Codigo do Cliente',''), ('SA1','03','A1_NOME','C',20,0,'Nome','Nome',''), ('SA1','04','A1_LC','N',12,2,'Limite','Limite de Credito',''), ('SA1','05','A1_VIRT','C',3,0,'Virt','Virtual','V')")
+    TCSqlExec("CREATE TABLE SA1 (A1_FILIAL TEXT, A1_COD TEXT, A1_NOME TEXT, A1_LC NUMERIC, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SA1 (A1_FILIAL, A1_COD, A1_NOME, A1_LC) VALUES ('  ','000001','Alfa',5)")
+`
+
+func TestLeva6AxIncluiAlteraDeleta(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		clica(0, map[string]string{"A1_COD": "000002", "A1_NOME": "Beta", "A1_LC": "10.5"}),
+		clica(0, map[string]string{"A1_NOME": "Beta2"}),
+		clica(0, nil),
+		clica(1, nil),
+		clica(0, nil),
+	}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Local nR
+`+l6AxPreparo+`
+    nR := AxInclui("SA1", 0, 3)
+    ConOut("inc=" + cValToChar(nR) + " " + cValToChar(RecCount()))
+    DbSelectArea("SA1")
+    DbGoTo(2)
+    ConOut(A1_COD + "|" + A1_NOME + "|" + cValToChar(A1_LC))
+    nR := AxAltera("SA1", 2, 4)
+    DbGoTo(2)
+    ConOut("alt=" + cValToChar(nR) + " " + A1_COD + "|" + A1_NOME)
+    nR := AxVisual("SA1", 1, 2)
+    ConOut("vis=" + cValToChar(nR))
+    nR := AxDeleta("SA1", 1, 5)
+    DbGoTo(1)
+    ConOut("del-cancelado=" + cValToChar(nR) + " " + cValToChar(Deleted()))
+    nR := AxDeleta("SA1", 1, 5)
+    DbGoTo(1)
+    ConOut("del=" + cValToChar(nR) + " " + cValToChar(Deleted()))
+Return
+`)
+	want := "inc=1 2\n000002|Beta                |10.5\nalt=1 000002|Beta2               \nvis=1\ndel-cancelado=1 .F.\ndel=2 .T."
+	if out != want {
+		t.Fatalf("saida %q", out)
+	}
+	if n := len(ui.specs[0].Rows); n != 3 { // sem filial nem virtual
+		t.Fatalf("linhas da tela: %d", n)
+	}
+}
+
+func TestLeva6AxValidacaoESemTelaEAuto(t *testing.T) {
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		clica(0, map[string]string{"A1_COD": "999999", "A1_NOME": "Recusado"}),
+		clica(0, map[string]string{"A1_COD": "000003", "A1_NOME": "Aceito"}),
+	}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Local nR
+`+l6AxPreparo+`
+    nR := AxInclui("SA1", 0, 3, , , , "M->A1_COD <> '999999'")
+    ConOut("v=" + cValToChar(nR) + " " + cValToChar(RecCount()))
+    nR := AxInclui("SA1", 0, 3, , , , , , , , , {{"A1_COD", "000004"}, {"A1_NOME", "Auto"}})
+    DbSelectArea("SA1")
+    DbGoTo(3)
+    ConOut("auto=" + cValToChar(nR) + " " + A1_COD + A1_NOME)
+Return
+`)
+	if out != "v=1 2\nauto=1 000004Auto" || len(ui.specs) != 2 {
+		t.Fatalf("saida %q specs %d", out, len(ui.specs))
+	}
+	if sem := rodaComDlg(t, nil, `
+User Function T()
+`+l6AxPreparo+`
+    Try
+        AxInclui("SA1", 0, 3)
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`); sem != "AxInclui: requer interface com o usuário (sem interface, verifique IsBlind())" {
+		t.Fatalf("sem interface: %q", sem)
+	}
+}
