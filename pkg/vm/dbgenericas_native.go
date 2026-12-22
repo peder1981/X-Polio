@@ -109,6 +109,9 @@ type dbGenState struct {
 	activeFlds map[string]map[string]bool
 	// physTable: alias lógico -> nome físico da tabela (DBUseArea/DBSqlExec).
 	physTable map[string]string
+	// excl: alias lógico -> aberto em modo exclusivo (DbUseArea com lShared
+	// explicitamente .F.). Exigido por __DbZap/__DbPack.
+	excl map[string]bool
 	// filters: alias -> expressão do filtro ativo (DBFilter/DBClearAllFilter).
 	// O engine não tem filtro; DBSETFILTER em natives.go é no-op, então este
 	// estado é populado pelas natives deste arquivo.
@@ -153,6 +156,7 @@ func (v *VM) dbGenStateFor() *dbGenState {
 		locked:      make(map[string][]int),
 		activeFlds:  make(map[string]map[string]bool),
 		physTable:   make(map[string]string),
+		excl:        make(map[string]bool),
 		filters:     make(map[string]string),
 		filterCBs:   make(map[string]advplrt.Value),
 		fileLocks:   make(map[string]bool),
@@ -770,6 +774,11 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		s := v.dbGenStateFor()
 		s.mu.Lock()
 		s.physTable[cAlias] = cFile
+		if b, ok := getArg(args, 4).(*advplrt.BoolValue); ok && !b.Val {
+			s.excl[cAlias] = true
+		} else {
+			delete(s.excl, cAlias)
+		}
 		if cRDD != "" {
 			s.rdds[cAlias] = cRDD
 		}
@@ -920,6 +929,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		s.locked = make(map[string][]int)
 		s.activeFlds = make(map[string]map[string]bool)
 		s.physTable = make(map[string]string)
+		s.excl = make(map[string]bool)
 		s.filters = make(map[string]string)
 		s.filterCBs = make(map[string]advplrt.Value)
 		s.fileLocks = make(map[string]bool)
@@ -1214,7 +1224,11 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		case 33: // DBI_ALIAS
 			return advplrt.NewString(alias), nil
 		case 36: // DBI_SHARED
-			return advplrt.True, nil
+			s := v.dbGenStateFor()
+			s.mu.Lock()
+			excl := s.excl[alias]
+			s.mu.Unlock()
+			return advplrt.NewBool(!excl), nil
 		}
 		return advplrt.Nil, nil
 	}

@@ -90,25 +90,35 @@ func (v *VM) registerLeva6Resto(n map[string]nativeFn) {
 
 	// __DbZap(): apaga todos os registros da área corrente.
 	n["__DBZAP"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, v.l6Truncate("")
+		return advplrt.Nil, v.l6Truncate("", "ZAP")
 	}
 	// __DbPack(): remove fisicamente os registros marcados como excluídos.
 	n["__DBPACK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, v.l6Truncate("D_E_L_E_T_ = '*'")
+		return advplrt.Nil, v.l6Truncate("D_E_L_E_T_ = '*'", "PACK")
 	}
 }
 
 // l6Truncate apaga linhas da tabela física da área corrente (todas, ou as
-// que satisfazem filtro) com SQL portável.
-func (v *VM) l6Truncate(filtro string) error {
+// que satisfazem filtro) com SQL portável. Exige a área aberta em modo
+// exclusivo (DbUseArea com lShared .F.): sem isso, pela bridge do DBAccess
+// apagaria a tabela real do ERP em uso. A mensagem segue o RDD xBase; o
+// erro com área compartilhada não foi medido no Protheus (apagaria dados).
+func (v *VM) l6Truncate(filtro, op string) error {
 	if v.currentAlias == "" {
 		return advplrt.NewError("não há área de trabalho em uso")
+	}
+	s := v.dbGenStateFor()
+	s.mu.Lock()
+	excl := s.excl[strings.ToUpper(v.currentAlias)]
+	s.mu.Unlock()
+	if !excl {
+		return advplrt.NewError(op + " requires exclusive use")
 	}
 	eng, ok := v.tcSQLEngine()
 	if !ok {
 		return advplrt.NewError("não há banco de dados conectado")
 	}
-	tab := v.dbGenPhysTable()
+	tab := v.physAlias(v.currentAlias)
 	if !identRe.MatchString(tab) {
 		return advplrt.NewError("tabela inválida: " + tab)
 	}
