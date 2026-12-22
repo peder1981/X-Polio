@@ -49,18 +49,23 @@ func releaseNameLocksOf(dono any) {
 	}
 }
 
-// nameLockKey: o nome leva empresa e filial correntes quando lEmpresa e
-// lFilial são .T. (ponytail: padrão .T./.T., não medido).
+// nameLockKey: os mesmos padrões do LockByName medido no Protheus (nome
+// enviado ao License Server, ver l6LockName): lEmpresa .T., lFilial .F.,
+// caixa do nome preservada e espaço trocado por "_"; lFilial .T. leva a
+// empresa junto mesmo com lEmpresa .F..
 func (v *VM) nameLockKey(args []advplrt.Value) string {
-	k := strings.ToUpper(strings.TrimSpace(getArgString(args, 0, "")))
-	flag := func(i int) bool {
+	flag := func(i int, def bool) bool {
 		x := getArg(args, i)
-		return advplrt.IsNil(x) || advplrt.ToBool(x)
+		if advplrt.IsNil(x) {
+			return def
+		}
+		return advplrt.ToBool(x)
 	}
-	if flag(2) {
-		k = v.dynStr("CFILANT") + "|" + k
-	}
-	if flag(1) {
+	lEmp, lFil := flag(1, true), flag(2, false)
+	k := strings.ReplaceAll(getArgString(args, 0, ""), " ", "_")
+	if lFil {
+		k = v.dynStr("CEMPANT") + "|" + v.dynStr("CFILANT") + "|" + k
+	} else if lEmp {
 		k = v.dynStr("CEMPANT") + "|" + k
 	}
 	return k

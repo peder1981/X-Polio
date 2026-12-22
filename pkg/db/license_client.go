@@ -80,14 +80,17 @@ const (
 // LicenseClient é uma sessão com o License Server. Seguro para uso
 // concorrente (as chamadas são serializadas, como no AppServer).
 type LicenseClient struct {
-	mu   sync.Mutex
-	conn net.Conn
-	ip   string
-	id   float64
+	mu      sync.Mutex
+	conn    net.Conn
+	ip      string
+	id      float64
+	timeout time.Duration // limite de cada chamada
+	broken  bool          // a conexão falhou: a sessão (e as travas dela) acabou
 }
 
 // DialLicenseServer abre a sessão. id identifica o cliente junto com o IP
-// (o AppServer usa o número da thread); 0 usa o pid do processo.
+// (o AppServer usa o número da thread); 0 usa o pid do processo. timeout
+// vale para a conexão e para cada chamada.
 func DialLicenseServer(addr string, id uint32, timeout time.Duration) (*LicenseClient, error) {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
@@ -103,7 +106,7 @@ func DialLicenseServer(addr string, id uint32, timeout time.Duration) (*LicenseC
 	if a, ok := c.LocalAddr().(*net.TCPAddr); ok {
 		ip = a.IP.String()
 	}
-	lc := &LicenseClient{conn: c, ip: ip, id: float64(id)}
+	lc := &LicenseClient{conn: c, ip: ip, id: float64(id), timeout: timeout}
 	_ = c.SetDeadline(time.Now().Add(timeout))
 	if err := lc.handshake(id); err != nil {
 		c.Close()
@@ -148,7 +151,16 @@ func (c *LicenseClient) handshake(id uint32) error {
 func (c *LicenseClient) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.broken = true
 	return c.conn.Close()
+}
+
+// Broken: a sessão acabou (erro de conexão ou de protocolo, ou Close). O
+// License Server soltou as travas dela; não dá para seguir nela.
+func (c *LicenseClient) Broken() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.broken
 }
 
 // lsEncode monta o corpo de uma chamada (sem o u32 de tamanho externo).
@@ -312,19 +324,42 @@ func (c *LicenseClient) call(cmd uint16, args []any, withArgs bool) ([]any, erro
 	frame = append(frame, body...)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_ = c.conn.SetDeadline(time.Now().Add(30 * time.Second))
+	if c.broken {
+		return nil, errors.New("license server: sessão encerrada")
+	}
+	lim := c.timeout
+	if lim <= 0 {
+		lim = 10 * time.Second
+	}
+	_ = c.conn.SetDeadline(time.Now().Add(lim))
 	defer c.conn.SetDeadline(time.Time{})
+	// qualquer falha daqui em diante deixa o fluxo sem sincronia: a sessão
+	// acaba (fecha a conexão; o servidor solta as travas dela)
+	quebra := func(err error) error {
+		c.broken = true
+		c.conn.Close()
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			return fmt.Errorf("license server: sem resposta em %v", lim)
+		}
+		return fmt.Errorf("license server: %w", err)
+	}
 	if _, err := c.conn.Write(frame); err != nil {
-		return nil, fmt.Errorf("license server: %w", err)
+		return nil, quebra(err)
 	}
 	resp, err := c.readBody()
 	if err != nil {
-		return nil, fmt.Errorf("license server: %w", err)
+		return nil, quebra(err)
 	}
 	if !withArgs {
 		return nil, nil // abertura de sessão: o servidor ecoa o comando
 	}
-	return lsDecodeReply(resp)
+	v, err := lsDecodeReply(resp)
+	if err != nil {
+		c.broken = true
+		c.conn.Close()
+	}
+	return v, err
 }
 
 func (c *LicenseClient) owner(args ...any) []any {
