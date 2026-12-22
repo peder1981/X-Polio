@@ -8,6 +8,7 @@ package vm
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -213,6 +214,48 @@ func (v *VM) l6bFmtLinValor(x advplrt.Value, pic string, run int) string {
 	return pad("", false)
 }
 
+// l6bTira1 decrementa o texto como contador alfanumérico (inverso de Soma1):
+// só dígitos usa aritmética (zeros à esquerda mantidos; zero fica como está);
+// com letras, percorre da direita com ordem 0-9,A-Z, espaço valendo 0.
+func l6bTira1(s string) string {
+	if s == "" {
+		return "0000000000"
+	}
+	somenteDig := true
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			somenteDig = false
+			break
+		}
+	}
+	if somenteDig {
+		f, _ := strconv.ParseFloat(s, 64)
+		if f <= 0 {
+			return s
+		}
+		return fmt.Sprintf("%0*.0f", len(s), f-1)
+	}
+	r := []rune(strings.ToUpper(s))
+	for i := len(r) - 1; i >= 0; i-- {
+		c := r[i]
+		switch {
+		case c == ' ' || c == '0':
+			r[i] = '9'
+			continue
+		case c > '0' && c <= '9':
+			r[i] = c - 1
+		case c == 'A':
+			r[i] = '9'
+		case c > 'A' && c <= 'Z':
+			r[i] = c - 1
+		default:
+			continue
+		}
+		break
+	}
+	return string(r)
+}
+
 func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 	str := advplrt.NewString
 	num := advplrt.NewNumber
@@ -393,6 +436,11 @@ func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 			return str(strings.Repeat("0", len(layouts[f]))), nil
 		}
 		return str(t.Format(layouts[f])), nil
+	}
+
+	// TIRA1(cTexto): subtrai 1 do contador alfanumérico (2º argumento ignorado).
+	n["TIRA1"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return str(l6bTira1(advplrt.ToString(advplrt.Deref(getArg(args, 0))))), nil
 	}
 
 	// PICPES(cTipo): máscara de CPF para "F" (exato), de CNPJ para qualquer outro valor.

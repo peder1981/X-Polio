@@ -128,3 +128,22 @@ User Function T()
 Return
 `, []string{"110 90 90 110 90", "09:59:59 10:15:00 99:00:00 09:59:01 10:30:00", "Sabado Terca Quarta Sexta", "92:00:00 0:00:30"})
 }
+
+func TestLeva6bTira1(t *testing.T) {
+	casos := [][2]string{
+		{"000123", "000122"}, {"12345", "12344"}, {"", "0000000000"}, {"1", "0"}, {"  12  ", "  1199"},
+		{"a1b1c1", "A1B1C0"}, {"1,5", "1,4"}, {"000100", "000099"}, {"000", "000"}, {"A", "9"},
+		{"AB", "AA"}, {"a", "9"}, {"Z0", "Y9"}, {"1A", "19"}, {"0", "0"}, {"B", "A"}, {"10", "09"},
+		{" ", "9"}, {"00", "00"}, {"9A", "99"}, {"AA", "A9"}, {"A0", "99"}, {"abc", "ABB"},
+		{"1-5", "1-4"}, {"X-001", "X-000"}, {"0001", "0000"}, {"  1", "  0"}, {"1  ", "099"},
+		{"ZZZ", "ZZY"}, {"a9", "A8"}, {"12345678901234567890", "12345678901234567168"},
+	}
+	var prog, esp []string
+	prog = append(prog, "User Function T()")
+	for _, c := range casos {
+		prog = append(prog, `    ConOut("<" + Tira1("`+c[0]+`") + ">")`)
+		esp = append(esp, "<"+c[1]+">")
+	}
+	prog = append(prog, "Return", "")
+	leva6bTextoConfere(t, strings.Join(prog, "\n"), esp)
+}
