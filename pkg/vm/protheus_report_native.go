@@ -191,6 +191,7 @@ type trSection struct {
 	breaks            []*trBreak
 	headerOn, printed bool
 	totalText         string
+	posicoes          []*advplrt.ObjectValue // TRPosition da seção, na ordem de criação
 }
 
 type trCell struct {

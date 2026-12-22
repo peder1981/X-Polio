@@ -2,7 +2,6 @@ package vm
 
 import (
 	"strings"
-	"sync"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
@@ -80,9 +79,6 @@ func (v *VM) registerLeva6Impr(n map[string]nativeFn) {
 // pode ler e atribuir cAlias, nOrder, lSeek, uFormula direto).
 type l6TrPos struct{}
 
-// l6ImprPosicoes guarda as posições de cada seção, na ordem de criação.
-var l6ImprPosicoes sync.Map // *trSection -> []*advplrt.ObjectValue
-
 func (l6TrPos) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string, args []advplrt.Value) (advplrt.Value, error) {
 	switch method {
 	case "NEW":
@@ -90,9 +86,7 @@ func (l6TrPos) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string, 
 			obj.SetProp("OPARENT", p)
 			if s, ok := p.Native.(*trSection); ok {
 				obj.SetProp("OREPORT", s.rep.obj)
-				l, _ := l6ImprPosicoes.Load(s)
-				ps, _ := l.([]*advplrt.ObjectValue)
-				l6ImprPosicoes.Store(s, append(ps, obj))
+				s.posicoes = append(s.posicoes, obj)
 			}
 		}
 		if a, ok := getArg(args, 1).(*advplrt.StringValue); ok {
@@ -166,11 +160,7 @@ func (v *VM) l6ImprExecPos(obj *advplrt.ObjectValue) error {
 // l6ImprApplyPositions executa as posições da seção; chamada antes de ler as
 // células de cada linha (trPrintLine).
 func (v *VM) l6ImprApplyPositions(s *trSection) error {
-	l, ok := l6ImprPosicoes.Load(s)
-	if !ok {
-		return nil
-	}
-	for _, o := range l.([]*advplrt.ObjectValue) {
+	for _, o := range s.posicoes {
 		if err := v.l6ImprExecPos(o); err != nil {
 			return err
 		}
