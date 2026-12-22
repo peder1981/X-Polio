@@ -130,6 +130,17 @@ indicado.
   as funções listadas na chave `XPOLIOPONTE` da seção do ambiente no
   `appserver.ini` (sem a chave, recusa tudo). Texto,
   número, lógico, data e array vão e voltam; bloco de código e objeto não.
+- **RPC entre servidores:** `RpcConnect(cServer, nPort, cEnv, cEmp, cFil)`
+  devolve o objeto `TRPC` (`CallProc`, `CallProcEx`, `StartJob`,
+  `SetTimeout`, `Disconnect`) e `RpcDisconnect` fecha a conexão, com o
+  comportamento medido no AppServer 20.3.2.14: erro na função remota
+  devolve Nil e derruba a conexão; servidor, porta ou ambiente inválidos
+  fazem `RpcConnect` devolver Nil. Contra um Protheus a chamada vai pela
+  ponte `XPOLIOPONTE`, com a empresa/filial da conexão
+  (`ADVPP_RPC_MAP="host:porta=urlDoREST"`); contra outro X-Polio, pelo novo
+  comando `advplc rpc <fonte|pasta> [--port 1234] [--addr 127.0.0.1]
+  --allow F1,F2`, que exige a lista de funções permitidas e aceita
+  `ADVPP_RPC_USER`/`ADVPP_RPC_PASS` e `--tls-cert`/`--tls-key`.
 - **Convivência com o Protheus:** com `ADVPP_LICENSE_SERVER=host:porta` (e
   `PROTHEUS_ENVIRONMENT`), `LockByName`/`UnLockByName` e
   `GetSXENum`/`GetSX8Num`/`ConfirmSX8`/`RollBackSX8` usam o License Server,
@@ -206,6 +217,10 @@ indicado.
   ENVIRONMENT`, `DToC` sai com ano de 2 dígitos (`dd/mm/yy`), como no job
   do Protheus. Sem ambiente (e com `RpcSetEnv(cFilial)` de um argumento)
   continua `dd/mm/yyyy`.
+- **`RpcSetEnv(cEmp, cFil)`** (forma do Protheus) devolve `.T.` e preenche
+  `cEmpAnt`, `cFilAnt` e `cNumEmp`; antes devolvia `.F.` (só a forma
+  `RpcSetEnv(cFilial)` de 6 posições era aceita, e continua igual).
+  `FWCodFil` devolve `cFilAnt` quando o ambiente foi aberto assim.
 - **`xFilial`/`FWxFilial`** devolvem a filial pelo tamanho do SM0 (2
   posições no padrão) e pelo modo do SX2; antes `xFilial` devolvia `""` e
   `FWxFilial` 6 espaços. Em base SQLite gravada com a versão anterior,
@@ -243,6 +258,14 @@ indicado.
 - Escape de texto em `FWPreparedStatement`/`%Exp%` dobra só as aspas
   simples, como o Protheus: no MySQL sem `NO_BACKSLASH_ESCAPES`, `\` no
   valor abre brecha de injeção.
+- RPC: `CallProc` de funções que o compilador do Protheus resolve em linha
+  (`Len`, `SubStr`, `AllTrim`, `Upper`, `StrZero`) devolve Nil no Protheus;
+  no X-Polio executa. `CreateRPCConn` e os comandos `CREATE RPCCONN`/
+  `CALLPROC IN` não existem no RPO medido; `TRPC():New()` exige argumentos
+  que não foram medidos. O protocolo binário do AppServer não é falado: um
+  Protheus só é alcançado pela ponte.
+- `1 + "a"` concatena no X-Polio; no Protheus é erro "type mismatch on +".
+  Mantido por compatibilidade com os programas que já rodam no X-Polio.
 - Não implementadas: `SPF_*`, `__DbApp`, `__Quit`, `ApOleClient` real,
   `MPUserAccount`, `FWTableAtt`, `JobInfo` (devolve vazio), `FWPrintSetup` e
   `TAvPrinter` (não existem no RPO medido).
