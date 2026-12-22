@@ -147,3 +147,51 @@ func TestLeva6bTira1(t *testing.T) {
 	prog = append(prog, "Return", "")
 	leva6bTextoConfere(t, strings.Join(prog, "\n"), esp)
 }
+
+func TestLeva6bSepExt(t *testing.T) {
+	leva6bTextoConfere(t, `
+Static Function Q(cT, n1, n2)
+    Local c1 := ""
+    Local c2 := ""
+    SepExt(cT, n1, n2, @c1, @c2)
+    ConOut("<" + c1 + "><" + c2 + ">")
+Return
+User Function T()
+    Local cT := "UM MIL E QUINHENTOS REAIS E DEZ CENTAVOS"
+    Q(cT, 10, 10)
+    Q(cT, 20, 20)
+    Q(cT, 30, 30)
+    Q(cT, 10, 30)
+    Q("UM REAL", 10, 10)
+    Q("", 10, 10)
+    Q(cT, 5, 5)
+    Q(cT, 40, 40)
+    Q("DOZE MILHOES DE REAIS E CINQUENTA CENTAVOS", 15, 15)
+    Q(cT, 0, 0)
+    Q("UM MIL E QUINHENTOS", 10, 10)
+Return
+`, []string{"<*UM MIL E ><QUINHENTOS>", "<UM MIL E QUINHENTOS >< REAIS E DEZ CENTAVO>",
+		"<**UM MIL E QUINHENTOS REAIS E ><DEZ CENTAVOS>", "<*UM MIL E ><QUINHENTOS REAIS E DEZ CENTAVO>",
+		"<UM REAL><>", "<><>", "<**UM ><MIL E>", "<UM MIL E QUINHENTOS REAIS E DEZ CENTAVOS><>",
+		"<**DOZE MILHOES ><DE REAIS E CINQ>", "<><>", "<*UM MIL E ><QUINHENTOS>"})
+}
+
+func TestLeva6bFWTimeUF(t *testing.T) {
+	leva6bTextoConfere(t, `
+Static Function Seg(c)
+Return Val(Left(c, 2)) * 3600 + Val(SubStr(c, 4, 2)) * 60 + Val(SubStr(c, 7, 2))
+Static Function Dif(a, b)
+    Local nD := Seg(a[2]) - Seg(b[2])
+    If nD < 0
+        nD += 86400
+    EndIf
+Return If(nD >= 3598 .And. nD <= 3602 .Or. nD >= 7198 .And. nD <= 7202, "ok", "erro " + cValToChar(nD))
+User Function T()
+    Local aSP := FWTimeUF("SP")
+    Local aAM := FWTimeUF("AM")
+    Local aAC := FWTimeUF("AC")
+    ConOut(cValToChar(Len(aSP)) + " " + ValType(aSP[1]) + ValType(aSP[2]) + " " + cValToChar(Len(aSP[1])) + " " + cValToChar(Len(aSP[2])))
+    ConOut(Dif(aSP, aAM) + " " + Dif(aSP, aAC) + " " + Dif(FWTimeUF("sp"), FWTimeUF("MT")) + " " + Dif(FWTimeUF("RJ"), FWTimeUF("RO")))
+Return
+`, []string{"2 CC 8 8", "ok ok ok ok"})
+}

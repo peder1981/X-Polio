@@ -256,6 +256,63 @@ func l6bTira1(s string) string {
 	return string(r)
 }
 
+// l6bSepExt parte o texto em duas linhas de largura n1 e n2. Cabendo em n1,
+// vai inteiro para a primeira; senão corta após o último espaço dentro de n1
+// (a linha 1 é completada à esquerda com "*"; a 2 é cortada em n2). Se o
+// espaço cai exatamente na posição n1, a linha 2 repete esse espaço.
+func l6bSepExt(txt string, n1, n2 int) (string, string) {
+	r := []rune(txt)
+	if n1 < 0 {
+		n1 = 0
+	}
+	if n2 < 0 {
+		n2 = 0
+	}
+	if n1 == 0 {
+		return "", ""
+	}
+	if len(r) <= n1 {
+		return txt, ""
+	}
+	p := -1
+	for i := n1 - 1; i >= 0; i-- {
+		if r[i] == ' ' {
+			p = i + 1
+			break
+		}
+	}
+	if p < 0 {
+		p = n1
+	}
+	c1 := string(r[:p])
+	if p < n1 {
+		c1 = strings.Repeat("*", n1-p) + c1
+	}
+	ini := p
+	if p == n1 && r[p-1] == ' ' {
+		ini = p - 1
+	}
+	c2 := r[ini:]
+	if len(c2) > n2 {
+		c2 = c2[:n2]
+	}
+	return c1, string(c2)
+}
+
+// l6bUFOffset: deslocamento (horas) em relação a UTC para a UF; ok falso se
+// a sigla não é de UF.
+func l6bUFOffset(uf string) (int, bool) {
+	switch strings.ToUpper(strings.TrimSpace(uf)) {
+	case "AC":
+		return -5, true
+	case "AM", "MT", "MS", "RO", "RR":
+		return -4, true
+	case "AL", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RS", "SC", "SE", "SP", "TO":
+		return -3, true
+	}
+	return 0, false
+}
+
 func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 	str := advplrt.NewString
 	num := advplrt.NewNumber
@@ -441,6 +498,26 @@ func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 	// TIRA1(cTexto): subtrai 1 do contador alfanumérico (2º argumento ignorado).
 	n["TIRA1"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return str(l6bTira1(advplrt.ToString(advplrt.Deref(getArg(args, 0))))), nil
+	}
+
+	// SEPEXT(cExtenso, nTam1, nTam2, @cLinha1, @cLinha2): divide o extenso em
+	// duas linhas (ver l6bSepExt). Devolve Nil.
+	n["SEPEXT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		c1, c2 := l6bSepExt(advplrt.ToString(advplrt.Deref(getArg(args, 0))),
+			int(advplrt.ToFloat(getArg(args, 1))), int(advplrt.ToFloat(getArg(args, 2))))
+		v.gravaRefArg(3, str(c1))
+		v.gravaRefArg(4, str(c2))
+		return advplrt.Nil, nil
+	}
+
+	// FWTIMEUF(cUF): {"aaaammdd", "hh:mm:ss"} no fuso da UF (partindo de UTC);
+	// sigla desconhecida ou vazia: hora do servidor sem conversão.
+	n["FWTIMEUF"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		agora := time.Now()
+		if off, ok := l6bUFOffset(advplrt.ToString(advplrt.Deref(getArg(args, 0)))); ok {
+			agora = agora.UTC().Add(time.Duration(off) * time.Hour)
+		}
+		return advplrt.NewArray([]advplrt.Value{str(agora.Format("20060102")), str(agora.Format("15:04:05"))}), nil
 	}
 
 	// PICPES(cTipo): máscara de CPF para "F" (exato), de CNPJ para qualquer outro valor.
