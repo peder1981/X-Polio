@@ -12,7 +12,6 @@ import (
 	"mime"
 	"net"
 	"net/smtp"
-	"net/textproto"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -437,7 +436,7 @@ func (v *VM) registerLeva6FTP(n map[string]nativeFn) {
 			return advplrt.False, nil
 		}
 		f.st.host = host
-		f.st.ctrl = textproto.NewConn(conn)
+		f.st.ctrl = ftpNewCtrl(conn)
 		if code, _, _ := f.st.ctrl.ReadResponse(220); code != 220 {
 			f.st.ctrl.Close()
 			f.st.ctrl = nil

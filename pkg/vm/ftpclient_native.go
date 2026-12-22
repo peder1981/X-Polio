@@ -47,6 +47,38 @@ type ftpState struct {
 	fireWallMode   bool
 }
 
+// ftpCtrlReadTimeout é o prazo de cada leitura/escrita no canal de controle
+// (o canal fica ocioso durante transferências longas, por isso é folgado).
+var ftpCtrlReadTimeout = 120 * time.Second
+
+// ftpDeadlineConn renova o prazo a cada operação: servidor mudo não pendura a VM.
+type ftpDeadlineConn struct{ net.Conn }
+
+func (c ftpDeadlineConn) Read(b []byte) (int, error) {
+	_ = c.Conn.SetReadDeadline(time.Now().Add(ftpCtrlReadTimeout))
+	return c.Conn.Read(b)
+}
+
+func (c ftpDeadlineConn) Write(b []byte) (int, error) {
+	_ = c.Conn.SetWriteDeadline(time.Now().Add(ftpCtrlReadTimeout))
+	return c.Conn.Write(b)
+}
+
+// ftpNewCtrl abre o canal de controle sobre a conexão, com deadline.
+func ftpNewCtrl(conn net.Conn) *textproto.Conn {
+	return textproto.NewConn(ftpDeadlineConn{conn})
+}
+
+// ftpSend envia um comando de controle; recusa CR/LF (injeção de comando).
+func (st *ftpState) ftpSend(format string, args ...interface{}) error {
+	line := fmt.Sprintf(format, args...)
+	if strings.ContainsAny(line, "\r\n") {
+		return fmt.Errorf("comando FTP com CR/LF recusado")
+	}
+	_, err := st.ctrl.Cmd("%s", line)
+	return err
+}
+
 func newFTPState() *ftpState {
 	return &ftpState{connectTimeout: 30, controlPort: 21, dataPort: 20}
 }
@@ -73,7 +105,7 @@ func (st *ftpState) ftpCmd(format string, args ...interface{}) int {
 		st.lastMsg = "Not connected"
 		return 0
 	}
-	_, err := st.ctrl.Cmd(format, args...)
+	err := st.ftpSend(format, args...)
 	if err != nil {
 		st.lastMsg = err.Error()
 		return 0
@@ -98,7 +130,7 @@ func (st *ftpState) ftpPassiveConn() (net.Conn, int, error) {
 	if st.ctrl == nil {
 		return nil, 0, fmt.Errorf("not connected")
 	}
-	_, err := st.ctrl.Cmd("PASV")
+	err := st.ftpSend("PASV")
 	if err != nil {
 		return nil, 0, err
 	}
@@ -167,7 +199,7 @@ func (v *VM) callTFtpClientMethod(obj *advplrt.ObjectValue, method string, args 
 			v.push(advplrt.NewNumber(-1))
 			return nil
 		}
-		st.ctrl = textproto.NewConn(conn)
+		st.ctrl = ftpNewCtrl(conn)
 		code, msg, _ := st.ctrl.ReadResponse(220)
 		st.lastMsg = msg
 		if code != 220 {
@@ -437,7 +469,7 @@ func (st *ftpState) ftpCmdNoResponse(format string, args ...interface{}) int {
 	if st.ctrl == nil {
 		return 0
 	}
-	_, err := st.ctrl.Cmd(format, args...)
+	err := st.ftpSend(format, args...)
 	if err != nil {
 		st.lastMsg = err.Error()
 		return 0

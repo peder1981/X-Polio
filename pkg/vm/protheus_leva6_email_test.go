@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // l6fakeSMTP é um servidor SMTP mínimo em loopback: anuncia AUTH PLAIN,
@@ -494,5 +495,71 @@ Return
 	defer srv.mu.Unlock()
 	if len(srv.msgs) != 0 {
 		t.Errorf("mensagens %q", srv.msgs)
+	}
+}
+
+// CR/LF em argumento de comando FTP é injeção de comando: recusado sem
+// chegar ao servidor.
+func TestLeva6FTPRejeitaCRLFNoComando(t *testing.T) {
+	addr, _, cwd := newL6FakeFTP(t)
+	host, port, _ := net.SplitHostPort(addr)
+	out := rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    ConOut(cValToChar(FTPConnect("%s", %s, "u", "p")))
+    ConOut(cValToChar(FTPDirChange("/ok" + Chr(13) + Chr(10) + "DELE x")))
+    ConOut(cValToChar(FTPDirChange("/bom")))
+Return
+`, host, port))
+	if out != ".T.\n.F.\n.T." {
+		t.Fatalf("saída %q", out)
+	}
+	if *cwd != "/bom" {
+		t.Errorf("cwd %q", *cwd)
+	}
+}
+
+// Servidor que não responde no canal de controle: a leitura expira (o
+// FTPConnect devolve .F. em vez de pendurar a VM).
+func TestLeva6FTPControleTemDeadlineDeLeitura(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() { // aceita e fica mudo
+				buf := make([]byte, 64)
+				for {
+					if _, err := c.Read(buf); err != nil {
+						return
+					}
+				}
+			}()
+		}
+	}()
+	old := ftpCtrlReadTimeout
+	ftpCtrlReadTimeout = 300 * time.Millisecond
+	defer func() { ftpCtrlReadTimeout = old }()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	feito := make(chan string, 1)
+	go func() {
+		feito <- rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    ConOut(cValToChar(FTPConnect("%s", %s, "u", "p")))
+Return
+`, host, port))
+	}()
+	select {
+	case out := <-feito:
+		if out != ".F." {
+			t.Fatalf("saída %q", out)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("FTPConnect pendurou: sem deadline de leitura no canal de controle")
 	}
 }
