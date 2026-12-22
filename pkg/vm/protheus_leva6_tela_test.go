@@ -191,3 +191,17 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+func TestLeva6MsObjGetPosMedido(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local a := MsObjGetPos(630, 315, {{3, 33, 160}, {10, 20}})
+    Local b := MsObjGetPos(100, 200, {{3, 33, 160}})
+    ConOut(cValToChar(a[1][1]) + "," + cValToChar(a[1][3]) + "," + cValToChar(a[2][2]) + " " + cValToChar(b[1][1]) + "," + cValToChar(b[1][2]))
+    ConOut(cValToChar(Len(MsObjGetPos(600, 315, {}))) + cValToChar(MsObjGetPos(600, 0, {{3}})[1][1]) + cValToChar(Len(MsObjGetPos(600, 315, {{}})[1])))
+Return
+`)
+	if out != "6,320,40 1.5,16.5\n000" {
+		t.Fatalf("saida %q", out)
+	}
+}

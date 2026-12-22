@@ -40,6 +40,7 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaAx(n)
 	v.registerLeva6TelaCtl(n)
 	v.registerLeva6TelaModelo(n)
+	v.registerLeva6TelaPos(n)
 	// ApMsgNoYes(cMsg, [cTitulo]) -> .T. se Sim (o padrão da tela é "Não").
 	n["APMSGNOYES"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if err := v.l6TelaVisual(); err != nil {
@@ -73,4 +74,36 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	// medido em job: SetCursor() -> Nil; GetFocus() -> 0
 	n["SETCURSOR"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
 	n["GETFOCUS"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewNumber(0), nil }
+}
+
+func (v *VM) registerLeva6TelaPos(n map[string]nativeFn) {
+	// MsObjGetPos(nLargura, nRef, aColunas) -> colunas reescaladas por
+	// nLargura/nRef (medido; nRef 0 dá 0; texto no lugar do número é erro).
+	n["MSOBJGETPOS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		w, ref := advplrt.ToFloat(getArg(args, 0)), advplrt.ToFloat(getArg(args, 1))
+		a, ok := getArg(args, 2).(*advplrt.ArrayValue)
+		if !ok {
+			return advplrt.Nil, advplrt.NewError("argument error in function Len() on MSOBJGETPOS")
+		}
+		out := make([]advplrt.Value, 0, len(a.Elements))
+		for _, e := range a.Elements {
+			lin, ok := e.(*advplrt.ArrayValue)
+			if !ok {
+				return advplrt.Nil, advplrt.NewError("argument error in function Len() on MSOBJGETPOS")
+			}
+			cols := make([]advplrt.Value, 0, len(lin.Elements))
+			for _, c := range lin.Elements {
+				if _, ok := c.(*advplrt.NumberValue); !ok {
+					return advplrt.Nil, advplrt.NewError("type mismatch on * on MSOBJGETPOS")
+				}
+				x := 0.0
+				if ref != 0 {
+					x = advplrt.ToFloat(c) * w / ref
+				}
+				cols = append(cols, advplrt.NewNumber(x))
+			}
+			out = append(out, advplrt.NewArray(cols))
+		}
+		return advplrt.NewArray(out), nil
+	}
 }
