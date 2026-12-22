@@ -20,6 +20,22 @@ func (v *VM) l6TelaVisual() error {
 	return nil
 }
 
+// l6LarguraAscii: largura em pixels de cada caractere de 32 a 126, medida no
+// Protheus com GetTextWidth (a fonte pedida não muda o resultado).
+var l6LarguraAscii = [95]int{3, 2, 4, 6, 6, 10, 7, 2, 4, 4, 4, 6, 3, 4, 3, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3, 3, 6, 6, 6, 6, 11, 8, 7, 7, 7, 6, 6, 8, 7, 2, 5, 7, 6, 8, 7, 8, 6, 8, 7, 7, 6, 7, 8, 10, 7, 8, 7, 3, 3, 3, 5, 6, 4, 6, 6, 6, 6, 6, 4, 6, 6, 2, 2, 5, 2, 8, 6, 6, 6, 6, 4, 6, 3, 6, 6, 10, 6, 6, 6, 4, 2, 4, 6}
+
+func l6LarguraTexto(s string) int {
+	n := 0
+	for _, r := range s {
+		if r >= 32 && r <= 126 {
+			n += l6LarguraAscii[r-32]
+		} else {
+			n += 8 // ponytail: fora do ASCII não medido caractere a caractere
+		}
+	}
+	return n
+}
+
 func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaAx(n)
 	v.registerLeva6TelaCtl(n)
@@ -45,4 +61,16 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	// medido em job: ProcessMessages() -> .F.; ProcessMessage() -> .T.
 	n["PROCESSMESSAGES"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.False, nil }
 	n["PROCESSMESSAGE"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.True, nil }
+
+	// medido em job: GetTextWidth(nWnd, cTexto, [cFonte]) soma a largura de
+	// cada caractere (a fonte pedida não altera); sem texto dá 0.
+	n["GETTEXTWIDTH"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if _, ok := getArg(args, 1).(*advplrt.StringValue); !ok {
+			return advplrt.NewNumber(0), nil
+		}
+		return advplrt.NewNumber(float64(l6LarguraTexto(getArgString(args, 1, "")))), nil
+	}
+	// medido em job: SetCursor() -> Nil; GetFocus() -> 0
+	n["SETCURSOR"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
+	n["GETFOCUS"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewNumber(0), nil }
 }

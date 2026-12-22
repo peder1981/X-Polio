@@ -179,3 +179,15 @@ Return
 		t.Fatalf("specs %d", len(ui.specs))
 	}
 }
+
+func TestLeva6GetTextWidthMedido(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    ConOut(cValToChar(GetTextWidth(0, "abc")) + " " + cValToChar(GetTextWidth(0, "WWWW")) + " " + cValToChar(GetTextWidth(0, "iiii")) + " " + cValToChar(GetTextWidth(0, "0123456789", "Arial")) + " " + cValToChar(GetTextWidth(0, "a b")) + " " + cValToChar(GetTextWidth(0, "")) + " " + cValToChar(GetTextWidth(0, Nil)) + " " + cValToChar(GetTextWidth("abc")) + " " + cValToChar(GetTextWidth(0, "Tahoma teste 123")) + " " + cValToChar(GetTextWidth(1, "abcdef", "Arial")))
+    ConOut(cValToChar(GetFocus()) + ValType(SetCursor()) + ValType(SetCursor(1)))
+Return
+`)
+	if out != "18 40 8 60 15 0 0 0 86 34\n0UU" {
+		t.Fatalf("saida %q", out)
+	}
+}
