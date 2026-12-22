@@ -269,3 +269,23 @@ User Function T()
 Return
 `, "5", "Oi mundo", "U", "U", "U")
 }
+
+// WsClassNew("Classe") instancia a classe pelo nome (como Classe():New());
+// nome desconhecido devolve Nil (medido).
+func TestLeva6SisWsClassNew(t *testing.T) {
+	l6sisSaida(t, `
+Class Pessoa
+    Data cNome
+    Method New() Constructor
+EndClass
+Method New() Class Pessoa
+    ::cNome := "ana"
+Return Self
+User Function T()
+    Local o := WsClassNew("Pessoa")
+    ConOut(ValType(o))
+    ConOut(o:cNome)
+    ConOut(ValType(WsClassNew("NaoExisteXyz")))
+Return
+`, "O", "ana", "U")
+}

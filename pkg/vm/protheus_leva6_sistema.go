@@ -203,6 +203,16 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		return v.evalMacroString(strings.TrimSpace(rowGet(rows[0], "M4_FORMULA")))
 	}
 
+	// WsClassNew(cClasse): instancia a classe pelo nome (Classe():New());
+	// nome desconhecido devolve Nil (medido).
+	n["WSCLASSNEW"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		nome := strings.TrimSpace(getArgString(args, 0, ""))
+		if _, ok := v.bcClassInfo(nome); !ok || !l6ident(nome) {
+			return advplrt.Nil, nil
+		}
+		return v.evalMacroString(nome + "():New()")
+	}
+
 	// GetSpName(cProg, cEmp): nome da stored procedure = programa + "_" + empresa.
 	n["GETSPNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(getArgString(args, 0, "") + "_" + getArgString(args, 1, "")), nil
@@ -947,4 +957,17 @@ func l6profLoad(args []advplrt.Value, ini int) (string, bool) {
 	defer l6profMu.Unlock()
 	v, ok := l6prof[l6profKey(args, ini)]
 	return v, ok
+}
+
+// l6ident: só letras, dígitos, _ e . — o nome entra em código de macro.
+func l6ident(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if !(r == '_' || r == '.' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z') {
+			return false
+		}
+	}
+	return true
 }
