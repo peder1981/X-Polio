@@ -333,3 +333,17 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+// FWX2Unico(cAlias): X2_UNICO sem brancos; alias fora do SX2 "" (medido).
+func TestL6stFWX2Unico(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SX2 (X2_CHAVE TEXT, X2_MODO TEXT, X2_UNICO TEXT, D_E_L_E_T_ TEXT DEFAULT ' ')")
+    TCSqlExec("INSERT INTO SX2 (X2_CHAVE,X2_MODO,X2_UNICO) VALUES ('SA1','C','A1_FILIAL+A1_COD+A1_LOJA   ')")
+    ConOut("[" + FWX2Unico("SA1") + "][" + FWX2Unico("ZZZ") + "]")
+Return
+`)
+	if out != "[A1_FILIAL+A1_COD+A1_LOJA][]" {
+		t.Fatalf("saida %q", out)
+	}
+}

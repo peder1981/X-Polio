@@ -1697,7 +1697,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(""), nil
 		},
 		"FWX2UNICO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX2Unico(args)
 		},
 		"FWX3TITULO": func(args []advplrt.Value) (advplrt.Value, error) {
 			return v.l6stFWX3Titulo(args)

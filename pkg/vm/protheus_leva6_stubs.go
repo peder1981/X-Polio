@@ -568,3 +568,21 @@ func (v *VM) l6stFieldBlock(campo, alias string) (advplrt.Value, error) {
 	}
 	return v.evalMacroString("{|x| " + corpo + "}")
 }
+
+// l6stFWX2Unico: FWX2Unico(cAlias) — a chave única (X2_UNICO) sem brancos;
+// alias fora do SX2 "" (medido).
+func (v *VM) l6stFWX2Unico(args []advplrt.Value) (advplrt.Value, error) {
+	alias := strings.TrimSpace(getArgString(args, 0, ""))
+	have := v.l4Cols("SX2")
+	if alias == "" || !have["X2_CHAVE"] || !have["X2_UNICO"] {
+		return advplrt.NewString(""), nil
+	}
+	rows, err := v.l4Rows("SELECT X2_UNICO FROM SX2 WHERE RTRIM(X2_CHAVE) = ?"+notDel(have), alias)
+	if err != nil {
+		return advplrt.Nil, catchable(err)
+	}
+	if len(rows) == 0 {
+		return advplrt.NewString(""), nil
+	}
+	return advplrt.NewString(strings.TrimSpace(rowGet(rows[0], "X2_UNICO"))), nil
+}
