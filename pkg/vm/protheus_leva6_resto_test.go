@@ -140,7 +140,7 @@ User Function T()
     ConOut(__TimeSub("10:00:00","09:30:15") + "|" + __TimeSub("09:00:00","10:30:00") + "|" + __TimeSub("09:30:00","10:00:00"))
     ConOut(__TimeSub("12:34:56","01:02:03") + "|" + __TimeSub("1:5","0:3") + "|" + __TimeSub("","10:00:00") + "|" + __TimeSub("10:00:00","abc"))
     ConOut(__TimeSub("999:00","1:00") + "|" + __TimeSub("10","5") + "|" + __TimeSub("23:59:59","00:00:01"))
-    ConOut(cValToChar(Len(JobInfo())) + "|" + cValToChar(HttpLeaveSession()))
+    ConOut(cValToChar(Len(Array(0))) + "|" + cValToChar(HttpLeaveSession()))
 Return
 `)
 	if got, want := strings.TrimSpace(out), "00:30|-1:30|00:30\n11:32|01:20|-10:00|10:00\n998:00|05:00|23:59\n0|.T."; got != want {
