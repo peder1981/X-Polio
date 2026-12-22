@@ -1406,7 +1406,11 @@ func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
 		}
 		return nil
 	}
-	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, 0, "", s.Loc.Line)
+	usingIdx := 0
+	if s.UsingVar != "" {
+		usingIdx = c.addLocal(s.UsingVar)
+	}
+	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, usingIdx, s.UsingVar, s.Loc.Line)
 
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1420,7 +1424,7 @@ func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
 	c.emit(OP_TRY_END, 0, 0, "", s.Loc.Line)
 
 	if s.UsingVar != "" {
-		c.emit(OP_CATCH, c.addLocal(s.UsingVar), 0, s.UsingVar, s.Loc.Line)
+		c.emit(OP_CATCH, usingIdx, 0, s.UsingVar, s.Loc.Line)
 	}
 	for _, stmt := range s.RecoverBody {
 		if err := c.compileStatement(stmt); err != nil {

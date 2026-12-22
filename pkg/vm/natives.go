@@ -972,7 +972,7 @@ func (v *VM) registerNatives() {
 			if name == "" {
 				return advplrt.False, nil
 			}
-			if _, ok := v.natives[name]; ok {
+			if _, ok := v.nomeNativo(name); ok {
 				return advplrt.True, nil
 			}
 			_, ok := v.bc.ResolveFunc(name)

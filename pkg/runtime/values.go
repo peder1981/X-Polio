@@ -542,6 +542,9 @@ type ErrorValue struct {
 	Stack       string
 	ClassName   string
 	GenCode     int
+	// Break(x): x vai para o Recover Using (IsBreak distingue Break(Nil)).
+	Payload Value
+	IsBreak bool
 }
 
 func (e *ErrorValue) Type() string {
