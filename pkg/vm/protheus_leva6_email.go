@@ -31,7 +31,9 @@ type l6MailSess struct {
 	mu      sync.Mutex
 	cl      *smtp.Client
 	lastErr string
-	used    bool // algum MailSmtpOn já rodou: antes disso MailGetErr falha
+	used    bool // algum MailSmtpOn/MailPopOn já rodou: antes disso MailGetErr falha
+	pop     *l6pop
+	popUsed bool // algum MailPopOn já rodou: antes disso as funções POP falham
 }
 
 // l6loginAuth implementa AUTH LOGIN para servidores que não oferecem PLAIN.
@@ -321,6 +323,7 @@ const l6MailOpFailed = "Operation failed."
 func (v *VM) registerLeva6Email(n map[string]nativeFn) {
 	sess := &l6MailSess{}
 	v.registerLeva6Mail(n, sess)
+	v.registerLeva6Pop(n, sess)
 	for nome, fab := range map[string]func() *advplrt.ObjectValue{
 		"TWFPROCESS": l6NewWFProcess, "TWFHTML": newWFHtmlObject, "TNEWPROCESS": l6NewTNewProcess,
 		"TMAILMANAGER": l6NewMailMgr} {
