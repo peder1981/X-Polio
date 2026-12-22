@@ -11,7 +11,13 @@ import (
 )
 
 func TestCmdRpcServidor(t *testing.T) {
-	dir := t.TempDir()
+	// Pasta própria: o banco da VM do servidor segue aberto até o fim do
+	// processo, e o Windows não apaga arquivo aberto (t.TempDir falharia).
+	dir, err0 := os.MkdirTemp("", "rpcsrv")
+	if err0 != nil {
+		t.Fatal(err0)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
 	fonte := filepath.Join(dir, "srv.prw")
 	os.WriteFile(fonte, []byte("User Function Soma(a, b)\nReturn a + b\n"), 0o644)
 	if _, _, err := rpcServidor([]string{fonte, "--db-path", filepath.Join(dir, "x.db")}); err == nil || !strings.Contains(err.Error(), "--allow") {

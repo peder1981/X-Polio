@@ -157,7 +157,9 @@ func (v *VM) registerLeva6bImpr(n map[string]nativeFn) {
 			return advplrt.Nil, advplrt.NewError("argument #0 error, expected C->U,  function rtrim")
 		}
 		porta := strings.TrimSpace(getArgString(args, 1, ""))
-		if i := strings.Index(porta, ":"); i > 1 { // não corta "C:\x"
+		// "porta:9600,n,8,1": a configuração começa no último ":" seguido de
+		// dígito (a velocidade); o ":" de "C:\x" no Windows fica.
+		if i := strings.LastIndex(porta, ":"); i > 1 && i+1 < len(porta) && porta[i+1] >= '0' && porta[i+1] <= '9' {
 			porta = porta[:i]
 		}
 		h := v.l6bAbrePorta(porta)

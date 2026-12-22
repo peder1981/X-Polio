@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -59,9 +60,13 @@ func TestLeva5CaminhoComUnidade(t *testing.T) {
 	if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	nome := "C:" + strings.ReplaceAll(f, "/", `\`)
+	if runtime.GOOS == "windows" {
+		nome = f // o caminho já tem a letra de unidade
+	}
 	out := rodaComBanco(t, `
 User Function T()
-    ConOut(cValToChar(FWFilExist("C:`+strings.ReplaceAll(f, "/", `\`)+`")))
+    ConOut(cValToChar(FWFilExist("`+nome+`")))
 Return
 `)
 	if out != ".T." {

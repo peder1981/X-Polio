@@ -19,10 +19,12 @@ func TestTryRecLockNaoEspera(t *testing.T) {
 	if err := a.Exec("INSERT INTO ZTL (COD) VALUES ('1')"); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { a.Close() }) // Windows não apaga arquivo aberto
 	b, err := NewSQLiteEngine(path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { b.Close() })
 	for _, e := range []*SQLiteEngine{a, b} {
 		if err := e.SelectArea("ZTL"); err != nil {
 			t.Fatal(err)
