@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+### Added
+- **`advplc deploy <fonte...> [--perfil xpolio-deploy.ini] [-I pasta]`:**
+  roda o `check` em todos os fontes e, só se todos passarem, chama o
+  compilador externo do perfil (`programa`, `argumentos`, `modelo`). O
+  modelo vira um roteiro temporário em CP1252 (permissão 0600, apagado no
+  fim), com `{fontes}` e `{env:NOME}` substituídos; variável ausente é erro.
+  O código de saída é o do compilador externo. Verificado ponta a ponta:
+  dois fontes entregues assim à ferramenta de linha de comando oficial do
+  ERP foram compilados no repositório do servidor de aplicação (Docker) e a
+  função executou lá.
+
 ## [6.3.0] — 2026-12-22
 
 Compatibilidade Protheus, leva 4. O comportamento foi medido rodando cada
