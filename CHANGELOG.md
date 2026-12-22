@@ -180,6 +180,44 @@ indicado.
   `TReport`), `TRepInUse`, `SetPgEject`, `_PROW`/`_PCOL`/`_DEVPOS`,
   `PrintOut`, `IsPrinter`, `FWPrinterXlsx`.
 
+- **Datas e SET:** estado de data por processo. `SET CENTURY`, `SET DATE`,
+  `SET DATE FORMAT`, `SET EPOCH`, `SET DELETED/EXACT/SOFTSEEK/FIXED/DECIMALS`,
+  `__SetCentury` e `Set(4)`/`Set(5)` mudam `DToC`, `CToD`, `Transform`,
+  `cValToChar` e `AllToChar`. Constantes `_SET_*` sem include (como no
+  Protheus) e `#include "set.ch"` embutido. `SToD` inválido dá data vazia.
+- **FreeObj sem `@`:** `FreeObj(x)` deixa a variável Nil; `FWFreeArray` e
+  `FWFreeVar` também, quando é array.
+- **Blocos de código:** `ProcName` e `GetCBSource` dentro de bloco devolvem
+  o texto do bloco como o Protheus remonta; `AEval` roda o bloco no mesmo
+  processo (erro do bloco chega a quem chamou).
+- **ap5mail.ch:** variante `IN SERVER oRpcSrv` e comandos POP (`CONNECT POP
+  SERVER`, `POP MESSAGE COUNT`, `RECEIVE MAIL MESSAGE`).
+- **Convivência:** queda da sessão com o License Server invalida as travas
+  do X-Polio e avisa quem as segurava (erro capturável uma vez);
+  `GetSXENum` e `LockByName` não são repetidos depois de reconectar.
+  `LockByName` local segue os padrões medidos (lEmpresa `.T.`, lFilial
+  `.F.`, nome com a caixa preservada).
+
+### Leva 6 — Mudanças de comportamento
+- **Datas com ambiente:** depois de `RpcSetEnv(cEmp, cFil)` ou `PREPARE
+  ENVIRONMENT`, `DToC` sai com ano de 2 dígitos (`dd/mm/yy`), como no job
+  do Protheus. Sem ambiente (e com `RpcSetEnv(cFilial)` de um argumento)
+  continua `dd/mm/yyyy`.
+- **`xFilial`/`FWxFilial`** devolvem a filial pelo tamanho do SM0 (2
+  posições no padrão) e pelo modo do SX2; antes `xFilial` devolvia `""` e
+  `FWxFilial` 6 espaços. Em base SQLite gravada com a versão anterior,
+  comparações com `= xFilial(...)` podem deixar de achar linhas: regrave o
+  campo de filial (`UPDATE <tabela> SET <X>_FILIAL = <novo valor>`).
+- **Erro dentro de macro** passa a interromper o programa (antes virava Nil
+  em silêncio), como no Protheus.
+- **Comandos de e-mail** (`SEND MAIL` etc.) passam a enviar de verdade; antes
+  eram ignorados. Ambiente de teste com fonte de produção manda e-mail real.
+- **`__DbZap`/`__DbPack`** exigem a área aberta com `DbUseArea(..., .F.)`
+  (exclusiva); com área compartilhada dão erro e não apagam nada.
+- **`#xcommand`/`#xtranslate`** não aceitam mais abreviação de 4 letras.
+- **E-mail e FTP** recusam CR/LF em endereços, assunto, nome de anexo e
+  argumentos de comando.
+
 ### Leva 6 — Limitações conhecidas
 - A ponte chama a função no Protheus sem o contexto de quem chama:
   variáveis `Private`, `aCols` e a área corrente do X-Polio não vão junto.
@@ -191,6 +229,15 @@ indicado.
 - Não medidos no Protheus (seguem a documentação ou o uso): retornos das
   telas `Ax*`, medidas do `MsBar`, erro em job das classes visuais, o
   formato do ID de `TWFProcess:Start`, `FInfo` posições 12 e 15 a 29.
+- `MailPopOn`/`MailPopOff`/`PopMsgCount`/`MailReceive` não existem: os
+  comandos POP compilam mas dão função inexistente ao executar.
+- Macro não enxerga variáveis `Local`: `&("FreeObj(oLocal)")` não zera a
+  variável.
+- `l6cache` do `xFilial`: gravação no SX2/SM0 por caminho que não seja
+  `TCSqlExec`/`MsUnlock` só é percebida na troca de empresa/filial.
+- Escape de texto em `FWPreparedStatement`/`%Exp%` dobra só as aspas
+  simples, como o Protheus: no MySQL sem `NO_BACKSLASH_ESCAPES`, `\` no
+  valor abre brecha de injeção.
 - Não implementadas: `SPF_*`, `__DbApp`, `__Quit`, `ApOleClient` real,
   `MPUserAccount`, `FWTableAtt`, `JobInfo` (devolve vazio), `FWPrintSetup` e
   `TAvPrinter` (não existem no RPO medido).
