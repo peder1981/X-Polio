@@ -40,6 +40,7 @@ func (v *VM) l6acAmbiente() {
 	v.dataFmt = "dd/mm/yy"
 	v.dataSecDesl = true
 	v.dataEpoca = 1950
+	v.opsProtheus = true
 	_, _ = v.l6stSet([]advplrt.Value{advplrt.NewNumber(11), advplrt.True})
 }
 

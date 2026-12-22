@@ -166,6 +166,13 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 					lines[j] = tcsqlExecRe.ReplaceAllString(lines[j], nome)
 				}
 			}
+			// #pragma OPERADORES XPOLIO|PROTHEUS segue até o parser (marca o fonte).
+			if f := strings.Fields(upper); len(f) >= 3 && f[1] == "OPERADORES" {
+				if f[2] != "XPOLIO" && f[2] != "PROTHEUS" {
+					return "", fmt.Errorf("%s:%d: #pragma OPERADORES aceita XPOLIO ou PROTHEUS, não %q", fileName, i+1, f[2])
+				}
+				output.WriteString("#pragma OPERADORES " + f[2])
+			}
 			output.WriteString("\n")
 			i++
 			continue

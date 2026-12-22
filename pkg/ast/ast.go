@@ -60,6 +60,12 @@ type Program struct {
 	Defines          map[string]string
 	Namespace        string
 	UsingNamespaces  []string
+	// OperadoresXPolio: #pragma OPERADORES XPOLIO — aritmética com a
+	// conversão frouxa antiga do X-Polio em vez da regra do Protheus.
+	OperadoresXPolio bool
+	// OperadoresProtheus: #pragma OPERADORES PROTHEUS — tipo misturado
+	// que o Protheus rejeita dá "type mismatch on <op>".
+	OperadoresProtheus bool
 }
 
 func (p *Program) Pos() Position  { return p.Loc }

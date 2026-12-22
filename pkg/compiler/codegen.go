@@ -30,7 +30,9 @@ import (
 // It tracks function contexts, loop boundaries, and symbol scopes.
 type Compiler struct {
 	bc              *Bytecode
-	areaTmp         int // contador dos locais ocultos de `ALIAS->(&campo) := v`
+	opsXPolio       bool // #pragma OPERADORES XPOLIO no fonte em compilação
+	opsEstrito      bool // #pragma OPERADORES PROTHEUS: tipo misturado é erro
+	areaTmp         int  // contador dos locais ocultos de `ALIAS->(&campo) := v`
 	funcStack       []*funcContext
 	currentFunc     *funcContext
 	localIdx        map[string]int
@@ -423,6 +425,8 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 // programas, antes do OP_HALT.
 func (c *Compiler) compileProjectStaticInit(pp *projectProgram) error {
 	prog := pp.prog
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	file := progFileName(prog)
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
@@ -472,6 +476,8 @@ func (c *Compiler) compileProjectStaticInit(pp *projectProgram) error {
 // embrulhados com o nome do arquivo para localizar a origem.
 func (c *Compiler) compileProjectProgram(pp *projectProgram) error {
 	prog := pp.prog
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	file := progFileName(prog)
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
@@ -506,6 +512,8 @@ func (c *Compiler) functionKey(fn *ast.FunctionDecl) string {
 }
 
 func (c *Compiler) compileProgram(prog *ast.Program) error {
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
 
@@ -1699,19 +1707,33 @@ func (c *Compiler) compileBinaryOp(e *ast.BinaryOp) error {
 	if err := c.compileExpr(e.Right); err != nil {
 		return err
 	}
+	// Resultados do Protheus por padrão (OP_ADDP..: Arg 1 = tipo misturado
+	// é erro, #pragma OPERADORES PROTHEUS); #pragma OPERADORES XPOLIO
+	// mantém a aritmética antiga inteira (OP_ADD..OP_POW).
+	ar := func(protheus, xpolio Opcode) {
+		if c.opsXPolio {
+			c.emit(xpolio, 0, 0, "", e.Loc.Line)
+			return
+		}
+		estrito := 0
+		if c.opsEstrito {
+			estrito = 1
+		}
+		c.emit(protheus, estrito, 0, "", e.Loc.Line)
+	}
 	switch e.Op {
 	case "+":
-		c.emit(OP_ADD, 0, 0, "", e.Loc.Line)
+		ar(OP_ADDP, OP_ADD)
 	case "-":
-		c.emit(OP_SUB, 0, 0, "", e.Loc.Line)
+		ar(OP_SUBP, OP_SUB)
 	case "*":
-		c.emit(OP_MUL, 0, 0, "", e.Loc.Line)
+		ar(OP_MULP, OP_MUL)
 	case "/":
-		c.emit(OP_DIV, 0, 0, "", e.Loc.Line)
+		ar(OP_DIVP, OP_DIV)
 	case "%":
-		c.emit(OP_MOD, 0, 0, "", e.Loc.Line)
+		ar(OP_MODP, OP_MOD)
 	case "^", "**":
-		c.emit(OP_POW, 0, 0, "", e.Loc.Line)
+		ar(OP_POWP, OP_POW)
 	case "==":
 		c.emit(OP_EQ, 0, 0, "", e.Loc.Line)
 	case "!=", "<>":

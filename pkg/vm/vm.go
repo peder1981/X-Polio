@@ -135,6 +135,7 @@ type VM struct {
 	macroFora             [][]*CallFrame                          // pilhas de frames do chamador guardadas pelas macros em curso (ProcName)
 	dataFmt               string                                  // Set(_SET_DATEFORMAT); "" = padrão do X-Polio (l6acFmtPadrao)
 	dataSecDesl           bool                                    // __SetCentury() desligado (padrão ligado)
+	opsProtheus           bool                                    // aritmética do Protheus (ambiente aberto por RpcSetEnv(cEmp, cFil))
 	dataEpoca             int                                     // Set(_SET_EPOCH); 0 = 1950
 	bcOwned               atomic.Bool                             // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
 	macroCache            map[string]string                       // fonte da macro -> função compilada
@@ -1125,6 +1126,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.pop()
 	case compiler.OP_DUP:
 		v.push(v.peek())
+	case compiler.OP_ADDP, compiler.OP_SUBP, compiler.OP_MULP, compiler.OP_DIVP, compiler.OP_MODP, compiler.OP_POWP:
+		return v.opArit(instr.Op, instr.Arg == 1)
 	case compiler.OP_ADD:
 		return v.opAdd()
 	case compiler.OP_SUB:

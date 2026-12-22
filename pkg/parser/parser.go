@@ -414,6 +414,11 @@ func (p *Parser) Parse() (*ast.Program, error) {
 		}
 
 		if tok.Type == lexer.TOKEN_DIRECTIVE {
+			// O lexer guarda só o conteúdo de `#pragma <...>`.
+			if f := strings.Fields(strings.ToUpper(tok.Value)); len(f) >= 2 && f[0] == "OPERADORES" {
+				prog.OperadoresXPolio = f[1] == "XPOLIO"
+				prog.OperadoresProtheus = f[1] == "PROTHEUS"
+			}
 			p.advance()
 			continue
 		}

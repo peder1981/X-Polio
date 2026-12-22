@@ -153,6 +153,16 @@ const (
 	// volta para ela, preservando o valor de expr no topo.
 	OP_AREA_ENTER
 	OP_AREA_LEAVE
+
+	// Aritmética com a regra do Protheus (tipos misturados = "type mismatch
+	// on <op>"), emitida por padrão. OP_ADD..OP_POW ficam com a conversão
+	// frouxa antiga do X-Polio (#pragma OPERADORES XPOLIO e .bc já gerados).
+	OP_ADDP
+	OP_SUBP
+	OP_MULP
+	OP_DIVP
+	OP_MODP
+	OP_POWP
 )
 
 var opcodeNames = map[Opcode]string{
@@ -170,6 +180,7 @@ var opcodeNames = map[Opcode]string{
 	OP_RETURN: "RETURN", OP_RETURN_VALUE: "RETURN_VALUE", OP_POP: "POP",
 	OP_JUMP: "JUMP", OP_JUMP_IF_FALSE: "JUMP_IF_FALSE", OP_JUMP_IF_TRUE: "JUMP_IF_TRUE",
 	OP_ADD: "ADD", OP_SUB: "SUB", OP_MUL: "MUL", OP_DIV: "DIV", OP_MOD: "MOD", OP_POW: "POW",
+	OP_ADDP: "ADDP", OP_SUBP: "SUBP", OP_MULP: "MULP", OP_DIVP: "DIVP", OP_MODP: "MODP", OP_POWP: "POWP",
 	OP_NEG: "NEG", OP_EQ: "EQ", OP_NEQ: "NEQ", OP_LT: "LT", OP_GT: "GT",
 	OP_LTE: "LTE", OP_GTE: "GTE", OP_AND: "AND", OP_OR: "OR", OP_NOT: "NOT",
 	OP_DOLLAR: "DOLLAR", OP_CONCAT: "CONCAT",
