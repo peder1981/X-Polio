@@ -43,3 +43,27 @@ Return
 		t.Fatalf("obtido %q", out)
 	}
 }
+
+// GetArea guarda {alias, ordem, recno} e RestArea volta à área, à ordem e
+// ao registro salvos (antes guardava só o alias).
+func TestLeva6GetAreaRestauraRegistro(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local aA
+    TCSqlExec("CREATE TABLE ZZF (ZZ_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER)")
+    TCSqlExec("INSERT INTO ZZF VALUES ('A', ' ', 1), ('B', ' ', 2), ('C', ' ', 3)")
+    TCSqlExec("CREATE TABLE ZZG (ZZ_X TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER)")
+    TCSqlExec("INSERT INTO ZZG VALUES ('Q', ' ', 1)")
+    DbUseArea(.T., "TOPCONN", "ZZF", "ZZF", .T., .F.)
+    DbGoTo(2)
+    aA := GetArea()
+    DbGoTop()
+    DbUseArea(.T., "TOPCONN", "ZZG", "ZZG", .T., .F.)
+    RestArea(aA)
+    ConOut(cValToChar(Len(aA)) + "|" + aA[1] + "|" + cValToChar(aA[3]) + "|" + Alias() + "|" + cValToChar(Recno()) + "|" + ZZF->ZZ_COD)
+Return
+`)
+	if out != "3|ZZF|2|ZZF|2|B" {
+		t.Fatalf("obtido %q", out)
+	}
+}

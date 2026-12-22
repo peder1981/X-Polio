@@ -1256,17 +1256,28 @@ func (v *VM) registerNatives() {
 			if v.currentAlias == "" {
 				return advplrt.NewArray(nil), nil
 			}
-			return advplrt.NewArray([]advplrt.Value{advplrt.NewString(v.currentAlias)}), nil
+			// {alias, ordem, recno}, como o Protheus
+			ord, _ := v.callNat("INDEXORD")
+			rec, _ := v.callNat("RECNO")
+			if ord == nil {
+				ord = advplrt.NewNumber(0)
+			}
+			if rec == nil {
+				rec = advplrt.NewNumber(0)
+			}
+			return advplrt.NewArray([]advplrt.Value{advplrt.NewString(v.currentAlias), ord, rec}), nil
 		},
 		"RESTAREA": func(args []advplrt.Value) (advplrt.Value, error) {
 			// RestArea aceita o array de GetArea() (ou um alias solto, uso
 			// legado). Array vazio/nil não toca o engine — antes um alias ""
 			// caía em SelectArea("") e estourava "invalid table name".
 			alias := ""
+			var salvo []advplrt.Value
 			switch a := getArg(args, 0).(type) {
 			case *advplrt.ArrayValue:
 				if len(a.Elements) > 0 {
 					alias = advplrt.ToString(a.Elements[0])
+					salvo = a.Elements
 				}
 			default:
 				alias = advplrt.ToString(a)
@@ -1275,8 +1286,20 @@ func (v *VM) registerNatives() {
 				return advplrt.Nil, nil
 			}
 			v.currentAlias = alias
-			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
+			if v.dbEngine == nil {
+				return advplrt.Nil, nil
+			}
+			if err := v.dbEngine.SelectArea(v.physAlias(alias)); err != nil {
+				return advplrt.Nil, err
+			}
+			// ordem e registro salvos por GetArea {alias, ordem, recno}
+			if len(salvo) >= 3 {
+				if _, err := v.callNat("DBSETORDER", salvo[1]); err != nil {
+					return advplrt.Nil, err
+				}
+				if _, err := v.callNat("DBGOTO", salvo[2]); err != nil {
+					return advplrt.Nil, err
+				}
 			}
 			return advplrt.Nil, nil
 		},
