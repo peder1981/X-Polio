@@ -1328,7 +1328,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(v.campoPorPosicao(getArg(args, 0))), nil
 		},
 		"XFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stXFilial(args, false)
 		},
 		// TCSqlExec/TCSqlQuery: acesso SQL direto exposto a User Function —
 		// a API clássica de work-area (DbAppend/RecLock/FieldPut/MsUnlock)
@@ -1419,9 +1419,7 @@ func (v *VM) registerNatives() {
 		// X2_FILIAL_COMPART, uma tabela por instalacao, nao por alias
 		// dentro do mesmo banco.
 		"FWXFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			alias := advplrt.ToString(getArg(args, 0))
-			sqlEng, _ := v.dbEngine.(SQLEngine)
-			return advplrt.NewString(v.resolveFilial(sqlEng, alias)), nil
+			return v.l6stXFilial(args, true)
 		},
 
 		// --- MVC ---
@@ -1562,7 +1560,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(false), nil
 		},
 		"FWMODEACCESS": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(1), nil
+			return v.l6stModeAccess(args)
 		},
 		"FWHASACCMODE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewBool(true), nil
