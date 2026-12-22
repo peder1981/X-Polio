@@ -195,3 +195,25 @@ User Function T()
 Return
 `, []string{"2 CC 8 8", "ok ok ok ok"})
 }
+
+func TestLeva6bDiasUteis(t *testing.T) {
+	leva6bTextoConfere(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SX5 (X5_FILIAL TEXT, X5_TABELA TEXT, X5_CHAVE TEXT, X5_DESCRI TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SX5 (X5_FILIAL,X5_TABELA,X5_CHAVE,X5_DESCRI) VALUES ('  ','63','001','01/01       Confraternizacao Universal'), ('  ','63','002','14/04/95    Paixao (Data Movel)'), ('  ','63','003','21/04       Tiradentes'), ('  ','63','009','25/12       Natal'), ('  ','63','011','*USO RESERVADO LOCALIZACAO*')")
+    ConOut(cValToChar(DateWorkDay(SToD("20260216"), SToD("20260227"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260216"), SToD("20260216"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260227"), SToD("20260216"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260101"), SToD("20260131"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260413"), SToD("20260424"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260216"), SToD("20260222"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20251222"), SToD("20260102"))))
+    ConOut(cValToChar(DateWorkDay(SToD("20260410"), SToD("20260416"))))
+    ConOut(cValToChar(DateNoWorkDay(SToD("20260216"), SToD("20260227"))))
+    ConOut(cValToChar(DateNoWorkDay(SToD("20260216"), SToD("20260222"))))
+    ConOut(cValToChar(DateNoWorkDay(SToD("20260101"), SToD("20260131"))))
+    ConOut(cValToChar(DateNoWorkDay(SToD("20260413"), SToD("20260424"))))
+    ConOut(cValToChar(DateNoWorkDay(SToD("20251222"), SToD("20260102"))))
+Return
+`, []string{"10", "1", "0", "21", "9", "5", "8", "5", "2", "2", "10", "3", "4"})
+}

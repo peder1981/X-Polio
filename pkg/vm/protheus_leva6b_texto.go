@@ -313,6 +313,64 @@ func l6bUFOffset(uf string) (int, bool) {
 	return 0, false
 }
 
+// l6bFeriados lê a tabela 63 do SX5 (feriados): "dd/mm" vale todo ano e
+// "dd/mm/aa" só naquele ano. Sem banco ou sem a tabela: nenhum feriado.
+func (v *VM) l6bFeriados() (fixos map[string]bool, anuais map[string]bool) {
+	fixos, anuais = map[string]bool{}, map[string]bool{}
+	fis := "SX5"
+	if f, err := v.mvcPhys("SX5"); err == nil && len(v.l4Cols(f)) > 0 {
+		fis = f
+	}
+	rows, err := v.l4Rows("SELECT X5_DESCRI FROM "+fis+" WHERE RTRIM(X5_TABELA) = ?"+notDel(v.l4Cols(fis)), "63")
+	if err != nil {
+		return
+	}
+	for _, r := range rows {
+		campos := strings.Fields(rowGet(r, "X5_DESCRI"))
+		if len(campos) == 0 {
+			continue
+		}
+		p := strings.Split(campos[0], "/")
+		if len(p) < 2 || len(p[0]) != 2 || len(p[1]) != 2 {
+			continue
+		}
+		if len(p) == 2 {
+			fixos[p[1]+p[0]] = true
+		} else if len(p[2]) == 2 {
+			ano := 2000 + int(valPrefixo(p[2]))
+			if ano >= 2080 {
+				ano -= 100
+			}
+			anuais[fmt.Sprintf("%04d%s%s", ano, p[1], p[0])] = true
+		}
+	}
+	return
+}
+
+// l6bContaDias conta os dias de ini a fim (inclusive) que são úteis
+// (útil=true: seg-sex fora de feriado) ou não úteis.
+func (v *VM) l6bContaDias(args []advplrt.Value, util bool) (advplrt.Value, error) {
+	d1, ok1 := dateArg(args, 0)
+	d2, ok2 := dateArg(args, 1)
+	if !ok1 || !ok2 {
+		return advplrt.NewNumber(0), nil
+	}
+	fixos, anuais := v.l6bFeriados()
+	n := 0
+	for d := l5Ordena0(d1); !d.After(d2); d = d.AddDate(0, 0, 1) {
+		nao := d.Weekday() == time.Saturday || d.Weekday() == time.Sunday ||
+			fixos[d.Format("0102")] || anuais[d.Format("20060102")]
+		if nao != util {
+			n++
+		}
+	}
+	return advplrt.NewNumber(float64(n)), nil
+}
+
+func l5Ordena0(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 	str := advplrt.NewString
 	num := advplrt.NewNumber
@@ -518,6 +576,17 @@ func (v *VM) registerLeva6bTexto(n map[string]nativeFn) {
 			agora = agora.UTC().Add(time.Duration(off) * time.Hour)
 		}
 		return advplrt.NewArray([]advplrt.Value{str(agora.Format("20060102")), str(agora.Format("15:04:05"))}), nil
+	}
+
+	// DATEWORKDAY(dIni, dFim): dias úteis entre as datas, inclusive (seg-sex,
+	// sem feriados da tabela 63 do SX5); fim antes do início: 0.
+	n["DATEWORKDAY"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return v.l6bContaDias(args, true)
+	}
+
+	// DATENOWORKDAY(dIni, dFim): dias não úteis entre as datas, inclusive.
+	n["DATENOWORKDAY"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		return v.l6bContaDias(args, false)
 	}
 
 	// PICPES(cTipo): máscara de CPF para "F" (exato), de CNPJ para qualquer outro valor.
