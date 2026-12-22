@@ -886,6 +886,15 @@ func (p *Preprocessor) loadInclude(fileName, dirAtual string) (string, string, e
 		p.processed[key] = true
 		return fwMvcDefEmbutido, key, nil
 	}
+	// SET.CH ausente: os números do Set() (setch_embutido.go).
+	if strings.EqualFold(filepath.Base(fileName), "set.ch") {
+		key := "<embutido>/set.ch"
+		if p.processed[key] {
+			return "", key, nil
+		}
+		p.processed[key] = true
+		return setChEmbutido, key, nil
+	}
 	return "", "", nil
 }
 
