@@ -415,6 +415,11 @@ func matchPattern(pattern []patToken, srcTokens []string, outerStops []string, e
 			stops := nextLiterals(pattern[pi+1:])
 			if len(stops) == 0 {
 				stops = outerStops
+			} else if !temObrigatorio(pattern[pi+1:]) {
+				// só opcionais à frente (ex.: `<nCor> [,<nCorBack>]` dentro de
+				// um grupo): o fim do grupo é alcançável, então os literais
+				// que vêm depois do grupo também encerram o marcador.
+				stops = append(append([]string{}, stops...), outerStops...)
 			}
 			start := pos
 			depth := 0
@@ -491,6 +496,22 @@ func nextLiteral(pattern []patToken) string {
 		}
 	}
 	return ""
+}
+
+// temObrigatorio diz se o padrão tem algum literal (ou marcador restrito)
+// obrigatório — se não tem, o fim do padrão é alcançável sem consumir nada.
+func temObrigatorio(pattern []patToken) bool {
+	for _, pt := range pattern {
+		switch pt.kind {
+		case patLit:
+			return true
+		case patMarker:
+			if len(pt.flagLits) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nextLiterals acumula TODOS os literais alcançáveis a partir daqui: os
