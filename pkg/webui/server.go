@@ -678,6 +678,10 @@ func sameOrigin(h http.Handler) http.Handler {
 	})
 }
 
+// SameOrigin aplica a mesma checagem de Host/Origin a outro handler (modo
+// --webapp-so do serve).
+func SameOrigin(h http.Handler) http.Handler { return sameOrigin(h) }
+
 func allowedHost(hostport string) bool {
 	host := hostport
 	if h, _, err := net.SplitHostPort(hostport); err == nil {

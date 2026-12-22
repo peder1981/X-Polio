@@ -297,6 +297,7 @@ type Options struct {
 	apps      string   // serve --apps <dir>: vários programas (um por arquivo)
 	home      string   // serve --home <nome>: app da página inicial
 	main      string   // serve <diretório> --main <Função>: tela do repositório
+	webappSO  string   // serve --webapp-so <webapp.so>: telas no front-end SmartClient WebApp
 	entryArgs []string // run arq -- a b: parâmetros da função de entrada
 	// Assinatura/verificação de artefato (Task 11 — ver cmd_sign.go):
 	sign       bool   // compile --sign: assina o .bytecode gerado
@@ -432,6 +433,11 @@ func parseOptions(args []string) *Options {
 		case "--tls-key":
 			if i+1 < len(args) {
 				opts.tlsKey = args[i+1]
+				i++
+			}
+		case "--webapp-so":
+			if i+1 < len(args) {
+				opts.webappSO = args[i+1]
 				i++
 			}
 		case "--watch", "-w":
@@ -770,6 +776,9 @@ func serveFile(sourceFile string, opts *Options) error {
 	// pela versão recompilada e cada nova sessão executa a mais recente
 	var current atomic.Pointer[compiler.Bytecode]
 	current.Store(bc)
+	if opts.webappSO != "" {
+		return serveWebApp(sourceFile, bc, opts)
+	}
 
 	// dbgSrv: sessão DAP "attach" conectada agora, se houver (--debug-port).
 	// Um ponteiro atômico simples — só a conexão mais recente é considerada;
@@ -1317,6 +1326,9 @@ Options:
                                 key agreement X25519MLKEM768 over TLS 1.3
   --tls-key <path>              serve: private key for --tls-cert
                                 (both flags are required together)
+  --webapp-so <path>            serve: render screens in the SmartClient
+                                WebApp front-end read from this webapp.so
+                                (the user's own TOTVS install)
   -w, --watch                   Web mode: recompile on source change and
                                 reload browser sessions (hot reload)
   --gui                         build: mark the program as a desktop app.
