@@ -37,6 +37,9 @@ func releaseNameLock(chave string, dono any) {
 }
 
 func releaseNameLocksOf(dono any) {
+	if v, ok := dono.(*VM); ok {
+		l6ReleaseNameLocks(v) // travas no License Server (leva 6, convivência)
+	}
 	nameLocks.Lock()
 	defer nameLocks.Unlock()
 	for k, d := range nameLocks.dono {
