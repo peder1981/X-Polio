@@ -30,6 +30,18 @@ import (
 // dicionário não existe; existe=false quando o alias não está nele. A chave
 // compara exata (medido: xFilial("a11") e xFilial(" A11 ") não acham A11).
 func (v *VM) l6stModos(alias string) (modos [3]string, achou, existe bool, err error) {
+	c := v.l6Cache()
+	if e, ok := c.modos[alias]; ok {
+		return e.modos, e.achou, e.existe, nil
+	}
+	modos, achou, existe, err = v.l6stModosLe(alias)
+	if err == nil {
+		c.modos[alias] = l6ModoEnt{modos, achou, existe}
+	}
+	return modos, achou, existe, err
+}
+
+func (v *VM) l6stModosLe(alias string) (modos [3]string, achou, existe bool, err error) {
 	have := v.l4Cols("SX2")
 	if !have["X2_CHAVE"] || !have["X2_MODO"] {
 		return modos, false, false, nil
@@ -382,6 +394,9 @@ func (v *VM) l6stProcName(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(""), err
 	}
 	nome := strings.ToUpper(f.FuncName)
+	if strings.HasPrefix(nome, "STATIC:") { // chave interna STATIC:<arq>:<nome>
+		nome = nome[strings.LastIndex(nome, ":")+1:]
+	}
 	if info := v.bc.Functions[f.FuncName]; info.IsUser && !strings.HasPrefix(nome, "U_") {
 		nome = "U_" + nome
 	}

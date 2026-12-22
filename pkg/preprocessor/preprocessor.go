@@ -292,7 +292,7 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 				def += " " + trimmed
 				i++
 			}
-			if rule, ok := parseCommandDef(def); ok {
+			if rule, ok := parseCommandDef(def, strings.HasPrefix(upper, "#X")); ok {
 				p.commandRules = append(p.commandRules, rule)
 			}
 			continue

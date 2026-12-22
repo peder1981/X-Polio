@@ -71,21 +71,35 @@ func (v *VM) l6areaOrdem(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewNumber(1), nil
 	}
 	eng, ok := v.tcSQLEngine()
-	if !ok || !tableCols(eng, "SIX")["CHAVE"] {
+	have := tableCols(eng, "SIX")
+	if !ok || !have["CHAVE"] {
 		return advplrt.NewNumber(1), nil
 	}
-	rows, err := eng.QueryRows("SELECT ORDEM FROM SIX WHERE INDICE = ? AND CHAVE = ?", alias, chave)
+	rows, err := l4Query(eng, "SELECT ORDEM FROM SIX WHERE RTRIM(INDICE) = ? AND RTRIM(CHAVE) = ?"+notDel(have), alias, chave)
 	if err != nil {
 		return advplrt.Nil, catchable(err)
 	}
 	if len(rows) == 0 {
 		return advplrt.NewNumber(1), nil
 	}
-	ord, err := strconv.Atoi(strings.TrimSpace(rowGet(rows[0], "ORDEM")))
-	if err != nil {
+	ord := l6areaOrdemNum(rowGet(rows[0], "ORDEM"))
+	if ord <= 0 {
 		return advplrt.Nil, advplrt.NewError("RetOrder: ORDEM inválida no SIX de " + alias)
 	}
 	return advplrt.NewNumber(float64(ord)), nil
+}
+
+// l6areaOrdemNum converte a ORDEM do SIX na posição: "1".."9" e depois
+// "A".."Z" (A = 10), como o DBSETORDER; 0 se inválida.
+func l6areaOrdemNum(s string) int {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	if n, err := strconv.Atoi(s); err == nil {
+		return n
+	}
+	if len(s) == 1 && s[0] >= 'A' && s[0] <= 'Z' {
+		return int(s[0]-'A') + 10
+	}
+	return 0
 }
 
 func (v *VM) registerLeva6Area(n map[string]nativeFn) {

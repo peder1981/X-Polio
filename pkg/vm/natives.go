@@ -1182,6 +1182,7 @@ func (v *VM) registerNatives() {
 		},
 		"MSUNLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
+				v.l6CacheLimpaArea()
 				return advplrt.Nil, v.dbEngine.MsUnlock()
 			}
 			return advplrt.Nil, nil
@@ -1386,6 +1387,7 @@ func (v *VM) registerNatives() {
 				dbaccessSetSQLErr("TCSqlExec: nenhum banco de dados conectado")
 				return advplrt.False, nil
 			}
+			v.l6CacheLimpa() // pode escrever no SX2/SM0/SX3
 			if err := sqlEng.Exec(query); err != nil {
 				dbaccessSetSQLErr(err.Error())
 				return advplrt.False, nil
@@ -1435,6 +1437,7 @@ func (v *VM) registerNatives() {
 				return advplrt.False, nil
 			}
 			v.filialAtiva = cFilial
+			v.l6CacheLimpa()
 			return advplrt.True, nil
 		},
 
@@ -2011,42 +2014,11 @@ func (v *VM) registerNatives() {
 		// viram texto dos argumentos (CWE-78, OWASP A03:2021). Para shell de
 		// verdade, chame-o explicitamente: WaitRun('sh -c "a | b"').
 		"WAITRUN": func(args []advplrt.Value) (advplrt.Value, error) {
-			cl, err := parseCommandLine(getArgString(args, 0, ""))
-			if err != nil {
-				return advplrt.NewNumber(-1), nil
+			cmd, cleanup, code := buildWaitRunCmd(getArgString(args, 0, ""))
+			if cmd == nil {
+				return advplrt.NewNumber(float64(code)), nil
 			}
-			if len(cl.argv) == 0 {
-				return advplrt.NewNumber(1), nil
-			}
-			cmd := exec.Command(cl.argv[0], cl.argv[1:]...)
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-			if cl.stdin != "" {
-				f, err := os.Open(cl.stdin)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stdin = f
-			}
-			if cl.stdout != "" {
-				f, err := openRedirect(cl.stdout, cl.appendOut)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stdout = f
-			}
-			if cl.stderr != "" {
-				f, err := openRedirect(cl.stderr, cl.appendErr)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stderr = f
-			}
-			if cl.errToOut {
-				cmd.Stderr = cmd.Stdout
-			}
+			defer cleanup()
 			if err := cmd.Run(); err != nil {
 				if ee, ok := err.(*exec.ExitError); ok {
 					return advplrt.NewNumber(float64(ee.ExitCode())), nil
@@ -2430,4 +2402,57 @@ func getEnvOrDefault(name, def string) string {
 		return val
 	}
 	return def
+}
+
+// buildWaitRunCmd analisa a linha do WaitRun (sem shell; redirecionamentos
+// em Go) e monta o comando. Sem comando a executar devolve cmd == nil e o
+// código de retorno (-1 linha/redirecionamento inválido; 1 linha vazia).
+// cleanup fecha os arquivos de redirecionamento.
+func buildWaitRunCmd(linha string) (cmd *exec.Cmd, cleanup func(), code int) {
+	cl, err := parseCommandLine(linha)
+	if err != nil {
+		return nil, nil, -1
+	}
+	if len(cl.argv) == 0 {
+		return nil, nil, 1
+	}
+	var abertos []*os.File
+	cleanup = func() {
+		for _, f := range abertos {
+			f.Close()
+		}
+	}
+	cmd = exec.Command(cl.argv[0], cl.argv[1:]...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if cl.stdin != "" {
+		f, err := os.Open(cl.stdin)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stdin = f
+	}
+	if cl.stdout != "" {
+		f, err := openRedirect(cl.stdout, cl.appendOut)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stdout = f
+	}
+	if cl.stderr != "" {
+		f, err := openRedirect(cl.stderr, cl.appendErr)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stderr = f
+	}
+	if cl.errToOut {
+		cmd.Stderr = cmd.Stdout
+	}
+	return cmd, cleanup, 0
 }

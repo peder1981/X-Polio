@@ -92,6 +92,9 @@ func (v *VM) l6glbClear(pat string) int {
 	return n
 }
 
+// l6srvBg rastreia os programas que o WaitRunSrv(lWait=.F.) deixa rodando.
+var l6srvBg sync.WaitGroup
+
 func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 	v.registerLeva6SistemaXML(n)
 	v.registerLeva6XML(n)
@@ -131,7 +134,22 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		}
 		cmd := advplrt.ToString(args[0])
 		if !advplrt.ToBool(args[1]) {
-			go v.callNat("WAITRUN", advplrt.NewString(cmd))
+			// Sem espera: o início do programa é verificado antes de
+			// devolver; o término é colhido em segundo plano.
+			c, cleanup, code := buildWaitRunCmd(cmd)
+			if c == nil {
+				return advplrt.NewBool(code != -1), nil
+			}
+			if err := c.Start(); err != nil {
+				cleanup()
+				return advplrt.False, nil
+			}
+			l6srvBg.Add(1)
+			go func() {
+				defer l6srvBg.Done()
+				defer cleanup()
+				_ = c.Wait()
+			}()
 			return advplrt.True, nil
 		}
 		r, err := v.callNat("WAITRUN", advplrt.NewString(cmd))

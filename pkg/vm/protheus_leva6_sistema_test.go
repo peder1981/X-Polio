@@ -1,6 +1,9 @@
 package vm
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -309,4 +312,23 @@ User Function T()
     ConOut(cValToChar(ExistIni(Nil, .F.)))
 Return
 `, ".F.", ".T.", ".T.", ".F.", ".F.", ".F.")
+}
+
+// WaitRunSrv sem espera verifica o início do programa (inexistente = .F.) e
+// o programa iniciado roda de fato e é colhido em segundo plano.
+func TestLeva6SisWaitRunSrvSemEspera(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("usa sh")
+	}
+	saida := filepath.ToSlash(filepath.Join(t.TempDir(), "saida.txt"))
+	l6sisSaida(t, `
+User Function T()
+    ConOut(cValToChar(WaitRunSrv("naoexiste_xyz_l6", .F., "")))
+    ConOut(cValToChar(WaitRunSrv('sh -c "echo ok > `+saida+`"', .F., "")))
+Return
+`, ".F.", ".T.")
+	l6srvBg.Wait()
+	if b, err := os.ReadFile(saida); err != nil || strings.TrimSpace(string(b)) != "ok" {
+		t.Fatalf("programa não rodou: %q %v", b, err)
+	}
 }

@@ -88,7 +88,7 @@ func TestLeva6RestoZapPack(t *testing.T) {
 User Function T()
     TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
     TCSqlExec("INSERT INTO SA1 (A1_COD, D_E_L_E_T_) VALUES ('1',' '), ('2','*'), ('3',' ')")
-    DbSelectArea("SA1")
+    DbUseArea(.T., "TOPCONN", "SA1", "SA1", .F., .F.)
     __DbPack()
     ConOut(cValToChar(TCSqlExec("DELETE FROM SA1 WHERE A1_COD = 'x'")))
     DbSelectArea("SA1")
@@ -99,6 +99,36 @@ User Function T()
 Return
 `)
 	if got := strings.TrimSpace(out); got != ".T.\n2\n0" {
+		t.Fatalf("saída: %q", got)
+	}
+}
+
+// __DbZap/__DbPack exigem a área aberta em modo exclusivo; compartilhada
+// (ou aberta só por DbSelectArea) dá erro e não apaga nada.
+func TestLeva6RestoZapExigeExclusivo(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local cE := ""
+    TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SA1 (A1_COD, D_E_L_E_T_) VALUES ('1',' '), ('2','*')")
+    DbUseArea(.T., "TOPCONN", "SA1", "SA1", .T., .F.)
+    Begin Sequence
+        __DbZap()
+        ConOut("zap sem erro")
+    Recover Using oE
+        ConOut(oE:Description)
+    End Sequence
+    DbSelectArea("SA1")
+    Begin Sequence
+        __DbPack()
+        ConOut("pack sem erro")
+    Recover Using oE
+        ConOut(oE:Description)
+    End Sequence
+    ConOut(cValToChar(RecCount()))
+Return
+`)
+	if got := strings.TrimSpace(out); got != "ZAP requires exclusive use\nPACK requires exclusive use\n2" {
 		t.Fatalf("saída: %q", got)
 	}
 }

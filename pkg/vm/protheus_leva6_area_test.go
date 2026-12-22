@@ -29,6 +29,22 @@ Return
 	}
 }
 
+// ORDEM do SIX em letra (A = 10), CHAVE com espaços à direita (CHAR do
+// Oracle) e índice deletado.
+func TestLeva6AreaRetOrderLetraEDeletado(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SIX (INDICE TEXT, ORDEM TEXT, CHAVE TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SIX (INDICE,ORDEM,CHAVE) VALUES ('SA1','A','A1_FILIAL+A1_LOJA   '), ('SA1','B','A1_FILIAL+A1_CGC')")
+    TCSqlExec("INSERT INTO SIX (INDICE,ORDEM,CHAVE,D_E_L_E_T_) VALUES ('SA1','3','A1_FILIAL+A1_EMAIL','*')")
+    ConOut(cValToChar(RetOrder("SA1","A1_FILIAL+A1_LOJA")) + "|" + cValToChar(RetOrdem("SA1","A1_FILIAL+A1_CGC")) + "|" + cValToChar(RetOrdem("SA1","A1_FILIAL+A1_EMAIL")))
+Return
+`)
+	if want := "10|11|1"; out != want {
+		t.Fatalf("obtido %q, esperado %q", out, want)
+	}
+}
+
 // TcInternal(89) = "CLOB_SUPPORTED"; opção sem valor medido = "".
 // MpDicInDB() = .T.; __GetX31Error/__GetX31Trace sem atualização prévia.
 func TestLeva6AreaTcInternalEEstadoX31(t *testing.T) {

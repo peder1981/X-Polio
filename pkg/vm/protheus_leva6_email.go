@@ -12,7 +12,6 @@ import (
 	"mime"
 	"net"
 	"net/smtp"
-	"net/textproto"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -182,8 +181,40 @@ type l6Msg struct {
 	extraAttach   map[string][]byte // nome -> conteúdo (anexos em memória)
 }
 
+// l6SemCRLF recusa CR/LF (injeção de cabeçalho) nos campos informados.
+func l6SemCRLF(campo string, vals ...string) error {
+	for _, s := range vals {
+		if strings.ContainsAny(s, "\r\n") {
+			return fmt.Errorf("%s contém quebra de linha (CR/LF)", campo)
+		}
+	}
+	return nil
+}
+
+// l6Valida recusa CR/LF em remetente, destinatários, assunto e nome de
+// anexo: qualquer um deles abriria cabeçalhos extras (ex.: Bcc) na mensagem.
+func l6Valida(m l6Msg) error {
+	nomes := append([]string(nil), m.files...)
+	for n := range m.extraAttach {
+		nomes = append(nomes, n)
+	}
+	for _, c := range []struct {
+		nome string
+		v    []string
+	}{{"remetente", []string{m.from}}, {"destinatário", m.to}, {"Cc", m.cc}, {"Bcc", m.bcc},
+		{"assunto", []string{m.subject}}, {"nome de anexo", nomes}} {
+		if err := l6SemCRLF(c.nome, c.v...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // l6Build monta a mensagem MIME (corpo em base64, anexos em multipart/mixed).
 func l6Build(m l6Msg) ([]byte, error) {
+	if err := l6Valida(m); err != nil {
+		return nil, err
+	}
 	var b bytes.Buffer
 	h := func(k, val string) { b.WriteString(k + ": " + val + "\r\n") }
 	h("From", m.from)
@@ -405,7 +436,7 @@ func (v *VM) registerLeva6FTP(n map[string]nativeFn) {
 			return advplrt.False, nil
 		}
 		f.st.host = host
-		f.st.ctrl = textproto.NewConn(conn)
+		f.st.ctrl = ftpNewCtrl(conn)
 		if code, _, _ := f.st.ctrl.ReadResponse(220); code != 220 {
 			f.st.ctrl.Close()
 			f.st.ctrl = nil

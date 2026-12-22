@@ -1,6 +1,8 @@
 package vm
 
 import (
+	"github.com/advpl/compiler/pkg/ast"
+	"github.com/advpl/compiler/pkg/compiler"
 	"os"
 	"path/filepath"
 	"strings"
@@ -345,5 +347,36 @@ Return
 `)
 	if out != "[A1_FILIAL+A1_COD+A1_LOJA][]" {
 		t.Fatalf("saida %q", out)
+	}
+}
+
+// ProcName de Static Function em projeto (vários fontes) devolve só o nome
+// (medido no Protheus: "HELPER"), sem a chave interna STATIC:<arq>:<nome>.
+func TestL6stProcNameStaticEmProjeto(t *testing.T) {
+	progA := compilarArq(t, "a.prw", `
+User Function Main()
+	Helper()
+	Return Nil
+
+Static Function Helper()
+	ConOut(ProcName())
+	Return Nil
+`)
+	progB := compilarArq(t, "b.prw", `
+Static Function Helper()
+	Return Nil
+`)
+	bc, err := compiler.CompileProject([]*ast.Program{progA, progB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := NewVM(bc, false)
+	var out strings.Builder
+	v.SetOutputWriter(&out)
+	if _, err := v.RunFunction("Main", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(out.String()); got != "HELPER" {
+		t.Fatalf("ProcName = %q, quer HELPER", got)
 	}
 }

@@ -1,6 +1,11 @@
 package vm
 
 import (
+	"runtime"
+	"time"
+	"weak"
+
+	advplrt "github.com/advpl/compiler/pkg/runtime"
 	"strings"
 	"testing"
 )
@@ -139,4 +144,44 @@ Return
 			t.Errorf("relatório sem %q:\n%s", w, txt)
 		}
 	}
+}
+
+// A lista de TRPosition vive na seção: descartada a seção, o
+// coletor a libera (antes era um mapa global que a retinha para sempre).
+func TestLeva6ImprPosicoesNaoVazam(t *testing.T) {
+	var fraco weak.Pointer[trSection]
+	var v *VM
+	func() {
+		v = NewVM(compilarPrg(t, `
+User Function T()
+    Public oSecL6
+    Local oRep := TReport():New("XPTST", "t", "", {|| Nil}, "d")
+    oSecL6 := TRSection():New(oRep, "s", {"SA1"})
+    TRPosition():New(oSecL6, "SA1", 1, {|| "000002"})
+Return
+`), false)
+		if _, err := v.Run(); err != nil {
+			t.Fatal(err)
+		}
+		o, ok := v.dynEnv["OSECL6"].(*advplrt.ObjectValue)
+		if !ok {
+			t.Fatalf("OSECL6 = %v", v.dynEnv["OSECL6"])
+		}
+		s, ok := o.Native.(*trSection)
+		if !ok {
+			t.Fatal("sem trSection")
+		}
+		fraco = weak.Make(s)
+		v.stack, v.frames, v.current = nil, nil, nil // resíduos de pilha
+		delete(v.dynEnv, "OSECL6")                   // só a VM (viva) resta; a seção fica sem dono
+	}()
+	defer runtime.KeepAlive(v)
+	for i := 0; i < 20; i++ {
+		runtime.GC()
+		if fraco.Value() == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("trSection não foi liberada: a lista de TRPosition a retém")
 }
