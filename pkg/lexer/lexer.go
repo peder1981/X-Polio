@@ -203,13 +203,16 @@ func (l *Lexer) lastTokenEndsOperand() bool {
 // Tokenize scans the source code and returns a slice of tokens.
 // It returns an error if the source contains invalid syntax (e.g., unclosed strings).
 func (l *Lexer) Tokenize() ([]Token, error) {
+	fim, ini, n := 0, 0, 0 // fim do último token; início e 1º índice dos tokens da volta anterior
 	for l.pos < len(l.source) {
+		fim = l.marcaFonte(fim, ini, n)
 		l.skipWhitespace()
 		if l.pos >= len(l.source) {
 			break
 		}
 
 		line, col := l.line, l.col
+		ini, n = l.pos, len(l.tokens)
 		ch := l.peek()
 
 		// Comments
@@ -303,12 +306,27 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 		}
 	}
 
+	l.marcaFonte(fim, ini, n)
 	l.tokens = append(l.tokens, Token{
 		Type: TOKEN_EOF, Value: "",
 		Line: l.line, Col: l.col, FileName: l.fileName,
 	})
 
 	return l.tokens, nil
+}
+
+// marcaFonte grava Pre/Raw nos tokens criados na última volta do Tokenize
+// (a partir do índice n, lidos de ini até a posição corrente) e devolve o
+// novo fim do último token.
+func (l *Lexer) marcaFonte(fim, ini, n int) int {
+	if n >= len(l.tokens) || ini < fim || l.pos > len(l.source) {
+		return fim
+	}
+	l.tokens[n].Pre = l.source[fim:ini]
+	if len(l.tokens) == n+1 {
+		l.tokens[n].Raw = l.source[ini:l.pos]
+	}
+	return l.pos
 }
 
 // tryBeginContent detects `BeginContent var <name>` at the current position
@@ -565,7 +583,46 @@ func (l *Lexer) tryDotLiteral(line, col int) bool {
 			return true
 		}
 	}
-	return false
+	return l.tryDotOperatorSpaced(line, col)
+}
+
+// tryDotOperatorSpaced aceita .AND./.OR./.NOT. com espaço entre o ponto e a
+// palavra (`. And.`, `.AND .`, `. Or .`) — o Protheus compila (fontes
+// padrão como o nfesefaz escrevem assim). Só na mesma linha.
+func (l *Lexer) tryDotOperatorSpaced(line, col int) bool {
+	src := l.source
+	skip := func(i int) int {
+		for i < len(src) && (src[i] == ' ' || src[i] == '\t') {
+			i++
+		}
+		return i
+	}
+	i := skip(l.pos + 1)
+	j := i
+	for j < len(src) && j-i < 3 && l.isAlpha(src[j]) {
+		j++
+	}
+	var lit string
+	var tt TokenType
+	switch strings.ToUpper(src[i:j]) {
+	case "AND":
+		lit, tt = ".AND.", TOKEN_DOT_AND
+	case "OR":
+		lit, tt = ".OR.", TOKEN_DOT_OR
+	case "NOT":
+		lit, tt = ".NOT.", TOKEN_DOT_NOT
+	default:
+		return false
+	}
+	k := skip(j)
+	if k >= len(src) || src[k] != '.' {
+		return false
+	}
+	for l.pos <= k {
+		l.advance()
+	}
+	l.tokens = append(l.tokens, Token{Type: tt, Value: lit, Line: line, Col: col, FileName: l.fileName})
+	return true
 }
 
 func (l *Lexer) tokenizeIdentifier(line, col int) {

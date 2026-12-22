@@ -41,6 +41,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if skippedSemi && (p.peek().Type == lexer.TOKEN_EOF || p.isStatementBoundary(p.peek())) {
 		return nil, nil
 	}
+	p.expandeComandoAbreviado()
 	tok := p.peek()
 
 	// `:MethodName(args)` sozinho, sem receiver — idioma antigo Clipper/
@@ -106,6 +107,11 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// `SET DATE FORMAT "dd/mm/yyyy"`), não cai na condição genérica acima
 	// porque o token depois de DATE é FORMAT, não TO/ON/OFF/OF.
 	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "DATE") && p.isWord(p.peekAt(2), "FORMAT") {
+		return p.parseSetCommand()
+	}
+	// `SET DATE [TO] BRITISH|AMERICAN|...` (stdwin.ch): o país vai como
+	// texto para SET_DATE.
+	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "DATE") && setDatePais(p.peekAt(2)) {
 		return p.parseSetCommand()
 	}
 	// `SET BROWSE <var> ARRAY <expr>` — DSL mobile FDA: vincula o array de
@@ -359,7 +365,8 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 				break
 			}
 			p.advance()
-			if _, err := p.parseOr(); err != nil {
+			// parseAssignRHS: `WITH x := expr` (atribuição como valor) é idioma real
+			if _, err := p.parseAssignRHS(); err != nil {
 				return nil, err
 			}
 			if p.peek().Type != lexer.TOKEN_COMMA {
@@ -581,40 +588,10 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 			}
 		}
 	}
-	// `GET MAIL ERROR <var>` — recupera a mensagem de erro do último SEND
-	// MAIL; parseado e descartado.
-	if p.isWord(tok, "GET") && p.isWord(p.peekAt(1), "MAIL") && p.isWord(p.peekAt(2), "ERROR") {
-		getTok := p.advance() // GET
-		p.advance()           // MAIL
-		p.advance()           // ERROR
-		if _, err := p.expectName(); err != nil {
-			return nil, err
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(getTok), Name: "GET_MAIL_ERROR", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(getTok), Expr: call}, nil
-	}
-	// `SEND MAIL FROM <expr> TO <expr,...> [CC ...] [BCC ...] SUBJECT
-	// <expr> BODY <expr> [ATTACHMENT <expr,...>] [RESULT <var>]` — DSL de
-	// e-mail do workflow; parseado e descartado.
-	if p.isWord(tok, "SEND") && p.isWord(p.peekAt(1), "MAIL") {
-		sendTok := p.advance() // SEND
-		p.advance()            // MAIL
-		for {
-			cur := p.peek()
-			switch {
-			case p.isKeyword(cur, "FROM"), p.isKeyword(cur, "TO"), p.isWord(cur, "CC"),
-				p.isWord(cur, "BCC"), p.isWord(cur, "SUBJECT"), p.isWord(cur, "BODY"),
-				p.isWord(cur, "ATTACHMENT"), p.isWord(cur, "RESULT"), p.isWord(cur, "SERVER"),
-				p.isWord(cur, "ACCOUNT"), p.isWord(cur, "PASSWORD"):
-				p.advance()
-				if _, err := p.parseCommaValues(); err != nil {
-					return nil, err
-				}
-			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(sendTok), Name: "SEND_MAIL", Args: nil}
-				return &ast.ExprStmt{Loc: p.posFromToken(sendTok), Expr: call}, nil
-			}
-		}
+	// Comandos de e-mail do AP5MAIL.CH (CONNECT/DISCONNECT SMTP, SEND MAIL,
+	// GET MAIL ERROR): traduzidos para MailSmtpOn/MailSend/MailGetErr/MailSmtpOff.
+	if p.mailCmdStart(tok) {
+		return p.parseMailCommand()
 	}
 	// `Release Object <name>` / `Release All [Like <mask>]` — libera
 	// memvars/objetos; parseado e descartado. Só com OBJECT/ALL para não
@@ -734,6 +711,9 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isKeyword(tok, "BEGIN") && p.isKeyword(p.peekAt(1), "REPORT") && p.isWord(p.peekAt(2), "QUERY") {
 		return p.parseBeginReportQuery()
 	}
+	if p.isWord(tok, "TRY") && p.isWord(p.peekAt(1), "EXCEPTION") {
+		return p.parseTryException()
+	}
 	if p.isKeyword(tok, "TRY") {
 		return p.parseTryCatch()
 	}
@@ -841,6 +821,17 @@ func (p *Parser) parseVarDecl() (ast.Statement, error) {
 		}
 		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "DECLARE_MACRO_VAR", Args: nil}
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	}
+
+	// `Local := expr` (nome esquecido): o Protheus compila, com aviso, e o
+	// resto é só uma expressão — avalia o valor e descarta, sem declarar nada.
+	if p.peek().Type == lexer.TOKEN_ASSIGN {
+		p.advance()
+		val, err := p.parseAssignRHS()
+		if err != nil {
+			return nil, err
+		}
+		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: val}, nil
 	}
 
 	// expectName (not expect(TOKEN_IDENT)) — a Local/Private/Public/Static
@@ -1663,37 +1654,32 @@ func (p *Parser) parseOneDefault(tok lexer.Token) (*ast.DefaultExpr, error) {
 			return nil, err
 		}
 		name = nameTok.Value
-		// `Default HttpGet->Page := "1"` — alvo alias->campo (comum no DSL
-		// web do Protheus para valores de querystring/formulário, tratando
-		// o dicionário HttpGet/HttpPost como se fosse uma work area). Não
-		// há slot local endereçável para isso; consome o "->campo" e
-		// mantém o nome combinado, que nunca resolve como local — mesma
-		// tolerância de "computa e descarta" já usada para outros alvos
-		// não endereçáveis por este VM.
-		if p.peek().Type == lexer.TOKEN_ARROW {
+	}
+	// Sufixos do alvo, em qualquer combinação e ordem — `HttpGet->Page`
+	// (alias->campo do DSL web), `oWS:Page` (propriedade), `aArr[1]` /
+	// `oObj["key"]` (elemento) e `::Itens[nY]:Quant` (cadeia). Não há slot
+	// local endereçável para esses alvos: o nome sintetizado nunca resolve
+	// como local simples (computa e descarta, como os demais alvos não
+	// endereçáveis), só evita travar o parser.
+	for {
+		switch p.peek().Type {
+		case lexer.TOKEN_ARROW:
 			p.advance()
 			fieldTok, err := p.expectName()
 			if err != nil {
 				return nil, err
 			}
 			name = name + "->" + fieldTok.Value
-		}
-		// `Default oWS:Page := 1` — alvo propriedade de objeto (oWS é o
-		// self da WSMETHOD no DSL WS). Mesmo tratamento no-op dos alvos
-		// não endereçáveis acima.
-		if p.peek().Type == lexer.TOKEN_COLON {
+			continue
+		case lexer.TOKEN_COLON:
 			p.advance()
 			propTok, err := p.expectName()
 			if err != nil {
 				return nil, err
 			}
 			name = name + ":" + propTok.Value
-		}
-		// `Default aArr[1] := val` / `Default oObj["key"] := val` — alvo pode
-		// ser um elemento indexado, não só a variável inteira. Mesmo
-		// tratamento no-op: o nome sintetizado nunca resolve como local
-		// simples, só evita travar o parser.
-		for p.peek().Type == lexer.TOKEN_LBRACKET {
+			continue
+		case lexer.TOKEN_LBRACKET:
 			p.advance()
 			if _, err := p.parseOr(); err != nil {
 				return nil, err
@@ -1702,7 +1688,9 @@ func (p *Parser) parseOneDefault(tok lexer.Token) (*ast.DefaultExpr, error) {
 				return nil, err
 			}
 			name = name + "[]"
+			continue
 		}
+		break
 	}
 	if p.peek().Type == lexer.TOKEN_ASSIGN {
 		p.advance()
@@ -2618,8 +2606,8 @@ done:
 
 // parsePrepareEnvironment handles:
 //
-//	Prepare Environment Empresa <expr> Filial <expr> [Modulo <expr>]
-//	    [Tables <expr>,...]
+//	Prepare Environment Empresa <expr> Filial <expr> [User <expr>]
+//	    [Password <expr>] [Modulo <expr>] [Tables <expr>,...]
 //
 // — comando batch (fora de rotina interativa) que abre empresa/filial/
 // tabelas; desugarizado para uma chamada solta e descartada, mesmo espírito
@@ -2680,39 +2668,41 @@ func (p *Parser) parseParamType() (ast.Statement, error) {
 func (p *Parser) parsePrepareEnvironment() (ast.Statement, error) {
 	tok := p.advance() // PREPARE
 	p.advance()        // ENVIRONMENT
-	args := []ast.Expression{}
-	clauseVal := func(cur lexer.Token, name string) error {
-		p.advance()
-		vals, err := p.parseCommaValues()
-		if err != nil {
-			return err
-		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: name})
-		args = append(args, vals...)
-		return nil
-	}
+	// Mesmo mapeamento do tbiconn.ch do Protheus:
+	// RpcSetEnv(emp, filial, usuario, senha, modulo, funname, {tabelas}).
+	clauses := []string{"EMPRESA", "FILIAL", "USER", "PASSWORD", "MODULO", "FUNNAME", "TABLES"}
+	vals := map[string][]ast.Expression{}
 	for {
 		cur := p.peek()
-		var err error
-		switch {
-		case p.isWord(cur, "EMPRESA"):
-			err = clauseVal(cur, "EMPRESA")
-		case p.isWord(cur, "FILIAL"):
-			err = clauseVal(cur, "FILIAL")
-		case p.isWord(cur, "MODULO"):
-			err = clauseVal(cur, "MODULO")
-		case p.isWord(cur, "TABLES"):
-			err = clauseVal(cur, "TABLES")
-		default:
-			goto done
+		found := ""
+		for _, c := range clauses {
+			if p.isWord(cur, c) {
+				found = c
+				break
+			}
 		}
+		if found == "" {
+			break
+		}
+		p.advance()
+		v, err := p.parseCommaValues()
 		if err != nil {
 			return nil, err
 		}
+		vals[found] = v
 	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "PREPARE_ENVIRONMENT", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	loc := p.posFromToken(tok)
+	args := make([]ast.Expression, 0, 7)
+	for _, c := range clauses[:6] {
+		if v, ok := vals[c]; ok {
+			args = append(args, v[0])
+		} else {
+			args = append(args, &ast.NilLit{Loc: loc})
+		}
+	}
+	args = append(args, &ast.ArrayLit{Loc: loc, Elements: vals["TABLES"]})
+	call := &ast.CallExpr{Loc: loc, Name: "RpcSetEnv", Args: args}
+	return &ast.ExprStmt{Loc: loc, Expr: call}, nil
 }
 
 func (p *Parser) parseCopyTo() (ast.Statement, error) {
@@ -2786,6 +2776,19 @@ done:
 // `SET <option> ON|OFF` family (SET DEVICE TO SCREEN, SET FILTER TO ...,
 // SET DELETED ON, ...), desugaring to a dropped `SET_<OPTION>(value)` call —
 // this interpreter doesn't model any of these runtime options.
+// setDatePais: a palavra é um dos países do `SET DATE [TO] <país>` do
+// stdwin.ch.
+func setDatePais(t lexer.Token) bool {
+	if t.Type != lexer.TOKEN_IDENT && t.Type != lexer.TOKEN_KEYWORD {
+		return false
+	}
+	switch strings.ToUpper(t.Value) {
+	case "AMERICAN", "ANSI", "BRITISH", "FRENCH", "GERMAN", "ITALIAN", "JAPANESE", "USA":
+		return true
+	}
+	return false
+}
+
 func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	tok := p.advance() // SET
 	// nameTok pode ser reservado (`SET DELETE ON`, `SET FUNCTION ...`), não
@@ -2806,8 +2809,20 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	}
 	// `SET DATE FORMAT <expr>` — sem TO, "FORMAT" já é o valor-clausula
 	// completo (não há mais nada a consumir depois do valor).
+	if p.isWord(nameTok, "DATE") && p.isWord(p.peek(), "TO") && setDatePais(p.peekAt(1)) {
+		p.advance() // TO
+	}
+	if p.isWord(nameTok, "DATE") && setDatePais(p.peek()) {
+		pais := p.advance()
+		args = append(args, &ast.StringLit{Loc: p.posFromToken(pais), Value: strings.ToUpper(pais.Value)})
+		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "SET_DATE", Args: args}
+		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	}
 	if p.isWord(nameTok, "DATE") && p.isWord(p.peek(), "FORMAT") {
 		p.advance() // FORMAT
+		if p.isKeyword(p.peek(), "TO") || p.isWord(p.peek(), "TO") {
+			p.advance() // SET DATE FORMAT TO <c>
+		}
 		val, err := p.parseOr()
 		if err != nil {
 			return nil, err
@@ -3009,6 +3024,7 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 	p.advance()
 
 	args := []ast.Expression{x, y}
+	var setterArg ast.Expression
 	if !p.isAtClauseWord(p.peek()) && p.peek().Type != lexer.TOKEN_EOF && !p.isStatementBoundary(p.peek()) {
 		mainVal, err := p.parseOr()
 		if err != nil {
@@ -3017,14 +3033,23 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		// `@ x,y GET var` precisa do NOME da variável para o diálogo web
 		// escrever o valor digitado de volta (via FunctionInfo.LocalNames);
 		// vai como string antes do valor: AT_GET(x, y, "cNome", cNome, ...)
-		if verb == "GET" {
+		var setter ast.Expression
+		if verb == "GET" || verb == "MSGET" {
 			name := ""
 			if ident, ok := mainVal.(*ast.Ident); ok {
 				name = ident.Name
+			} else if name = getTargetSrc(mainVal); name != "" {
+				// alvo que não é variável (M->CAMPO, ALIAS->CAMPO, aCols[n][2]):
+				// o diálogo grava de volta por um bloco {|x| alvo := x}
+				setter = &ast.CodeBlock{Loc: p.posFromToken(tok), Params: []string{"__DLGX"},
+					Expr: &ast.AssignExpr{Loc: p.posFromToken(tok), Target: mainVal, Value: &ast.Ident{Loc: p.posFromToken(tok), Name: "__DLGX"}}}
 			}
 			args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: name})
 		}
 		args = append(args, mainVal)
+		if setter != nil {
+			setterArg = setter
+		}
 	}
 
 	for p.isAtClauseWord(p.peek()) ||
@@ -3068,6 +3093,11 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 			}
 			continue
 		}
+		// `LISTBOX ... FIELDS, HEADER ...` — vírgula sobrando depois do FIELDS vazio
+		if p.isWord(clauseTok, "FIELDS") && p.peek().Type == lexer.TOKEN_COMMA && p.isAtClauseWord(p.peekAt(1)) {
+			p.advance()
+			continue
+		}
 		if p.isWord(clauseTok, "PIXEL") || p.isWord(clauseTok, "CLICKFOCUS") || p.isWord(clauseTok, "RESET") || p.isWord(clauseTok, "MEMO") || p.isWord(clauseTok, "FIELDS") || p.isWord(clauseTok, "NOSCROLL") || p.isWord(clauseTok, "NOBORDER") || p.isWord(clauseTok, "PASSWORD") || p.isWord(clauseTok, "LOWERED") || p.isWord(clauseTok, "READONLY") || p.isWord(clauseTok, "VERTICAL") || p.isWord(clauseTok, "HORIZONTAL") || p.isWord(clauseTok, "MULTILINE") || p.isWord(clauseTok, "HSCROLL") || p.isWord(clauseTok, "VSCROLL") || p.isWord(clauseTok, "HASBUTTON") || p.isWord(clauseTok, "SYMBOL") || p.isWord(clauseTok, "RIGHT") || p.isWord(clauseTok, "CENTERED") || p.isWord(clauseTok, "RAISED") || p.isWord(clauseTok, "HTML") || p.isWord(clauseTok, "ADJUST") {
 			continue // flag clauses, no value
 		}
@@ -3089,6 +3119,13 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 			continue
 		}
 		clauseName := strings.ToUpper(clauseTok.Value)
+		// Cláusula vazia, seguida direto de outra (`MESSAGE SIZE 40,7`,
+		// `PROMPT SIZE 120,120`, `MEMO WHEN SIZE ...`): o Protheus compila e
+		// o valor fica em branco.
+		if p.isAtClauseWord(p.peek()) && (clauseName == "MESSAGE" || clauseName == "PROMPT" ||
+			clauseName == "WHEN" || clauseName == "VALID") {
+			continue
+		}
 		vals, err := p.parseCommaValues()
 		if err != nil {
 			return nil, err
@@ -3108,6 +3145,9 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		args = append(args, vals...)
 	}
 
+	if setterArg != nil {
+		args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: "SETTER"}, setterArg)
+	}
 	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "AT_" + verb, Args: args}
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 }
@@ -4158,6 +4198,7 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 		return &ast.SeqExpr{Loc: p.posFromToken(tok), Exprs: items}, nil
 
 	case lexer.TOKEN_LBRACE:
+		iniBloco := p.pos
 		p.advance()
 		// Code block: {|| ...} or {|params| ...}
 		if p.peek().Type == lexer.TOKEN_PIPE {
@@ -4190,6 +4231,11 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 				p.advance()
 			}
 			for p.peek().Type != lexer.TOKEN_RBRACE && p.peek().Type != lexer.TOKEN_EOF {
+				// item vazio (`{|| a,,b }`): o Protheus compila, sem efeito
+				if p.peek().Type == lexer.TOKEN_COMMA {
+					p.advance()
+					continue
+				}
 				expr, err := p.parseCodeBlockItem()
 				if err != nil {
 					return nil, err
@@ -4207,7 +4253,8 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 			if _, err := p.expect(lexer.TOKEN_RBRACE); err != nil {
 				return nil, err
 			}
-			return &ast.CodeBlock{Loc: p.posFromToken(tok), Params: params, Expr: singleExpr, Body: bodyStmts}, nil
+			return &ast.CodeBlock{Loc: p.posFromToken(tok), Params: params, Expr: singleExpr, Body: bodyStmts,
+				Source: p.fonteBloco(p.tokens[iniBloco:p.pos])}, nil
 		}
 
 		// JSON inline: { "key" : value, ... }
@@ -4284,10 +4331,20 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 		// Clipper/AdvPL para a substituição de macro (`&cFunc.()`), usado
 		// quando o que segue poderia ser confundido com o resto do nome.
 		// Não carrega significado semântico próprio; só é consumido aqui.
+		var macroExpr ast.Expression = &ast.Ident{Loc: p.posFromToken(tok), Name: identTok.Value}
 		if p.peek().Type == lexer.TOKEN_DOT {
-			p.advance()
+			dot := p.advance()
+			// `&cArea.B1_GRUPO` — texto colado logo depois do ponto faz parte
+			// da macro: o terminador separa o NOME da variável do resto, e o
+			// que se avalia é o conteúdo de cArea seguido de `B1_GRUPO`.
+			if nxt := p.peek(); nxt.Line == dot.Line && nxt.Col == dot.Col+1 &&
+				(nxt.Type == lexer.TOKEN_IDENT || nxt.Type == lexer.TOKEN_NUMBER) {
+				p.advance()
+				macroExpr = &ast.BinaryOp{Loc: p.posFromToken(tok), Op: "+", Left: macroExpr,
+					Right: &ast.StringLit{Loc: p.posFromToken(nxt), Value: nxt.Value}}
+			}
 		}
-		return &ast.MacroExp{Loc: p.posFromToken(tok), Expr: &ast.Ident{Loc: p.posFromToken(tok), Name: identTok.Value}}, nil
+		return &ast.MacroExp{Loc: p.posFromToken(tok), Expr: macroExpr}, nil
 
 	case lexer.TOKEN_AT:
 		p.advance()
@@ -4362,4 +4419,115 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 		return nil, fmt.Errorf("unexpected token %v (%q) at %s:%d:%d",
 			tok.Type, tok.Value, tok.FileName, tok.Line, tok.Col)
 	}
+}
+
+// expandeComandoAbreviado reconhece o comando Clipper escrito com 4 ou mais
+// letras do nome (`Repla campo With x`, `Dele For cond` — o Protheus aceita) e
+// restaura o nome inteiro no token. Só vale quando o resto da linha tem a cara
+// do comando, para não pegar variável ou função com nome parecido.
+func (p *Parser) expandeComandoAbreviado() {
+	tok := p.peek()
+	if tok.Type != lexer.TOKEN_IDENT || len(tok.Value) < 4 {
+		return
+	}
+	nxt := p.peekAt(1)
+	if nxt.Line != tok.Line || nxt.Type == lexer.TOKEN_EOF {
+		return
+	}
+	up := strings.ToUpper(tok.Value)
+	switch {
+	case len(up) < len("REPLACE") && strings.HasPrefix("REPLACE", up):
+		// `Repla campo With x`: precisa de WITH na mesma linha
+		if nxt.Type != lexer.TOKEN_LPAREN && p.isReplaceCommand() {
+			p.tokens[p.pos].Value = "REPLACE"
+		}
+	case len(up) < len("DELETE") && strings.HasPrefix("DELETE", up):
+		for _, w := range []string{"FOR", "WHILE", "ALL", "NEXT", "RECORD", "REST"} {
+			if p.isWord(nxt, w) {
+				p.tokens[p.pos].Value = "DELETE"
+				break
+			}
+		}
+	}
+}
+
+// isEndException reconhece `END EXCEPTION` / `ENDEXCEPTION`.
+func (p *Parser) isEndException() bool {
+	return (p.isKeyword(p.peek(), "END") && p.isWord(p.peekAt(1), "EXCEPTION")) ||
+		p.isWord(p.peek(), "ENDEXCEPTION")
+}
+
+// parseTryException trata a família de comandos do tryexception.ch (include
+// de comunidade bastante usado em fontes Protheus):
+//
+//	TRY EXCEPTION
+//	    ...
+//	CATCH EXCEPTION [USING <oErro>]
+//	    ... aTryException[Len(aTryException), 4] é o erro
+//	END EXCEPTION
+//
+// Vira um Try/Catch comum. No Catch, aTryException recebe uma linha cujo
+// 4º elemento é o objeto do erro (o que os fontes leem com :Description e
+// :ErrorStack); sem USING, o erro vai para uma variável interna.
+func (p *Parser) parseTryException() (ast.Statement, error) {
+	startTok := p.advance() // TRY
+	p.advance()             // EXCEPTION
+	loc := p.posFromToken(startTok)
+	tc := &ast.TryCatchStmt{Loc: loc, Body: make([]ast.Statement, 0), CatchVar: "__tryExc"}
+	atEnd := func() bool {
+		return p.peek().Type == lexer.TOKEN_EOF || p.isEndException() ||
+			(p.isKeyword(p.peek(), "CATCH") && p.isWord(p.peekAt(1), "EXCEPTION"))
+	}
+	for !atEnd() {
+		if p.isFunctionBoundary(p.peek()) {
+			return tc, nil
+		}
+		stmt, err := p.parseStatement()
+		if err != nil {
+			return nil, err
+		}
+		if stmt != nil {
+			tc.Body = append(tc.Body, stmt)
+		}
+	}
+	if p.isKeyword(p.peek(), "CATCH") {
+		p.advance() // CATCH
+		p.advance() // EXCEPTION
+		if p.isWord(p.peek(), "USING") {
+			p.advance()
+			v, err := p.expectName()
+			if err != nil {
+				return nil, err
+			}
+			tc.CatchVar = v.Value
+		}
+		row := &ast.ArrayLit{Loc: loc, Elements: []ast.Expression{
+			&ast.NilLit{Loc: loc}, &ast.NilLit{Loc: loc}, &ast.NilLit{Loc: loc},
+			&ast.Ident{Loc: loc, Name: tc.CatchVar},
+		}}
+		tc.CatchBody = []ast.Statement{&ast.AssignStmt{Loc: loc, Op: ":=",
+			Target: &ast.Ident{Loc: loc, Name: "aTryException"},
+			Value:  &ast.ArrayLit{Loc: loc, Elements: []ast.Expression{row}}}}
+		for !p.isEndException() && p.peek().Type != lexer.TOKEN_EOF {
+			if p.isFunctionBoundary(p.peek()) {
+				return tc, nil
+			}
+			stmt, err := p.parseStatement()
+			if err != nil {
+				return nil, err
+			}
+			if stmt != nil {
+				tc.CatchBody = append(tc.CatchBody, stmt)
+			}
+		}
+	}
+	if p.isEndException() {
+		if p.isWord(p.peek(), "ENDEXCEPTION") {
+			p.advance()
+		} else {
+			p.advance()
+			p.advance()
+		}
+	}
+	return tc, nil
 }

@@ -142,7 +142,6 @@ func (v *VM) po3bGroupMethod(c *poComp, method string, args []advplrt.Value) (bo
 	default:
 		return false, advplrt.Nil, nil
 	}
-	v.push(ret)
 	return true, ret, nil
 }
 

@@ -83,6 +83,12 @@
   font-weight: 500;
 }
 
+.advpp-dlg-grid {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+}
+
 .advpp-dlg-get {
   flex: 1;
   min-width: 160px;
@@ -144,4 +150,17 @@
   color: var(--color-neutral-mid-40, #a0a0a0);
   font-size: 14px;
   flex-shrink: 0;
+}
+
+.advpp-dlg-edit {
+  display: table;
+  border-collapse: collapse;
+}
+.advpp-dlg-edit th,
+.advpp-dlg-edit td {
+  padding: 2px 4px;
+  text-align: left;
+}
+.advpp-dlg-edit tr.advpp-dlg-sel {
+  background: rgba(0, 0, 0, 0.06);
 }

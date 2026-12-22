@@ -972,10 +972,13 @@ func (v *VM) registerNatives() {
 			if name == "" {
 				return advplrt.False, nil
 			}
-			if _, ok := v.natives[name]; ok {
+			if _, ok := v.nomeNativo(name); ok {
 				return advplrt.True, nil
 			}
-			_, ok := v.bc.ResolveFunc(name)
+			if _, ok := v.bc.ResolveFunc(name); ok {
+				return advplrt.True, nil
+			}
+			_, ok := v.nomeNativo10(name)
 			return advplrt.NewBool(ok), nil
 		},
 		// StartJob(cFunc, cEnv, lWait, params...) — executa a função em um
@@ -1002,10 +1005,10 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"PROCNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stProcName(args)
 		},
 		"PROCLINE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(0), nil
+			return v.l6stProcLine(args)
 		},
 		"GETMV": func(args []advplrt.Value) (advplrt.Value, error) {
 			return getArg(args, 1), nil
@@ -1055,7 +1058,7 @@ func (v *VM) registerNatives() {
 		// FWGETSX5(cTabela): tabelas genéricas SX5 — AdvPP não tem dicionário
 		// SX5 carregado; devolve array vazio (consulta válida, zero linhas).
 		"FWGETSX5": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewArray(nil), nil
+			return v.l6stFWGetSX5(args)
 		},
 		// SETRESTFAULT é registrado por registerWSRestfulNatives (depois
 		// deste mapa): devolve o objeto {code,error} e grava o fault
@@ -1096,7 +1099,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(err == nil && !info.IsDir()), nil
 		},
 		"MAKEDIR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stMakeDir(args), nil
 		},
 		"CURDIR": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1179,6 +1182,7 @@ func (v *VM) registerNatives() {
 		},
 		"MSUNLOCK": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
+				v.l6CacheLimpaArea()
 				return advplrt.Nil, v.dbEngine.MsUnlock()
 			}
 			return advplrt.Nil, nil
@@ -1196,6 +1200,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewNumber(0), nil
 		},
 		"DBCLOSEAREA": func(args []advplrt.Value) (advplrt.Value, error) {
+			v.areaFechada(v.currentAlias)
 			return advplrt.Nil, nil
 		},
 		"DBSETORDER": func(args []advplrt.Value) (advplrt.Value, error) {
@@ -1256,17 +1261,28 @@ func (v *VM) registerNatives() {
 			if v.currentAlias == "" {
 				return advplrt.NewArray(nil), nil
 			}
-			return advplrt.NewArray([]advplrt.Value{advplrt.NewString(v.currentAlias)}), nil
+			// {alias, ordem, recno}, como o Protheus
+			ord, _ := v.callNat("INDEXORD")
+			rec, _ := v.callNat("RECNO")
+			if ord == nil {
+				ord = advplrt.NewNumber(0)
+			}
+			if rec == nil {
+				rec = advplrt.NewNumber(0)
+			}
+			return advplrt.NewArray([]advplrt.Value{advplrt.NewString(v.currentAlias), ord, rec}), nil
 		},
 		"RESTAREA": func(args []advplrt.Value) (advplrt.Value, error) {
 			// RestArea aceita o array de GetArea() (ou um alias solto, uso
 			// legado). Array vazio/nil não toca o engine — antes um alias ""
 			// caía em SelectArea("") e estourava "invalid table name".
 			alias := ""
+			var salvo []advplrt.Value
 			switch a := getArg(args, 0).(type) {
 			case *advplrt.ArrayValue:
 				if len(a.Elements) > 0 {
 					alias = advplrt.ToString(a.Elements[0])
+					salvo = a.Elements
 				}
 			default:
 				alias = advplrt.ToString(a)
@@ -1275,8 +1291,20 @@ func (v *VM) registerNatives() {
 				return advplrt.Nil, nil
 			}
 			v.currentAlias = alias
-			if v.dbEngine != nil {
-				return advplrt.Nil, v.dbEngine.SelectArea(v.physAlias(alias))
+			if v.dbEngine == nil {
+				return advplrt.Nil, nil
+			}
+			if err := v.dbEngine.SelectArea(v.physAlias(alias)); err != nil {
+				return advplrt.Nil, err
+			}
+			// ordem e registro salvos por GetArea {alias, ordem, recno}
+			if len(salvo) >= 3 {
+				if _, err := v.callNat("DBSETORDER", salvo[1]); err != nil {
+					return advplrt.Nil, err
+				}
+				if _, err := v.callNat("DBGOTO", salvo[2]); err != nil {
+					return advplrt.Nil, err
+				}
 			}
 			return advplrt.Nil, nil
 		},
@@ -1297,13 +1325,25 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(alias), nil
 		},
 		"USED": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.False, nil
+			return advplrt.NewBool(v.dbEngine != nil && v.currentAlias != ""), nil
 		},
 		"FIELDGET": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			name := v.campoPorPosicao(getArg(args, 0))
+			if name == "" {
+				return advplrt.Nil, nil
+			}
+			return v.dbEngine.FieldGet(name)
 		},
 		"FIELDPUT": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			name := v.campoPorPosicao(getArg(args, 0))
+			if name == "" {
+				return advplrt.Nil, nil
+			}
+			val := getArg(args, 1)
+			if err := v.dbEngine.FieldPut(name, val); err != nil {
+				return advplrt.Nil, err
+			}
+			return val, nil
 		},
 		"FIELDPOS": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
@@ -1313,10 +1353,10 @@ func (v *VM) registerNatives() {
 			return advplrt.NewNumber(0), nil
 		},
 		"FIELDNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return advplrt.NewString(v.campoPorPosicao(getArg(args, 0))), nil
 		},
 		"XFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stXFilial(args, false)
 		},
 		// TCSqlExec/TCSqlQuery: acesso SQL direto exposto a User Function —
 		// a API clássica de work-area (DbAppend/RecLock/FieldPut/MsUnlock)
@@ -1348,6 +1388,7 @@ func (v *VM) registerNatives() {
 				dbaccessSetSQLErr("TCSqlExec: nenhum banco de dados conectado")
 				return advplrt.False, nil
 			}
+			v.l6CacheLimpa() // pode escrever no SX2/SM0/SX3
 			if err := sqlEng.Exec(query); err != nil {
 				dbaccessSetSQLErr(err.Error())
 				return advplrt.False, nil
@@ -1397,6 +1438,7 @@ func (v *VM) registerNatives() {
 				return advplrt.False, nil
 			}
 			v.filialAtiva = cFilial
+			v.l6CacheLimpa()
 			return advplrt.True, nil
 		},
 
@@ -1407,9 +1449,7 @@ func (v *VM) registerNatives() {
 		// X2_FILIAL_COMPART, uma tabela por instalacao, nao por alias
 		// dentro do mesmo banco.
 		"FWXFILIAL": func(args []advplrt.Value) (advplrt.Value, error) {
-			alias := advplrt.ToString(getArg(args, 0))
-			sqlEng, _ := v.dbEngine.(SQLEngine)
-			return advplrt.NewString(v.resolveFilial(sqlEng, alias)), nil
+			return v.l6stXFilial(args, true)
 		},
 
 		// --- MVC ---
@@ -1487,21 +1527,21 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"SET": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stSet(args)
 		},
 
 		// --- FreeObj ---
 		"FREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEARRAY": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEVAR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWINPUTBOX": func(args []advplrt.Value) (advplrt.Value, error) {
 			defaultValue := getArgString(args, 2, "")
@@ -1534,11 +1574,12 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.NewString(""), nil
 		},
+		// FWGetUserName(cId): nome completo do usuário (medido "Administrador" para 000000).
 		"FWGETUSERNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("USER"), nil
+			return v.callNat("USRFULLNAME", args...)
 		},
 		"FWRETIDIOM": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString("PORTUGUESE"), nil
+			return advplrt.NewString("pt-br"), nil // medido no Protheus
 		},
 		"MSRETPATH": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("./"), nil
@@ -1550,7 +1591,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(false), nil
 		},
 		"FWMODEACCESS": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(1), nil
+			return v.l6stModeAccess(args)
 		},
 		"FWHASACCMODE": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewBool(true), nil
@@ -1567,11 +1608,13 @@ func (v *VM) registerNatives() {
 			alias := advplrt.ToString(getArg(args, 1))
 			return advplrt.NewString(field + "_" + alias), nil
 		},
+		// FWGetArea/FWRestArea são o GetArea/RestArea (medido: mesmo array).
 		"FWRESTAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			_, err := v.callNat("RESTAREA", args...)
+			return advplrt.Nil, err
 		},
 		"FWGETAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.callNat("GETAREA", args...)
 		},
 		"FWAPPSTACK": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString(""), nil
@@ -1684,10 +1727,10 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(""), nil
 		},
 		"FWX2UNICO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX2Unico(args)
 		},
 		"FWX3TITULO": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stFWX3Titulo(args)
 		},
 		"FWUSREMP": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString("01"), nil
@@ -1709,7 +1752,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewBool(true), nil
 		},
 		"RESTINTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return advplrt.True, nil // medido no Protheus
 		},
 		"SAVEINTER": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.Nil, nil
@@ -1731,7 +1774,7 @@ func (v *VM) registerNatives() {
 			return advplrt.NewString(key), nil
 		},
 		"WSADVVALUE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stWSAdvValue(args)
 		},
 
 		// GetNames(oJson): array com as chaves do hash, na ordem de inserção.
@@ -1972,42 +2015,11 @@ func (v *VM) registerNatives() {
 		// viram texto dos argumentos (CWE-78, OWASP A03:2021). Para shell de
 		// verdade, chame-o explicitamente: WaitRun('sh -c "a | b"').
 		"WAITRUN": func(args []advplrt.Value) (advplrt.Value, error) {
-			cl, err := parseCommandLine(getArgString(args, 0, ""))
-			if err != nil {
-				return advplrt.NewNumber(-1), nil
+			cmd, cleanup, code := buildWaitRunCmd(getArgString(args, 0, ""))
+			if cmd == nil {
+				return advplrt.NewNumber(float64(code)), nil
 			}
-			if len(cl.argv) == 0 {
-				return advplrt.NewNumber(1), nil
-			}
-			cmd := exec.Command(cl.argv[0], cl.argv[1:]...)
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-			if cl.stdin != "" {
-				f, err := os.Open(cl.stdin)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stdin = f
-			}
-			if cl.stdout != "" {
-				f, err := openRedirect(cl.stdout, cl.appendOut)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stdout = f
-			}
-			if cl.stderr != "" {
-				f, err := openRedirect(cl.stderr, cl.appendErr)
-				if err != nil {
-					return advplrt.NewNumber(-1), nil
-				}
-				defer f.Close()
-				cmd.Stderr = f
-			}
-			if cl.errToOut {
-				cmd.Stderr = cmd.Stdout
-			}
+			defer cleanup()
 			if err := cmd.Run(); err != nil {
 				if ee, ok := err.(*exec.ExitError); ok {
 					return advplrt.NewNumber(float64(ee.ExitCode())), nil
@@ -2142,6 +2154,8 @@ func (v *VM) registerNatives() {
 	registerMvcAutoNatives(v, natives)
 	v.registerMvcViewNatives(natives)
 	v.registerLeva3Natives(natives)
+	v.registerLeva6Stubs(natives)
+	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}
@@ -2390,4 +2404,57 @@ func getEnvOrDefault(name, def string) string {
 		return val
 	}
 	return def
+}
+
+// buildWaitRunCmd analisa a linha do WaitRun (sem shell; redirecionamentos
+// em Go) e monta o comando. Sem comando a executar devolve cmd == nil e o
+// código de retorno (-1 linha/redirecionamento inválido; 1 linha vazia).
+// cleanup fecha os arquivos de redirecionamento.
+func buildWaitRunCmd(linha string) (cmd *exec.Cmd, cleanup func(), code int) {
+	cl, err := parseCommandLine(linha)
+	if err != nil {
+		return nil, nil, -1
+	}
+	if len(cl.argv) == 0 {
+		return nil, nil, 1
+	}
+	var abertos []*os.File
+	cleanup = func() {
+		for _, f := range abertos {
+			f.Close()
+		}
+	}
+	cmd = exec.Command(cl.argv[0], cl.argv[1:]...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if cl.stdin != "" {
+		f, err := os.Open(cl.stdin)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stdin = f
+	}
+	if cl.stdout != "" {
+		f, err := openRedirect(cl.stdout, cl.appendOut)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stdout = f
+	}
+	if cl.stderr != "" {
+		f, err := openRedirect(cl.stderr, cl.appendErr)
+		if err != nil {
+			cleanup()
+			return nil, nil, -1
+		}
+		abertos = append(abertos, f)
+		cmd.Stderr = f
+	}
+	if cl.errToOut {
+		cmd.Stderr = cmd.Stdout
+	}
+	return cmd, cleanup, 0
 }

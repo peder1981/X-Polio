@@ -2,6 +2,7 @@ package preprocessor
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +35,14 @@ func TestFwMvcDefEmbutido(t *testing.T) {
 	}
 	if got := pp2.GetDefines()["MODEL_OPERATION_INSERT"]; got != "99" {
 		t.Errorf("header do projeto deveria prevalecer: %q", got)
+	}
+}
+
+// #pragma OPERADORES só aceita XPOLIO ou PROTHEUS: valor errado é erro de
+// compilação, não um modo silencioso.
+func TestPragmaOperadoresInvalido(t *testing.T) {
+	_, err := NewPreprocessor(nil).Process("#pragma OPERADORES FROUXO\nUser Function T()\nReturn\n", "t.prw")
+	if err == nil || !strings.Contains(err.Error(), "OPERADORES") {
+		t.Fatalf("err = %v", err)
 	}
 }

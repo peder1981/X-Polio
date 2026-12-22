@@ -243,6 +243,12 @@ func main() {
 	case "peer":
 		cmdPeer(os.Args[2:])
 
+	case "rpc":
+		if err := cmdRPC(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+			os.Exit(1)
+		}
+
 	case "crypto":
 		if err := cmdCrypto(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -297,6 +303,7 @@ type Options struct {
 	apps      string   // serve --apps <dir>: vários programas (um por arquivo)
 	home      string   // serve --home <nome>: app da página inicial
 	main      string   // serve <diretório> --main <Função>: tela do repositório
+	webappSO  string   // serve --webapp-so <webapp.so>: telas no front-end SmartClient WebApp
 	entryArgs []string // run arq -- a b: parâmetros da função de entrada
 	// Assinatura/verificação de artefato (Task 11 — ver cmd_sign.go):
 	sign       bool   // compile --sign: assina o .bytecode gerado
@@ -432,6 +439,11 @@ func parseOptions(args []string) *Options {
 		case "--tls-key":
 			if i+1 < len(args) {
 				opts.tlsKey = args[i+1]
+				i++
+			}
+		case "--webapp-so":
+			if i+1 < len(args) {
+				opts.webappSO = args[i+1]
 				i++
 			}
 		case "--watch", "-w":
@@ -705,7 +717,7 @@ func runFile(sourceFile string, opts *Options) error {
 		}
 	}
 	_, err = v.Run()
-	return err
+	return fimNormal(err)
 }
 
 // attachDatabase conecta o VM ao banco SQLite compartilhado entre todas as
@@ -770,6 +782,9 @@ func serveFile(sourceFile string, opts *Options) error {
 	// pela versão recompilada e cada nova sessão executa a mais recente
 	var current atomic.Pointer[compiler.Bytecode]
 	current.Store(bc)
+	if opts.webappSO != "" {
+		return serveWebApp(sourceFile, bc, opts)
+	}
 
 	// dbgSrv: sessão DAP "attach" conectada agora, se houver (--debug-port).
 	// Um ponteiro atômico simples — só a conexão mais recente é considerada;
@@ -1158,7 +1173,7 @@ func execBytecode(bytecodeFile string, opts *Options) error {
 		}
 	}
 	_, err = v.Run()
-	return err
+	return fimNormal(err)
 }
 
 func buildStandalone(sourceFile, outputFile string, opts *Options) error {
@@ -1273,6 +1288,8 @@ Commands:
   build     Compile to a standalone desktop executable (Fyne) with embedded
             bytecode (use -o for output; run from within the repo or set
             ADVPP_SRC so the stub can find a checkout of this module)
+  rpc       RPC server for RpcConnect/CallProc from another X-Polio
+            (rpc <src|dir> [--port 1234] [--addr 127.0.0.1] --allow F1,F2)
   debug     Serve a Debug Adapter Protocol (DAP) session over stdio, for
             editor "Run and Debug" integration (breakpoints, step, locals)
   ast       Print the AST structure
@@ -1317,6 +1334,9 @@ Options:
                                 key agreement X25519MLKEM768 over TLS 1.3
   --tls-key <path>              serve: private key for --tls-cert
                                 (both flags are required together)
+  --webapp-so <path>            serve: render screens in the SmartClient
+                                WebApp front-end read from this webapp.so
+                                (the user's own TOTVS install)
   -w, --watch                   Web mode: recompile on source change and
                                 reload browser sessions (hot reload)
   --gui                         build: mark the program as a desktop app.
@@ -1378,8 +1398,16 @@ Examples:
 // separados.
 func executaPrograma(v *vm.VM, main string) error {
 	if _, err := v.Run(); err != nil || main == "" {
-		return err
+		return fimNormal(err)
 	}
 	_, err := v.RunFunction(main, nil)
+	return fimNormal(err)
+}
+
+// fimNormal: __Quit() encerra o programa sem erro (código de saída 0).
+func fimNormal(err error) error {
+	if errors.Is(err, vm.ErrQuit) {
+		return nil
+	}
 	return err
 }

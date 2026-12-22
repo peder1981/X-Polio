@@ -376,14 +376,15 @@ func TestXmlParserExemploTDN(t *testing.T) {
 	if !ok || realname.Val != "NomeCliente" {
 		t.Errorf("REALNAME = %v, quer 'NomeCliente'", nome.Props["REALNAME"])
 	}
-	// Itens repetidos (<Item> aparece 2x) devem cair em ARRAYNODES, não em _ITEM escalar.
+	// Itens repetidos (<Item> aparece 2x) viram um array na propriedade _ITEM
+	// (medido no Protheus: ValType(oX:_PEDIDO:_ITENS:_ITEM) == "A").
 	itens, ok := pedido.Props["_ITENS"].(*advplrt.ObjectValue)
 	if !ok {
 		t.Fatalf("oXml:_PEDIDO:_ITENS ausente")
 	}
-	arr, ok := itens.Props["ARRAYNODES"].(*advplrt.ArrayValue)
+	arr, ok := itens.Props["_ITEM"].(*advplrt.ArrayValue)
 	if !ok || len(arr.Elements) != 2 {
-		t.Errorf("ARRAYNODES = %v, quer array com 2 elementos (Item repetido)", itens.Props["ARRAYNODES"])
+		t.Errorf("_ITEM = %v, quer array com 2 elementos (Item repetido)", itens.Props["_ITEM"])
 	}
 }
 

@@ -2,6 +2,346 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.3.0] — 2026-12-22
+
+Compatibilidade Protheus, leva 4. O comportamento foi medido rodando cada
+função no Protheus real (build 7.00.210324P, em container Docker).
+
+### Added
+- **Dicionário:** `FWVetByDic` (ordena pelo `X3_ORDEM`; campo fora do SX3,
+  inclusive em minúscula, vai para o fim), `ChkFile` (não muda a área atual;
+  com novo alias, abre e seleciona), `AliasInDic`, `FWSX3Util`
+  (`GetFieldType`, `GetFieldStruct`, `GetDescription`, `GetAllFields`,
+  `GetListFieldsStruct`) e `GetAdvFVal` (sem achar, devolve o campo em branco
+  e ignora o valor padrão, como o Protheus; alias, ordem e registro voltam).
+- **Usuários:** `PswOrder`, `PswSeek` (ordem 1 pelo ID, 2 pelo login) e
+  `PswRet` (`{aUser(26), aCfg(13), aMenus(99), aExtra(4)}`) lendo
+  `SYS_USR`, `SYS_USR_GROUPS`, `SYS_USR_MODULE` e `SYS_USR_VINCFUNC`;
+  `SetModulo` (`cModulo`/`nModulo` com a numeração do Protheus 12).
+- **Moeda:** `xMoeda` (valor × taxa de origem ÷ taxa de destino, truncado nas
+  casas decimais; taxa zero ou sem cotação dá 0) e `RecMoeda`, pelo `SM2`;
+  `Rastro` (`MV_RASTRO` e `B1_RASTRO`).
+- **Empresa:** `OpenSM0`/`OpenSM0Excl` (SM0 ou `SYS_COMPANY`),
+  `FWGrpCompany` e `FWSM0Util():GetSM0Data`.
+- **Browses:** controle de grade no `MSDIALOG` (web, terminal e Fyne), com
+  marca, legenda e linha escolhida. Usam a grade: `MsSelect` (dentro do
+  diálogo), `MBrowse` e `MarkBrow` (janela com os botões do `aRotina`, que
+  recebem `cAlias, nReg, nOpc`, com `INCLUI`/`ALTERA`), `FWMarkBrowse` e
+  `FWBrowse` (alias, query ou array; `FWBrwColumn`, `AddLegend`,
+  `SetFilterDefault`, `SetMenuDef`, `SetOwner`, `Mark`, `IsMark`, `AllMark`)
+  e `BrwLegenda`.
+- **Outras:** `GetMark` (marca de 2 caracteres, sem repetir entre processos),
+  `FWJsonDeserialize`, `FWFileReader` (linhas separadas por CRLF, como o
+  Protheus), `GdDeleted`, `SimpleLock`, `FWLogMsg` (linha estruturada no log
+  do X-Polio), `PutSX1` (cria o SX1 se faltar; não altera pergunta
+  existente), `ApMsgYesNo`, `FWAlertYesNo`, `LjMsgRun`, `FWGetDialogSize`,
+  `CursorWait`/`CursorArrow` e `GetWSCError`.
+
+### Fixed
+- `FWAliasInDic` devolvia sempre `.F.`; agora consulta o SX2.
+- `UsrRetName`/`UsrFullName`/`UsrRetMail` devolviam `"USER"`/vazio; agora
+  leem o cadastro de usuários.
+- `MarkBrow` não fazia nada.
+
+### Limitações conhecidas
+- `RpcConnect` (RPC entre AppServers Protheus) não existe no X-Polio: devolve
+  `Nil`, o retorno de conexão recusada.
+- `PswRet`: `aUser[11]` (superiores) vem vazio, e `aCfg` traz os valores
+  padrão medidos (horários livres, spool, driver), menos os acessos
+  (`aCfg[5]`), que vêm do `SYS_USR_ACCESS`. `PswSeek(x, .F.)` busca no
+  `SYS_GRP_GROUP`.
+- `Rastro` com `MV_RASTRO = "S"` e `RecMoeda` da moeda 1 não foram medidos
+  no Protheus (a base de teste não tinha esses dados).
+- A grade carrega até 5000 linhas. Edição na célula (`FWBrwColumn:SetEdit`)
+  e os ajustes de aparência do framework são ignorados.
+- `FWLogMsg` grava no log do X-Polio (`ADVPP_LOG`; padrão
+  `x-polio/advpp.log` na pasta de cache do usuário, só leitura do dono), não
+  no console: o AppServer padrão também não escreve nada no console.
+- `xMoeda` sem casas decimais usa as da moeda de destino (`MV_CENT`,
+  `MV_CENT2`...), ou 2.
+- `GetMark` disputando o mesmo número com outro processo dentro de
+  `Begin Transaction` no Postgres invalida a transação (caso raro).
+
+### Leva 5 — Added
+Comportamento medido no Protheus real (build 7.00.210324P, Docker) onde
+indicado.
+- **Datas e texto:** `MesExtenso` (também com caractere, grafia "Marco"),
+  `MesAno`, `FirstDay`, `LastDate`, `DaySum`/`DaySub`, `MonthSum`/`MonthSub`
+  e `YearSum`/`YearSub` (ajustam ao último dia do mês), `DateDiffDay`,
+  `DateDiffMonth` (meses de calendário), `DateDiffYear` (anos completos),
+  `Extenso` (regras de "E" e vírgula, milhão/bilhão "DE REAIS", zero e
+  negativo devolvem vazio, moeda 2 em dólares), `Modulo11` (pesos opcionais;
+  letra devolve `.F.`), `MsDate`, `AlwaysTrue`/`AlwaysFalse`, `Transf`,
+  `Replic`.
+- **Dicionário e filial:** `AvSX3` (17 posições; campo inexistente com
+  "#Erro"), `X3Titulo`, `X3Descric`, `X3Uso` (pelo `X3_USADO` de 120
+  posições), `X5Descri`, `Tabela`, `MsDecimais`, `FWSizeFilial`, `FWCodEmp`,
+  `FWFilial`, `FWFilialName`, `Contar`, `SqlOrder`, `SaveOrd`/`RestOrd`,
+  `DbClearFil`, `MsGoto`.
+- **Utilitários:** `FWJsonSerialize` (data como `Date(<ms>)` da meia-noite
+  UTC), `FWMakeDir`, `MontaDir`, `FWFilExist`, `MsFCreate`, `GetRemoteType`,
+  `GetVersao`, `ExistFunc`, `LastKey`, `ApMsgInfo`/`ApMsgAlert`/`ApMsgStop`,
+  `MsgNoYes`, `GetUserInfo`, `FWWriteProfString`/`FWGetProfString`,
+  `DescFun`, `ConvUm`.
+- **Tela:** `MsGetDados` (sobre `aHeader`/`aCols`, `LinhaOk`/`TudoOk`),
+  `FWDialogModal`, `FWLayer`, `TWBrowse`/`TCBrowse`, `GetWndDefault`,
+  `SysRefresh`, `MsProcTxt`, `FilBrowse`/`EndFilBrw`, `GetDRefresh`.
+- **Impressão:** `Impr`, `AvalImp`, `ReadDriver`, `__PrtThinLine`; etiquetas
+  Zebra `MSCBPrinter`, `MSCBBegin`, `MSCBSay`, `MSCBSayBar`, `MSCBBox`,
+  `MSCBLineH`/`V`, `MSCBEnd`, `MSCBClosePrinter` (gera ZPL em arquivo de
+  spool); Word `OLE_CreateLink`, `OLE_NewFile`, `OLE_SetDocumentVar`,
+  `OLE_UpdateFields`, `OLE_SaveAsFile`, `OLE_PrintFile`, `OLE_CloseFile`,
+  `OLE_CloseLink` sobre modelos `.docx`/`.dotx`, sem precisar do Word.
+- **Motor:** `LockByName`/`UnLockByName` (por processo, como o AppServer;
+  soltas no fim da execução), `MultLock`, `MSMM` (memo no `SYP`) e
+  `GetSX8Num`.
+- **DBAccess:** consultas com parâmetros (bind no servidor, ou literais
+  escapados quando o driver não aceita bind) e o protocolo `webapp`
+  (`advplc serve`), vindos da sessão do bridge `dbapi.so`.
+
+### Leva 5 — Limitações conhecidas
+- `MSMM`: a quebra de linha é gravada como `\13\10` no `YP_TEXTO`
+  (convenção não medida); uma sequência de espaços maior que o pedaço perde
+  os espaços do fim do pedaço.
+- `MSCB*` grava o ZPL em arquivo; o envio direto à impressora (porta ou
+  rede) não existe. `OLE_*` não aceita `.dot` binário (Word 97-2003) nem
+  macros.
+- `X3Uso` não considera o uso por módulo (`nModulo`).
+- `GetUserInfo` devolve só a execução atual.
+- Não medidos: posições 8, 10 a 16 do `AvSX3`, `FWFilialName` com tipo
+  diferente de 2, `GetRemoteType` com interface (5), `GetVersao` completo.
+
+### Leva 6 — Added
+Comportamento medido no Protheus real (build 7.00.210324P, Docker) onde
+indicado.
+- **Nomes de função:** User Function (só com `U_`) e funções do programa
+  valem pelos 10 primeiros caracteres, como no RPO do Protheus, sem capturar
+  a chamada a uma função interna de nome exato; aceita as abreviações de
+  funções internas que o Protheus aceita (`SPAC`, `STRZ`, `UPPE`, `RECN`,
+  `TRAN`, `REPLI`, `SUBS`, `DBSELECTAR`...).
+- **Erros:** função inexistente gera o erro capturável do Protheus
+  (`InterFunctionCall: cannot find function X in AppMap`), também dentro de
+  macro. `Recover Using` recebe o valor do `Break(x)`; `ErrorBlock` é por
+  processo e é chamado antes do `Recover`/`Catch`.
+- **Ponte com o Protheus:** função que o X-Polio não tem é executada no
+  Protheus quando `ADVPP_PROTHEUS_REST` aponta o REST do AppServer
+  (`ADVPP_PROTHEUS_USER`/`ADVPP_PROTHEUS_PASS` para Basic auth). O serviço do
+  lado Protheus está em `tools/protheus-ponte/XPOLIOPONTE.tlpp` e só executa
+  as funções listadas na chave `XPOLIOPONTE` da seção do ambiente no
+  `appserver.ini` (sem a chave, recusa tudo). Texto,
+  número, lógico, data e array vão e voltam; bloco de código e objeto não.
+- **RPC entre servidores:** `RpcConnect(cServer, nPort, cEnv, cEmp, cFil)`
+  devolve o objeto `TRPC` (`CallProc`, `CallProcEx`, `StartJob`,
+  `SetTimeout`, `Disconnect`) e `RpcDisconnect` fecha a conexão, com o
+  comportamento medido no AppServer 20.3.2.14: erro na função remota
+  devolve Nil e derruba a conexão; servidor, porta ou ambiente inválidos
+  fazem `RpcConnect` devolver Nil. Contra um Protheus a chamada vai pela
+  ponte `XPOLIOPONTE`, com a empresa/filial da conexão
+  (`ADVPP_RPC_MAP="host:porta=urlDoREST"`); contra outro X-Polio, pelo novo
+  comando `advplc rpc <fonte|pasta> [--port 1234] [--addr 127.0.0.1]
+  --allow F1,F2`, que exige a lista de funções permitidas e aceita
+  `ADVPP_RPC_USER`/`ADVPP_RPC_PASS` e `--tls-cert`/`--tls-key`.
+- **Convivência com o Protheus:** com `ADVPP_LICENSE_SERVER=host:porta` (e
+  `PROTHEUS_ENVIRONMENT`), `LockByName`/`UnLockByName` e
+  `GetSXENum`/`GetSX8Num`/`ConfirmSX8`/`RollBackSX8` usam o License Server,
+  como o Protheus na configuração padrão: as travas se bloqueiam e os números
+  não se repetem entre X-Polio e Protheus em paralelo.
+- **Sintaxe:** `ALIAS->(campo) := v` e `ALIAS->(&cCampo) := v`, `PREPARE
+  ENVIRONMENT ... USER ... PASSWORD`, abreviação de comando a 4 letras,
+  `. And.` com espaço, `User Web Function`, `class X from Object`, nome que
+  começa com dígito, função TLPP com nome qualificado, `TRY EXCEPTION`,
+  `DEFAULT ::a[n]:b := x`, macro com texto colado (`&cVar.TEXTO`), item
+  vazio em codeblock e cláusulas vazias de `@`.
+- **Banco e áreas:** `FieldGet`/`FieldPut`/`FieldName`/`Used` (eram stubs),
+  `GetArea`/`RestArea` com ordem e registro, `Select`/`Alias(n)` com número
+  de área, `DbCloseArea` fecha de fato, `xFilial`/`FWxFilial` pelo modo de
+  compartilhamento do SX2 e o leiaute do SM0, `FWModeAccess`,
+  `SaveArea1`/`RestArea1`, `RetOrder`, `TCInternal`, `ChkVazio`,
+  `FieldBlock`/`FieldWBlock`, `__DbZap`, `__DbPack`, `InTransaction`,
+  classes `FWExecStatement` e `FWPreparedStatement` (SQL final igual ao do
+  Protheus).
+- **Dicionário:** `RetSX3Box`, `CalcFieldSize`, `FWTamSX3`, `TamSXG`,
+  `X3Obrigat`, `X3Usado`, `ExisteSX6`, `ExistTrigger`, `GdMontaHeader`,
+  `GdMontaCols`, `RunTrigger`, `FWSX1Util`, `FWSX2Util`, `FWSX6Util`,
+  `FWGetSX5`, `FWX3Titulo`, `FWX2Unico` e outras.
+- **Pilha e ambiente:** `ProcName`/`ProcLine`, `Set(n[,x])` com estado,
+  `MakeDir`, `FreeObj`/`FWFreeObj`/`FWFreeArray`/`FWFreeVar`, `MemVarBlock`,
+  `_SetNamedPrvt`/`_SetOwnerPrvt`.
+- **Texto, usuário e sistema:** funções dos grupos texto e usuário,
+  `GlbLock`/`GlbUnlock`/`ClearGlbValue`, `WaitRunSrv` (sem shell),
+  perfil (`OpenProfile`, `RetProfDef`...), `Formula`, `WsClassNew`,
+  `ExistIni`, `__TimeSub`, `TCConType`.
+- **XML:** `XmlParser`/`XmlParserFile` como o Protheus (atributos como
+  `_NOME`, nós repetidos em array, mensagens de erro por referência),
+  `XmlNode2Arr`, `XmlSaveStr`, `XmlChildCount`/`XmlGetChild`/`XmlChildEx`,
+  classe `TXMLManager`.
+- **E-mail e workflow:** `MailSmtpOn`/`MailAuth`/`MailSend`/`MailGetErr`/
+  `MailSmtpOff` com SMTP real (TLS e STARTTLS), comandos `CONNECT SMTP
+  SERVER`, `SEND MAIL`, `GET MAIL ERROR`, `DISCONNECT SMTP SERVER`, classe
+  `TMailManager` e `TMailMessage:Send`, `FTPConnect` e afins, `WFLoadFile`,
+  `WFSaveFile`, `WFNotifyAdmin`, classes `TWFProcess`, `TWFHtml` e
+  `TNewProcess`.
+- **Telas:** `MsGetDados`, `MsGetDB`, `MsMGet`, `Enchoice` e `@ MSGET`
+  gravam o digitado em `M->CAMPO`, no `aCols` e no campo da tabela, com
+  validação de campo e de linha e gatilhos; `AxInclui`/`AxAltera`/
+  `AxVisual`/`AxDeleta`, `Modelo2`/`Modelo3`, `MsBar` (CODE128 e CODE39),
+  `ApMsgNoYes`/`FWAlertYesNo` e afins, e classes visuais (`TBtnBmp2`,
+  `TMeter`, `FWLegend`, `DbTree`...).
+- **Impressão:** `TRPosition` (posiciona a tabela a cada linha do
+  `TReport`), `TRepInUse`, `SetPgEject`, `_PROW`/`_PCOL`/`_DEVPOS`,
+  `PrintOut`, `IsPrinter`, `FWPrinterXlsx`.
+
+- **Datas e SET:** estado de data por processo. `SET CENTURY`, `SET DATE`,
+  `SET DATE FORMAT`, `SET EPOCH`, `SET DELETED/EXACT/SOFTSEEK/FIXED/DECIMALS`,
+  `__SetCentury` e `Set(4)`/`Set(5)` mudam `DToC`, `CToD`, `Transform`,
+  `cValToChar` e `AllToChar`. Constantes `_SET_*` sem include (como no
+  Protheus) e `#include "set.ch"` embutido. `SToD` inválido dá data vazia.
+- **FreeObj sem `@`:** `FreeObj(x)` deixa a variável Nil; `FWFreeArray` e
+  `FWFreeVar` também, quando é array.
+- **Blocos de código:** `ProcName` e `GetCBSource` dentro de bloco devolvem
+  o texto do bloco como o Protheus remonta; `AEval` roda o bloco no mesmo
+  processo (erro do bloco chega a quem chamou).
+- **ap5mail.ch:** variante `IN SERVER oRpcSrv` e comandos POP (`CONNECT POP
+  SERVER`, `POP MESSAGE COUNT`, `RECEIVE MAIL MESSAGE`).
+- **POP3:** `MailPopOn`, `MailPopOff`, `PopMsgCount`, `MailReceive` e as
+  variantes `_PopMsgCount`/`_MailReceive` com POP3 real (porta 995 com TLS),
+  anexos gravados em `cPath` com nome saneado.
+- **Convivência:** queda da sessão com o License Server invalida as travas
+  do X-Polio e avisa quem as segurava (erro capturável uma vez);
+  `GetSXENum` e `LockByName` não são repetidos depois de reconectar.
+  `LockByName` local segue os padrões medidos (lEmpresa `.T.`, lFilial
+  `.F.`, nome com a caixa preservada).
+
+### Leva 6b — Added
+- **Operadores aritméticos do Protheus** (medidos em 294 combinações de
+  tipo de `+ - * / % ^` no AppServer 20.3.2.14). Valem depois do
+  `RpcSetEnv(cEmp, cFil)` (ambiente Protheus) ou com `#pragma OPERADORES
+  PROTHEUS`: data + data soma os números de dia, data vazia vale 0
+  (vazia + 5 = 04/01/1900), texto − texto leva os espaços do fim do 1º para
+  o fim do resultado, valor − Nil = Nil e tipo misturado é erro "type
+  mismatch on <op>". `#pragma OPERADORES XPOLIO` fixa a aritmética antiga.
+- **`CallProc` de função embutida do compilador** como no Protheus: `Len`,
+  `SubStr`, `Subs`, `Upper`, `Lower`, `AllTrim`, `Trim`, `LTrim`, `RTrim`,
+  `Round`, `StrZero` e `Val` devolvem Nil sem executar e a conexão segue;
+  `PCount` derruba a conexão; sem `ErrorBlock` próprio o programa aborta
+  com `RPCERROR ... Invalid function call : <nome>`. `#pragma CALLPROC
+  EXECUTA` executa essas funções no resto do fonte.
+- **Sistema:** `SPF_*` (em memória), `SysErrorBlock`, `__Quit` (encerra o
+  programa com código de saída 0), `JobInfo`, `__DbApp`.
+- **Dicionário e segurança:** `PswEncript` (byte a byte como o Protheus),
+  `PswAdmin`, `FWFilName`, `SIXDescricao`, `X1Pergunt`, `AConfig`,
+  `ThisMark`, `ThisInv`, `__Ap5NoMV`, `EasyEntryPoint`, `FWLoadBrw`,
+  `FWHasMVC`, `Zero`, `ValidAll`, `MsgDbg`, `SetAPilha`, `GetMarkBrow`,
+  `MakeAdvplExpr`, `Ap5GetHelp`.
+- **Impressão e portas:** `CRWNewFile`/`CRWNewFileE`/`CRWPreview`/
+  `CRWCloseFile`, `MSCBWrite`, `MSCBGrafic`, `MSCBLoadGrf`, `MSCBInfoEti`,
+  `CBOpenPort`/`CBWritePort`/`CBClosePort`, `MSOpenPort`/`MSRead`/
+  `MSClosePort`, `FReadLn`, `MsDocPath`, `ImpTerm`, `OLE_OpenFile`,
+  `RDListBox`.
+- **Texto e datas:** `Str2Array` e `Array2Str` no formato binário do
+  Protheus, `FmtLin`, `Last_Day`, `Ano`, `Hrs2Min`, `Min2Hrs`, `DecTime`,
+  `DifPeriodo`, `DiaExtenso`, `GravaData`, `Tira1`, `PicPes`, `RetPessoa`,
+  `SepExt`, `FWTimeUF`, `DateWorkDay` e `DateNoWorkDay` (feriados da tabela
+  63 do SX5).
+- **Workflow e portal:** `TWFProcess` com o número de processo e o ID de
+  `Start` no formato do Protheus, `WFSendMail`, `WFPrepEnv`, `WFSalvaID`,
+  `WFForceDir`, `WFTokenChar`, `WFReturn`, `WFMessenger`, `WFKillProcess`,
+  `FWWFFluig`, `HTMLDefault`, `RedirPage`, `HTMLProcID`, `TCFRetDirImg`,
+  `RetLogoEmp`, `WSAutoOpc`, `WSProcH`, `WSQueryAdd`, `WSCTimeOut`,
+  `WSChangeModule`, `WSChgURL`, `UserFields`, `PutUserFields`,
+  `ExecInPage`, `PWSHTMLAlert`, `W_PWSF130Cpy`, `GridHeader`,
+  `GridLinesEx`, a classe `FwMarkTimer`, `EventInsert`, `GPProcRegua` e
+  `GPIncProc`.
+
+### Leva 6b — Fixed
+- Métodos de `PoStepper`, `PoAccordion`, `PoCarousel` e dos componentes de
+  ações, navegação, páginas, exibição e moldura do PoUI deixavam um valor a
+  mais na pilha a cada chamada: `"G=" + cValToChar(o:GetStep())` somava
+  número com texto.
+- `TWebEngine():New()` sem URL deixava `cUrl`/`cLang` Nil em vez de `""`.
+- `advplc run` com `__Quit()` saía com erro; agora sai com código 0.
+
+### Leva 6 — Mudanças de comportamento
+- **`Array2Str`** passa a gerar o formato binário do Protheus (cabeçalho e
+  tamanhos de 4 bytes) e, para argumento que não é array, a string `"U"`.
+- **`TWFProcess:Start`** devolve o ID de 20 posições do Protheus; antes
+  devolvia `000001`, reiniciando a cada processo.
+- **Datas com ambiente:** depois de `RpcSetEnv(cEmp, cFil)` ou `PREPARE
+  ENVIRONMENT`, `DToC` sai com ano de 2 dígitos (`dd/mm/yy`), como no job
+  do Protheus. Sem ambiente (e com `RpcSetEnv(cFilial)` de um argumento)
+  continua `dd/mm/yyyy`.
+- **`RpcSetEnv(cEmp, cFil)`** (forma do Protheus) devolve `.T.` e preenche
+  `cEmpAnt`, `cFilAnt` e `cNumEmp`; antes devolvia `.F.` (só a forma
+  `RpcSetEnv(cFilial)` de 6 posições era aceita, e continua igual).
+  `FWCodFil` devolve `cFilAnt` quando o ambiente foi aberto assim.
+- **`xFilial`/`FWxFilial`** devolvem a filial pelo tamanho do SM0 (2
+  posições no padrão) e pelo modo do SX2; antes `xFilial` devolvia `""` e
+  `FWxFilial` 6 espaços. Em base SQLite gravada com a versão anterior,
+  comparações com `= xFilial(...)` podem deixar de achar linhas: regrave o
+  campo de filial (`UPDATE <tabela> SET <X>_FILIAL = <novo valor>`).
+- **Erro dentro de macro** passa a interromper o programa (antes virava Nil
+  em silêncio), como no Protheus.
+- **Comandos de e-mail** (`SEND MAIL` etc.) passam a enviar de verdade; antes
+  eram ignorados. Ambiente de teste com fonte de produção manda e-mail real.
+- **`__DbZap`/`__DbPack`** exigem a área aberta com `DbUseArea(..., .F.)`
+  (exclusiva); com área compartilhada dão erro e não apagam nada.
+- **`#xcommand`/`#xtranslate`** não aceitam mais abreviação de 4 letras.
+- **E-mail e FTP** recusam CR/LF em endereços, assunto, nome de anexo e
+  argumentos de comando.
+
+### Leva 6 — Limitações conhecidas
+- A ponte chama a função no Protheus sem o contexto de quem chama:
+  variáveis `Private`, `aCols` e a área corrente do X-Polio não vão junto.
+- Convivência pelo DBAccess (Protheus com `LEGACYLOCKBYNAME=0` e
+  `LEGACYAUTONUM=0`) não é usada; o bridge tem os comandos, mas neste build
+  do Protheus o `RpcSetEnv` em job falha nesse modo.
+- `XmlSaveStr` escreve os atributos na ordem do documento; o Protheus usa a
+  ordem de hash do nome.
+- Não medidos no Protheus (seguem a documentação ou o uso): retornos das
+  telas `Ax*`, medidas do `MsBar`, erro em job das classes visuais, o
+  formato do ID de `TWFProcess:Start`, `FInfo` posições 12 e 15 a 29.
+- POP3 (`MailPopOn`, `PopMsgCount`, `MailReceive`, `MailPopOff`): medido no
+  Protheus só sem servidor (retornos e mensagens de `MailGetErr`); formato
+  de remetente, corpo e `aFiles` (`{caminho, tamanho}`) com servidor não foi
+  medido. O X-Polio aceita `host:porta`, que o Protheus recusa.
+- Macro não enxerga variáveis `Local`: `&("FreeObj(oLocal)")` não zera a
+  variável.
+- `l6cache` do `xFilial`: gravação no SX2/SM0 por caminho que não seja
+  `TCSqlExec`/`MsUnlock` só é percebida na troca de empresa/filial.
+- Escape de texto em `FWPreparedStatement`/`%Exp%` dobra só as aspas
+  simples, como o Protheus: no MySQL sem `NO_BACKSLASH_ESCAPES`, `\` no
+  valor abre brecha de injeção.
+- RPC: `CreateRPCConn` e os comandos `CREATE RPCCONN`/`CALLPROC IN` não
+  existem no RPO medido; `TRPC():New()` exige argumentos que não foram
+  medidos; `CallProc("TYPE")` derruba o processo no Protheus e não foi
+  reproduzido. O protocolo binário do AppServer não é falado: um Protheus
+  só é alcançado pela ponte.
+- Fora do ambiente Protheus (sem `RpcSetEnv(cEmp, cFil)`), `1 + "a"`
+  continua concatenando e `"1000" - "1000"` continua dando 0, como sempre
+  no X-Polio; `#pragma OPERADORES PROTHEUS` aplica a regra do Protheus.
+- Não implementadas: `ApOleClient` real, `MPUserAccount`, `FWTableAtt`,
+  `SQLToTrb`, `NxtSX5Nota`, `GetFilRecnos`, `X31UpdTable`, `ConPad1`,
+  `FWI18NLang`, `GetUsrCode`, `GetUserFor`, `FWCalcStruct`, `FWAuthAdmin`,
+  `FWExecModalView`, `WriteNewProf`, `Condicao`, `FWCutOff`, `IsMoney`,
+  `FWPrintSetup` e `TAvPrinter` (as duas últimas não existem no RPO
+  medido).
+- `#pragma OPERADORES` vale para o arquivo inteiro e só no nível do
+  arquivo (fora das funções); macro `&` compilada em execução não herda o
+  modo do fonte que a chama (segue o ambiente: Protheus depois do
+  `RpcSetEnv(cEmp, cFil)`). `#pragma CALLPROC EXECUTA` reescreve o texto
+  `:CallProc(` também dentro de strings, comentários e `::CallProc(` de
+  classe própria, e um `#pragma CALLPROC PROTHEUS` posterior não o desfaz.
+- `TRPC:StartJob(..., .F.)` não espera o envio: se o programa termina logo
+  depois, o job pode não chegar ao servidor.
+- Leva 6b, não medidos no Protheus: `MSOpenPort`/`MSClosePort`/`MSRead`
+  (seguem o uso); `Array2Str` com encriptação (2º argumento `.T.` é
+  ignorado); `GridHeader`/`GridLinesEx` e `EventInsert` dentro de requisição
+  (só erros e saída vazia); prefixo de data do ID de `TWFProcess:Start`
+  (o X-Polio usa ano, mês e dia em hexadecimal; o Protheus mediu outro
+  valor no último campo); `Last_Day` de data em branco usa o mês corrente;
+  `WFPrepEnv` não valida a empresa; os `#define FW_EV_*` exigem o
+  `FWEVENTVIEWCONSTS.CH` no caminho de includes.
+
 ## [6.2.0] - 2026-12-21
 
 Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.

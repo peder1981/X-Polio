@@ -187,7 +187,6 @@ func (v *VM) po3bDispMethod(c *poComp, method string, args []advplrt.Value) (boo
 			return false, advplrt.Nil, nil
 		}
 	}
-	v.push(ret)
 	return true, ret, nil
 }
 

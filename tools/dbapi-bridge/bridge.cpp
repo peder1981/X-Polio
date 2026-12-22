@@ -40,7 +40,18 @@
 //   push   = u8 tag(0x82 ROW / 0x83 COLS / 0x84 DONE) + payload próprio
 //
 // opcodes req: 1 CONNECT, 2 QUERY, 3 FETCH, 4 EXEC, 5 CLOSEWA,
-//              6 DISCONNECT, 7 PING, 8 WACMD (workarea remota)
+//              6 DISCONNECT, 7 PING, 8 WACMD (workarea remota),
+//              9 PQUERY (SqlPrepare + SqlBind)
+//
+// CONNECT -> OK [connID, rcSetApiVersion]  (rc "" se o dbapi.so não tem
+//            SetApiVersion — builds < 26.1; server < 26.1 devolve -52)
+// PQUERY fields: [connID, sql com '?', descritores, dados] -> COLS + OK [wa]
+//   descritores = "T/SSS/D/"* + "*" (8 bytes cada; T = A texto/data,
+//   F double LE, L byte, X NULL); dados = valores empacotados na mesma
+//   ordem (formato do AppServer em TCStmtQry, ver tTOPClient::SendParams).
+//   Driver sem prepare (Postgres: tDBConnection::PrepareStmt é stub, -19)
+//   -> ERR "bind-unsupported: ..." — o lado Go cai para literais.
+//   CLOSEWA numa wa de PQUERY chama SqlFree.
 //
 // WACMD fields: [connID, cmd, p1, p2]
 //   open      p1=file            -> OK [wa]
@@ -66,6 +77,10 @@
 //   commit    -                  -> OK [rc]
 //   rollback  -                  -> OK [rc]
 //   lock      p1=wa p2=recno     -> OK [rc]
+//
+// Campos 'M' (memo) na workarea remota NÃO estão no record buffer (lá há
+// só a referência do blob): field/fieldn leem via Blob_Read e
+// setfield/setfieldn gravam via Blob_Write (persiste no update/write).
 //   unlock    p1=wa p2=recno     -> OK [rc]
 //
 // ATENCAO semantica dbapi: GetFieldN/GetField devolvem char* para dentro
@@ -111,39 +126,54 @@
 #endif
 
 // ---------- tipos de função do dbapi.so ----------
-typedef void* (*GetTopConnFn)(int type, short prefPort);
-typedef int   (*ConnectFn)(void* self, const char* server, char* env, char* user, short port, int locktype);
-typedef int   (*IsConnFn)(void* self);
-typedef int   (*QueryFn)(void* self, char* sql, char* alias);
-typedef int   (*ExecFn)(void* self, char* sql, int a, unsigned char b);
-typedef int   (*GoTopFn)(void* self, short wa);
-typedef int   (*BoolWaFn)(void* self, short wa);          // Eof/Bof
+// Tipos conferidos contra o DWARF do build debug 26.1.0.1 (topapi.hpp):
+// msint16 = short, msboolean = unsigned char, msrecno = long long,
+// H_File = short. O retorno PRECISA ser short/uchar: o callee só garante
+// AX/AL (OpenFile devolve com movzwl, então -1 chegava como 65535 em int).
+typedef void* (*GetTopConnFn)(short type, short prefPort);
+typedef short (*ConnectFn)(void* self, const char* server, char* env, char* user, short port, int locktype);
+typedef unsigned char (*IsConnFn)(void* self);
+typedef short (*QueryFn)(void* self, char* sql, char* alias);
+typedef short (*ExecFn)(void* self, char* sql, int a, unsigned char b);
+typedef short (*GoTopFn)(void* self, short wa);
+typedef short (*BoolWaFn)(void* self, short wa);          // Eof/Bof
 typedef long long (*RecNoFn)(void* self, short wa);
 typedef long long (*RecCountFn)(void* self, short wa);
-typedef int   (*ColCountFn)(void* self, short wa);
+typedef short (*ColCountFn)(void* self, short wa);
 typedef char* (*FieldNFn)(void* self, short wa, short fld);
-typedef int   (*FieldDescFn)(void* self, short wa, short fld, char* name, char* type, short* a, short* b, short* c);
-typedef int   (*SkipFn)(void* self, short wa, int n);
-typedef int   (*CloseWaFn)(void* self, short wa);
-typedef int   (*GetErrFn)(void* self, char* buf, short len);
+typedef short (*FieldDescFn)(void* self, short wa, short fld, char* name, char* type, short* a, short* b, short* c);
+typedef short (*SkipFn)(void* self, short wa, int n);
+typedef short (*CloseWaFn)(void* self, short wa);
+typedef short (*GetErrFn)(void* self, char* buf, short len);
 typedef void  (*ReleaseFn)(void* self);
-typedef int   (*OpenFileFn)(void* self, char* file, unsigned char a, unsigned char b);
-typedef int   (*GoBottomFn)(void* self, short wa);
-typedef int   (*GoToFn)(void* self, short wa, long long recno, unsigned char flag);
+typedef short (*OpenFileFn)(void* self, char* file, unsigned char a, unsigned char b);
+typedef short (*GoBottomFn)(void* self, short wa);
+typedef short (*GoToFn)(void* self, short wa, long long recno, unsigned char flag);
 typedef char* (*FieldByNameFn)(void* self, short wa, const char* name);
-typedef int   (*FieldNSetFn)(void* self, short wa, short fld, const char* val);
-typedef int   (*FieldSetFn)(void* self, short wa, const char* name, const char* val);
-typedef int   (*UpdateFn)(void* self, short wa, long long recno);
-typedef int   (*WriteFn)(void* self, short wa);
-typedef int   (*DelRecFn)(void* self, short wa, long long recno);
-typedef int   (*NoArgFn)(void* self);
-typedef int   (*LockFn)(void* self, short wa, long long recno);
-typedef int   (*SetKeyFn)(void* self, short wa, short keynum);
-typedef int   (*SetKeyCFn)(void* self, short wa, const char* name);
-typedef int   (*Seek2Fn)(void* self, short wa, char* key, short len, unsigned char flag);
-typedef int   (*PackFn)(void* self, short wa);
-typedef int   (*KeyNamesFn)(void* self, short wa, char* buf);
-typedef int   (*WaFn)(void* self, short wa);   // FLock/FUnLock
+typedef short (*FieldNSetFn)(void* self, short wa, short fld, const char* val);
+typedef short (*FieldSetFn)(void* self, short wa, const char* name, const char* val);
+typedef short (*UpdateFn)(void* self, short wa, long long recno);
+typedef short (*WriteFn)(void* self, short wa);
+typedef short (*DelRecFn)(void* self, short wa, long long recno);
+typedef short (*NoArgFn)(void* self);
+typedef short (*LockFn)(void* self, short wa, long long recno);
+typedef short (*SetKeyFn)(void* self, short wa, short keynum);
+typedef short (*SetKeyCFn)(void* self, short wa, const char* name);
+typedef short (*Seek2Fn)(void* self, short wa, char* key, short len, unsigned char flag);
+typedef short (*PackFn)(void* self, short wa);
+typedef short (*KeyNamesFn)(void* self, short wa, char* buf);
+typedef short (*WaFn)(void* self, short wa);   // FLock/FUnLock
+typedef short (*SqlPrepareFn)(void* self, char* sql);                        // -> H_File
+typedef short (*SqlBindFn)(void* self, short file, char* fields, char* data);
+typedef short (*SqlFreeFn)(void* self, short file);
+typedef short (*BlobReadFn)(void* self, short file, short blobId, long long rrn, char* buf, int len);
+typedef short (*BlobWriteFn)(void* self, short file, short blobId, char* buf, int len);
+typedef short (*SetApiVersionFn)(void* who); // v40TC_SetApiVersion: manda a versão embutida no dbapi
+// funções internas do DBAccess (as mesmas que o AppServer usa para as LS_*
+// com LegacyLockByName=0 / LegacyAutoNum=0): InternalF(op, buf, len, max)
+// e Config("CMD=args", saida, tamanho).
+typedef short (*InternalFFn)(void* self, char op, char* buf, short len, short max);
+typedef short (*ConfigFn)(void* self, const char* cmd, char* out, short size);
 
 struct DbApi {
     void* h = nullptr;
@@ -187,6 +217,15 @@ struct DbApi {
     KeyNamesFn   GetKeyNames= nullptr;
     WaFn         FLock      = nullptr;
     WaFn         FUnLock    = nullptr;
+    // opcionais (ausência não é fatal — build antigo / feature do server)
+    SqlPrepareFn SqlPrepare = nullptr;
+    SqlBindFn    SqlBind    = nullptr;
+    SqlFreeFn    SqlFree    = nullptr;
+    BlobReadFn   BlobRead   = nullptr;
+    BlobWriteFn  BlobWrite  = nullptr;
+    SetApiVersionFn SetApiVersion = nullptr;
+    InternalFFn  InternalF  = nullptr;
+    ConfigFn     Config     = nullptr;
 };
 
 static DbApi g_api;
@@ -206,6 +245,9 @@ static int g_nextConn = 1;
 static std::map<int, void*> g_conns;   // connId -> tTOPClient*
 static std::map<int, std::vector<int>> g_fdConns; // fd -> connIds (cleanup no disconnect do socket)
 static std::mutex g_connsMu;
+// workareas abertas por PQUERY (fecham com SqlFree, não Close)
+static std::map<void*, std::vector<short>> g_prepared;
+static std::mutex g_preparedMu;
 
 static bool g_listSyms = false; // --symbols
 static int  g_missingSyms = 0;
@@ -296,6 +338,14 @@ static void* xsym(void* h, const char* n) {
     return p;
 }
 
+// osym: símbolo opcional — ausente não conta como falha
+static void* osym(void* h, const char* n) {
+    std::string how;
+    void* p = findSym(h, n, how);
+    if (g_listSyms) fprintf(stderr, "[bridge] %s %s (opcional)\n", p ? "ok" : "--", n);
+    return p;
+}
+
 static bool loadDbApi(const char* path) {
     void* h = openLib(path);
     if (!h) { fprintf(stderr, "[bridge] abrir %s: %s\n", path, libErr().c_str()); return false; }
@@ -343,6 +393,14 @@ static bool loadDbApi(const char* path) {
     g_api.GetKeyNames  = (KeyNamesFn)   xsym(h, "_ZN10tTOPClient11GetKeyNamesEsPc");
     g_api.FLock        = (WaFn)         xsym(h, "_ZN10tTOPClient5FLockEs");
     g_api.FUnLock      = (WaFn)         xsym(h, "_ZN10tTOPClient7FUnLockEs");
+    g_api.SqlPrepare   = (SqlPrepareFn) osym(h, "_ZN10tTOPClient10SqlPrepareEPc");
+    g_api.SqlBind      = (SqlBindFn)    osym(h, "_ZN10tTOPClient7SqlBindEsPcS0_");
+    g_api.SqlFree      = (SqlFreeFn)    osym(h, "_ZN10tTOPClient7SqlFreeEs");
+    g_api.BlobRead     = (BlobReadFn)   osym(h, "_ZN10tTOPClient9Blob_ReadEssxPci");
+    g_api.BlobWrite    = (BlobWriteFn)  osym(h, "_ZN10tTOPClient10Blob_WriteEssPci");
+    g_api.SetApiVersion= (SetApiVersionFn) osym(h, "v40TC_SetApiVersion");
+    g_api.InternalF    = (InternalFFn)  osym(h, "_ZN10tTOPClient9InternalFEcPcss");
+    g_api.Config       = (ConfigFn)     osym(h, "_ZN10tTOPClient6ConfigEPKcPcs");
     bool ok = g_api.GetTopConn && g_api.Connect && g_api.Query &&
               g_api.GetFieldN && g_api.Skip && g_api.Eof && g_api.Release;
     if (!ok) fprintf(stderr, "[bridge] símbolos obrigatórios ausentes\n");
@@ -482,6 +540,29 @@ static std::string decodeFieldVal(char* v, const ColDesc& d, bool& isNull) {
     return hexBytes(v, n);
 }
 
+// Memo: o record buffer só tem a referência; o conteúdo vem do
+// Blob_Read(wa, idx1, recno). O server 24.1/26.1 não tem ROP de
+// Blob_Length (chamar derruba a conexão), então lê com buffer que
+// dobra até caber. blobId é o índice 1-based da coluna — id errado
+// também derruba a conexão: só chamar para coluna tipo 'M'.
+static const int kMaxMemo = 16 * 1024 * 1024;
+static bool readMemo(void* cli, short wa, short idx1, std::string& out) {
+    long long rec = g_api.RecNo ? g_api.RecNo(cli, wa) : 0;
+    for (int cap = 64 * 1024; cap <= kMaxMemo; cap *= 4) {
+        std::vector<char> buf((size_t)cap + 1, 0);
+        if (g_api.BlobRead(cli, wa, idx1, rec, buf.data(), cap) != 0) return false;
+        size_t n = strnlen(buf.data(), (size_t)cap);
+        if (n < (size_t)cap) { out.assign(buf.data(), n); return true; }
+    }
+    return false;
+}
+// grava com o NUL final: memos gravados pelo Protheus terminam em \0
+static short writeMemo(void* cli, short wa, short idx1, const std::string& v) {
+    std::vector<char> buf(v.begin(), v.end());
+    buf.push_back('\0');
+    return g_api.BlobWrite(cli, wa, idx1, buf.data(), (int)buf.size());
+}
+
 // ---------- respostas ----------
 static std::string fieldStr(const std::vector<Field>& f, size_t i) {
     return (i < f.size() && !f[i].isNull) ? f[i].data : std::string();
@@ -540,8 +621,13 @@ static void handleConnect(Ctx& c, const std::vector<Field>& in) {
     int id;
     { std::lock_guard<std::mutex> lk(g_connsMu);
       id = g_nextConn++; g_conns[id] = cli; g_fdConns[c.fd].push_back(id); }
-    respond(c.fd, 0, okFields({std::to_string(id)}));
+    // build 26.1+: informa a versão da API ao server (OP_SETAPIVERSION).
+    // Server < 26.1 responde -52 e a conexão segue normal (verificado).
+    std::string apiRc = g_api.SetApiVersion ? std::to_string(g_api.SetApiVersion(cli)) : "";
+    respond(c.fd, 0, okFields({std::to_string(id), apiRc}));
 }
+
+static bool sendCols(int fd, void* cli, int wa);
 
 // QUERY: abre workarea, GoTop, devolve COLS + dispara FETCH implicito?
 // Nao: QUERY devolve header (wa,ncols,coldescs); FETCH pagina as rows.
@@ -556,7 +642,12 @@ static void handleQuery(Ctx& c, const std::vector<Field>& in) {
     free(sqlbuf);
     if (wa < 0) { respondErr(c.fd, "query: " + lastError(cli)); return; }
     if (g_api.GoTop) g_api.GoTop(cli, (short)wa);
+    if (!sendCols(c.fd, cli, wa)) return;
+    respond(c.fd, 0, okFields({std::to_string(wa)}));
+}
 
+// frame COLS (0x83): wa, ncols, e por coluna name/type/size/dec/flags
+static bool sendCols(int fd, void* cli, int wa) {
     int ncols = g_api.GetColCount ? g_api.GetColCount(cli, (short)wa) : 0;
     if (ncols < 0) ncols = 0;
     if (ncols > 512) ncols = 512;
@@ -577,9 +668,48 @@ static void handleQuery(Ctx& c, const std::vector<Field>& in) {
         putF(name); putF(type);
         putF(std::to_string(a)); putF(std::to_string(b)); putF(std::to_string(d));
     }
-    if (!sendFrame(c.fd, cols)) return;
-    // resposta terminal OK com wa
-    respond(c.fd, 0, okFields({std::to_string(wa)}));
+    return sendFrame(fd, cols);
+}
+
+// PQUERY: SqlPrepare + SqlBind; a wa resultante é o próprio handle do
+// prepare (SqlBind recebe a table def nele). Ver protocolo no topo.
+static void handlePQuery(Ctx& c, const std::vector<Field>& in) {
+    void* cli = connById(in);
+    if (!cli) { respondErr(c.fd, "pquery: conexao invalida"); return; }
+    if (!g_api.SqlPrepare || !g_api.SqlBind || !g_api.SqlFree) {
+        respondErr(c.fd, "bind-unsupported: dbapi sem SqlPrepare"); return;
+    }
+    std::string sql = fieldStr(in, 1), desc = fieldStr(in, 2), data = fieldStr(in, 3);
+    if (sql.empty() || desc.empty() || desc.back() != '*' || (desc.size() - 1) % 8 != 0) {
+        respondErr(c.fd, "pquery: sql/descritores invalidos"); return;
+    }
+    std::vector<char> sqlbuf(sql.begin(), sql.end()); sqlbuf.push_back(0);
+    short f = g_api.SqlPrepare(cli, sqlbuf.data());
+    if (f == -19) { respondErr(c.fd, "bind-unsupported: driver sem prepare (-19)"); return; }
+    if (f < 0) { respondErr(c.fd, "pquery prepare: rc=" + std::to_string(f) + " " + lastError(cli)); return; }
+    std::vector<char> d(desc.begin(), desc.end()); d.push_back(0);
+    std::vector<char> v(data.begin(), data.end()); v.push_back(0);
+    short rc = g_api.SqlBind(cli, f, d.data(), v.data());
+    if (rc < 0) {
+        std::string e = lastError(cli);
+        g_api.SqlFree(cli, f);
+        respondErr(c.fd, "pquery bind: rc=" + std::to_string(rc) + " " + e); return;
+    }
+    { std::lock_guard<std::mutex> lk(g_preparedMu); g_prepared[cli].push_back(f); }
+    if (g_api.GoTop) g_api.GoTop(cli, f);
+    if (!sendCols(c.fd, cli, f)) return;
+    respond(c.fd, 0, okFields({std::to_string(f)}));
+}
+
+static bool takePrepared(void* cli, short wa) {
+    std::lock_guard<std::mutex> lk(g_preparedMu);
+    auto it = g_prepared.find(cli);
+    if (it == g_prepared.end()) return false;
+    auto& v = it->second;
+    auto p = std::find(v.begin(), v.end(), wa);
+    if (p == v.end()) return false;
+    v.erase(p);
+    return true;
 }
 
 // FETCH: le ate maxrows a partir da posicao atual; emite ROW(0x82)* e DONE(0x84)
@@ -653,7 +783,9 @@ static void handleCloseWa(Ctx& c, const std::vector<Field>& in) {
     void* cli = connById(in);
     if (!cli) { respondErr(c.fd, "closewa: conexao invalida"); return; }
     int wa = atoi(fieldStr(in, 1).c_str());
-    int rc = (g_api.CloseWa && wa > 0) ? g_api.CloseWa(cli, (short)wa) : 0;
+    int rc = 0;
+    if (wa > 0 && takePrepared(cli, (short)wa)) rc = g_api.SqlFree(cli, (short)wa);
+    else if (g_api.CloseWa && wa > 0) rc = g_api.CloseWa(cli, (short)wa);
     if (rc != 0) { respondErr(c.fd, "closewa: " + lastError(cli)); return; }
     respond(c.fd, 0, okFields({}));
 }
@@ -707,10 +839,16 @@ static void handleWaCmd(Ctx& c, const std::vector<Field>& in) {
                 if (strcasecmp(nm, p2.c_str()) == 0) { idx0 = i; break; }
             }
         }
+        ColDesc cd = idx0 >= 0 ? fieldDescOf(cli, waOf(), (short)idx0) : ColDesc{};
+        if (cd.type == "M" && g_api.BlobRead) {
+            std::string m;
+            if (!readMemo(cli, waOf(), (short)(idx0 + 1), m)) { respondErr(c.fd, "wacmd field: Blob_Read " + lastError(cli)); return; }
+            respond(c.fd, 0, okFields({m}));
+            return;
+        }
         char* f = strdup(p2.c_str());
         char* v = g_api.GetFieldByName(cli, waOf(), f);
         free(f);
-        ColDesc cd = idx0 >= 0 ? fieldDescOf(cli, waOf(), (short)idx0) : ColDesc{};
         bool isNull = false;
         std::string val = decodeFieldVal(v, cd, isNull);
         std::vector<Field> out(1);
@@ -721,8 +859,14 @@ static void handleWaCmd(Ctx& c, const std::vector<Field>& in) {
     if (cmd == "fieldn") {
         if (!g_api.GetFieldN) { respondErr(c.fd, "wacmd fieldn: indisponivel"); return; }
         int idx1 = (int)num(p2);
-        char* v = g_api.GetFieldN(cli, waOf(), (short)idx1);
         ColDesc cd = fieldDescOf(cli, waOf(), (short)(idx1 - 1));
+        if (cd.type == "M" && g_api.BlobRead) {
+            std::string m;
+            if (!readMemo(cli, waOf(), (short)idx1, m)) { respondErr(c.fd, "wacmd fieldn: Blob_Read " + lastError(cli)); return; }
+            respond(c.fd, 0, okFields({m}));
+            return;
+        }
+        char* v = g_api.GetFieldN(cli, waOf(), (short)idx1);
         bool isNull = false;
         std::string val = decodeFieldVal(v, cd, isNull);
         std::vector<Field> out(1);
@@ -739,6 +883,32 @@ static void handleWaCmd(Ctx& c, const std::vector<Field>& in) {
         int rc = g_api.GetFieldDesc(cli, waOf(), (short)idx, name, type, &a, &b, &d);
         if (rc != 0) { respondErr(c.fd, "wacmd fielddesc: rc=" + std::to_string(rc)); return; }
         respond(c.fd, 0, okFields({name, type, std::to_string(a), std::to_string(b), std::to_string(d)}));
+        return;
+    }
+
+    // internalf/config: trava nomeada e numeração do próprio DBAccess, pelo
+    // mesmo caminho do AppServer (libaplinux: tLS_LockName -> InternalF(51,
+    // "LS_"+nome, len, 50); tLS_UnlockName -> InternalF(52, ...);
+    // tLS_CreateNum etc. -> Config("CREATENUM=<dsn>|chave,valor")).
+    // internalf: p1 = op, p2 = buffer de entrada, p3 = max. Responde [rc, buf].
+    if (cmd == "internalf") {
+        if (!g_api.InternalF) { respondErr(c.fd, "wacmd internalf: indisponivel"); return; }
+        std::vector<char> buf(1024, 0);
+        if (p2.size() >= buf.size()) { respondErr(c.fd, "wacmd internalf: buffer grande demais"); return; }
+        memcpy(buf.data(), p2.data(), p2.size());
+        short mx = p3.empty() ? 50 : (short)num(p3);
+        short rc = g_api.InternalF(cli, (char)num(p1), buf.data(), (short)p2.size(), mx);
+        buf.back() = 0;
+        respond(c.fd, 0, okFields({std::to_string(rc), std::string(buf.data())}));
+        return;
+    }
+    // config: p1 = comando ("CREATENUM=..."). Responde [rc, saida].
+    if (cmd == "config") {
+        if (!g_api.Config) { respondErr(c.fd, "wacmd config: indisponivel"); return; }
+        std::vector<char> out(4097, 0);
+        short rc = g_api.Config(cli, p1.c_str(), out.data(), 4096);
+        out.back() = 0;
+        respond(c.fd, 0, okFields({std::to_string(rc), std::string(out.data())}));
         return;
     }
 
@@ -784,6 +954,12 @@ static void handleWaCmd(Ctx& c, const std::vector<Field>& in) {
             if (idx0 < 0) { respondErr(c.fd, "wacmd setfield: campo nao encontrado " + p2); return; }
         }
         ColDesc cd = fieldDescOf(cli, waOf(), (short)idx0);
+        if (cd.type == "M" && g_api.BlobWrite) {
+            short rc = writeMemo(cli, waOf(), (short)(idx0 + 1), p3);
+            if (rc != 0) { respondErr(c.fd, "wacmd " + cmd + ": Blob_Write rc=" + std::to_string(rc) + " " + lastError(cli)); return; }
+            respond(c.fd, 0, okFields({std::to_string(rc)}));
+            return;
+        }
         std::string val = p3;
         if ((cd.type == "C" || cd.type == "M" || cd.type.empty()) && cd.size > 0) {
             if ((int)val.size() > cd.size) val.resize(cd.size);
@@ -955,7 +1131,7 @@ static void* clientThread(void* arg) {
         // (2..6 e 8); CONNECT(1)/PING(7) não têm connID — CONNECT usa
         // o mutex global, PING não toca o dbapi.
         int lockId = -1;
-        if ((op >= 2 && op <= 6) || op == 8) {
+        if ((op >= 2 && op <= 6) || op == 8 || op == 9) {
             lockId = atoi(fieldStr(in, 0).c_str());
         }
         static std::mutex g_noopMu;
@@ -971,6 +1147,7 @@ static void* clientThread(void* arg) {
                 case 6: handleDisconnect(ctx, in); break;
                 case 7: respond(ctx.fd, 0, okFields({"pong"})); break;
                 case 8: handleWaCmd(ctx, in); break;
+                case 9: handlePQuery(ctx, in); break;
                 default: respondErr(ctx.fd, "opcode desconhecido"); break;
             }
         } catch (...) {

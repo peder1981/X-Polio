@@ -37,6 +37,8 @@ type funcDefine struct {
 // Preprocessor represents a core AdvPP type.
 var tcsqlExecRe = regexp.MustCompile(`(?i)\bTCSqlExec\s*\(`)
 
+var callProcRe = regexp.MustCompile(`(?i):\s*CallProc\s*\(`)
+
 type Preprocessor struct {
 	avisos       []Aviso
 	includePaths []string
@@ -166,6 +168,25 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 					lines[j] = tcsqlExecRe.ReplaceAllString(lines[j], nome)
 				}
 			}
+			// #pragma CALLPROC EXECUTA: o CallProc do resto do arquivo executa
+			// também Len/SubStr/Upper..., que o Protheus não acha pelo nome.
+			if f := strings.Fields(upper); len(f) >= 3 && f[1] == "CALLPROC" {
+				if f[2] != "EXECUTA" && f[2] != "PROTHEUS" {
+					return "", fmt.Errorf("%s:%d: #pragma CALLPROC aceita EXECUTA ou PROTHEUS, não %q", fileName, i+1, f[2])
+				}
+				if f[2] == "EXECUTA" {
+					for j := i + 1; j < len(lines); j++ {
+						lines[j] = callProcRe.ReplaceAllString(lines[j], ":__CallProcExec(")
+					}
+				}
+			}
+			// #pragma OPERADORES XPOLIO|PROTHEUS segue até o parser (marca o fonte).
+			if f := strings.Fields(upper); len(f) >= 3 && f[1] == "OPERADORES" {
+				if f[2] != "XPOLIO" && f[2] != "PROTHEUS" {
+					return "", fmt.Errorf("%s:%d: #pragma OPERADORES aceita XPOLIO ou PROTHEUS, não %q", fileName, i+1, f[2])
+				}
+				output.WriteString("#pragma OPERADORES " + f[2])
+			}
 			output.WriteString("\n")
 			i++
 			continue
@@ -292,7 +313,7 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 				def += " " + trimmed
 				i++
 			}
-			if rule, ok := parseCommandDef(def); ok {
+			if rule, ok := parseCommandDef(def, strings.HasPrefix(upper, "#X")); ok {
 				p.commandRules = append(p.commandRules, rule)
 			}
 			continue
@@ -885,6 +906,15 @@ func (p *Preprocessor) loadInclude(fileName, dirAtual string) (string, string, e
 		}
 		p.processed[key] = true
 		return fwMvcDefEmbutido, key, nil
+	}
+	// SET.CH ausente: os números do Set() (setch_embutido.go).
+	if strings.EqualFold(filepath.Base(fileName), "set.ch") {
+		key := "<embutido>/set.ch"
+		if p.processed[key] {
+			return "", key, nil
+		}
+		p.processed[key] = true
+		return setChEmbutido, key, nil
 	}
 	return "", "", nil
 }

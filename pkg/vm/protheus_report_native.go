@@ -191,6 +191,7 @@ type trSection struct {
 	breaks            []*trBreak
 	headerOn, printed bool
 	totalText         string
+	posicoes          []*advplrt.ObjectValue // TRPosition da seção, na ordem de criação
 }
 
 type trCell struct {
@@ -573,6 +574,10 @@ func (v *VM) cellValue(c *trCell) (advplrt.Value, error) {
 }
 
 func (v *VM) trPrintLine(s *trSection) error {
+	// TRPosition da seção posiciona as tabelas antes de ler as células
+	if err := v.l6ImprApplyPositions(s); err != nil {
+		return err
+	}
 	vals := make([]advplrt.Value, len(s.cells))
 	for i, c := range s.cells {
 		x, err := v.cellValue(c)

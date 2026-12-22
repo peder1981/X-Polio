@@ -147,6 +147,5 @@ func (v *VM) po3bChromeMethod(c *poComp, method string, args []advplrt.Value) (b
 	default:
 		return false, advplrt.Nil, nil
 	}
-	v.push(ret)
 	return true, ret, nil
 }

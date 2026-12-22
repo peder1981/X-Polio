@@ -19,6 +19,7 @@ package vm
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,10 +47,30 @@ type dlgControl struct {
 	Width   float64  `json:"width,omitempty"`   // SIZE <w> do GET, em unidades PIXEL
 	Index   int      `json:"index"`             // índice do BUTTON
 	Options []string `json:"options,omitempty"` // combo/radio: Value é o índice 1-based da opção
+	// grid (MsSelect, MBrowse, FWMarkBrowse...): colunas, linhas (com
+	// "recno", "__mark" e "__cor") e se as linhas têm marca. A resposta
+	// devolve em Data[Name] os recnos marcados (ou o escolhido), por vírgula.
+	Columns []browseColumn   `json:"columns,omitempty"`
+	Items   []map[string]any `json:"items,omitempty"`
+	Mark    bool             `json:"mark,omitempty"`
+	// grade editável (MsGetDados/MsGetDB/Modelo2/Modelo3): a UI deixa editar
+	// as células de EditCols, marcar/desmarcar a exclusão (__del) e incluir/
+	// excluir linhas; devolve em Data[Name] o JSON de l6EditResp.
+	Edit     bool     `json:"edit,omitempty"`
+	EditCols []string `json:"editCols,omitempty"`
+	CanAdd   bool     `json:"canAdd,omitempty"`
+	CanDel   bool     `json:"canDel,omitempty"`
+	Max      int      `json:"max,omitempty"`
 
 	valType string        // C | N | L — tipo original do GET para converter de volta
 	action  advplrt.Value // codeblock do ACTION (button)
 	frame   *CallFrame    // frame dono da variável do GET (writeback)
+	grid    *gridState    // grade do browse (Kind "grid")
+	edit    *l6EditGrid   // estado da grade editável (Kind "grid", Edit)
+	// set grava o valor digitado no alvo do GET, qualquer que seja: Local,
+	// Private/Public, M->CAMPO, campo de alias, elemento de array.
+	set    func(advplrt.Value) error
+	cancel bool // botão que descarta o que foi digitado (nada é gravado)
 }
 
 // webDialog é o estado Go de um MSDIALOG (campo Native do objeto).
@@ -57,6 +78,8 @@ type webDialog struct {
 	title    string
 	controls []*dlgControl
 	onInit   advplrt.Value
+	aviso    string // mensagem de validação mostrada ao reabrir a tela
+	soBotao  bool   // só um botão que confirma grava de volta (Esc/Cancelar descartam)
 }
 
 type dialogSpec struct {
@@ -95,7 +118,7 @@ func (v *VM) registerDialogNatives(natives map[string]func([]advplrt.Value) (adv
 		return advplrt.Nil, nil
 	}
 
-	natives["AT_GET"] = func(args []advplrt.Value) (advplrt.Value, error) {
+	atGet := func(args []advplrt.Value) (advplrt.Value, error) {
 		if dlg := v.curDialog; dlg != nil {
 			val := getArg(args, 3)
 			ctl := &dlgControl{
@@ -103,16 +126,25 @@ func (v *VM) registerDialogNatives(natives map[string]func([]advplrt.Value) (adv
 				Y:       advplrt.ToFloat(getArg(args, 0)), // @ linha,coluna
 				X:       advplrt.ToFloat(getArg(args, 1)),
 				Name:    advplrt.ToString(getArg(args, 2)),
-				Value:   strings.TrimRight(advplrt.ToString(val), " "),
+				Value:   v.dlgTexto(val),
 				Picture: dialogClause(args, 4, "PICTURE"),
 				Width:   dialogClauseFloat(args, 4, "SIZE"),
-				valType: valueTypeOf(val),
+				valType: dlgValType(val),
 				frame:   v.current,
+			}
+			if blk := dialogClauseValue(args, 4, "SETTER"); isBlock(blk) {
+				ctl.set = func(x advplrt.Value) error {
+					_, err := v.callBlockSync(blk, x)
+					return err
+				}
 			}
 			dlg.controls = append(dlg.controls, ctl)
 		}
 		return advplrt.Nil, nil
 	}
+	natives["AT_GET"] = atGet
+	natives["AT_MSGET"] = atGet
+	natives["AT_MSSAY"] = natives["AT_SAY"]
 
 	natives["AT_BUTTON"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if dlg := v.curDialog; dlg != nil {
@@ -190,29 +222,10 @@ func (v *VM) runDialog(dlg *webDialog) error {
 		}
 		dlg.onInit = nil // EnchoiceBar no ON INIT não pode duplicar botões
 	}
-
-	spec := buildDialogSpec(dlg)
-	data, _ := json.Marshal(spec)
-
-	var act dialogAction
-	if err := json.Unmarshal(ui.Dialog(data), &act); err != nil {
-		return nil // sessão encerrada: fecha o diálogo
+	act, err := v.runDialogAct(ui, dlg)
+	if err != nil || act == nil {
+		return err
 	}
-
-	// writeback: valor digitado volta para a variável local do GET
-	for _, ctl := range dlg.controls {
-		if ctl.Kind != "get" || ctl.Name == "" || ctl.frame == nil {
-			continue
-		}
-		raw, ok := act.Data[ctl.Name]
-		if !ok {
-			continue
-		}
-		if slot, ok := v.localSlot(ctl.frame, ctl.Name); ok {
-			ctl.frame.Locals[slot] = convertDialogValue(raw, ctl.valType)
-		}
-	}
-
 	// ponytail: todo clique de botão fecha o diálogo após rodar o ACTION —
 	// os codeblocks deste runtime não capturam locais (oDlg:End() etc.),
 	// então o ciclo continuar-aberto viria sem ter como ser encerrado
@@ -230,12 +243,155 @@ func (v *VM) runDialog(dlg *webDialog) error {
 	return nil
 }
 
+// dlgCancelaRe: botões cujo clique não deve validar as grades editáveis.
+var dlgCancelaRe = regexp.MustCompile(`(?i)cancel|sair|fechar|voltar|abandon|esc`)
+
+// runDialogAct mostra o diálogo e grava de volta os valores digitados, sem
+// rodar o ACTION. Reabre a tela (com o aviso) enquanto a validação das
+// grades editáveis recusar. Devolve nil quando a sessão foi encerrada.
+func (v *VM) runDialogAct(ui DialogUI, dlg *webDialog) (*dialogAction, error) {
+	for {
+		for _, ctl := range dlg.controls {
+			if ctl.Kind != "grid" {
+				continue
+			}
+			var err error
+			if ctl.edit != nil {
+				err = v.l6EditFill(ctl)
+			} else {
+				err = v.gridControl(ctl)
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		spec := buildDialogSpec(dlg)
+		data, _ := json.Marshal(spec)
+
+		var act dialogAction
+		if err := json.Unmarshal(ui.Dialog(data), &act); err != nil {
+			return nil, nil // sessão encerrada: fecha o diálogo
+		}
+		var btn *dlgControl
+		if act.Action == "button" {
+			for _, c := range spec.Buttons {
+				if c.Index == act.Index {
+					btn = c
+				}
+			}
+		}
+		descarta := (btn != nil && btn.cancel) || (dlg.soBotao && btn == nil)
+
+		// marcas e linha escolhida das grades valem também ao fechar
+		for _, ctl := range dlg.controls {
+			if ctl.Kind != "grid" {
+				continue
+			}
+			raw, ok := act.Data[ctl.Name]
+			if !ok {
+				continue // fechou sem devolver a grade (Esc): marcas ficam como estão
+			}
+			if ctl.edit != nil && strings.HasPrefix(raw, "{") {
+				if !descarta {
+					if err := v.l6EditApply(ctl, raw); err != nil {
+						return nil, err
+					}
+				}
+				continue
+			}
+			if err := v.gridApply(ctl.grid, raw); err != nil {
+				return nil, err
+			}
+			if ctl.edit != nil && ctl.grid.selRecno > 0 { // UI que só escolhe a linha
+				ctl.edit.cur = ctl.grid.selRecno
+			}
+		}
+		// writeback: valor digitado volta para o alvo do GET
+		if !descarta {
+			for _, ctl := range dlg.controls {
+				if ctl.Kind != "get" || ctl.Name == "" {
+					continue
+				}
+				raw, ok := act.Data[ctl.Name]
+				if !ok {
+					continue
+				}
+				if err := v.dlgGrava(ctl, raw); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if btn != nil && !descarta && !dlgCancelaRe.MatchString(btn.Text) {
+			msg, err := v.l6EditValida(dlg)
+			if err != nil {
+				return nil, err
+			}
+			if msg != "" {
+				dlg.aviso = msg
+				continue
+			}
+		}
+		dlg.aviso = ""
+		return &act, nil
+	}
+}
+
+// dlgGrava converte o texto digitado e grava no alvo do GET.
+func (v *VM) dlgGrava(ctl *dlgControl, raw string) error {
+	x, err := v.dlgConvert(raw, ctl.valType)
+	if err != nil {
+		return catchable(err)
+	}
+	switch {
+	case ctl.set != nil:
+		return ctl.set(x)
+	case ctl.frame != nil:
+		if slot, ok := v.localSlot(ctl.frame, ctl.Name); ok {
+			ctl.frame.Locals[slot] = x
+			return nil
+		}
+	}
+	// Private/Public declarada fora do frame do GET
+	if _, ok := v.dynEnv[strings.ToUpper(ctl.Name)]; ok {
+		v.dynEnv[strings.ToUpper(ctl.Name)] = x
+	}
+	return nil
+}
+
+// dlgValType: tipo do valor do GET para converter o texto de volta.
+func dlgValType(val advplrt.Value) string {
+	if _, ok := val.(*advplrt.DateValue); ok {
+		return "D"
+	}
+	return valueTypeOf(val)
+}
+
+// dlgTexto é o valor do GET como a tela o edita (data em DD/MM/AAAA).
+func (v *VM) dlgTexto(val advplrt.Value) string {
+	if _, ok := val.(*advplrt.DateValue); ok {
+		r, _ := v.callNat("DTOC", val)
+		return strings.TrimSpace(advplrt.ToString(r))
+	}
+	return strings.TrimRight(advplrt.ToString(val), " ")
+}
+
+// dlgConvert é convertDialogValue com o tipo data (CTOD).
+func (v *VM) dlgConvert(raw, valType string) (advplrt.Value, error) {
+	if valType == "D" {
+		return v.callNat("CTOD", advplrt.NewString(strings.TrimSpace(raw)))
+	}
+	return convertDialogValue(raw, valType), nil
+}
+
 // buildDialogSpec aplica a heurística de grade: ordena por (y, x) e agrupa
 // controles com y próximo na mesma linha; botões vão para o rodapé.
 func buildDialogSpec(dlg *webDialog) *dialogSpec {
 	spec := &dialogSpec{Title: dlg.title, Rows: [][]*dlgControl{}, Buttons: []*dlgControl{}}
 
 	fields := []*dlgControl{}
+	if dlg.aviso != "" {
+		fields = append(fields, &dlgControl{Kind: "say", Text: dlg.aviso, Y: -1})
+	}
 	for _, ctl := range dlg.controls {
 		if ctl.Kind == "button" {
 			ctl.Index = len(spec.Buttons)

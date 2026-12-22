@@ -88,7 +88,9 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 	v.frameBase += len(savedFrames) // profundidade absoluta (transações)
 	v.frames = []*CallFrame{frame}
 	v.current = frame
+	v.macroFora = append(v.macroFora, savedFrames) // ProcName enxerga o chamador
 	result, err := v.runLoop()
+	v.macroFora = v.macroFora[:len(v.macroFora)-1]
 	v.frames, v.current = savedFrames, savedCurrent
 	v.frameBase -= len(savedFrames)
 	return result, err

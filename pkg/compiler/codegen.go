@@ -30,6 +30,9 @@ import (
 // It tracks function contexts, loop boundaries, and symbol scopes.
 type Compiler struct {
 	bc              *Bytecode
+	opsXPolio       bool // #pragma OPERADORES XPOLIO no fonte em compilação
+	opsEstrito      bool // #pragma OPERADORES PROTHEUS: tipo misturado é erro
+	areaTmp         int  // contador dos locais ocultos de `ALIAS->(&campo) := v`
 	funcStack       []*funcContext
 	currentFunc     *funcContext
 	localIdx        map[string]int
@@ -72,11 +75,11 @@ type projectProgram struct {
 // projectState acumula o que o CompileProject precisa entre o passe de
 // registro (todos os programas) e o passe de compilação (um por vez).
 type projectState struct {
-	programs   []*projectProgram
-	funcFiles  map[string]string // chave de função em maiúsculas -> arquivo de origem
-	classFiles map[string]string // chave de classe em maiúsculas -> arquivo de origem
+	programs    []*projectProgram
+	funcFiles   map[string]string // chave de função em maiúsculas -> arquivo de origem
+	classFiles  map[string]string // chave de classe em maiúsculas -> arquivo de origem
 	methodFiles map[string]string // "CLASSE::METODO" em maiúsculas -> arquivo
-	current    *projectProgram   // programa cujas funções estão sendo compiladas
+	current     *projectProgram   // programa cujas funções estão sendo compiladas
 }
 
 // progFileName: nome do arquivo-fonte do programa, com fallback para a
@@ -150,10 +153,10 @@ func New() *Compiler {
 			Classes:   make(map[string]*ClassInfo),
 			Code:      make([]Instruction, 0),
 		},
-		localIdx:        make(map[string]int),
-		globalIdx:       make(map[string]int),
-		funcIndices:     make(map[string]int),
-		methodDeclAnns:  make(map[string][]AnnotationInfo),
+		localIdx:       make(map[string]int),
+		globalIdx:      make(map[string]int),
+		funcIndices:    make(map[string]int),
+		methodDeclAnns: make(map[string][]AnnotationInfo),
 	}
 }
 
@@ -422,6 +425,8 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 // programas, antes do OP_HALT.
 func (c *Compiler) compileProjectStaticInit(pp *projectProgram) error {
 	prog := pp.prog
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	file := progFileName(prog)
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
@@ -471,6 +476,8 @@ func (c *Compiler) compileProjectStaticInit(pp *projectProgram) error {
 // embrulhados com o nome do arquivo para localizar a origem.
 func (c *Compiler) compileProjectProgram(pp *projectProgram) error {
 	prog := pp.prog
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	file := progFileName(prog)
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
@@ -505,6 +512,8 @@ func (c *Compiler) functionKey(fn *ast.FunctionDecl) string {
 }
 
 func (c *Compiler) compileProgram(prog *ast.Program) error {
+	c.opsXPolio = prog.OperadoresXPolio
+	c.opsEstrito = prog.OperadoresProtheus
 	c.namespace = prog.Namespace
 	c.usingNamespaces = prog.UsingNamespaces
 
@@ -1099,6 +1108,10 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 			break
 		}
 		c.emit(OP_FIELD_PUT, 0, 0, fieldRef(target), line)
+	case *ast.AreaExpr:
+		// `ALIAS->(campo) := v` / `(cAlias)->(&cCpo) := v`: a expressão
+		// interna é o alvo, resolvido com a área do alias selecionada.
+		return c.compileAreaStore(target, line)
 	case *ast.MacroExp:
 		// Macro/dynamic assignment (&cVar := x) has no addressable storage
 		// in this VM yet — drop the value rather than fail compilation.
@@ -1113,6 +1126,59 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		return fmt.Errorf("unsupported assignment target: %T at line %d", target, line)
 	}
 	return nil
+}
+
+// compileAreaStore grava o valor do topo da pilha no alvo de
+// `ALIAS->(expr) := v`. Dentro da área: nome sem variável declarada é o campo
+// da área; `&(expr)` é o nome do campo calculado em tempo de execução
+// (FieldPut(FieldPos(nome), v)); o resto (elemento de array, propriedade...)
+// é um alvo comum avaliado com a área selecionada.
+func (c *Compiler) compileAreaStore(target *ast.AreaExpr, line int) error {
+	if target.AliasExpr != nil {
+		if err := c.compileExpr(target.AliasExpr); err != nil {
+			return err
+		}
+		c.emit(OP_AREA_ENTER, 1, 0, "", line)
+	} else {
+		c.emit(OP_AREA_ENTER, 0, 0, target.Alias, line)
+	}
+	if err := c.compileAreaInnerStore(target.Expr, line); err != nil {
+		return err
+	}
+	c.emit(OP_AREA_LEAVE, 0, 0, "", line)
+	return nil
+}
+
+func (c *Compiler) compileAreaInnerStore(inner ast.Expression, line int) error {
+	switch in := inner.(type) {
+	case *ast.Ident:
+		_, isLocal := c.resolveLocal(in.Name)
+		_, isUp := c.resolveUpvalue(in.Name)
+		_, isStatic := c.fileStatic(in.Name)
+		if !isLocal && !isUp && !isStatic {
+			c.emit(OP_FIELD_PUT, 0, 0, in.Name, line)
+			return nil
+		}
+	case *ast.MacroExp:
+		if c.currentFunc == nil {
+			c.emit(OP_POP, 0, 0, "", line)
+			return nil
+		}
+		c.areaTmp++
+		tmp := fmt.Sprintf("$area%d", c.areaTmp)
+		idx := c.addLocal(tmp)
+		c.emit(OP_STORE_LOCAL, idx, 0, tmp, line)
+		put := &ast.CallExpr{Loc: in.Loc, Name: "FIELDPUT", Args: []ast.Expression{
+			&ast.CallExpr{Loc: in.Loc, Name: "FIELDPOS", Args: []ast.Expression{in.Expr}},
+			&ast.Ident{Loc: in.Loc, Name: tmp},
+		}}
+		if err := c.compileExpr(put); err != nil {
+			return err
+		}
+		c.emit(OP_POP, 0, 0, "", line)
+		return nil
+	}
+	return c.compileStoreTarget(inner, line)
 }
 
 func (c *Compiler) compileIf(s *ast.IfStmt) error {
@@ -1406,7 +1472,11 @@ func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
 		}
 		return nil
 	}
-	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, 0, "", s.Loc.Line)
+	usingIdx := 0
+	if s.UsingVar != "" {
+		usingIdx = c.addLocal(s.UsingVar)
+	}
+	tryBeginIdx := c.emit(OP_TRY_BEGIN, 0, usingIdx, s.UsingVar, s.Loc.Line)
 
 	for _, stmt := range s.Body {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1420,7 +1490,7 @@ func (c *Compiler) compileBeginSequence(s *ast.BeginSequenceStmt) error {
 	c.emit(OP_TRY_END, 0, 0, "", s.Loc.Line)
 
 	if s.UsingVar != "" {
-		c.emit(OP_CATCH, c.addLocal(s.UsingVar), 0, s.UsingVar, s.Loc.Line)
+		c.emit(OP_CATCH, usingIdx, 0, s.UsingVar, s.Loc.Line)
 	}
 	for _, stmt := range s.RecoverBody {
 		if err := c.compileStatement(stmt); err != nil {
@@ -1482,6 +1552,10 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 			c.emit(OP_LOAD_UPVAL, uidx, 0, e.Name, e.Loc.Line)
 		} else if gi, ok := c.fileStatic(e.Name); ok {
 			c.emit(OP_LOAD_GLOBAL, gi, 0, e.Name, e.Loc.Line)
+		} else if n, ok := setChConst[e.Name]; ok {
+			// constante do set.ch: o Protheus compila Set(_SET_DELETED) sem
+			// #include nenhum (medido).
+			c.emit(OP_NUMBER, c.addNumberConst(float64(n)), 0, "", e.Loc.Line)
 		} else if c.currentFunc == nil {
 			idx := c.addLocal(e.Name)
 			if idx&0x8000 != 0 {
@@ -1633,19 +1707,33 @@ func (c *Compiler) compileBinaryOp(e *ast.BinaryOp) error {
 	if err := c.compileExpr(e.Right); err != nil {
 		return err
 	}
+	// Resultados do Protheus por padrão (OP_ADDP..: Arg 1 = tipo misturado
+	// é erro, #pragma OPERADORES PROTHEUS); #pragma OPERADORES XPOLIO
+	// mantém a aritmética antiga inteira (OP_ADD..OP_POW).
+	ar := func(protheus, xpolio Opcode) {
+		if c.opsXPolio {
+			c.emit(xpolio, 0, 0, "", e.Loc.Line)
+			return
+		}
+		estrito := 0
+		if c.opsEstrito {
+			estrito = 1
+		}
+		c.emit(protheus, estrito, 0, "", e.Loc.Line)
+	}
 	switch e.Op {
 	case "+":
-		c.emit(OP_ADD, 0, 0, "", e.Loc.Line)
+		ar(OP_ADDP, OP_ADD)
 	case "-":
-		c.emit(OP_SUB, 0, 0, "", e.Loc.Line)
+		ar(OP_SUBP, OP_SUB)
 	case "*":
-		c.emit(OP_MUL, 0, 0, "", e.Loc.Line)
+		ar(OP_MULP, OP_MUL)
 	case "/":
-		c.emit(OP_DIV, 0, 0, "", e.Loc.Line)
+		ar(OP_DIVP, OP_DIV)
 	case "%":
-		c.emit(OP_MOD, 0, 0, "", e.Loc.Line)
+		ar(OP_MODP, OP_MOD)
 	case "^", "**":
-		c.emit(OP_POW, 0, 0, "", e.Loc.Line)
+		ar(OP_POWP, OP_POW)
 	case "==":
 		c.emit(OP_EQ, 0, 0, "", e.Loc.Line)
 	case "!=", "<>":
@@ -1730,6 +1818,13 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 		return nil
 	}
 
+	// FreeObj(x)/FWFreeArray(x)/FWFreeVar(x) sem @: no Protheus a variável
+	// do chamador vira Nil (FreeObj sempre; as outras duas quando é array —
+	// medido). Compila como x := __L6ACLIBERA(<nome>, x), valendo Nil.
+	if lib := freeObjAuto(e); lib != nil {
+		return c.compileExpr(lib)
+	}
+
 	// Static Function do arquivo em compilação (CompileProject): resolve
 	// para a chave qualificada "STATIC:<ARQUIVO>:<NOME>". Vem antes das
 	// classes/built-ins porque a static é o vínculo mais específico do
@@ -1768,7 +1863,7 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 		c.emit(OP_EVAL_CODEBLOCK, 0, len(e.Args)-1, "", e.Loc.Line)
 		return nil
 	}
-	if k, ok := c.bc.ResolveFunc(e.Name); ok {
+	if k, ok := c.bc.ResolveFuncExato(e.Name); ok {
 		c.emit(OP_CALL_FUNC, 0, len(e.Args), k, e.Loc.Line)
 	} else {
 		c.emit(OP_CALL_NATIVE, 0, len(e.Args), e.Name, e.Loc.Line)
@@ -1832,34 +1927,36 @@ func (c *Compiler) compileMethodCall(e *ast.MethodCall) error {
 }
 
 var builtinClasses = map[string]bool{
-	"ERRORCLASS":        true,
-	"JSONOBJECT":        true,
-	"JSONARRAY":         true,
-	"FWFORMVIEW":        true,
-	"FWFORMMODEL":       true,
-	"FWFORMBROWSE":      true,
-	"FWGRIDPROCESS":     true,
-	"FWMBROWSE":         true,
-	"LLM":               true,
-	"MCPSERVER":         true,
-	"WSRESTSERVER":      true,
-	"TMAILMESSAGE":      true,
-	"TENSOR":            true,
-	"VARIABLE":          true,
-	"SGD":               true,
-	"ADAM":              true,
-	"LINEAR":            true,
-	"EMBEDDING":         true,
-	"TRUNDLL":           true,
-	"TPBKDF2":           true,
-	"THASHMAP":          true,
-	"TJSONPARSER":       true,
-	"TUNICODE":          true,
-	"TFTPCLIENT":        true,
-	"TGRPC":             true,
-	"FWTOTVSLINKCLIENT": true,
-	"GRPCSERVER":        true,
-	"DBCONNECTION":      true,
+	"ERRORCLASS":          true,
+	"JSONOBJECT":          true,
+	"JSONARRAY":           true,
+	"FWFORMVIEW":          true,
+	"FWFORMMODEL":         true,
+	"FWFORMBROWSE":        true,
+	"FWGRIDPROCESS":       true,
+	"FWMBROWSE":           true,
+	"LLM":                 true,
+	"MCPSERVER":           true,
+	"WSRESTSERVER":        true,
+	"TMAILMESSAGE":        true,
+	"TENSOR":              true,
+	"VARIABLE":            true,
+	"SGD":                 true,
+	"ADAM":                true,
+	"LINEAR":              true,
+	"EMBEDDING":           true,
+	"TRUNDLL":             true,
+	"TPBKDF2":             true,
+	"THASHMAP":            true,
+	"TJSONPARSER":         true,
+	"TUNICODE":            true,
+	"TFTPCLIENT":          true,
+	"TGRPC":               true,
+	"FWTOTVSLINKCLIENT":   true,
+	"GRPCSERVER":          true,
+	"DBCONNECTION":        true,
+	"FWEXECSTATEMENT":     true,
+	"FWPREPAREDSTATEMENT": true,
 	// Canal SmartClient↔Navegador do Protheus (corpus 12.1.2510):
 	// TWebChannel():New() / TWebEngine():New(...) — ver pkg/vm/twebengine.go.
 	"TWEBCHANNEL": true,
@@ -1991,6 +2088,7 @@ func (c *Compiler) compileCodeBlock(e *ast.CodeBlock) error {
 
 	info := &FunctionInfo{
 		Name:       funcName,
+		Source:     e.Source,
 		NumParams:  len(e.Params) + 1,
 		NumLocals:  c.currentFunc.nextLocal,
 		IsUser:     false,
@@ -2069,4 +2167,39 @@ func fieldRef(f *ast.FieldAccess) string {
 		return f.Field
 	}
 	return f.Alias + "->" + f.Field
+}
+
+// setChConst: os #define do set.ch do Protheus, visíveis sem #include.
+var setChConst = map[string]int{
+	"_SET_EXACT": 1, "_SET_FIXED": 2, "_SET_DECIMALS": 3, "_SET_DATEFORMAT": 4,
+	"_SET_EPOCH": 5, "_SET_PATH": 6, "_SET_DEFAULT": 7, "_SET_EXCLUSIVE": 8,
+	"_SET_SOFTSEEK": 9, "_SET_UNIQUE": 10, "_SET_DELETED": 11, "_SET_CANCEL": 12,
+	"_SET_DEBUG": 13, "_SET_TYPEAHEAD": 14, "_SET_COLOR": 15, "_SET_CURSOR": 16,
+	"_SET_CONSOLE": 17, "_SET_ALTERNATE": 18, "_SET_ALTFILE": 19, "_SET_DEVICE": 20,
+	"_SET_EXTRA": 21, "_SET_EXTRAFILE": 22, "_SET_PRINTER": 23, "_SET_PRINTFILE": 24,
+	"_SET_MARGIN": 25, "_SET_BELL": 26, "_SET_CONFIRM": 27, "_SET_ESCAPE": 28,
+	"_SET_INSERT": 29, "_SET_EXIT": 30, "_SET_INTENSITY": 31, "_SET_SCOREBOARD": 32,
+	"_SET_DELIMITERS": 33, "_SET_DELIMCHARS": 34, "_SET_WRAP": 35, "_SET_MESSAGE": 36,
+	"_SET_MCENTER": 37, "_SET_SCROLLBREAK": 38, "_SET_EVENTMASK": 39, "_SET_VIDEOMODE": 40,
+	"_SET_MBLOCKSIZE": 41, "_SET_MFILEEXT": 42, "_SET_STRICTREAD": 43, "_SET_OPTIMIZE": 44,
+	"_SET_AUTOPEN": 45, "_SET_AUTORDER": 46, "_SET_AUTOSHARE": 47, "_SET_COUNT": 47,
+}
+
+// freeObjAuto: FreeObj/FWFreeArray/FWFreeVar com variável ou elemento de
+// array (sem @) como 1º argumento vira (x := __L6ACLIBERA("<NOME>", x), Nil).
+func freeObjAuto(e *ast.CallExpr) ast.Expression {
+	nome := strings.ToUpper(e.Name)
+	if nome != "FREEOBJ" && nome != "FWFREEARRAY" && nome != "FWFREEVAR" || len(e.Args) == 0 {
+		return nil
+	}
+	switch e.Args[0].(type) {
+	case *ast.Ident, *ast.ArrayAccess:
+	default:
+		return nil
+	}
+	args := append([]ast.Expression{&ast.StringLit{Loc: e.Loc, Value: nome}}, e.Args...)
+	return &ast.SeqExpr{Loc: e.Loc, Exprs: []ast.Expression{
+		&ast.AssignExpr{Loc: e.Loc, Target: e.Args[0], Value: &ast.CallExpr{Loc: e.Loc, Name: "__L6ACLIBERA", Args: args}},
+		&ast.NilLit{Loc: e.Loc},
+	}}
 }

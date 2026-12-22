@@ -27,6 +27,9 @@ import (
 // mesma codificação (pure Go: portável e determinístico em
 // Linux/Windows/macOS — sem depender do iconv externo).
 func SourceToUTF8(source []byte) string {
+	// BOM UTF-8 no começo do arquivo não é código: sem tirar, um fonte
+	// CP-1252 com BOM virava "ï»¿" colado na primeira linha.
+	source = bytes.TrimPrefix(source, []byte{0xEF, 0xBB, 0xBF})
 	if utf8.Valid(source) {
 		return string(source)
 	}

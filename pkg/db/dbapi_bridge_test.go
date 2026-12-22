@@ -286,3 +286,83 @@ func TestDbapiSQLEngineIntegration(t *testing.T) {
 	}
 	t.Logf("tipo D OK: E1_EMISSAO -> %s", dv.String())
 }
+
+// TestDbapiArgsMemoIntegration: args em QueryRows/Exec (literal escapado
+// e fallback do bind opt-in em driver sem prepare) e memo via
+// Blob_Read/Blob_Write numa tabela de fixture (XPBLOB990, cópia da
+// FKX990 com o memo FKX_DESEXT), criada e removida pelo próprio teste.
+func TestDbapiArgsMemoIntegration(t *testing.T) {
+	if os.Getenv("ADVPP_DBAPI_IT") != "1" {
+		t.Skip("defina ADVPP_DBAPI_IT=1 com bridge+dbaccess no ar")
+	}
+	eng, err := NewDbapiEngineFrom(ConnConfig{Host: "127.0.0.1", Port: 7890, Service: "POSTGRES/p1212510"})
+	if err != nil {
+		t.Fatalf("NewDbapiEngineFrom: %v", err)
+	}
+	defer eng.Close()
+
+	q := "SELECT X2_CHAVE FROM SX2990 WHERE X2_CHAVE = ? AND D_E_L_E_T_ = ?"
+	for _, bind := range []string{"", "1"} {
+		t.Setenv("ADVPP_DBAPI_BIND", bind)
+		rows, err := eng.QueryRows(q, "SA1", " ")
+		if err != nil || len(rows) != 1 || rows[0]["X2_CHAVE"] != "SA1" {
+			t.Fatalf("bind=%q: QueryRows = %v, %v", bind, rows, err)
+		}
+		rows, err = eng.QueryRows(q, "SA1' OR '1'='1", " ")
+		if err != nil || len(rows) != 0 {
+			t.Fatalf("bind=%q: injeção devolveu %d linhas, %v", bind, len(rows), err)
+		}
+	}
+	if !eng.noBind {
+		t.Fatal("Postgres sem prepare: esperado noBind=true após o fallback")
+	}
+
+	eng.Exec("DROP TABLE XPBLOB990")
+	eng.Exec("DELETE FROM TOP_FIELD WHERE FIELD_TABLE = ?", "XPBLOB990")
+	for _, ddl := range []string{
+		"CREATE TABLE XPBLOB990 AS SELECT * FROM FKX990 WHERE R_E_C_N_O_ <= 3",
+		"CREATE UNIQUE INDEX XPBLOB990_RECNO ON XPBLOB990 (R_E_C_N_O_)",
+		"INSERT INTO TOP_FIELD SELECT 'XPBLOB990', FIELD_NAME, FIELD_TYPE, FIELD_PREC, FIELD_DEC FROM TOP_FIELD WHERE FIELD_TABLE = 'FKX990'",
+	} {
+		if err := eng.Exec(ddl); err != nil {
+			t.Fatalf("fixture %q: %v", ddl, err)
+		}
+	}
+	defer func() {
+		eng.closeRemoteWA()
+		eng.Exec("DROP TABLE XPBLOB990")
+		eng.Exec("DELETE FROM TOP_FIELD WHERE FIELD_TABLE = ?", "XPBLOB990")
+	}()
+
+	if err := eng.SelectArea("XPBLOB990"); err != nil || eng.waRemote == 0 {
+		t.Fatalf("SelectArea XPBLOB990: %v (waRemote=%d)", err, eng.waRemote)
+	}
+	v, err := eng.FieldGet("FKX_DESEXT")
+	if err != nil || !strings.HasPrefix(v.String(), "Rendimento decorrente do trabalho") {
+		t.Fatalf("memo lido = %q, %v (esperado o texto inteiro, não a referência do blob)", v.String(), err)
+	}
+
+	memo := strings.Repeat("memo X-Polio 'ç' ", 200) // > 10 bytes do campo e com aspas
+	if err := eng.RecLock(); err != nil {
+		t.Fatalf("RecLock: %v", err)
+	}
+	if err := eng.FieldPut("FKX_DESEXT", advplrt.NewString(memo)); err != nil {
+		t.Fatalf("FieldPut memo: %v", err)
+	}
+	if err := eng.MsUnlock(); err != nil {
+		t.Fatalf("MsUnlock: %v", err)
+	}
+	// relê por outra conexão: prova que persistiu no SGBD
+	eng2, err := NewDbapiEngineFrom(eng.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eng2.Close()
+	if err := eng2.SelectArea("XPBLOB990"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := eng2.FieldGet("FKX_DESEXT"); v.String() != memo {
+		t.Fatalf("memo relido (%d bytes) difere do gravado (%d bytes)", len(v.String()), len(memo))
+	}
+	eng2.closeRemoteWA()
+}

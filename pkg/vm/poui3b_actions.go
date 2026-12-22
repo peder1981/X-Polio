@@ -167,7 +167,6 @@ func (v *VM) po3bGroup2Method(c *poComp, method string, args []advplrt.Value) (b
 		return false, advplrt.Nil, nil
 	}
 	_ = ret
-	v.push(ret)
 	return true, ret, nil
 }
 

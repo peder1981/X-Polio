@@ -118,22 +118,27 @@ type VM struct {
 	frames                []*CallFrame
 	current               *CallFrame
 	natives               map[string]*advplrt.FunctionValue
-	mvcActive             *mvcModel                // modelo MVC ativo (FWModelActive)
-	trans                 []tranEntry              // Begin Transaction abertos (o [0] é o mais externo)
+	mvcActive             *mvcModel                               // modelo MVC ativo (FWModelActive)
+	trans                 []tranEntry                             // Begin Transaction abertos (o [0] é o mais externo)
 	fieldTypes            map[string]map[string]dbaccessFieldType // TCSetField por alias (desta VM)
-	frameBase             int                      // frames guardados fora da pilha isolada de uma macro
-	tranDisarmed          bool                     // DisarmTransaction() chamado na transação aberta
-	sx8                   []sx8Res                 // números de GetSXENum ainda não confirmados
-	autoLog               []string                 // log da rotina automática (AutoGrLog/MostraErro)
-	autoDepth             int                      // > 0 dentro de MsExecAuto
-	funName               string                   // SetFunName
-	batchFecha            bool                     // FechaBatch() chamado no FormBatch aberto
-	legacyPrn             *legacyPrint             // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
-	workTables            []string                 // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
-	navFilter             map[string]advplrt.Value // filtro de navegação por tabela física (DbSetFilter, IndRegua)
-	areaStack             []string                 // áreas a restaurar ao sair de ALIAS->(expr)
-	bcOwned               atomic.Bool // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
-	macroCache            map[string]string        // fonte da macro -> função compilada
+	frameBase             int                                     // frames guardados fora da pilha isolada de uma macro
+	tranDisarmed          bool                                    // DisarmTransaction() chamado na transação aberta
+	sx8                   []sx8Res                                // números de GetSXENum ainda não confirmados
+	autoLog               []string                                // log da rotina automática (AutoGrLog/MostraErro)
+	autoDepth             int                                     // > 0 dentro de MsExecAuto
+	funName               string                                  // SetFunName
+	batchFecha            bool                                    // FechaBatch() chamado no FormBatch aberto
+	legacyPrn             *legacyPrint                            // relatório do @ PSAY em montagem (SetPrint .. MS_FLUSH)
+	workTables            []string                                // tabelas de trabalho criadas (FWTemporaryTable, CriaTrab): apagadas no fim
+	navFilter             map[string]advplrt.Value                // filtro de navegação por tabela física (DbSetFilter, IndRegua)
+	areaStack             []string                                // áreas a restaurar ao sair de ALIAS->(expr)
+	macroFora             [][]*CallFrame                          // pilhas de frames do chamador guardadas pelas macros em curso (ProcName)
+	dataFmt               string                                  // Set(_SET_DATEFORMAT); "" = padrão do X-Polio (l6acFmtPadrao)
+	dataSecDesl           bool                                    // __SetCentury() desligado (padrão ligado)
+	opsProtheus           bool                                    // aritmética do Protheus (ambiente aberto por RpcSetEnv(cEmp, cFil))
+	dataEpoca             int                                     // Set(_SET_EPOCH); 0 = 1950
+	bcOwned               atomic.Bool                             // v.bc é cópia só desta VM (a macro acrescenta nela); atômico: requisições REST concorrentes criam filhas
+	macroCache            map[string]string                       // fonte da macro -> função compilada
 	macroSeq              int
 	trgSeeks              []*mvcTrgSeek // gatilhos com X7_SEEK (__MvcTrgSeek(n))
 	readVar               string        // ReadVar(): "M->CAMPO" em validação
@@ -158,34 +163,40 @@ type VM struct {
 	mvcUI                 MVCViewUI // tela do FWExecView (senão o uiProvider, se implementar)
 	mvcBrowses            map[int]*mvc.FWFormBrowse
 	mvcNextID             int
-	dbFactory             func() DBEngine               // cria um engine próprio por job (StartJob)
-	ownedLocalEngine      DBEngine                      // engine local criado pela fábrica DESTA VM-filha — fechado no releaseChild
-	jobs                  sync.WaitGroup                // jobs em background pendentes
-	outWriter             io.Writer                     // espelho opcional da saída de console (modo web)
-	curDialog             *webDialog                    // MSDIALOG em construção (fase 4 do renderer web)
-	poApp                 *poAppState                   // PoApp corrente (componentes PO-UI, poui*.go)
-	globals               []advplrt.Value               // locais do frame principal (Run): globais do arquivo
-	debugger              *Debugger                     // hook opcional (advplc debug); nil em execução normal
-	fileHandles           map[int]*os.File              // handles abertos por FOpen/FCreate
-	nextFH                int                           // próximo handle a distribuir
-	lastFError            int                           // último erro de IO (FError())
-	httpLastBody          string                        // último corpo de resposta HTTP (FWHttpBody)
-	httpLastStatus        int                           // último status HTTP (FWHttpStatus)
-	httpLastError         string                        // último erro HTTP (FWHttpError)
-	httpTimeoutSec        int                           // timeout em segundos p/ próxima requisição HTTP (FWHTTPTIMEOUT), 0 = default (30s)
-	httpHeaders           map[string]string             // headers custom aplicados às próximas requisições HTTP (FWHTTPHEADER), até FWHTTPCLEARHEADERS
-	legacyHTTPStatus      int                           // último status HTTP da família HTTP*/HTTPS* (HTTPGetStatus)
-	legacyHTTPHeader      string                        // último header de resposta da família HTTP*/HTTPS* (cHeaderGet/cHeaderRet)
-	legacyHTTPError       string                        // último erro HTTP da família HTTP*/HTTPS* (HTTPGetStatus @cError)
-	legacyHTTPUser        string                        // usuário de autenticação HTTP (HTTPSetPass)
-	legacyHTTPPass        string                        // senha de autenticação HTTP (HTTPSetPass)
-	legacyProxyServer     string                        // servidor de proxy HTTP (SetProxy)
-	legacyProxyPort       int                           // porta do proxy HTTP (SetProxy)
-	legacyProxyUser       string                        // usuário do proxy HTTP (SetProxy)
-	legacyProxyPass       string                        // senha do proxy HTTP (SetProxy)
-	legacyNoProxyFor      []string                      // domínios que não usam proxy (SetNoProxyFor), com curingas *
-	wsRestReq             *wsRestReq                    // requisição WSRESTFUL clássica em curso nesta VM (nil fora de dispatch REST)
-	restReq               *rest.Request                 // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
+	dbFactory             func() DBEngine   // cria um engine próprio por job (StartJob)
+	ownedLocalEngine      DBEngine          // engine local criado pela fábrica DESTA VM-filha — fechado no releaseChild
+	jobs                  sync.WaitGroup    // jobs em background pendentes
+	outWriter             io.Writer         // espelho opcional da saída de console (modo web)
+	curDialog             *webDialog        // MSDIALOG em construção (fase 4 do renderer web)
+	poApp                 *poAppState       // PoApp corrente (componentes PO-UI, poui*.go)
+	globals               []advplrt.Value   // locais do frame principal (Run): globais do arquivo
+	debugger              *Debugger         // hook opcional (advplc debug); nil em execução normal
+	fileHandles           map[int]*os.File  // handles abertos por FOpen/FCreate
+	nextFH                int               // próximo handle a distribuir
+	lastFError            int               // último erro de IO (FError())
+	httpLastBody          string            // último corpo de resposta HTTP (FWHttpBody)
+	httpLastStatus        int               // último status HTTP (FWHttpStatus)
+	httpLastError         string            // último erro HTTP (FWHttpError)
+	httpTimeoutSec        int               // timeout em segundos p/ próxima requisição HTTP (FWHTTPTIMEOUT), 0 = default (30s)
+	httpHeaders           map[string]string // headers custom aplicados às próximas requisições HTTP (FWHTTPHEADER), até FWHTTPCLEARHEADERS
+	legacyHTTPStatus      int               // último status HTTP da família HTTP*/HTTPS* (HTTPGetStatus)
+	legacyHTTPHeader      string            // último header de resposta da família HTTP*/HTTPS* (cHeaderGet/cHeaderRet)
+	legacyHTTPError       string            // último erro HTTP da família HTTP*/HTTPS* (HTTPGetStatus @cError)
+	legacyHTTPUser        string            // usuário de autenticação HTTP (HTTPSetPass)
+	legacyHTTPPass        string            // senha de autenticação HTTP (HTTPSetPass)
+	legacyProxyServer     string            // servidor de proxy HTTP (SetProxy)
+	legacyProxyPort       int               // porta do proxy HTTP (SetProxy)
+	legacyProxyUser       string            // usuário do proxy HTTP (SetProxy)
+	legacyProxyPass       string            // senha do proxy HTTP (SetProxy)
+	legacyNoProxyFor      []string          // domínios que não usam proxy (SetNoProxyFor), com curingas *
+	wsRestReq             *wsRestReq        // requisição WSRESTFUL clássica em curso nesta VM (nil fora de dispatch REST)
+	restReq               *rest.Request     // requisição REST corrente (rotas anotadas e WSRESTFUL) — lida por FWAdapterBaseV2/FwApiManager
+	leva4                 *leva4State       // estado das funções da leva 4 (PswSeek...)
+	leva5Impr             *imprEstado       // impressão MSCB/OLE da leva 5
+	nomes10               map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
+	errorBlock            advplrt.Value     // ErrorBlock() desta VM (cada sessão tem o seu)
+	emErrorBlock          bool
+	l6cache               *l6Cache                      // cache do dicionário (SX2/SM0/SX3) de xFilial e afins; ver protheus_leva6_cache.go
 	filialAtiva           string                        // filial ativa da sessão (RpcSetEnv/FWxFilial), 6 chars GG+UU+FF; "" = nenhuma definida ainda
 	stdinReader           *bufio.Reader                 // leitor de linha do stdin (ConIn), lazy
 	inputHistory          []string                      // histórico de linhas do ConIn (setas up/down), últimas inputHistoryLimit
@@ -535,6 +546,7 @@ func (v *VM) CloseOwnedConnections() {
 	dbstate.mu.Unlock()
 	v.ownedConns = nil
 	v.ownConnID = 0
+	releaseNameLocksOf(v) // LockByName sem UnLockByName sai com a execução, como no Protheus
 }
 
 // SetDBFactory registra como abrir uma nova conexão de banco. Cada job
@@ -906,7 +918,9 @@ func (v *VM) runLoop() (advplrt.Value, error) {
 				if v.handleCatch(advErr) {
 					continue
 				}
-				return advplrt.Nil, fmt.Errorf("%s", advErr.String())
+				// o próprio erro (mesmo texto): quem chamou — uma macro, por
+				// exemplo — ainda pode capturá-lo
+				return advplrt.Nil, advErr
 			}
 			return advplrt.Nil, err
 		}
@@ -954,6 +968,14 @@ func (v *VM) catchAbove(err error, baseDepth int) bool {
 }
 
 func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
+	errVal = v.passaErrorBlock(errVal)
+	var caught advplrt.Value = errVal
+	if errVal.IsBreak {
+		caught = errVal.Payload
+		if caught == nil {
+			caught = advplrt.Nil
+		}
+	}
 	for len(v.frames) > 0 {
 		frame := v.frames[len(v.frames)-1]
 		if len(frame.TryCatches) > 0 {
@@ -964,7 +986,7 @@ func (v *VM) handleCatch(errVal *advplrt.ErrorValue) bool {
 				v.stack = v.stack[:tc.StackBase]
 			}
 			if tc.CatchVarIdx >= 0 && tc.CatchVarIdx < len(frame.Locals) {
-				frame.Locals[tc.CatchVarIdx] = errVal
+				frame.Locals[tc.CatchVarIdx] = caught
 			}
 			frame.IP = tc.CatchIP
 			v.current = frame
@@ -1104,6 +1126,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.pop()
 	case compiler.OP_DUP:
 		v.push(v.peek())
+	case compiler.OP_ADDP, compiler.OP_SUBP, compiler.OP_MULP, compiler.OP_DIVP, compiler.OP_MODP, compiler.OP_POWP:
+		return v.opArit(instr.Op, instr.Arg == 1)
 	case compiler.OP_ADD:
 		return v.opAdd()
 	case compiler.OP_SUB:
@@ -1351,6 +1375,15 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		v.current.TryDepth--
 	case compiler.OP_THROW:
 		val := v.pop()
+		if instr.Str == "break" {
+			// Break(x) leva x ao Recover Using (medido no Protheus)
+			e := advplrt.NewError(advplrt.ToString(val))
+			if ev, ok := val.(*advplrt.ErrorValue); ok {
+				e.Description = ev.Description
+			}
+			e.Payload, e.IsBreak = val, true
+			return e
+		}
 		if errVal, ok := val.(*advplrt.ErrorValue); ok {
 			return errVal
 		}
@@ -1642,6 +1675,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 	case compiler.OP_MACRO:
 		src := advplrt.ToString(v.pop())
 		result, err := v.evalMacroString(src)
+		if ev, ok := err.(*advplrt.ErrorValue); ok {
+			// erro de execução dentro da macro sobe e é capturável, como no
+			// Protheus (&("Inexistente()") cai no Recover/Catch)
+			return ev
+		}
 		if err != nil {
 			// Macro malformada ou fonte não-expressão (ex.: fragmento de
 			// comando, não de expressão) — mesma tolerância já usada em
@@ -1946,13 +1984,23 @@ func (v *VM) callFunc(name string, argCount int) error {
 }
 
 func (v *VM) callNative(name string, argCount int) error {
-	upperName := strings.ToUpper(name)
-	fn, ok := v.natives[upperName]
+	upperName, ok := v.nomeNativo(name)
 	if !ok {
+		// User Function de outro nome com os mesmos 10 primeiros caracteres
+		if k, achou := v.bc.ResolveFunc(name); achou {
+			return v.callFunc(k, argCount)
+		}
+		upperName, ok = v.nomeNativo10(name)
+	}
+	if !ok {
+		if ponteURL() != "" {
+			return v.chamaProtheus(name, argCount)
+		}
 		v.namedArgs = v.namedArgs[:0]
 		v.argCounter = 0
-		return fmt.Errorf("unknown function: %s", name)
+		return advplrt.NewError("InterFunctionCall: cannot find function " + strings.ToUpper(name) + " in AppMap")
 	}
+	fn := v.natives[upperName]
 
 	args := make([]advplrt.Value, argCount)
 	refs := make([]*advplrt.RefValue, argCount)
@@ -2252,29 +2300,31 @@ var nativeHeritageNames = map[string]string{
 	// MSDIALOG fora de propósito: o estado webDialog nasce na função nativa
 	// MSDIALOG() (e prende v.curDialog), não existe fábrica para subclasse —
 	// `Class X FROM MSDIALOG` não teria como receber obj.Native viável.
-	"LLM":               "LLM",
-	"MCPSERVER":         "MCPServer",
-	"WSRESTSERVER":      "WSRestServer",
-	"TMAILMESSAGE":      "TMailMessage",
-	"DBCONNECTION":      "DbConnection",
-	"TENSOR":            "Tensor",
-	"VARIABLE":          "Variable",
-	"SGD":               "SGD",
-	"ADAM":              "Adam",
-	"LINEAR":            "Linear",
-	"EMBEDDING":         "Embedding",
-	"TRUNDLL":           "TRunDll",
-	"TPBKDF2":           "TPBKDF2",
-	"TJWT":              "TJWT",
-	"TAMQP":             "TAMQP",
-	"THASHMAP":          "THASHMAP",
-	"TJSONPARSER":       "TJSONPARSER",
-	"TUNICODE":          "TUNICODE",
-	"TFTPCLIENT":        "TFTPCLIENT",
-	"TGRPC":             "TGRPC",
-	"FWTOTVSLINKCLIENT": "FWTOTVSLINKCLIENT",
-	"GRPCSERVER":        "GRPCSERVER",
-	"ERRORCLASS":        "ErrorClass",
+	"LLM":                 "LLM",
+	"MCPSERVER":           "MCPServer",
+	"WSRESTSERVER":        "WSRestServer",
+	"TMAILMESSAGE":        "TMailMessage",
+	"DBCONNECTION":        "DbConnection",
+	"FWEXECSTATEMENT":     "FWExecStatement",
+	"FWPREPAREDSTATEMENT": "FWPreparedStatement",
+	"TENSOR":              "Tensor",
+	"VARIABLE":            "Variable",
+	"SGD":                 "SGD",
+	"ADAM":                "Adam",
+	"LINEAR":              "Linear",
+	"EMBEDDING":           "Embedding",
+	"TRUNDLL":             "TRunDll",
+	"TPBKDF2":             "TPBKDF2",
+	"TJWT":                "TJWT",
+	"TAMQP":               "TAMQP",
+	"THASHMAP":            "THASHMAP",
+	"TJSONPARSER":         "TJSONPARSER",
+	"TUNICODE":            "TUNICODE",
+	"TFTPCLIENT":          "TFTPCLIENT",
+	"TGRPC":               "TGRPC",
+	"FWTOTVSLINKCLIENT":   "FWTOTVSLINKCLIENT",
+	"GRPCSERVER":          "GRPCSERVER",
+	"ERRORCLASS":          "ErrorClass",
 }
 
 // bcClassInfo localiza uma classe de bytecode pelo nome, sem diferenciar
@@ -2629,6 +2679,21 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callMsNewProcessMethod(obj, upperMethod, args)
 	case "FWMBrowse":
 		return v.callFormBrowseMethod(obj, upperMethod, args)
+	case "FWSX3Util":
+		return v.callSX3UtilMethod(obj, upperMethod, args)
+	case "FWSM0Util":
+		return v.callSM0UtilMethod(obj, upperMethod, args)
+	case "MsSelect":
+		return v.callMsSelectMethod(obj, upperMethod, args)
+	case "MsSelectBrowse":
+		v.push(advplrt.Nil) // Refresh, SetFocus...: a grade recarrega a cada tela
+		return nil
+	case "FWMarkBrowse", "FWBrowse":
+		return v.callFWBrowseMethod(obj, upperMethod, args)
+	case "FWBrwColumn":
+		return v.callBrwColumnMethod(obj, upperMethod, args)
+	case "FWFileReader":
+		return v.callFileReaderMethod(obj, upperMethod, args)
 	case "MsDialog":
 		return v.callMsDialogMethod(obj, upperMethod, args)
 	case "LLM":
@@ -2641,6 +2706,10 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callTMailMessageMethod(obj, upperMethod, args)
 	case "DbConnection":
 		return v.callDbConnectionMethod(obj, upperMethod, args)
+	case "FWExecStatement", "FWPreparedStatement":
+		return v.callL6StmtMethod(obj, upperMethod, args)
+	case "TRPC":
+		return v.callTRPCMethod(obj, upperMethod, args)
 	case "Tensor":
 		return v.callTensorMethod(obj, upperMethod, args)
 	case "Variable":
@@ -2969,6 +3038,10 @@ func (v *VM) builtinNativeObject(upperName string) (*advplrt.ObjectValue, bool) 
 		return newTMailMessageObject(), true
 	case "DBCONNECTION":
 		return newDbConnectionObject(), true
+	case "FWEXECSTATEMENT":
+		return newFWExecStatementObject(), true
+	case "FWPREPAREDSTATEMENT":
+		return newFWPreparedStatementObject(), true
 	case "TENSOR":
 		return newTensorObject(), true
 	case "VARIABLE":
@@ -3295,12 +3368,35 @@ func splitFieldRef(ref string) (alias, field string) {
 // área com invalidação em escrita quando o custo aparecer.
 // selectImplicit troca de área sem reler a tabela quando o engine sabe
 // (SelectAreaCached): ALIAS->CAMPO, ALIAS->(expr), RecLock(cAlias).
+// selectImplicit seleciona a área de ALIAS->campo / ALIAS->(expr) sem
+// DbSelectArea. Como no Protheus, a área assim aberta ganha número no
+// Select (medido: SA2->A2_COD dá Select("SA2") > 0).
 func (v *VM) selectImplicit(alias string) error {
-	alias = v.physAlias(alias)
+	fis := v.physAlias(alias)
+	var err error
 	if e, ok := v.dbEngine.(interface{ SelectAreaCached(string) error }); ok {
-		return e.SelectAreaCached(alias)
+		err = e.SelectAreaCached(fis)
+	} else {
+		err = v.dbEngine.SelectArea(fis)
 	}
-	return v.dbEngine.SelectArea(alias)
+	if err == nil {
+		v.l6stAbre(alias)
+	}
+	return err
+}
+
+// areaFechada: a área do alias foi fechada dentro de ALIAS->(expr) — ao sair
+// da expressão não se volta para ela (medido: (cA)->(DbCloseArea()) com cA
+// corrente deixa Alias() vazio, não reabre a área).
+func (v *VM) areaFechada(alias string) {
+	if alias == "" {
+		return
+	}
+	for i, p := range v.areaStack {
+		if strings.EqualFold(p, alias) {
+			v.areaStack[i] = ""
+		}
+	}
 }
 
 func (v *VM) withArea(alias string, fn func() error) error {

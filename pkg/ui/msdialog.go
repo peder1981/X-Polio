@@ -18,7 +18,9 @@ package ui
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -43,6 +45,39 @@ type dlgControl struct {
 	Index   int      `json:"index"`
 	X       float64  `json:"x"`
 	Y       float64  `json:"y"`
+	// grid: colunas, linhas ("recno", "__mark", "__cor") e se tem marca;
+	// a resposta leva os recnos marcados (ou o escolhido), por vírgula.
+	Columns []gridColumn     `json:"columns,omitempty"`
+	Items   []map[string]any `json:"items,omitempty"`
+	Mark    bool             `json:"mark,omitempty"`
+	// grade editável (aHeader/aCols): colunas editáveis, incluir/excluir
+	// linha e a linha corrente em Value; a resposta é o JSON de editGridResp.
+	Edit     bool     `json:"edit,omitempty"`
+	EditCols []string `json:"editCols,omitempty"`
+	CanAdd   bool     `json:"canAdd,omitempty"`
+	CanDel   bool     `json:"canDel,omitempty"`
+	Max      int      `json:"max,omitempty"`
+}
+
+type gridColumn struct {
+	Property string `json:"property"`
+	Label    string `json:"label"`
+}
+
+// gridRowText é o texto de uma linha da grade: legenda e colunas.
+func gridRowText(ctl *dlgControl, it map[string]any) string {
+	var partes []string
+	if c, ok := it["__cor"].(string); ok && c != "" {
+		partes = append(partes, "("+c+")")
+	}
+	for _, c := range ctl.Columns {
+		partes = append(partes, fmt.Sprint(it[c.Property]))
+	}
+	return strings.Join(partes, " | ")
+}
+
+func gridRecno(it map[string]any) string {
+	return fmt.Sprint(it["recno"])
 }
 
 type dialogSpec struct {
@@ -169,6 +204,55 @@ func newDlgField(ctl *dlgControl) *dlgField {
 				return "T"
 			}
 			return "F"
+		}}
+	case "grid":
+		if ctl.Edit {
+			return newEditGridField(ctl)
+		}
+		var labels, recnos []string
+		for i, it := range ctl.Items {
+			// o número da linha deixa o rótulo único (linhas iguais)
+			labels = append(labels, fmt.Sprintf("%d. %s", i+1, gridRowText(ctl, it)))
+			recnos = append(recnos, gridRecno(it))
+		}
+		size := fyne.NewSize(520, 300)
+		if ctl.Mark {
+			marcado := make([]bool, len(labels))
+			for i := range marcado {
+				marcado[i] = ctl.Items[i]["__mark"] == true
+			}
+			// widget.List recicla as linhas: aguenta as 5000 da grade
+			list := widget.NewList(func() int { return len(labels) },
+				func() fyne.CanvasObject { return widget.NewCheck("", nil) },
+				func(id widget.ListItemID, o fyne.CanvasObject) {
+					c := o.(*widget.Check)
+					c.OnChanged = nil
+					c.SetText(labels[id])
+					c.SetChecked(marcado[id])
+					c.OnChanged = func(b bool) { marcado[id] = b }
+				})
+			box := container.NewGridWrap(size, list)
+			return &dlgField{obj: list, box: box, get: func() string {
+				var sel []string
+				for i, m := range marcado {
+					if m {
+						sel = append(sel, recnos[i])
+					}
+				}
+				return strings.Join(sel, ",")
+			}}
+		}
+		escolhido := -1
+		list := widget.NewList(func() int { return len(labels) },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(id widget.ListItemID, o fyne.CanvasObject) { o.(*widget.Label).SetText(labels[id]) })
+		list.OnSelected = func(id widget.ListItemID) { escolhido = id }
+		box := container.NewGridWrap(size, list)
+		return &dlgField{obj: list, box: box, get: func() string {
+			if escolhido >= 0 && escolhido < len(recnos) {
+				return recnos[escolhido]
+			}
+			return ""
 		}}
 	case "memo":
 		e := widget.NewMultiLineEntry()

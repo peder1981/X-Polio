@@ -1,0 +1,223 @@
+#include "tlpp-core.th"
+#include "totvs.ch"
+#include "tlpp-rest.th"
+
+/*/{Protheus.doc} XPolioChamada
+Ponte do X-Polio: executa no Protheus a funcao pedida pelo X-Polio e devolve o
+retorno. Corpo (JSON): {"funcao":"NOME","args":[...],"empresa":"99","filial":"01"}.
+Resposta: {"ok":true,"ret":...} ou {"ok":false,"erro":"..."}.
+Valores: numero, texto, logico e null direto; data = {"d":"AAAAMMDD"}; array = lista.
+Seguranca: so executa as funcoes listadas na chave XPOLIOPONTE da secao do
+ambiente no appserver.ini (ex.: XPOLIOPONTE=U_MINHAFUNC,STRZERO); sem a
+chave, nega tudo. O nome so aceita letras, digitos e "_" (nada de macro
+injetada); o acesso segue a autenticacao do REST do AppServer. Cada chamada
+fica no log (FWLogMsg).
+Erro de execucao da funcao volta em "erro" (Try/Catch).
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@return logical, resposta enviada
+/*/
+@Post("/xpolio/chamada")
+User Function XPolioChamada()
+	Local jReq   := JsonObject():New()
+	Local jResp  := JsonObject():New()
+	Local cParse := ""
+	Local cFunc  := ""
+	Local cErro  := ""
+	Local cLog   := ""
+	Local aArgs  := {}
+	Local xRet   := Nil
+	Local oErr   := Nil
+
+	cParse := jReq:FromJson(oRest:getBodyRequest())
+	If ValType(cParse) == "C" .And. !Empty(cParse)
+		cErro := "JSON invalido: " + cParse
+	Else
+		cFunc := Upper(AllTrim(XPTexto(jReq["funcao"])))
+		If !XPNomeOk(cFunc)
+			cErro := "nome de funcao invalido: " + cFunc
+		ElseIf !XPPermite(cFunc)
+			cErro := "funcao nao permitida na ponte: " + cFunc
+		ElseIf !FindFunction(cFunc)
+			// numa thread REST a chamada a funcao inexistente derruba a resposta
+			cErro := "InterFunctionCall: cannot find function " + cFunc + " in AppMap"
+		EndIf
+	EndIf
+	If Empty(cErro)
+		cLog := "chamada " + cFunc + " aceita"
+	Else
+		cLog := "chamada " + cFunc + " recusada: " + cErro
+	EndIf
+	FWLogMsg("INFO", , "XPOLIO", "XPOLIOPONTE", , "01", cLog)
+	If Empty(cErro)
+		Try
+			XPAmbiente(XPTexto(jReq["empresa"]), XPTexto(jReq["filial"]))
+			aArgs := XPDec(jReq["args"])
+			If ValType(aArgs) <> "A"
+				aArgs := {}
+			EndIf
+			xRet := XPChama(cFunc, aArgs)
+			jResp["ret"] := XPEnc(xRet)
+		Catch oErr
+			cErro := oErr:Description
+		EndTry
+	EndIf
+	jResp["ok"] := Empty(cErro)
+	If !Empty(cErro)
+		jResp["erro"] := EncodeUTF8(cErro)
+	EndIf
+	oRest:setKeyHeaderResponse("Content-Type", "application/json")
+Return oRest:setResponse(jResp:ToJson())
+
+/*/{Protheus.doc} XPChama
+Chama a funcao com os argumentos do array (bloco montado so com nome validado).
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cFunc, character, nome validado
+@param aArgs, array, argumentos
+@return variant, retorno da funcao
+/*/
+Static Function XPChama(cFunc, aArgs)
+	Local cBloco := "{|a| " + cFunc + "("
+	Local nI     := 0
+
+	For nI := 1 To Len(aArgs)
+		If nI > 1
+			cBloco += ","
+		EndIf
+		cBloco += "a[" + cValToChar(nI) + "]"
+	Next
+	cBloco += ")}"
+Return Eval(&(cBloco), aArgs)
+
+/*/{Protheus.doc} XPPermite
+Funcao listada na chave XPOLIOPONTE (separada por virgula) da secao do
+ambiente no appserver.ini. Sem a chave, nenhuma.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cFunc, character, nome validado, em maiusculas
+@return logical, permitida
+/*/
+Static Function XPPermite(cFunc)
+	Local cLista := Upper(StrTran(GetPvProfString(GetEnvServer(), "XPOLIOPONTE", "", GetAdv97()), " ", ""))
+Return !Empty(cLista) .And. ("," + cFunc + ",") $ ("," + cLista + ",")
+
+/*/{Protheus.doc} XPNomeOk
+Aceita so A-Z, 0-9 e "_", comecando por letra ou "_".
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cFunc, character, nome
+@return logical, nome valido
+/*/
+Static Function XPNomeOk(cFunc)
+	Local lOk := !Empty(cFunc) .And. Len(cFunc) <= 64
+	Local nI  := 0
+	Local cC  := ""
+
+	For nI := 1 To Len(cFunc)
+		cC := SubStr(cFunc, nI, 1)
+		If !(cC $ "ABCDEFGHIJKLMNOPQRSTUVWXYZ_" .Or. (nI > 1 .And. cC $ "0123456789"))
+			lOk := .F.
+			Exit
+		EndIf
+	Next
+Return lOk
+
+/*/{Protheus.doc} XPAmbiente
+Troca empresa/filial quando o X-Polio pede outra.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cEmp, character, empresa
+@param cFil, character, filial
+@return nil
+/*/
+Static Function XPAmbiente(cEmp, cFil)
+	If Empty(cEmp)
+		Return Nil
+	EndIf
+	If Type("cEmpAnt") == "C" .And. AllTrim(cEmpAnt) == AllTrim(cEmp) .And. (Empty(cFil) .Or. AllTrim(cFilAnt) == AllTrim(cFil))
+		Return Nil
+	EndIf
+	If Type("cEmpAnt") == "C"
+		RpcClearEnv()
+	EndIf
+	RpcSetType(3)
+	RpcSetEnv(cEmp, cFil)
+Return Nil
+
+/*/{Protheus.doc} XPTexto
+Texto do JSON ou "" quando ausente.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param xV, variant, valor
+@return character, texto
+/*/
+Static Function XPTexto(xV)
+	If ValType(xV) == "C"
+		Return xV
+	EndIf
+Return ""
+
+/*/{Protheus.doc} XPDec
+JSON para AdvPL.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param xV, variant, valor do JsonObject
+@return variant, valor AdvPL
+/*/
+Static Function XPDec(xV)
+	Local aR := {}
+	Local nI := 0
+
+	If ValType(xV) == "A"
+		For nI := 1 To Len(xV)
+			aAdd(aR, XPDec(xV[nI]))
+		Next
+		Return aR
+	EndIf
+	If ValType(xV) == "J"
+		Return SToD(XPTexto(xV["d"]))
+	EndIf
+	If ValType(xV) == "C"
+		Return DecodeUTF8(xV)
+	EndIf
+Return xV
+
+/*/{Protheus.doc} XPEnc
+AdvPL para JSON.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param xV, variant, valor AdvPL
+@return variant, valor para o JsonObject
+/*/
+Static Function XPEnc(xV)
+	Local aR := {}
+	Local jD := Nil
+	Local nI := 0
+
+	If ValType(xV) == "A"
+		For nI := 1 To Len(xV)
+			aAdd(aR, XPEnc(xV[nI]))
+		Next
+		Return aR
+	EndIf
+	If ValType(xV) == "D"
+		jD := JsonObject():New()
+		jD["d"] := DToS(xV)
+		Return jD
+	EndIf
+	If ValType(xV) == "C"
+		Return EncodeUTF8(xV)
+	EndIf
+	If ValType(xV) $ "BO"
+		UserException("tipo " + ValType(xV) + " nao atravessa a ponte")
+	EndIf
+Return xV

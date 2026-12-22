@@ -56,6 +56,7 @@ const (
 	dbapiOpCloseWA    = 5
 	dbapiOpDisconnect = 6
 	dbapiOpPing       = 7
+	dbapiOpPQuery     = 9 // SqlPrepare + SqlBind (op 8 = WACMD)
 
 	dbapiTagRow  = 0x82
 	dbapiTagCols = 0x83
@@ -435,10 +436,28 @@ func (c *dbapiBridgeClient) Disconnect(connID int) error {
 // Query abre uma workarea com o resultado do SQL. Devolve wa + metadados
 // das colunas. As linhas são lidas via Fetch.
 func (c *dbapiBridgeClient) Query(connID int, sql string) (int, []dbapiColMeta, error) {
+	return c.queryOp(dbapiOpQuery, []dbapiField{dbapiStr(strconv.Itoa(connID)), dbapiStr(sql)})
+}
+
+// PQuery é Query com parâmetros de verdade no server (SqlPrepare +
+// SqlBind): desc/data vêm de dbapiBindParams. Erro com
+// errBindUnsupported quando o driver do dbaccess não tem prepare.
+func (c *dbapiBridgeClient) PQuery(connID int, sql, desc string, data []byte) (int, []dbapiColMeta, error) {
+	wa, cols, err := c.queryOp(dbapiOpPQuery, []dbapiField{
+		dbapiStr(strconv.Itoa(connID)), dbapiStr(sql), dbapiStr(desc), {data: data},
+	})
+	// "opcode desconhecido": bridge anterior ao op 9 — mesmo tratamento
+	if err != nil && (strings.Contains(err.Error(), "bind-unsupported") ||
+		strings.Contains(err.Error(), "opcode desconhecido")) {
+		return 0, nil, fmt.Errorf("%w: %v", errBindUnsupported, err)
+	}
+	return wa, cols, err
+}
+
+func (c *dbapiBridgeClient) queryOp(op byte, fields []dbapiField) (int, []dbapiColMeta, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	fields := []dbapiField{dbapiStr(strconv.Itoa(connID)), dbapiStr(sql)}
-	if err := c.sendRequest(dbapiOpQuery, fields); err != nil {
+	if err := c.sendRequest(op, fields); err != nil {
 		return 0, nil, err
 	}
 
@@ -667,6 +686,7 @@ type DbapiSQLEngine struct {
 	waIdx     map[string]int
 	waRecCount int // -1 = ainda não consultado (ver RecCount)
 	waAppending bool // Append() posicionou além do fim; MsUnlock faz Write
+	noBind      bool // driver do dbaccess sem SqlPrepare (ex.: Postgres)
 
 	// fileName é o nome FÍSICO da tabela no SGBD (ex.: SE1990), resolvido
 	// via SX2.X2_ARQUIVO quando o alias AdvPL (SE1) não é o nome físico.
@@ -963,12 +983,7 @@ func (e *DbapiSQLEngine) waNav(cmd string, extra ...string) (string, error) {
 // todas as linhas como mapas coluna->string (mesmo formato do
 // RemoteSQLEngine.QueryRows — chaves em MAIÚSCULAS, NULL -> "").
 func (e *DbapiSQLEngine) QueryRows(query string, args ...any) ([]map[string]string, error) {
-	if len(args) > 0 {
-		// placeholders "?" não são expandidos pelo dbapi — rejeita honesto
-		// em vez de interpolar (evita SQL injection).
-		return nil, fmt.Errorf("DBACCESS QueryRows: args não suportados (use literais)")
-	}
-	wa, cols, err := e.client.Query(e.connID, query)
+	wa, cols, err := e.openQuery(query, args)
 	if err != nil {
 		return nil, err
 	}
@@ -1000,12 +1015,40 @@ func (e *DbapiSQLEngine) QueryRows(query string, args ...any) ([]map[string]stri
 	return out, nil
 }
 
-// Exec implementa SQLEngine: SQLExec no dbaccess64.
-func (e *DbapiSQLEngine) Exec(query string, args ...any) error {
-	if len(args) > 0 {
-		return fmt.Errorf("DBACCESS Exec: args não suportados (use literais)")
+// openQuery abre a workarea do SELECT. Com args: bind real no server
+// (SqlPrepare/SqlBind) quando ADVPP_DBAPI_BIND=1 e o driver suporta;
+// senão literais escapados como o ValToSQL do Protheus.
+// ponytail: bind opt-in — só MSSQL/Oracle/DB2 têm PrepareStmt no
+// dbaccess e o caminho não foi validado E2E (sem server desses aqui);
+// virar default quando passar contra um deles.
+func (e *DbapiSQLEngine) openQuery(query string, args []any) (int, []dbapiColMeta, error) {
+	if len(args) == 0 {
+		return e.client.Query(e.connID, query)
 	}
-	return e.client.Exec(e.connID, query)
+	if !e.noBind && os.Getenv("ADVPP_DBAPI_BIND") == "1" {
+		if desc, data, ok := dbapiBindParams(args); ok {
+			wa, cols, err := e.client.PQuery(e.connID, query, desc, data)
+			if !errors.Is(err, errBindUnsupported) {
+				return wa, cols, err
+			}
+			e.noBind = true // driver sem prepare: não tenta de novo nesta conexão
+		}
+	}
+	q, err := dbapiInlineArgs(query, args)
+	if err != nil {
+		return 0, nil, err
+	}
+	return e.client.Query(e.connID, q)
+}
+
+// Exec implementa SQLEngine: SQLExec no dbaccess64 (args viram
+// literais escapados — SqlBind do dbapi é só para SELECT).
+func (e *DbapiSQLEngine) Exec(query string, args ...any) error {
+	q, err := dbapiInlineArgs(query, args)
+	if err != nil {
+		return err
+	}
+	return e.client.Exec(e.connID, q)
 }
 
 // ---- navegação DBEngine (idêntica ao RemoteSQLEngine) ----
@@ -1354,6 +1397,10 @@ func (e *DbapiSQLEngine) waFieldGet(field string) (advplrt.Value, error) {
 		return advplrt.Nil, nil
 	}
 	cm := e.waCols[idx-1]
+	if cm.typ == "M" {
+		// memo vem inteiro do Blob_Read no bridge (size=10 é a referência)
+		return advplrt.NewString(string(fs[0].data)), nil
+	}
 	s := dbapiFieldSliceT(string(fs[0].data), cm)
 	return dbapiFieldValue(s, cm), nil
 }
@@ -1454,6 +1501,35 @@ func (e *DbapiSQLEngine) RecLock() error {
 	return nil
 }
 
+// TryRecLock é o RecLock sem esperar (SimpleLock): false quando outro
+// cliente do DBAccess (outro processo X-Polio ou um AppServer) já tem o
+// registro.
+func (e *DbapiSQLEngine) TryRecLock() (bool, error) {
+	if e.waRemote == 0 {
+		if err := e.RecLock(); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	if e.isLocked {
+		return true, nil
+	}
+	rec, err := e.waNav("recno")
+	if err != nil {
+		return false, err
+	}
+	if _, err := e.client.WaCmd(e.connID, "lock", strconv.Itoa(e.waRemote), rec); err != nil {
+		// rc=-31: registro travado por outro cliente do DBAccess (medido
+		// contra o dbaccess64 do Docker; a resposta vem sem espera).
+		if strings.Contains(err.Error(), "rc=-31") {
+			return false, nil
+		}
+		return false, err
+	}
+	e.isLocked = true
+	return true, nil
+}
+
 // MsUnlock: em workarea remota grava o buffer (Update no recno, ou
 // Write se veio de Append) e libera o lock real. No modo memória
 // mantém o comportamento anterior (só libera o lock em processo).
@@ -1538,6 +1614,22 @@ func (e *DbapiSQLEngine) RecallRecord() error {
 	_, err := e.client.WaCmd(e.connID, "recall", strconv.Itoa(e.waRemote))
 	e.waRecCount = -1
 	return err
+}
+
+// FieldName devolve o nome do campo na posição 1-based ("" fora da faixa).
+func (e *DbapiSQLEngine) FieldName(pos int) string {
+	if e.waRemote > 0 {
+		for name, idx := range e.waIdx {
+			if idx == pos {
+				return name
+			}
+		}
+		return ""
+	}
+	if pos < 1 || pos > len(e.columns) {
+		return ""
+	}
+	return e.columns[pos-1].name
 }
 
 func (e *DbapiSQLEngine) FieldPos(field string) int {

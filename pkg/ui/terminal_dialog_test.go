@@ -27,3 +27,17 @@ func TestTerminalDialogCampos(t *testing.T) {
 		t.Fatalf("dados %v", d)
 	}
 }
+
+// A grade do browse começa com os recnos já marcados e o texto da linha
+// traz a legenda e as colunas.
+func TestTerminalDialogGrade(t *testing.T) {
+	g := &dlgControl{Kind: "grid", Name: "G", Mark: true, Columns: []gridColumn{{Property: "COD"}, {Property: "NOME"}},
+		Items: []map[string]any{{"recno": 1, "COD": "1", "NOME": "UM", "__mark": true, "__cor": "verde"}, {"recno": 2, "COD": "2", "NOME": "DOIS"}, {"recno": 3, "__mark": true}}}
+	fields, vals, _ := termDialogFields(&dialogSpec{Rows: [][]*dlgControl{{g}}})
+	if len(fields) != 1 || *vals["G"] != "1,3" {
+		t.Fatalf("campos %d, inicial %q", len(fields), *vals["G"])
+	}
+	if s := gridRowText(g, g.Items[0]); s != "(verde) | 1 | UM" {
+		t.Fatalf("linha %q", s)
+	}
+}

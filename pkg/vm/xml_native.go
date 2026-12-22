@@ -92,33 +92,10 @@ import (
 // xsdCheckSchema) — documentado em detalhe em
 // docs/tdn-known-limitations.md.
 //
-// XmlParser/XmlParserFile: função descontinuada segundo a própria TDN
-// ("recomenda-se tXmlManager"), mas com especificação real de estrutura de
-// retorno (objeto dinâmico por node XML, com REALNAME/TEXT/TYPE e
-// propriedades filhas nomeadas <cReplace><NodeName> em maiúsculas).
-// Implementado usando encoding/xml (parser real, não simulado) construindo
-// a árvore de advplrt.ObjectValue dinamicamente — sem reimplementar a
-// infraestrutura completa de manipulação de node (XmlNewNode/XmlGetChild/
-// XmlGetParent/etc. são gaps documentados, não construídos aqui pois não
-// têm especificação própria). Quando um node tem mais de um filho com o
-// mesmo nome de tag, os filhos repetidos são agrupados na propriedade
-// ARRAYNODES (um advplrt.ArrayValue) em vez de props escalares individuais
-// — interpretação 🟡 INFERIDA da estrutura "<ArrayNodes>" mostrada no
-// diagrama da TDN (a página não traz um exemplo executável demonstrando
-// esse caso). Nota: o exemplo da própria TDN mostra a navegação
-// "oXml:_PEDIDO:_NOMECLIENTE" para o node <Nome_Cliente> — sem o underscore
-// interno, o que é inconsistente com underscore ser caractere válido de
-// identificador AdvPL (não deveria ser substituído por cReplace). Tratado
-// como 🔴 AMBÍGUO/possível erro de digitação da própria doc: esta
-// implementação preserva o underscore original (gera "_NOME_CLIENTE"),
-// comportamento mais consistente com a regra descrita de cReplace
-// substituir apenas caracteres inválidos.
-//
-// XmlParserFile especificamente: a página do mirror para esta função não
-// tem seção de Sintaxe/Parâmetros/Retorno/Exemplo (apenas o aviso de
-// descontinuação) — 🟡 INFERIDO por analogia com o par
-// XmlC14N/XmlC14NFile (mesma assinatura de XmlParser, trocando cXml por
-// cFile, lendo do disco).
+// XmlParser/XmlParserFile: ver protheus_leva6_xml.go (l6xmlParse). Estrutura
+// medida no Protheus: atributos viram propriedades _NOME (TYPE "ATT"), elementos
+// TYPE "NOD", nomes repetidos viram array na própria propriedade, TEXT é o
+// texto cru do nó, cError é gravado por referência.
 func (v *VM) registerTratamentodeXMLNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {
 	// XmlC14N( cXML, cOption, @cError, @cWarning ) -> cRetXML
 	// Aplica o algoritmo de canonicalização C14N (W3C REC-xml-c14n-20010315)
@@ -201,38 +178,14 @@ func (v *VM) registerTratamentodeXMLNatives(natives map[string]func(args []advpl
 	// Retorna NIL se cXml for vazio ou mal-formado (função descontinuada
 	// segundo a própria TDN; ver nota de limitação/inferência acima).
 	natives["XMLPARSER"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		cXml := getArgString(args, 0, "")
-		cReplace := getArgString(args, 1, "_")
-		if strings.Trim(cXml, " ") == "" {
-			return advplrt.Nil, nil
-		}
-		doc, err := xmlParseDocument(cXml, cReplace)
-		if err != nil {
-			return advplrt.Nil, nil
-		}
-		return doc, nil
+		return v.l6xmlParserNative(args, false)
 	}
 
 	// XmlParserFile( [cFile], [cReplace], @cError, @cWarning ) -> oXml
 	// Mesma estrutura de retorno de XmlParser, lendo o XML de um arquivo em
-	// disco (caminho relativo ao cwd, análogo a XmlC14NFile/GetAPOInfo).
-	// Assinatura 🟡 INFERIDA por analogia (a página TDN não documenta
-	// Sintaxe/Parâmetros — ver nota acima).
+	// disco. Arquivo inexistente: Nil e cError = "File not found : <caminho>".
 	natives["XMLPARSERFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		cFile := strings.Trim(getArgString(args, 0, ""), " ")
-		cReplace := getArgString(args, 1, "_")
-		if cFile == "" {
-			return advplrt.Nil, nil
-		}
-		data, err := os.ReadFile(cFile)
-		if err != nil {
-			return advplrt.Nil, nil
-		}
-		doc, err := xmlParseDocument(string(data), cReplace)
-		if err != nil {
-			return advplrt.Nil, nil
-		}
-		return doc, nil
+		return v.l6xmlParserNative(args, true)
 	}
 }
 
@@ -454,83 +407,6 @@ func xmlPropName(cReplace, tag string) string {
 		}
 	}
 	return strings.ToUpper(b.String())
-}
-
-// xmlParseDocument faz o parse de raw como XML e monta o objeto "documento"
-// retornado por XmlParser/XmlParserFile: um ObjectValue cuja única
-// propriedade é o node raiz (nomeada via xmlPropName), espelhando o exemplo
-// da TDN (oXml:_PEDIDO:...).
-func xmlParseDocument(raw string, cReplace string) (*advplrt.ObjectValue, error) {
-	dec := newXMLDecoder(strings.NewReader(raw))
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			return nil, err
-		}
-		if start, ok := tok.(xml.StartElement); ok {
-			rootNode, err := parseXMLNode(dec, start, cReplace)
-			if err != nil {
-				return nil, err
-			}
-			doc := advplrt.NewObject("XMLDOCUMENT", nil)
-			doc.SetProp(xmlPropName(cReplace, start.Name.Local), rootNode)
-			return doc, nil
-		}
-	}
-}
-
-// parseXMLNode constroi recursivamente o ObjectValue de um node XML já
-// aberto (start), consumindo tokens de dec até o EndElement correspondente.
-// Propriedades sempre presentes: REALNAME (nome original da tag), TYPE
-// ("ELEMENT"), TEXT (conteúdo textual direto, sem os filhos, aparado).
-// Filhos com nome de tag repetido (>1 ocorrência) são agrupados em
-// ARRAYNODES (advplrt.ArrayValue) em vez de props individuais — ver nota de
-// interpretação no topo do arquivo.
-func parseXMLNode(dec *xml.Decoder, start xml.StartElement, cReplace string) (*advplrt.ObjectValue, error) {
-	node := advplrt.NewObject("XMLNODE", nil)
-	node.SetProp("REALNAME", advplrt.NewString(start.Name.Local))
-	node.SetProp("TYPE", advplrt.NewString("ELEMENT"))
-
-	var textBuf strings.Builder
-	type childEntry struct {
-		key string
-		obj *advplrt.ObjectValue
-	}
-	var children []childEntry
-	counts := map[string]int{}
-
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			return nil, err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			key := xmlPropName(cReplace, t.Name.Local)
-			childNode, err := parseXMLNode(dec, t, cReplace)
-			if err != nil {
-				return nil, err
-			}
-			counts[key]++
-			children = append(children, childEntry{key, childNode})
-		case xml.CharData:
-			textBuf.Write(t)
-		case xml.EndElement:
-			node.SetProp("TEXT", advplrt.NewString(strings.TrimSpace(textBuf.String())))
-			var arrayNodes []advplrt.Value
-			for _, c := range children {
-				if counts[c.key] > 1 {
-					arrayNodes = append(arrayNodes, c.obj)
-				} else {
-					node.SetProp(c.key, c.obj)
-				}
-			}
-			if len(arrayNodes) > 0 {
-				node.SetProp("ARRAYNODES", advplrt.NewArray(arrayNodes))
-			}
-			return node, nil
-		}
-	}
 }
 
 // --- XmlFVldSch: verificador estrutural mínimo (não é um validador XSD completo) ---

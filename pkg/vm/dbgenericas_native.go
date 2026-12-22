@@ -109,6 +109,9 @@ type dbGenState struct {
 	activeFlds map[string]map[string]bool
 	// physTable: alias lógico -> nome físico da tabela (DBUseArea/DBSqlExec).
 	physTable map[string]string
+	// excl: alias lógico -> aberto em modo exclusivo (DbUseArea com lShared
+	// explicitamente .F.). Exigido por __DbZap/__DbPack.
+	excl map[string]bool
 	// filters: alias -> expressão do filtro ativo (DBFilter/DBClearAllFilter).
 	// O engine não tem filtro; DBSETFILTER em natives.go é no-op, então este
 	// estado é populado pelas natives deste arquivo.
@@ -127,6 +130,10 @@ type dbGenState struct {
 	rdds map[string]string
 	// keyExprs: alias -> ordem -> expressão da chave (OrdCreate/IndexKey/OrdKey).
 	keyExprs map[string]map[string]string
+	// areaNums: alias (maiúsculo) -> número da área aberta (Select/Alias(n)).
+	areaNums map[string]int
+	// sets: estado do Set(nSet) alterado pelo programa (padrões em l6stSetPadrao).
+	sets map[int]advplrt.Value
 }
 
 var (
@@ -142,19 +149,20 @@ func (v *VM) dbGenStateFor() *dbGenState {
 		return s
 	}
 	s := &dbGenState{
-		defaultRDD:   "DBFCDX",
-		orders:       make(map[string][]string),
-		activeOrder:  make(map[string]int),
-		nicknames:    make(map[string]map[string]string),
-		locked:       make(map[string][]int),
-		activeFlds:   make(map[string]map[string]bool),
-		physTable:    make(map[string]string),
-		filters:      make(map[string]string),
-		filterCBs:    make(map[string]advplrt.Value),
-		fileLocks:    make(map[string]bool),
-		lastFound:    make(map[string]bool),
-		rdds:         make(map[string]string),
-		keyExprs:     make(map[string]map[string]string),
+		defaultRDD:  "DBFCDX",
+		orders:      make(map[string][]string),
+		activeOrder: make(map[string]int),
+		nicknames:   make(map[string]map[string]string),
+		locked:      make(map[string][]int),
+		activeFlds:  make(map[string]map[string]bool),
+		physTable:   make(map[string]string),
+		excl:        make(map[string]bool),
+		filters:     make(map[string]string),
+		filterCBs:   make(map[string]advplrt.Value),
+		fileLocks:   make(map[string]bool),
+		lastFound:   make(map[string]bool),
+		rdds:        make(map[string]string),
+		keyExprs:    make(map[string]map[string]string),
 	}
 	dbGenStates[v] = s
 	return s
@@ -766,6 +774,11 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		s := v.dbGenStateFor()
 		s.mu.Lock()
 		s.physTable[cAlias] = cFile
+		if b, ok := getArg(args, 4).(*advplrt.BoolValue); ok && !b.Val {
+			s.excl[cAlias] = true
+		} else {
+			delete(s.excl, cAlias)
+		}
 		if cRDD != "" {
 			s.rdds[cAlias] = cRDD
 		}
@@ -916,12 +929,14 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		s.locked = make(map[string][]int)
 		s.activeFlds = make(map[string]map[string]bool)
 		s.physTable = make(map[string]string)
+		s.excl = make(map[string]bool)
 		s.filters = make(map[string]string)
 		s.filterCBs = make(map[string]advplrt.Value)
 		s.fileLocks = make(map[string]bool)
 		s.lastFound = make(map[string]bool)
 		s.rdds = make(map[string]string)
 		s.keyExprs = make(map[string]map[string]string)
+		s.areaNums = nil
 		s.netErr = false
 		s.mu.Unlock()
 		v.currentAlias = ""
@@ -1209,7 +1224,11 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		case 33: // DBI_ALIAS
 			return advplrt.NewString(alias), nil
 		case 36: // DBI_SHARED
-			return advplrt.True, nil
+			s := v.dbGenStateFor()
+			s.mu.Lock()
+			excl := s.excl[alias]
+			s.mu.Unlock()
+			return advplrt.NewBool(!excl), nil
 		}
 		return advplrt.Nil, nil
 	}
@@ -1275,24 +1294,15 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		return advplrt.NewString(cols[nPos-1]), nil
 	}
 
-	// =========================================================================
-	// FieldBlock(cField) -> bRet
-	//   Retorna um codeblock get/set do campo no alias corrente. A infra de
-	//   codeblocks deste VM exige bytecode sintetizado (FuncName + bc.Functions),
-	//   inexistente em runtime — por isso retorna NIL, documentado (mesma
-	//   limitação de DBFilterCB).
-	// =========================================================================
+	// FieldBlock(cField) -> bRet: bloco get/set do campo na área corrente
+	// (medido no Protheus: Eval sem argumento dá o valor do campo).
 	natives["FIELDBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return v.l6stFieldBlock(getArgString(args, 0, ""), "")
 	}
 
-	// =========================================================================
-	// FieldWBlock(cField, nWorkArea) -> bRet
-	//   Idem FieldBlock, para a área de trabalho informada. Mesma limitação de
-	//   infra de codeblocks — retorna NIL documentado.
-	// =========================================================================
+	// FieldWBlock(cField, nWorkArea) -> bRet: idem, na área de número nWorkArea.
 	natives["FIELDWBLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return v.l6stFieldBlock(getArgString(args, 0, ""), v.l6stAliasDe(int(advplrt.ToFloat(getArg(args, 1)))))
 	}
 
 	// =========================================================================
@@ -1359,7 +1369,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		if len(cols) == 0 {
 			return advplrt.NewNumber(0), nil
 		}
-		return advplrt.NewNumber(float64(v.dbGenUserRecSize()+1)), nil
+		return advplrt.NewNumber(float64(v.dbGenUserRecSize() + 1)), nil
 	}
 
 	// =========================================================================
@@ -1467,7 +1477,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 	//   "não altera fisicamente a ordem dos registros na tabela").
 	// =========================================================================
 	natives["ORDDESCEND"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.Nil, nil
+		return advplrt.False, nil // medido no Protheus: .F. (ordem crescente)
 	}
 
 	// =========================================================================

@@ -327,6 +327,25 @@ func (e *SQLiteEngine) FieldPut(field string, val advplrt.Value) error {
 // RecLock locks the current record in the current work area.
 // Implements per-table semaphore to prevent concurrent modifications (CWE-362: Race Condition).
 // Returns error if no record is current or already locked.
+// TryRecLock é o RecLock sem esperar (SimpleLock): false se outra área
+// tem a tabela travada; a área que já tem a trava segue com ela.
+func (e *SQLiteEngine) TryRecLock() (bool, error) {
+	e.recordsMutex.RLock()
+	if e.current < 0 || e.current >= len(e.records) {
+		e.recordsMutex.RUnlock()
+		return false, nil
+	}
+	e.recordsMutex.RUnlock()
+	if e.isLocked {
+		return true, nil
+	}
+	if !getTableLock(e.alias).TryLock() {
+		return false, nil
+	}
+	e.isLocked = true
+	return true, nil
+}
+
 func (e *SQLiteEngine) RecLock() error {
 	// Validate that we have a current record
 	e.recordsMutex.RLock()
@@ -510,6 +529,14 @@ func (e *SQLiteEngine) FieldPos(field string) int {
 		}
 	}
 	return 0
+}
+
+// FieldName devolve o nome do campo na posição 1-based ("" fora da faixa).
+func (e *SQLiteEngine) FieldName(pos int) string {
+	if pos < 1 || pos > len(e.columns) {
+		return ""
+	}
+	return e.columns[pos-1].name
 }
 
 // RecCount returns the total number of records in the current work area

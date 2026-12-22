@@ -129,7 +129,13 @@ func (st *tWebEngineState) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, met
 	case "NEW":
 		// new(ownd, nrow, ncol, nwidth, nheight, curl, nport): posição 5 é
 		// a URL inicial e 6 a porta do canal — o corpus chama com 5 args
-		// (sem curl/nport), então ambos são opcionais.
+		// (sem curl/nport), então ambos são opcionais. curl/clang começam
+		// "" no objeto visto pelo AdvPL (o da fábrica pode ser o interno).
+		for _, p := range []string{"CURL", "CLANG"} {
+			if x, ok := obj.Props[p]; !ok || x == nil {
+				obj.SetProp(p, advplrt.NewString(""))
+			}
+		}
 		if s := advplrt.ToString(getArg(args, 5)); s != "" {
 			obj.SetProp("CURL", advplrt.NewString(s))
 		}

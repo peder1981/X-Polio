@@ -39,11 +39,16 @@ type mailState struct {
 	port    string
 	user    string
 	pass    string
+	files   []string
 }
 
 func newTMailMessageObject() *advplrt.ObjectValue {
 	obj := advplrt.NewObject("TMailMessage", nil)
 	obj.Native = &mailState{port: "587"}
+	for _, p := range []string{"CFROM", "CTO", "CCC", "CBCC", "CSUBJECT", "CBODY"} {
+		obj.Props[p] = advplrt.NewString("")
+	}
+	obj.Props["MSGBODYTYPE"] = advplrt.NewString("text/html")
 	return obj
 }
 
@@ -82,12 +87,30 @@ func (v *VM) callTMailMessageMethod(obj *advplrt.ObjectValue, method string, arg
 	case "SETBODY":
 		st.body = advplrt.ToString(getArg(args, 0))
 		v.push(advplrt.Nil)
+	case "CLEAR":
+		for _, p := range []string{"CFROM", "CTO", "CCC", "CBCC", "CSUBJECT", "CBODY"} {
+			obj.Props[p] = advplrt.NewString("")
+		}
+		st.files = nil
+		v.push(advplrt.Nil)
+	case "ATTACHFILE":
+		v.push(advplrt.NewNumber(float64(l6AttachFile(st, advplrt.ToString(getArg(args, 0))))))
 	case "SEND":
+		if o, ok := getArg(args, 0).(*advplrt.ObjectValue); ok {
+			if m, ok := o.Native.(*l6MailMgr); ok {
+				v.push(advplrt.NewNumber(float64(l6SendMessage(obj, st, m))))
+				return nil
+			}
+		}
 		if st.server == "" {
 			return advplrt.NewError("TMailMessage:Send: chame SetServer() primeiro")
 		}
 		if st.from == "" || len(st.to) == 0 {
 			return advplrt.NewError("TMailMessage:Send: chame SetFrom() e AddTo() primeiro")
+		}
+		if err := l6SemCRLF("cabeçalho", append([]string{st.from, st.subject}, st.to...)...); err != nil {
+			v.push(advplrt.False)
+			return advplrt.NewError(fmt.Sprintf("TMailMessage:Send: %v", err))
 		}
 		msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n",
 			st.from, strings.Join(st.to, ", "), st.subject, st.body)

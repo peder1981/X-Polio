@@ -153,6 +153,16 @@ const (
 	// volta para ela, preservando o valor de expr no topo.
 	OP_AREA_ENTER
 	OP_AREA_LEAVE
+
+	// Aritmética com a regra do Protheus (tipos misturados = "type mismatch
+	// on <op>"), emitida por padrão. OP_ADD..OP_POW ficam com a conversão
+	// frouxa antiga do X-Polio (#pragma OPERADORES XPOLIO e .bc já gerados).
+	OP_ADDP
+	OP_SUBP
+	OP_MULP
+	OP_DIVP
+	OP_MODP
+	OP_POWP
 )
 
 var opcodeNames = map[Opcode]string{
@@ -170,6 +180,7 @@ var opcodeNames = map[Opcode]string{
 	OP_RETURN: "RETURN", OP_RETURN_VALUE: "RETURN_VALUE", OP_POP: "POP",
 	OP_JUMP: "JUMP", OP_JUMP_IF_FALSE: "JUMP_IF_FALSE", OP_JUMP_IF_TRUE: "JUMP_IF_TRUE",
 	OP_ADD: "ADD", OP_SUB: "SUB", OP_MUL: "MUL", OP_DIV: "DIV", OP_MOD: "MOD", OP_POW: "POW",
+	OP_ADDP: "ADDP", OP_SUBP: "SUBP", OP_MULP: "MULP", OP_DIVP: "DIVP", OP_MODP: "MODP", OP_POWP: "POWP",
 	OP_NEG: "NEG", OP_EQ: "EQ", OP_NEQ: "NEQ", OP_LT: "LT", OP_GT: "GT",
 	OP_LTE: "LTE", OP_GTE: "GTE", OP_AND: "AND", OP_OR: "OR", OP_NOT: "NOT",
 	OP_DOLLAR: "DOLLAR", OP_CONCAT: "CONCAT",
@@ -241,6 +252,7 @@ type FunctionInfo struct {
 	LocalNames  map[string]int // nome da local → slot (writeback do @ GET web)
 	Annotations []AnnotationInfo
 	Upvals      []UpvalDesc // closures: origem de cada upvalue capturado por este codeblock
+	Source      string      `json:",omitempty"` // codeblock: texto do bloco (GetCBSource, ProcName)
 }
 
 // UpvalDesc descreve a origem de um upvalue capturado por um codeblock (closure).
@@ -290,6 +302,39 @@ type Bytecode struct {
 // alcançada por "U_U_X"); sem prefixo, casa o nome sem diferenciar
 // maiúsculas. Devolve a chave em Functions.
 func (bc *Bytecode) ResolveFunc(name string) (string, bool) {
+	if k, ok := bc.ResolveFuncExato(name); ok {
+		return k, true
+	}
+	upper := strings.ToUpper(name)
+	// Nome de função vale pelos 10 primeiros caracteres (medido no
+	// Protheus: U_XP6NOMELOXX chama a User Function XP6NOMELONGO). User
+	// Function só é alcançada com U_. Com mais de uma candidata, a menor
+	// em ordem alfabética, para ser determinístico.
+	if len(upper) < 10 {
+		return "", false
+	}
+	comU := strings.HasPrefix(upper, "U_")
+	achou := ""
+	for k, fi := range bc.Functions {
+		if fi.IsUser != comU {
+			continue
+		}
+		nome := strings.ToUpper(k)
+		if comU {
+			nome = "U_" + nome
+		}
+		if len(nome) >= 10 && nome[:10] == upper[:10] && (achou == "" || k < achou) {
+			achou = k
+		}
+	}
+	return achou, achou != ""
+}
+
+// ResolveFuncExato é o ResolveFunc sem o casamento pelos 10 primeiros
+// caracteres: o compilador usa este, para que uma função do fonte não
+// capture a chamada a uma função interna de nome exato (a VM tenta o
+// casamento truncado só depois das internas).
+func (bc *Bytecode) ResolveFuncExato(name string) (string, bool) {
 	upper := strings.ToUpper(name)
 	if strings.HasPrefix(upper, "U_") {
 		trimmed := upper[2:]
