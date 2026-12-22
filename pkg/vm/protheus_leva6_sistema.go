@@ -175,6 +175,34 @@ func (v *VM) registerLeva6Sistema(n map[string]nativeFn) {
 		return advplrt.True, nil
 	}
 
+	// Formula(cCodigo): executa como macro o M4_FORMULA do SM4 (filial e
+	// código); sem registro ou código vazio devolve Nil (medido).
+	n["FORMULA"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		cod := strings.TrimSpace(getArgString(args, 0, ""))
+		have := v.l4Cols("SM4")
+		if cod == "" || !have["M4_CODIGO"] || !have["M4_FORMULA"] {
+			return advplrt.Nil, nil
+		}
+		q, qa := "SELECT M4_FORMULA FROM SM4 WHERE RTRIM(M4_CODIGO) = ?"+notDel(have), []any{cod}
+		if have["M4_FILIAL"] {
+			fil, err := v.callNat("XFILIAL", advplrt.NewString("SM4"))
+			if err != nil {
+				return advplrt.Nil, catchable(err)
+			}
+			c, a := sqlEqTrim("M4_FILIAL", advplrt.ToString(fil))
+			q += " AND " + c
+			qa = append(qa, a...)
+		}
+		rows, err := v.l4Rows(q, qa...)
+		if err != nil {
+			return advplrt.Nil, catchable(err)
+		}
+		if len(rows) == 0 || strings.TrimSpace(rowGet(rows[0], "M4_FORMULA")) == "" {
+			return advplrt.Nil, nil
+		}
+		return v.evalMacroString(strings.TrimSpace(rowGet(rows[0], "M4_FORMULA")))
+	}
+
 	// GetSpName(cProg, cEmp): nome da stored procedure = programa + "_" + empresa.
 	n["GETSPNAME"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewString(getArgString(args, 0, "") + "_" + getArgString(args, 1, "")), nil

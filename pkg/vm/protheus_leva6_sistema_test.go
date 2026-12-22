@@ -251,3 +251,21 @@ User Function T()
 Return
 `, "f.txt", "c.txt", "<>", "<>", "c.txt", "nome.ext", ".T.", ".F.", "<>", ".T.", ".T.", "<1>", ".T.", ".F.")
 }
+
+// Formula: código inexistente ou vazio devolve Nil (medido); existente executa
+// o conteúdo de M4_FORMULA como macro (comportamento do framework).
+func TestLeva6SisFormula(t *testing.T) {
+	l6sisSaida(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE SM4 (M4_FILIAL TEXT, M4_CODIGO TEXT, M4_DESCR TEXT, M4_FORMULA TEXT, D_E_L_E_T_ TEXT, R_E_C_N_O_ INTEGER)")
+    TCSqlExec("INSERT INTO SM4 VALUES ('  ', '001', 'x', '2 + 3', ' ', 1)")
+    TCSqlExec("INSERT INTO SM4 VALUES ('  ', '002', 'x', '""Oi"" + "" mundo""', ' ', 2)")
+    TCSqlExec("INSERT INTO SM4 VALUES ('  ', '003', 'x', '1', '*', 3)")
+    ConOut(cValToChar(Formula("001")))
+    ConOut(cValToChar(Formula("002")))
+    ConOut(ValType(Formula("003")))
+    ConOut(ValType(Formula("XXX")))
+    ConOut(ValType(Formula("")))
+Return
+`, "5", "Oi mundo", "U", "U", "U")
+}
