@@ -222,3 +222,50 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+func TestL6T2Modelo2GradeEditavelECancela(t *testing.T) {
+	edita := func(s dialogSpec, idx int) dialogAction {
+		g := gridDoSpec(s)
+		if !g.Edit {
+			t.Errorf("grade do Modelo2 não editável")
+		}
+		return dialogAction{Action: "button", Index: idx, Data: map[string]string{"CNOME": "Ana", g.Name: edResp(2,
+			edRow(1, false, map[string]string{"1": "8"}), edRow(2, false, map[string]string{"1": "9"}), edRow(0, false, map[string]string{"1": "1"}))}}
+	}
+	ui := &dlgUI{resp: []func(dialogSpec) dialogAction{
+		func(s dialogSpec) dialogAction { return edita(s, 1) }, // Cancelar: nada grava
+		func(s dialogSpec) dialogAction { return edita(s, 0) },
+	}}
+	out := rodaComDlg(t, ui, `
+User Function T()
+    Local lR
+    Private aHeader := {{"Qtd", "QTD", "", 3, 0, "", "", "N"}}
+    Private aCols := {{5, .F.}, {7, .F.}}
+    Private n := 1
+    Private cNome := "x"
+    lR := Modelo2("Doc", {{"cNome", {10, 5}, "Nome", "C", "@!", "", Nil, .T.}}, {}, {40, 5, 120, 190}, 3, "AllwaysTrue()", "AllwaysTrue()", , , , 5, , .T.)
+    ConOut(cValToChar(lR) + " " + Trim(cNome) + " " + cValToChar(Len(aCols)) + " " + cValToChar(aCols[1][1]))
+    lR := Modelo2("Doc", {{"cNome", {10, 5}, "Nome", "C", "@!", "", Nil, .T.}}, {}, {40, 5, 120, 190}, 3, "AllwaysTrue()", "AllwaysTrue()", , , , 5, , .T.)
+    ConOut(cValToChar(lR) + " " + Trim(cNome) + " " + cValToChar(Len(aCols)) + " " + cValToChar(aCols[1][1]) + " " + cValToChar(aCols[3][1]) + " n=" + cValToChar(n))
+Return
+`)
+	want := ".F. x 2 5\n.T. Ana 3 8 1 n=2"
+	if out != want {
+		t.Fatalf("saida %q", out)
+	}
+}
+
+func TestL6T2SemInterfaceMantemErroDeJob(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Try
+        MsMGet():New("SA1", 1, 3)
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`)
+	if out != l6TelaErroJob {
+		t.Fatalf("saida %q", out)
+	}
+}

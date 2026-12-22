@@ -7,7 +7,6 @@ package vm
 // gravam direto, sem tela.
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -190,43 +189,46 @@ func (v *VM) axRoda(fn, titulo string, op int, campos []sx3Campo, vals map[strin
 	}
 	somenteLer := op == axVisual || op == axDeleta
 	for {
-		spec := dialogSpec{Title: titulo}
+		novos := map[string]advplrt.Value{}
+		dlg := &webDialog{title: titulo, soBotao: true}
 		for i, f := range campos {
+			f := f
+			novos[f.campo] = vals[f.campo]
 			y := float64(i * 20)
 			rot := f.descr
 			if rot == "" {
 				rot = f.campo
 			}
-			get := &dlgControl{Kind: "get", Name: f.campo, Y: y, X: 2, Value: v.axTexto(vals[f.campo], f), valType: valueTypeOf(vals[f.campo])}
+			get := &dlgControl{Kind: "get", Name: f.campo, Y: y, X: 2, Value: v.axTexto(vals[f.campo], f), valType: dlgValType(vals[f.campo])}
+			if f.tipo == "D" {
+				get.valType = "D"
+			}
+			get.set = func(x advplrt.Value) error {
+				x, err := v.axValor(v.axTexto(x, f), f)
+				if err != nil {
+					return err
+				}
+				novos[f.campo] = x
+				return nil
+			}
 			if somenteLer || (len(editaveis) > 0 && !editaveis[strings.ToUpper(f.campo)]) {
 				get.Kind = "say"
 				get.Text = get.Value
 				get.Name = ""
 			}
-			spec.Rows = append(spec.Rows, []*dlgControl{{Kind: "say", Text: rot, Y: y, X: 1}, get})
+			dlg.controls = append(dlg.controls, &dlgControl{Kind: "say", Text: rot, Y: y, X: 1}, get)
 		}
 		rotulo := map[int]string{axInclui: "Confirmar", axAltera: "Confirmar", axVisual: "Fechar", axDeleta: "Excluir"}[op]
-		spec.Buttons = []*dlgControl{{Kind: "button", Text: rotulo, Index: 0}}
+		dlg.controls = append(dlg.controls, &dlgControl{Kind: "button", Text: rotulo})
 		if op != axVisual {
-			spec.Buttons = append(spec.Buttons, &dlgControl{Kind: "button", Text: "Cancelar", Index: 1})
+			dlg.controls = append(dlg.controls, &dlgControl{Kind: "button", Text: "Cancelar", cancel: true})
 		}
-		data, _ := json.Marshal(spec)
-		var act dialogAction
-		if json.Unmarshal(ui.Dialog(data), &act) != nil || act.Action != "button" || act.Index != 0 {
+		act, err := v.runDialogAct(ui, dlg)
+		if err != nil {
+			return nil, false, catchable(err)
+		}
+		if act == nil || act.Action != "button" || act.Index != 0 {
 			return nil, false, nil
-		}
-		novos := map[string]advplrt.Value{}
-		for _, f := range campos {
-			novos[f.campo] = vals[f.campo]
-			raw, ok := act.Data[f.campo]
-			if !ok || somenteLer {
-				continue
-			}
-			x, err := v.axValor(raw, f)
-			if err != nil {
-				return nil, false, catchable(err)
-			}
-			novos[f.campo] = x
 		}
 		if op == axVisual {
 			return novos, true, nil

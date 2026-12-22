@@ -7,7 +7,6 @@ package vm
 // conforme o retorno (.T. confirmou).
 
 import (
-	"encoding/json"
 	"strings"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -34,8 +33,9 @@ func (v *VM) l6ValTexto(x advplrt.Value, tipo string) string {
 }
 
 // l6TelaCampos roda a tela de campos de memória + grade opcional. Devolve
-// false se cancelou. ok roda a validação do OK com os valores já gravados.
-func (v *VM) l6TelaCampos(fn, titulo string, campos []l6Campo, grid *gridState, linhaOk, tudoOk advplrt.Value, memoria func(string) string, grava func(string, advplrt.Value)) (bool, error) {
+// false se cancelou. Os campos gravam pelo gancho set do diálogo (só ao
+// confirmar); ok roda a validação do OK com os valores já gravados.
+func (v *VM) l6TelaCampos(fn, titulo string, campos []l6Campo, grid *dlgControl, linhaOk, tudoOk advplrt.Value, memoria func(string) string, grava func(string, advplrt.Value)) (bool, error) {
 	if err := v.l6TelaVisual(); err != nil {
 		return false, err
 	}
@@ -44,51 +44,30 @@ func (v *VM) l6TelaCampos(fn, titulo string, campos []l6Campo, grid *gridState, 
 		return false, err
 	}
 	for {
-		spec := dialogSpec{Title: titulo}
+		dlg := &webDialog{title: titulo, soBotao: true}
 		for _, c := range campos {
+			c := c
 			cur := v.dynVal(memoria(c.nome))
-			vt := c.tipo
-			get := &dlgControl{Kind: "get", Name: c.nome, Y: c.linha, X: c.col + 1, Value: v.l6ValTexto(cur, vt), valType: valueTypeOf(cur)}
+			get := &dlgControl{Kind: "get", Name: c.nome, Y: c.linha, X: c.col + 1, Value: v.l6ValTexto(cur, c.tipo), valType: dlgValType(cur)}
+			if c.tipo == "D" {
+				get.valType = "D"
+			}
+			get.set = func(x advplrt.Value) error { grava(c.nome, x); return nil }
 			if !c.editavel {
 				get.Kind, get.Text, get.Name = "say", get.Value, ""
 			}
-			spec.Rows = append(spec.Rows, []*dlgControl{{Kind: "say", Text: c.rotulo, Y: c.linha, X: c.col}, get})
+			dlg.controls = append(dlg.controls, &dlgControl{Kind: "say", Text: c.rotulo, Y: c.linha, X: c.col}, get)
 		}
-		var gctl *dlgControl
 		if grid != nil {
-			gctl = &dlgControl{Kind: "grid", Name: "__GRID", Y: 1e6, grid: grid}
-			if err := v.gridControl(gctl); err != nil {
-				return false, catchable(err)
-			}
-			spec.Rows = append(spec.Rows, []*dlgControl{gctl})
+			dlg.controls = append(dlg.controls, grid)
 		}
-		spec.Buttons = []*dlgControl{{Kind: "button", Text: "Confirmar", Index: 0}, {Kind: "button", Text: "Cancelar", Index: 1}}
-		data, _ := json.Marshal(spec)
-		var act dialogAction
-		if json.Unmarshal(ui.Dialog(data), &act) != nil || act.Action != "button" || act.Index != 0 {
+		dlg.controls = append(dlg.controls, &dlgControl{Kind: "button", Text: "Confirmar"}, &dlgControl{Kind: "button", Text: "Cancelar", cancel: true})
+		act, err := v.runDialogAct(ui, dlg)
+		if err != nil {
+			return false, catchable(err)
+		}
+		if act == nil || act.Action != "button" || act.Index != 0 {
 			return false, nil
-		}
-		for _, c := range campos {
-			if raw, ok := act.Data[c.nome]; ok && c.editavel {
-				var x advplrt.Value
-				switch c.tipo {
-				case "D":
-					x, err = v.callNat("CTOD", advplrt.NewString(strings.TrimSpace(raw)))
-					if err != nil {
-						return false, catchable(err)
-					}
-				default:
-					x = convertDialogValue(raw, valueTypeOf(v.dynVal(memoria(c.nome))))
-				}
-				grava(c.nome, x)
-			}
-		}
-		if gctl != nil {
-			if raw, ok := act.Data["__GRID"]; ok {
-				if err := v.gridApply(grid, raw); err != nil {
-					return false, catchable(err)
-				}
-			}
 		}
 		for _, x := range []advplrt.Value{linhaOk, tudoOk} {
 			ok, err := v.evalOk(x)
@@ -104,15 +83,19 @@ func (v *VM) l6TelaCampos(fn, titulo string, campos []l6Campo, grid *gridState, 
 	}
 }
 
-// l6Itens: o grid de itens vem do aHeader/aCols Private.
-func (v *VM) l6Itens() *gridState {
+// l6Itens: a grade de itens editável, do aHeader/aCols Private.
+func (v *VM) l6Itens(nOpc int, linhaOk, tudoOk, fieldOk, aAlter advplrt.Value, apagar bool, max int) *dlgControl {
 	st := &telaObj{}
 	g := &gridState{}
 	st.g = g
 	obj := advplrt.NewObject("MsGetDados", nil)
 	g.owner = obj
 	v.loadGetDados(st, obj)
-	return g
+	ctl := &dlgControl{Kind: "grid", Name: "__GRID", Y: 1e6, grid: g}
+	v.l6EditNovo(ctl, obj, nOpc, linhaOk, tudoOk, fieldOk, aAlter, apagar, max, func() (advplrt.Value, advplrt.Value) {
+		return v.dynVal("AHEADER"), v.dynVal("ACOLS")
+	})
+	return ctl
 }
 
 // Modelo2(cTitulo, aC, aR, aGd, nOpcx, cLinhaOk, cTudoOk, ...) -> lConfirmou.
@@ -142,7 +125,7 @@ func (v *VM) modelo2(args []advplrt.Value) (advplrt.Value, error) {
 	}
 	grava := func(n string, x advplrt.Value) { v.dynEnv[n] = x }
 	mem := func(n string) string { return n }
-	ok, err := v.l6TelaCampos("Modelo2", getArgString(args, 0, ""), campos, v.l6Itens(), getArg(args, 5), getArg(args, 6), mem, grava)
+	ok, err := v.l6TelaCampos("Modelo2", getArgString(args, 0, ""), campos, v.l6Itens(int(advplrt.ToFloat(getArg(args, 4))), getArg(args, 5), getArg(args, 6), advplrt.Nil, getArg(args, 7), advplrt.ToBool(getArg(args, 12)), int(advplrt.ToFloat(getArg(args, 10)))), getArg(args, 5), getArg(args, 6), mem, grava)
 	return advplrt.NewBool(ok), err
 }
 
@@ -164,7 +147,7 @@ func (v *VM) modelo3(args []advplrt.Value) (advplrt.Value, error) {
 		campos = append(campos, l6Campo{nome: strings.ToUpper(f.campo), rotulo: rot, tipo: f.tipo, linha: float64(i * 20), col: 1, editavel: opc != 2 && opc != 5, sx3: f})
 	}
 	grava := func(n string, x advplrt.Value) { v.dynEnv[n] = x }
-	ok, err := v.l6TelaCampos("Modelo3", getArgString(args, 0, ""), campos, v.l6Itens(), getArg(args, 4), getArg(args, 5), func(n string) string { return n }, grava)
+	ok, err := v.l6TelaCampos("Modelo3", getArgString(args, 0, ""), campos, v.l6Itens(int(advplrt.ToFloat(getArg(args, 7))), getArg(args, 4), getArg(args, 5), getArg(args, 8), advplrt.Nil, true, int(advplrt.ToFloat(getArg(args, 10)))), getArg(args, 4), getArg(args, 5), func(n string) string { return n }, grava)
 	return advplrt.NewBool(ok), err
 }
 

@@ -79,6 +79,7 @@ type webDialog struct {
 	controls []*dlgControl
 	onInit   advplrt.Value
 	aviso    string // mensagem de validação mostrada ao reabrir a tela
+	soBotao  bool   // só um botão que confirma grava de volta (Esc/Cancelar descartam)
 }
 
 type dialogSpec struct {
@@ -279,7 +280,7 @@ func (v *VM) runDialogAct(ui DialogUI, dlg *webDialog) (*dialogAction, error) {
 				}
 			}
 		}
-		descarta := btn != nil && btn.cancel
+		descarta := (btn != nil && btn.cancel) || (dlg.soBotao && btn == nil)
 
 		// marcas e linha escolhida das grades valem também ao fechar
 		for _, ctl := range dlg.controls {
