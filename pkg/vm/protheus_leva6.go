@@ -1,0 +1,13 @@
+package vm
+
+// Leva 6: um arquivo por grupo, cada um com dono próprio.
+func (v *VM) registerLeva6Natives(n map[string]nativeFn) {
+	v.registerLeva6Area(n)
+	v.registerLeva6Texto(n)
+	v.registerLeva6Usuario(n)
+	v.registerLeva6Dic(n)
+	v.registerLeva6Email(n)
+	v.registerLeva6Tela(n)
+	v.registerLeva6Impr(n)
+	v.registerLeva6Sistema(n)
+}
