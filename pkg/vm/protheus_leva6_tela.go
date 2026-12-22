@@ -46,6 +46,7 @@ func (v *VM) registerLeva6Tela(n map[string]nativeFn) {
 	v.registerLeva6TelaBrw(n)
 	v.registerLeva6TelaMenu(n)
 	v.registerLeva6TelaBar(n)
+	v.registerLeva6TelaMeter(n)
 	// ApMsgNoYes(cMsg, [cTitulo]) -> .T. se Sim (o padrão da tela é "Não").
 	n["APMSGNOYES"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		if err := v.l6TelaVisual(); err != nil {

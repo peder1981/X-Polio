@@ -309,3 +309,34 @@ Return
 		t.Fatalf("saida %q", out)
 	}
 }
+
+func TestLeva6MsgMeterEGetScreenRes(t *testing.T) {
+	out := rodaComDlg(t, &dlgUI{}, `
+User Function T()
+    Local a := GetScreenRes()
+    Local nR := 0
+    MsgMeter({|oM, oD| nR := 7, oM:Set(3)}, "msg", "titulo")
+    ConOut(cValToChar(Len(a)) + " " + cValToChar(nR))
+Return
+`)
+	if out != "2 7" {
+		t.Fatalf("saida %q", out)
+	}
+	sem := rodaComDlg(t, nil, `
+User Function T()
+    Try
+        GetScreenRes()
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+    Try
+        MsgMeter({|| .T.}, "m", "t")
+    Catch oE
+        ConOut(oE:Description)
+    EndTry
+Return
+`)
+	if sem != "Function GetScreenRes() isn't available in JOB.\n"+l6TelaErroJob {
+		t.Fatalf("sem interface %q", sem)
+	}
+}

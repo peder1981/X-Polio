@@ -70,3 +70,29 @@ func (v *VM) registerLeva6TelaCtl(n map[string]nativeFn) {
 		}
 	}
 }
+
+func (v *VM) registerLeva6TelaMeter(n map[string]nativeFn) {
+	// GetScreenRes() -> {largura, altura}; em job não existe (medido).
+	n["GETSCREENRES"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if v.uiProvider == nil {
+			return advplrt.Nil, advplrt.NewError("Function GetScreenRes() isn't available in JOB.")
+		}
+		// ponytail: a tela web não informa a resolução; devolve full HD
+		return advplrt.NewArray([]advplrt.Value{advplrt.NewNumber(1920), advplrt.NewNumber(1080)}), nil
+	}
+	// MsgMeter(bAcao, cMsg, cTitulo): roda bAcao(oMeter, oDlg) com a régua de
+	// progresso; a tela web só espera o bloco terminar.
+	n["MSGMETER"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if err := v.l6TelaVisual(); err != nil {
+			return advplrt.Nil, err
+		}
+		if !isBlock(getArg(args, 0)) {
+			return advplrt.Nil, nil
+		}
+		meter := advplrt.NewObject("TMeter", nil)
+		meter.Native = &l6Ctl{classe: "TMeter"}
+		dlg := dlgObj(&webDialog{title: getArgString(args, 2, "")})
+		r, err := v.callBlockSync(getArg(args, 0), meter, dlg)
+		return r, catchable(err)
+	}
+}
