@@ -18,6 +18,7 @@ package vm
 
 import (
 	"errors"
+	"github.com/advpl/compiler/pkg/compiler"
 	"io/fs"
 	"os"
 	"strings"
@@ -346,13 +347,6 @@ func (v *VM) registerLeva6Stubs(n map[string]nativeFn) {
 			if v.currentAlias == a {
 				v.currentAlias = ""
 			}
-			// (cAlias)->(DbCloseArea()): ao sair da expressão não volta
-			// para a área que acabou de fechar.
-			for i, p := range v.areaStack {
-				if strings.EqualFold(p, a) {
-					v.areaStack[i] = ""
-				}
-			}
 		}
 		return r, err
 	}
@@ -372,32 +366,48 @@ func (v *VM) l6stFrame(args []advplrt.Value) (*CallFrame, error) {
 			n = 0 // medido: ProcName(-1) = ProcName(0)
 		}
 	}
-	for i := len(v.frames) - 1; i >= 0; i-- {
-		f := v.frames[i]
-		if _, ok := v.bc.Functions[f.FuncName]; !ok {
-			continue
+	// A macro (&) roda numa pilha de frames própria e não conta nível
+	// (medido: &("ProcName()") dá a função que avaliou a macro): depois dos
+	// frames dela seguem os do chamador, guardados em v.macroFora.
+	pilhas := [][]*CallFrame{v.frames}
+	for i := len(v.macroFora) - 1; i >= 0; i-- {
+		pilhas = append(pilhas, v.macroFora[i])
+	}
+	for _, frames := range pilhas {
+		for i := len(frames) - 1; i >= 0; i-- {
+			f := frames[i]
+			if _, ok := v.bc.Functions[f.FuncName]; !ok || strings.HasPrefix(f.FuncName, "__ADVPPMACROEVAL_") {
+				continue
+			}
+			if n == 0 {
+				return f, nil
+			}
+			n--
 		}
-		if n == 0 {
-			return f, nil
-		}
-		n--
 	}
 	return nil, nil
 }
 
 // l6stProcName: ProcName([nNivel]) — User Function com "U_", demais em
-// maiúsculas. Bloco de código dá o nome interno (o Protheus dá o fonte do
-// bloco, que o bytecode não guarda).
+// maiúsculas. Bloco de código dá o texto do bloco (medido; o compilador o
+// guarda em FunctionInfo.Source).
 func (v *VM) l6stProcName(args []advplrt.Value) (advplrt.Value, error) {
 	f, err := v.l6stFrame(args)
 	if err != nil || f == nil {
 		return advplrt.NewString(""), err
 	}
 	nome := strings.ToUpper(f.FuncName)
+	info := v.bc.Functions[f.FuncName]
+	if info == nil {
+		info = &compiler.FunctionInfo{}
+	}
+	if info.Source != "" {
+		return advplrt.NewString(info.Source), nil
+	}
 	if strings.HasPrefix(nome, "STATIC:") { // chave interna STATIC:<arq>:<nome>
 		nome = nome[strings.LastIndex(nome, ":")+1:]
 	}
-	if info := v.bc.Functions[f.FuncName]; info.IsUser && !strings.HasPrefix(nome, "U_") {
+	if info.IsUser && !strings.HasPrefix(nome, "U_") {
 		nome = "U_" + nome
 	}
 	return advplrt.NewString(nome), nil
@@ -446,6 +456,9 @@ func (v *VM) l6stSet(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.Nil, advplrt.NewError("argument #0 error, expected N->U, function Set")
 	}
 	n := int(advplrt.ToFloat(getArg(args, 0)))
+	if n == 4 || n == 5 {
+		return v.l6acSetData(n, args), nil // estado de datas da VM (protheus_leva6_acab.go)
+	}
 	padrao, ok := l6stSetPadrao[n]
 	if !ok {
 		return advplrt.Nil, nil

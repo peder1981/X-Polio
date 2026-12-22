@@ -105,6 +105,13 @@ type Token struct {
 	Line     int
 	Col      int
 	FileName string
+	// Pre é o texto do fonte entre o token anterior e este (brancos,
+	// comentários, continuação de linha); Raw é o texto do próprio token
+	// como está no fonte ("" quando o token não sai de um trecho só). O
+	// parser usa os dois para guardar o fonte dos blocos de código
+	// (GetCBSource, ProcName dentro do bloco).
+	Pre string
+	Raw string
 }
 
 func (t Token) String() string {

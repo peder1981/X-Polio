@@ -609,6 +609,7 @@ type CodeBlock struct {
 	Params []string
 	Body   []Statement
 	Expr   Expression
+	Source string // texto do bloco como o Protheus o mostra (GetCBSource/ProcName)
 }
 
 func (c *CodeBlock) Pos() Position   { return c.Loc }

@@ -1544,6 +1544,10 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 			c.emit(OP_LOAD_UPVAL, uidx, 0, e.Name, e.Loc.Line)
 		} else if gi, ok := c.fileStatic(e.Name); ok {
 			c.emit(OP_LOAD_GLOBAL, gi, 0, e.Name, e.Loc.Line)
+		} else if n, ok := setChConst[e.Name]; ok {
+			// constante do set.ch: o Protheus compila Set(_SET_DELETED) sem
+			// #include nenhum (medido).
+			c.emit(OP_NUMBER, c.addNumberConst(float64(n)), 0, "", e.Loc.Line)
 		} else if c.currentFunc == nil {
 			idx := c.addLocal(e.Name)
 			if idx&0x8000 != 0 {
@@ -1790,6 +1794,13 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 		}
 		c.patchJump(jEnd, len(c.bc.Code))
 		return nil
+	}
+
+	// FreeObj(x)/FWFreeArray(x)/FWFreeVar(x) sem @: no Protheus a variável
+	// do chamador vira Nil (FreeObj sempre; as outras duas quando é array —
+	// medido). Compila como x := __L6ACLIBERA(<nome>, x), valendo Nil.
+	if lib := freeObjAuto(e); lib != nil {
+		return c.compileExpr(lib)
 	}
 
 	// Static Function do arquivo em compilação (CompileProject): resolve
@@ -2055,6 +2066,7 @@ func (c *Compiler) compileCodeBlock(e *ast.CodeBlock) error {
 
 	info := &FunctionInfo{
 		Name:       funcName,
+		Source:     e.Source,
 		NumParams:  len(e.Params) + 1,
 		NumLocals:  c.currentFunc.nextLocal,
 		IsUser:     false,
@@ -2133,4 +2145,39 @@ func fieldRef(f *ast.FieldAccess) string {
 		return f.Field
 	}
 	return f.Alias + "->" + f.Field
+}
+
+// setChConst: os #define do set.ch do Protheus, visíveis sem #include.
+var setChConst = map[string]int{
+	"_SET_EXACT": 1, "_SET_FIXED": 2, "_SET_DECIMALS": 3, "_SET_DATEFORMAT": 4,
+	"_SET_EPOCH": 5, "_SET_PATH": 6, "_SET_DEFAULT": 7, "_SET_EXCLUSIVE": 8,
+	"_SET_SOFTSEEK": 9, "_SET_UNIQUE": 10, "_SET_DELETED": 11, "_SET_CANCEL": 12,
+	"_SET_DEBUG": 13, "_SET_TYPEAHEAD": 14, "_SET_COLOR": 15, "_SET_CURSOR": 16,
+	"_SET_CONSOLE": 17, "_SET_ALTERNATE": 18, "_SET_ALTFILE": 19, "_SET_DEVICE": 20,
+	"_SET_EXTRA": 21, "_SET_EXTRAFILE": 22, "_SET_PRINTER": 23, "_SET_PRINTFILE": 24,
+	"_SET_MARGIN": 25, "_SET_BELL": 26, "_SET_CONFIRM": 27, "_SET_ESCAPE": 28,
+	"_SET_INSERT": 29, "_SET_EXIT": 30, "_SET_INTENSITY": 31, "_SET_SCOREBOARD": 32,
+	"_SET_DELIMITERS": 33, "_SET_DELIMCHARS": 34, "_SET_WRAP": 35, "_SET_MESSAGE": 36,
+	"_SET_MCENTER": 37, "_SET_SCROLLBREAK": 38, "_SET_EVENTMASK": 39, "_SET_VIDEOMODE": 40,
+	"_SET_MBLOCKSIZE": 41, "_SET_MFILEEXT": 42, "_SET_STRICTREAD": 43, "_SET_OPTIMIZE": 44,
+	"_SET_AUTOPEN": 45, "_SET_AUTORDER": 46, "_SET_AUTOSHARE": 47, "_SET_COUNT": 47,
+}
+
+// freeObjAuto: FreeObj/FWFreeArray/FWFreeVar com variável ou elemento de
+// array (sem @) como 1º argumento vira (x := __L6ACLIBERA("<NOME>", x), Nil).
+func freeObjAuto(e *ast.CallExpr) ast.Expression {
+	nome := strings.ToUpper(e.Name)
+	if nome != "FREEOBJ" && nome != "FWFREEARRAY" && nome != "FWFREEVAR" || len(e.Args) == 0 {
+		return nil
+	}
+	switch e.Args[0].(type) {
+	case *ast.Ident, *ast.ArrayAccess:
+	default:
+		return nil
+	}
+	args := append([]ast.Expression{&ast.StringLit{Loc: e.Loc, Value: nome}}, e.Args...)
+	return &ast.SeqExpr{Loc: e.Loc, Exprs: []ast.Expression{
+		&ast.AssignExpr{Loc: e.Loc, Target: e.Args[0], Value: &ast.CallExpr{Loc: e.Loc, Name: "__L6ACLIBERA", Args: args}},
+		&ast.NilLit{Loc: e.Loc},
+	}}
 }
