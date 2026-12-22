@@ -342,3 +342,68 @@ func (v *VM) registerLeva6Stubs(n map[string]nativeFn) {
 		return r, err
 	}
 }
+
+// l6stFrame devolve o frame n níveis acima do corrente (0 = corrente),
+// sem o frame sintético de entrada; nil acima do topo.
+func (v *VM) l6stFrame(args []advplrt.Value) (*CallFrame, error) {
+	x := getArg(args, 0)
+	n := 0
+	if !advplrt.IsNil(x) {
+		num, ok := x.(*advplrt.NumberValue)
+		if !ok {
+			return nil, advplrt.NewError("argument #0 error, expected N->" + x.Type())
+		}
+		if n = int(num.Val); n < 0 {
+			n = 0 // medido: ProcName(-1) = ProcName(0)
+		}
+	}
+	for i := len(v.frames) - 1; i >= 0; i-- {
+		f := v.frames[i]
+		if _, ok := v.bc.Functions[f.FuncName]; !ok {
+			continue
+		}
+		if n == 0 {
+			return f, nil
+		}
+		n--
+	}
+	return nil, nil
+}
+
+// l6stProcName: ProcName([nNivel]) — User Function com "U_", demais em
+// maiúsculas. Bloco de código dá o nome interno (o Protheus dá o fonte do
+// bloco, que o bytecode não guarda).
+func (v *VM) l6stProcName(args []advplrt.Value) (advplrt.Value, error) {
+	f, err := v.l6stFrame(args)
+	if err != nil || f == nil {
+		return advplrt.NewString(""), err
+	}
+	nome := strings.ToUpper(f.FuncName)
+	if info := v.bc.Functions[f.FuncName]; info.IsUser && !strings.HasPrefix(nome, "U_") {
+		nome = "U_" + nome
+	}
+	return advplrt.NewString(nome), nil
+}
+
+// l6stProcLine: ProcLine([nNivel]) — a linha em execução no nível.
+func (v *VM) l6stProcLine(args []advplrt.Value) (advplrt.Value, error) {
+	f, err := v.l6stFrame(args)
+	if err != nil || f == nil || f.IP <= 0 || f.IP-1 >= len(f.Code) {
+		return advplrt.NewNumber(0), err
+	}
+	return advplrt.NewNumber(float64(f.Code[f.IP-1].Line)), nil
+}
+
+// l6stLibera: FreeObj/FWFreeObj/FWFreeArray/FWFreeVar. No Protheus a
+// variável vira Nil (medido com e sem @). Com @ a VM grava Nil nela; sem @
+// só dá para esvaziar o array (o objeto fica como está: objetos internos do
+// X-Polio podem ainda ser usados pelo motor). Devolve Nil.
+func (v *VM) l6stLibera(args []advplrt.Value) advplrt.Value {
+	if a, ok := getArg(args, 0).(*advplrt.ArrayValue); ok {
+		a.Elements = nil
+	}
+	if len(args) > 0 {
+		v.gravaRefArg(0, advplrt.Nil)
+	}
+	return advplrt.Nil
+}

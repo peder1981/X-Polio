@@ -1002,10 +1002,10 @@ func (v *VM) registerNatives() {
 			return advplrt.Nil, nil
 		},
 		"PROCNAME": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.l6stProcName(args)
 		},
 		"PROCLINE": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewNumber(0), nil
+			return v.l6stProcLine(args)
 		},
 		"GETMV": func(args []advplrt.Value) (advplrt.Value, error) {
 			return getArg(args, 1), nil
@@ -1502,16 +1502,16 @@ func (v *VM) registerNatives() {
 
 		// --- FreeObj ---
 		"FREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEOBJ": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEARRAY": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWFREEVAR": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			return v.l6stLibera(args), nil
 		},
 		"FWINPUTBOX": func(args []advplrt.Value) (advplrt.Value, error) {
 			defaultValue := getArgString(args, 2, "")
@@ -1577,11 +1577,13 @@ func (v *VM) registerNatives() {
 			alias := advplrt.ToString(getArg(args, 1))
 			return advplrt.NewString(field + "_" + alias), nil
 		},
+		// FWGetArea/FWRestArea são o GetArea/RestArea (medido: mesmo array).
 		"FWRESTAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
+			_, err := v.callNat("RESTAREA", args...)
+			return advplrt.Nil, err
 		},
 		"FWGETAREA": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.NewString(""), nil
+			return v.callNat("GETAREA", args...)
 		},
 		"FWAPPSTACK": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.NewString(""), nil

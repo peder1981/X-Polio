@@ -123,3 +123,77 @@ Return
 		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
 	}
 }
+
+// ProcName(n)/ProcLine(n): nome e linha da função n níveis acima (0 a
+// corrente). Medido: User Function com "U_", Static Function em maiúsculas,
+// acima do topo "" e 0, nível negativo vale 0, bloco de código conta um nível.
+func TestL6stProcName(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function XPTO()
+    ConOut(ProcName() + "|" + ProcName(0) + "|" + ProcName(1) + "|" + ProcName(-1) + "|" + cValToChar(ProcLine()) + "|" + cValToChar(ProcLine(1)))
+    Sub1()
+    ConOut(Eval({|| ProcName(1) + "|" + cValToChar(ProcLine(1)) }))
+Return
+
+Static Function Sub1()
+    ConOut(ProcName() + "|" + ProcName(1) + "|" + ProcName(2) + "|" + ProcName(50) + "|" + cValToChar(ProcLine(0)) + "|" + cValToChar(ProcLine(1)) + "|" + cValToChar(ProcLine(50)))
+Return
+`)
+	want := "U_XPTO|U_XPTO||U_XPTO|3|0\nSUB1|U_XPTO|||9|4|0\nU_XPTO|5"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// FreeObj/FWFreeObj/FWFreeArray/FWFreeVar devolvem Nil e a variável vira
+// Nil (medido com e sem @). Aqui, sem @, o array é esvaziado (a VM não
+// alcança a variável do chamador).
+func TestL6stFreeObj(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local o := JsonObject():New()
+    Local a := {1, {2}}
+    Local x := "abc"
+    Local r := 1
+    r := FreeObj(@o)
+    ConOut(ValType(r) + ValType(o))
+    o := JsonObject():New()
+    FWFreeObj(@o)
+    FWFreeArray(@a)
+    FWFreeVar(@x)
+    ConOut(ValType(o) + ValType(a) + ValType(x))
+    a := {1, 2}
+    r := FWFreeArray(a)
+    ConOut(ValType(r) + cValToChar(Len(a)) + ValType(FreeObj(1)) + ValType(FWFreeArray(NIL)) + ValType(FWFreeArray("x")))
+Return
+`)
+	want := "UU\nUUU\nU0UUU"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}
+
+// FWGetArea é o GetArea (medido: mesmo array {alias, ordem, recno}) e
+// FWRestArea o RestArea (devolve Nil e volta à área).
+func TestL6stFWGetArea(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    Local aA := {}
+    Local aG := {}
+    Local r := 1
+    TCSqlExec("CREATE TABLE SA1 (A1_COD TEXT)")
+    TCSqlExec("CREATE TABLE SB1 (B1_COD TEXT)")
+    DbSelectArea("SA1")
+    aA := FWGetArea()
+    aG := GetArea()
+    ConOut(ValType(aA) + cValToChar(Len(aA) == Len(aG)) + aA[1])
+    DbSelectArea("SB1")
+    r := FWRestArea(aA)
+    ConOut(ValType(r) + Alias())
+Return
+`)
+	want := "A.T.SA1\nUSA1"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}

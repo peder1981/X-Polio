@@ -144,19 +144,19 @@ func (v *VM) dbGenStateFor() *dbGenState {
 		return s
 	}
 	s := &dbGenState{
-		defaultRDD:   "DBFCDX",
-		orders:       make(map[string][]string),
-		activeOrder:  make(map[string]int),
-		nicknames:    make(map[string]map[string]string),
-		locked:       make(map[string][]int),
-		activeFlds:   make(map[string]map[string]bool),
-		physTable:    make(map[string]string),
-		filters:      make(map[string]string),
-		filterCBs:    make(map[string]advplrt.Value),
-		fileLocks:    make(map[string]bool),
-		lastFound:    make(map[string]bool),
-		rdds:         make(map[string]string),
-		keyExprs:     make(map[string]map[string]string),
+		defaultRDD:  "DBFCDX",
+		orders:      make(map[string][]string),
+		activeOrder: make(map[string]int),
+		nicknames:   make(map[string]map[string]string),
+		locked:      make(map[string][]int),
+		activeFlds:  make(map[string]map[string]bool),
+		physTable:   make(map[string]string),
+		filters:     make(map[string]string),
+		filterCBs:   make(map[string]advplrt.Value),
+		fileLocks:   make(map[string]bool),
+		lastFound:   make(map[string]bool),
+		rdds:        make(map[string]string),
+		keyExprs:    make(map[string]map[string]string),
 	}
 	dbGenStates[v] = s
 	return s
@@ -1362,7 +1362,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		if len(cols) == 0 {
 			return advplrt.NewNumber(0), nil
 		}
-		return advplrt.NewNumber(float64(v.dbGenUserRecSize()+1)), nil
+		return advplrt.NewNumber(float64(v.dbGenUserRecSize() + 1)), nil
 	}
 
 	// =========================================================================
