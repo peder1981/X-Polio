@@ -4,6 +4,55 @@ Todas as mudanças relevantes no projeto X-Polio.
 
 ## [Não lançado]
 
+### Leva 7 — Motor
+- **A ponte com o Protheus leva o contexto de quem chama:** as variáveis
+  `Private`/`Public` visíveis que atravessam a ponte (número, texto, lógico,
+  data, array, como `aCols` e `aHeader`) viram `Private` na função chamada,
+  e o que ela alterar volta para as variáveis do X-Polio. A área corrente
+  vai junto (alias e registro) e o registro final volta. Bloco, objeto,
+  variáveis do ambiente (`cEmpAnt`, `cFilAnt`...) e nomes que colidem com a
+  própria ponte ficam de fora. Exige o `XPOLIOPONTE.tlpp` desta versão
+  compilado no Protheus. Verificado contra o AppServer do Docker.
+- **O operador `&` enxerga as `Local` de quem o executa**, como no Protheus
+  (medido): `&("nLoc")` lê, `&("nLoc := 5")` grava, `&("FreeObj(oLoc)")`
+  limpa e o bloco criado pela macro também as vê. `Type("nLoc")` continua
+  `U`. As variáveis de fora capturadas por um codeblock não entram.
+
+### Leva 7 — Funções
+- **`IsMoney`, `FWCutOff`, `GetFilRecnos` e `SQLToTrb`**, com o
+  comportamento medido no Protheus: `IsMoney` compara com o símbolo das
+  moedas (`MV_SIMB1` a `MV_SIMB5`; só `R$` foi medido); `FWCutOff` tira CR,
+  LF e TAB sem cortar tamanho; `GetFilRecnos` devolve `{filial, recno do
+  SM0}` da faixa; `SQLToTrb` acrescenta as linhas da consulta no alias já
+  aberto, convertendo pelo tipo de `aStru`.
+- Continuam pela ponte (regras do ERP): `NxtSX5Nota`, `MPUserAccount`,
+  `FWTableAtt`, `WriteNewProf`, `X31UpdTable`, `ConPad1`, `FWCalcStruct`,
+  `FWExecModalView`, `Condicao`, `GetUsrCode`, `GetUserFor`, `FWAuthAdmin`.
+
+### Leva 7 — Sintaxe
+- Passam a compilar construções que o Protheus aceita (medido no compilador
+  dele): atribuição composta encadeada (`a += b += c`), `@` com coluna
+  composta e com 4 coordenadas e `BOX`, `: =` com espaço, `MSGET` com
+  atribuição, `PARAMTYPE` com vários tipos, `*` colado num fechamento de
+  bloco (`EndIf*`), `SET COLOR TO W+/R` sem aspas, `a[][n]`, `o::Metodo()`,
+  `@ x,y PSAY` depois de `Return` e opcionais dentro de grupo no
+  `#command`.
+- `%exp:x%` fora de `BeginSql` vale `x` (medido) e `--n += 2` faz o
+  pré-decremento e descarta o `+=` (medido: 10 vira 9).
+- No corpus de 24.381 fontes reais, as recusas que o Protheus compila caíram
+  de 20 para 6 (falhas totais de 132 para 107, nenhuma nova).
+
+### Leva 7 — Limitações conhecidas
+- `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...` (números soltos depois
+  do `HEADER`) continua recusado: compila no Protheus, mas não casa com os
+  `#xcommand` de `LISTBOX` dele e o que ele gera não foi visto.
+- `a += b += c` associa pela direita e `o::Metodo()`/`a[][n]` executam como
+  `o:Metodo()`/`a[Nil][n]`: aceitos porque o Protheus compila; o que ele
+  faz em execução não foi medido.
+- Unidades de `nLarg`/`nAlt` dos códigos de barras nas impressoras não
+  medidas. `Bof` da área remota do DBAccess e `DescribeTable` testados só
+  com motor falso.
+
 ### Leva 7 — Dados
 - **`Soma1`** como no Protheus (medido no 7.00.210324P): só dígitos soma em
   decimal na mesma largura (espaço vale zero); com letra, ou só noves, soma
