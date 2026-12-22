@@ -2,6 +2,20 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+### Leva 7 — Impressão
+- **`SayBitmap` desenha no PDF** (TMSPrinter/FWMsPrinter): PNG, JPEG e BMP
+  embutidos como imagem, em pixels de 300 dpi como `Say`/`Box`; sem
+  largura/altura usa o tamanho nativo. Arquivo inexistente ou ilegível não
+  desenha e não gera erro.
+- **Código de barras nas impressoras:** `Code128`, `Code128B`, `Code128C` (com
+  dígito verificador) e `Int25` (para boleto) desenham as barras no PDF;
+  `nLarg`/`nAlt` em cm (módulo 0,025 e altura 1,0 por padrão), `lLegenda` e
+  fonte imprimem o texto abaixo. Unidades de `nLarg`/`nAlt` não medidas no
+  Protheus.
+- `QRCode` continua sem desenhar (não há codificador de QR no projeto).
+
 ## [6.4.0] — 2026-12-22
 
 ### Added
@@ -547,7 +561,7 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
   gravavam as variáveis locais e perdiam o erro.
 
 ### Limitações conhecidas
-- `SayBitmap` e código de barras nas impressoras não desenham nada.
+- `QRCode` e `FWMsBar` nas impressoras não desenham nada (`SayBitmap`, `Code128*` e `Int25` desenham).
 - `DataValida` pula só fim de semana (sem feriados).
 - `Soma1` aceita só sequência numérica.
 - `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
