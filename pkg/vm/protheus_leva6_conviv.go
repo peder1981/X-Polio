@@ -127,25 +127,14 @@ func (v *VM) l6SXEChave(alias string) (string, error) {
 	return v.l6Env() + xf + padR(arq, 48) + alias, nil
 }
 
-// l6XFilial: filial da tabela como o xFilial do Protheus medido (SA1 com
-// X2_MODO "C" -> "  ", SC5 com "E" -> "01"). O XFILIAL nativo do X-Polio é
-// stub (""), e a chave da numeração precisa bater com a do Protheus.
-// ponytail: só X2_MODO; gestão corporativa (X2_MODOUN/X2_MODOEMP, filial
-// com mais de um nível) não medida.
+// l6XFilial: a filial da chave da numeração é o xFilial do alias, igual ao
+// Protheus (modo de compartilhamento do SX2 e leiaute do SM0).
 func (v *VM) l6XFilial(alias string) (string, error) {
-	fil := v.dynStr("CFILANT")
-	have := v.l4Cols("SX2")
-	if !have["X2_MODO"] || !have["X2_CHAVE"] {
-		return fil, nil
-	}
-	rows, err := v.l4Rows("SELECT X2_MODO FROM SX2 WHERE RTRIM(X2_CHAVE) = ?"+notDel(have), alias)
+	x, err := v.callNat("XFILIAL", advplrt.NewString(alias))
 	if err != nil {
-		return "", catchable(l4Err("xFilial: SX2: %v", err))
+		return "", err
 	}
-	if len(rows) > 0 && strings.TrimSpace(rowGet(rows[0], "X2_MODO")) == "C" {
-		return strings.Repeat(" ", len(fil)), nil
-	}
-	return fil, nil
+	return advplrt.ToString(x), nil
 }
 
 // l6Soma1 soma 1 ao sufixo numérico (BVTST1 -> BVTST2, 000009 -> 000010),
