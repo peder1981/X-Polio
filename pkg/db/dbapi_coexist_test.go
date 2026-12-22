@@ -90,13 +90,12 @@ func TestDbapiLockCoexistencia(t *testing.T) {
 // sincroniza pelo log da sonda (ADVPP_PROTHEUS_LOG). Precisa da tabela
 // XPLCK990 já criada; o roteiro de quem roda cria e apaga.
 //
-// Estado medido em 21/12/2026: FALHA de propósito. O Protheus respeita a
-// trava do X-Polio (DBRLock devolve .F.), mas o X-Polio não enxerga a do
-// AppServer. Os dois chamam o mesmo tTOPClient::Lock (operação 0x13); não é
-// SoftLock (0x77 não é exclusiva) nem a grafia do ambiente
-// (ADVPP_PROTHEUS_SVC=POSTGRES/PROTHEUS dá o mesmo). Hipótese a provar: o
-// AppServer guarda a trava num servidor de travas próprio
-// (TC_EmbeddedLockServer / tLockClient) e só consulta o DBAccess.
+// A sonda tem de rodar com terminal (docker exec -t, via script -qfc):
+// sem terminal o appsrvlinux só despeja o ConOut no fim, e o teste
+// chegaria depois de o Protheus soltar a trava. Medido em 22/12/2026 com o
+// rastreamento do DBAccess (UseTraceLog): os dois clientes usam o mesmo
+// ROP_LOCK ("Lock XPLCK990 Recno 1 [RECORD_OP]") e se enxergam nos dois
+// sentidos — o teste passa.
 func TestDbapiLockProtheus(t *testing.T) {
 	svc := os.Getenv("ADVPP_PROTHEUS_SVC")
 	if svc == "" {
