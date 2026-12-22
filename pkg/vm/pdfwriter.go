@@ -18,8 +18,17 @@ package vm
 
 import (
 	"bytes"
+	"compress/zlib"
+	"crypto/sha256"
 	"fmt"
+	"image"
+	"image/draw"
+	_ "image/jpeg" // registra o decodificador JPEG para SayBitmap
+	_ "image/png"  // registra o decodificador PNG para SayBitmap
+	"os"
 	"strings"
+
+	"github.com/jsummers/gobmp"
 
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
@@ -27,8 +36,8 @@ import (
 
 // PDF mínimo (texto, linha, retângulo) com as fontes padrão do PDF
 // (Courier e Helvetica, WinAnsi): relatórios sem dependência nova.
-// ponytail: sem imagem nem código de barras; acrescentar XObject quando
-// SayBitmap/Code128 precisarem sair no PDF.
+// Imagens (SayBitmap) entram como XObject RGB 8 bits com Flate; código de
+// barras é desenhado como retângulos preenchidos (ver protheus_leva7_impr.go).
 
 const (
 	pdfCourier     = "F1"
@@ -47,7 +56,71 @@ type pdfPage struct {
 	ops  bytes.Buffer
 }
 
-type pdfDoc struct{ pages []*pdfPage }
+// pdfImage: imagem RGB 8 bits (dados já comprimidos com zlib).
+type pdfImage struct {
+	w, h int
+	data []byte
+}
+
+type pdfDoc struct {
+	pages  []*pdfPage
+	images []pdfImage
+	imgIdx map[[32]byte]int
+}
+
+// loadPdfImage decodifica PNG, JPEG ou BMP; alfa é composto sobre branco.
+func loadPdfImage(path string) (pdfImage, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return pdfImage{}, err
+	}
+	defer f.Close()
+	var img image.Image
+	hdr := make([]byte, 2)
+	if _, err = f.ReadAt(hdr, 0); err == nil && string(hdr) == "BM" {
+		img, err = gobmp.Decode(f)
+	} else {
+		img, _, err = image.Decode(f)
+	}
+	if err != nil {
+		return pdfImage{}, err
+	}
+	b := img.Bounds()
+	if b.Dx() <= 0 || b.Dy() <= 0 {
+		return pdfImage{}, fmt.Errorf("imagem vazia")
+	}
+	rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(rgba, rgba.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(rgba, rgba.Bounds(), img, b.Min, draw.Over)
+	raw := make([]byte, 0, b.Dx()*b.Dy()*3)
+	for i := 0; i < len(rgba.Pix); i += 4 {
+		raw = append(raw, rgba.Pix[i], rgba.Pix[i+1], rgba.Pix[i+2])
+	}
+	var z bytes.Buffer
+	zw := zlib.NewWriter(&z)
+	zw.Write(raw)
+	zw.Close()
+	return pdfImage{w: b.Dx(), h: b.Dy(), data: z.Bytes()}, nil
+}
+
+// addImage registra a imagem (sem duplicar conteúdo igual) e devolve o índice.
+func (d *pdfDoc) addImage(im pdfImage) int {
+	k := sha256.Sum256(append([]byte(fmt.Sprintf("%dx%d:", im.w, im.h)), im.data...))
+	if i, ok := d.imgIdx[k]; ok {
+		return i
+	}
+	if d.imgIdx == nil {
+		d.imgIdx = map[[32]byte]int{}
+	}
+	d.images = append(d.images, im)
+	d.imgIdx[k] = len(d.images) - 1
+	return len(d.images) - 1
+}
+
+// image desenha a imagem idx em (x, y) do topo, com w x h pontos.
+func (p *pdfPage) image(idx int, x, y, w, h float64) {
+	fmt.Fprintf(&p.ops, "q %.2f 0 0 %.2f %.2f %.2f cm /Im%d Do Q\n", w, h, x, p.h-y-h, idx+1)
+}
 
 func (d *pdfDoc) newPage(w, h float64) *pdfPage {
 	p := &pdfPage{w: w, h: h}
@@ -131,10 +204,23 @@ func (d *pdfDoc) bytes() []byte {
 		obj("<< /Type /Font /Subtype /Type1 /BaseFont /" + f + " /Encoding /WinAnsiEncoding >>")
 		fontRes = append(fontRes, fmt.Sprintf("/F%d %d 0 R", i+1, firstFont+i))
 	}
+	firstImg := firstPage + 2*len(d.pages)
+	var xo string
+	if len(d.images) > 0 {
+		var xs []string
+		for i := range d.images {
+			xs = append(xs, fmt.Sprintf("/Im%d %d 0 R", i+1, firstImg+i))
+		}
+		xo = " /XObject << " + strings.Join(xs, " ") + " >>"
+	}
 	for i, p := range d.pages {
-		obj(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << %s >> >> /Contents %d 0 R >>",
-			pagesID, p.w, p.h, strings.Join(fontRes, " "), firstPage+2*i+1))
+		obj(fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << %s >>%s >> /Contents %d 0 R >>",
+			pagesID, p.w, p.h, strings.Join(fontRes, " "), xo, firstPage+2*i+1))
 		obj(fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", p.ops.Len(), p.ops.String()))
+	}
+	for _, im := range d.images {
+		obj(fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream",
+			im.w, im.h, len(im.data), im.data))
 	}
 	xref := b.Len()
 	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(offs)+1)

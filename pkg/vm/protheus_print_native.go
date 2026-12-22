@@ -340,6 +340,12 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 		a := arr(getArg(args, 0))
 		t, l, b, r := px(at(a, 0)), px(at(a, 1)), px(at(a, 2)), px(at(a, 3))
 		p.page().rect(l, t, r-l, b-t, true)
+	case "SAYBITMAP":
+		p.sayBitmap(args)
+	case "CODE128", "CODE128B", "CODE128C", "INT25":
+		if err := p.codigoBarras(method, args); err != nil {
+			return advplrt.NewError(err.Error())
+		}
 	case "NHORZRES", "NVERTRES":
 		w, h := p.pageSize()
 		if method == "NHORZRES" {
@@ -387,8 +393,7 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 		}
 		ret = advplrt.True
 	}
-	// SetResolution, SetMargin, SayBitmap, Code128/QRCode (sem imagem no
-	// PDF mínimo), End/Destroy: sem efeito.
+	// SetResolution, SetMargin, QRCode (sem codificador), End/Destroy: sem efeito.
 	v.push(ret)
 	return nil
 }
