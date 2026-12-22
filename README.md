@@ -520,6 +520,10 @@ externas, idêntico em Linux, Windows e macOS.
 # Servidor RPC: atende o RpcConnect/CallProc de outro X-Polio.
 # Só as funções de --allow são chamáveis; ouve em 127.0.0.1 por padrão
 ./advplc rpc program.prw --allow U_MINHAFUNC --port 1234
+
+# Valida os fontes e, se passarem, entrega a um compilador externo
+# descrito no perfil (ver o Manual, "advplc deploy")
+./advplc deploy program.prw --perfil xpolio-deploy.ini
 ```
 
 Para compatibilidade com o comportamento do Protheus, três diretivas ajustam o

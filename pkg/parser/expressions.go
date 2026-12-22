@@ -150,8 +150,17 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	}
 	// `MENU` — bloco de menu legado (sintaxe: MENU ... EndMenu). Parseado
 	// como bloco que consome statements ate EndMenu.
-	if p.isKeyword(tok, "MENU") {
-		return p.parseMenuBlock()
+	// `MENU [<var> [POPUP|IMAGE ...]]` e `ENDMENU`: comandos de linha do
+	// menu legado (no Protheus viram chamadas do pré-processador). O que
+	// fica entre eles é código comum — fontes reais têm For/If ali, com
+	// MENU aninhado em ramos diferentes de um If — então não são blocos.
+	if p.isKeyword(tok, "MENU") || p.isWord(tok, "ENDMENU") ||
+		(p.isWord(tok, "MENU") && p.peekAt(1).Type == lexer.TOKEN_IDENT) {
+		p.advance()
+		for p.peek().Type != lexer.TOKEN_EOF && p.peek().Line == tok.Line && p.peek().Type != lexer.TOKEN_SEMICOLON {
+			p.advance()
+		}
+		return nil, nil
 	}
 	// `MENUITEM <expr> ACTION <expr> [RESOURCE <expr>]` — item de menu
 	// legado dentro de MENU...ENDMENU. Parseado e descartado.
@@ -499,36 +508,6 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 			}
 		}
 	}
-	// `MENU <var> POPUP ... MENUITEM <expr> [ACTION <expr>] ... ENDMENU` —
-	// menu de contexto legado; parseado e descartado.
-	if p.isWord(tok, "MENU") && (p.peekAt(1).Type == lexer.TOKEN_IDENT) {
-		menuTok := p.advance() // MENU
-		p.advance()            // var
-		if p.isWord(p.peek(), "POPUP") {
-			p.advance()
-		}
-		for !p.isWord(p.peek(), "ENDMENU") && p.peek().Type != lexer.TOKEN_EOF {
-			if p.isWord(p.peek(), "MENUITEM") {
-				p.advance()
-				if _, err := p.parseOr(); err != nil {
-					return nil, err
-				}
-				if p.isKeyword(p.peek(), "ACTION") {
-					p.advance()
-					if _, err := p.parseAssignableExpr(); err != nil {
-						return nil, err
-					}
-				}
-				continue
-			}
-			p.advance() // tolera cláusulas desconhecidas dentro do menu
-		}
-		if p.isWord(p.peek(), "ENDMENU") {
-			p.advance()
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(menuTok), Name: "MENU_POPUP", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(menuTok), Expr: call}, nil
-	}
 	// `DELETENODE <expr> ON <expr>` — remove nó de objeto XML.
 	if p.isWord(tok, "DELETENODE") {
 		dnTok := p.advance()
@@ -663,7 +642,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isKeyword(tok, "RETURN") {
 		p.advance()
 		var retExpr ast.Expression
-		if p.peek().Type != lexer.TOKEN_EOF && p.peek().Type != lexer.TOKEN_SEMICOLON && !p.isStatementBoundary(p.peek()) && !p.isVarDeclKeyword(p.peek()) {
+		if p.peek().Type != lexer.TOKEN_EOF && p.peek().Line == tok.Line && p.peek().Type != lexer.TOKEN_SEMICOLON && !p.isStatementBoundary(p.peek()) && !p.isVarDeclKeyword(p.peek()) {
 			// `Return target := value` (assignment used inline as the
 			// return value, e.g. `Return self:oProp := {...}`) — same
 			// idiom as If/While conditions, needs parseAssignRHS instead
@@ -701,6 +680,10 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	}
 	if p.isKeyword(tok, "BEGIN") && p.isKeyword(p.peekAt(1), "SEQUENCE") {
 		return p.parseBeginSequence()
+	}
+	if p.isWord(tok, endTransaction) {
+		p.advance()
+		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: &ast.CallExpr{Loc: p.posFromToken(tok), Name: "ENDTRAN"}}, nil
 	}
 	if p.isKeyword(tok, "BEGIN") && p.isWord(p.peekAt(1), "TRANSACTION") {
 		return p.parseBeginTransaction()
@@ -1081,7 +1064,10 @@ func (p *Parser) parseIf() (ast.Statement, error) {
 		}
 	}
 
-	if p.isEndIf(p.peek()) {
+	if !p.isEndIf(p.peek()) {
+		return nil, p.blocoAberto("If", "EndIf", startTok)
+	}
+	{
 		endTok := p.advance()
 		// `End If` em duas palavras (variante real de EndIf): consome o IF
 		// que sobra na mesma linha do END.
@@ -1180,7 +1166,10 @@ func (p *Parser) parseFor() (ast.Statement, error) {
 		return forStmt, nil
 	}
 
-	if p.isKeyword(p.peek(), "NEXT") {
+	if !p.isKeyword(p.peek(), "NEXT") {
+		return nil, p.blocoAberto("For", "Next", startTok)
+	}
+	{
 		nextTok := p.advance()
 		// `Next nX` (optional loop-var name) only counts on the SAME
 		// PHYSICAL LINE as `Next` — NEWLINE tokens are filtered out before
@@ -1257,7 +1246,9 @@ func (p *Parser) parseWhile() (ast.Statement, error) {
 
 	if p.isKeyword(p.peek(), "ENDDO") {
 		p.advance()
-	} else if p.isKeyword(p.peek(), "END") {
+	} else if !p.isKeyword(p.peek(), "END") {
+		return nil, p.blocoAberto("While", "EndDo", startTok)
+	} else {
 		endTok := p.advance()
 		// "End" alone, "End Do", or "End While" all close a While — but
 		// only if DO/WHILE is on the same line as "End". Otherwise a bare
@@ -1330,8 +1321,14 @@ func (p *Parser) isDoCaseOtherwise() bool {
 }
 
 func (p *Parser) parseDoCase() (ast.Statement, error) {
-	p.advance() // DO
-	p.advance() // CASE
+	startTok := p.advance() // DO
+	caseTok := p.advance()  // CASE
+	// O resto da linha do DO CASE é ignorado pelo Protheus (fonte real com
+	// um apóstrofo solto ali, que vira string até o fim da linha).
+	for p.peek().Type != lexer.TOKEN_EOF && p.peek().Line == caseTok.Line &&
+		p.peek().Type != lexer.TOKEN_SEMICOLON && !p.isKeyword(p.peek(), "CASE") {
+		p.advance()
+	}
 
 	doCase := &ast.DoCaseStmt{Loc: p.posFromToken(p.peek()), Cases: make([]*ast.CaseClause, 0)}
 
@@ -1374,9 +1371,10 @@ func (p *Parser) parseDoCase() (ast.Statement, error) {
 		}
 	}
 
-	if p.isEndCase() {
-		p.advanceEndCase()
+	if !p.isEndCase() {
+		return nil, p.blocoAberto("Do Case", "EndCase", startTok)
 	}
+	p.advanceEndCase()
 
 	return doCase, nil
 }
@@ -1387,7 +1385,7 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 
 	bs := &ast.BeginSequenceStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0)}
 
-	for !p.isKeyword(p.peek(), "RECOVER") && !p.isKeyword(p.peek(), "END") && p.peek().Type != lexer.TOKEN_EOF {
+	for !p.isKeyword(p.peek(), "RECOVER") && !p.isKeyword(p.peek(), "END") && !p.isWord(p.peek(), "ENDSEQUENCE") && p.peek().Type != lexer.TOKEN_EOF {
 		if p.isFunctionBoundary(p.peek()) {
 			break
 		}
@@ -1408,7 +1406,7 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 			bs.UsingVar = varTok.Value
 		}
 		bs.RecoverBody = make([]ast.Statement, 0)
-		for !p.isKeyword(p.peek(), "END") && p.peek().Type != lexer.TOKEN_EOF {
+		for !p.isKeyword(p.peek(), "END") && !p.isWord(p.peek(), "ENDSEQUENCE") && p.peek().Type != lexer.TOKEN_EOF {
 			stmt, err := p.parseStatement()
 			if err != nil {
 				return nil, err
@@ -1419,11 +1417,16 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 		}
 	}
 
-	if p.isKeyword(p.peek(), "END") {
+	if p.isWord(p.peek(), "ENDSEQUENCE") {
+		p.advance() // `EndSequence` numa palavra (fonte real, aceito pelo Protheus)
+		return bs, nil
+	}
+	if !p.isKeyword(p.peek(), "END") {
+		return nil, p.blocoAberto("Begin Sequence", "End Sequence", startTok)
+	}
+	p.advance()
+	if p.isKeyword(p.peek(), "SEQUENCE") {
 		p.advance()
-		if p.isKeyword(p.peek(), "SEQUENCE") {
-			p.advance()
-		}
 	}
 
 	return bs, nil
@@ -1433,14 +1436,32 @@ func (p *Parser) parseBeginSequence() (ast.Statement, error) {
 // o corpo fica entre BeginTran() e EndTran() — a VM abre/confirma a
 // transação e a desfaz se um erro abandonar o bloco.
 func (p *Parser) parseBeginTransaction() (ast.Statement, error) {
-	st, err := p.parseBeginEndBlock("TRANSACTION")
-	if err != nil {
-		return nil, err
-	}
-	bs := st.(*ast.BeginSequenceStmt)
+	startTok := p.advance() // BEGIN
+	p.advance()             // TRANSACTION
+	inicio := p.pos
+	loc := p.posFromToken(startTok)
 	call := func(n string) ast.Statement {
-		return &ast.ExprStmt{Loc: bs.Loc, Expr: &ast.CallExpr{Loc: bs.Loc, Name: n}}
+		return &ast.ExprStmt{Loc: loc, Expr: &ast.CallExpr{Loc: loc, Name: n}}
 	}
+	bs := &ast.BeginSequenceStmt{Loc: loc, Body: make([]ast.Statement, 0), Plain: true}
+	for !p.isWord(p.peek(), endTransaction) {
+		// Fim da função ou fechamento de um bloco de fora antes do End
+		// Transaction: o fonte usa o comando fora de estrutura, como o
+		// Protheus permite. Vira só BeginTran(); o End Transaction mais
+		// adiante vira EndTran().
+		if p.peek().Type == lexer.TOKEN_EOF || p.isFunctionBoundary(p.peek()) || p.isStatementBoundary(p.peek()) {
+			p.pos = inicio
+			return call("BEGINTRAN"), nil
+		}
+		stmt, err := p.parseStatement()
+		if err != nil {
+			return nil, err
+		}
+		if stmt != nil {
+			bs.Body = append(bs.Body, stmt)
+		}
+	}
+	p.advance() // END TRANSACTION
 	bs.Body = append(append([]ast.Statement{call("BEGINTRAN")}, bs.Body...), call("ENDTRAN"))
 	bs.Transaction = true
 	return bs, nil
@@ -1547,7 +1568,7 @@ func (p *Parser) parseTryCatch() (ast.Statement, error) {
 	tc := &ast.TryCatchStmt{Loc: p.posFromToken(startTok), Body: make([]ast.Statement, 0)}
 
 	for !p.isKeyword(p.peek(), "CATCH") && !p.isKeyword(p.peek(), "FINALLY") &&
-		!p.isKeyword(p.peek(), "ENDTRY") && p.peek().Type != lexer.TOKEN_EOF {
+		!p.isEndTry() && p.peek().Type != lexer.TOKEN_EOF {
 		if p.isFunctionBoundary(p.peek()) {
 			break
 		}
@@ -1565,7 +1586,7 @@ func (p *Parser) parseTryCatch() (ast.Statement, error) {
 		varTok, _ := p.expect(lexer.TOKEN_IDENT)
 		tc.CatchVar = varTok.Value
 		tc.CatchBody = make([]ast.Statement, 0)
-		for !p.isKeyword(p.peek(), "FINALLY") && !p.isKeyword(p.peek(), "ENDTRY") && p.peek().Type != lexer.TOKEN_EOF {
+		for !p.isKeyword(p.peek(), "FINALLY") && !p.isEndTry() && p.peek().Type != lexer.TOKEN_EOF {
 			stmt, err := p.parseStatement()
 			if err != nil {
 				return nil, err
@@ -1579,7 +1600,7 @@ func (p *Parser) parseTryCatch() (ast.Statement, error) {
 	if p.isKeyword(p.peek(), "FINALLY") {
 		p.advance()
 		tc.FinallyBody = make([]ast.Statement, 0)
-		for !p.isKeyword(p.peek(), "ENDTRY") && p.peek().Type != lexer.TOKEN_EOF {
+		for !p.isEndTry() && p.peek().Type != lexer.TOKEN_EOF {
 			stmt, err := p.parseStatement()
 			if err != nil {
 				return nil, err
@@ -1590,8 +1611,11 @@ func (p *Parser) parseTryCatch() (ast.Statement, error) {
 		}
 	}
 
-	if p.isKeyword(p.peek(), "ENDTRY") {
-		p.advance()
+	if !p.isEndTry() {
+		return nil, p.blocoAberto("Try", "EndTry", startTok)
+	}
+	if fim := p.advance(); p.isKeyword(fim, "END") && p.isKeyword(p.peek(), "TRY") && p.peek().Line == fim.Line {
+		p.advance() // `End Try` em duas palavras
 	}
 
 	return tc, nil
@@ -1757,33 +1781,16 @@ func (p *Parser) parseAddWidget() (ast.Statement, error) {
 	}
 }
 
-// parseMenuBlock handles the legacy `MENU ... EndMenu` block. It consumes
-// statements until EndMenu (or a function boundary). The body is parsed and
-// discarded — no real menu engine behind it.
-func (p *Parser) parseMenuBlock() (ast.Statement, error) {
-	tok := p.advance() // MENU
-	for !p.isWord(p.peek(), "ENDMENU") && !p.isFunctionBoundary(p.peek()) &&
-		p.peek().Type != lexer.TOKEN_EOF {
-		stmt, err := p.parseStatement()
-		if err != nil {
-			return nil, err
-		}
-		_ = stmt
-	}
-	if p.isWord(p.peek(), "ENDMENU") {
-		p.advance()
-	}
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "MENU_BLOCK", Args: nil}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
-}
-
 // parseMenuItem handles `MENUITEM <expr> ACTION <expr> [RESOURCE <expr>]`
 // inside a MENU...ENDMENU block. Parsed and discarded.
 func (p *Parser) parseMenuItem() (ast.Statement, error) {
 	tok := p.advance() // MENUITEM
-	// prompt expression
-	if _, err := p.parseOr(); err != nil {
-		return nil, err
+	// Texto do item só na mesma linha: `MENUITEM` sozinho (fonte real) não
+	// pode levar o ENDMENU da linha de baixo como texto.
+	if p.peek().Line == tok.Line && p.peek().Type != lexer.TOKEN_EOF {
+		if _, err := p.parseOr(); err != nil {
+			return nil, err
+		}
 	}
 	// clauses: ACTION, RESOURCE, etc.
 	for p.isWord(p.peek(), "ACTION") || p.isWord(p.peek(), "RESOURCE") ||
@@ -2408,6 +2415,9 @@ func (p *Parser) parseAppendFrom() (ast.Statement, error) {
 
 	for {
 		cur := p.peek()
+		if p.clausulaEmLinhaNova(cur) {
+			break
+		}
 		switch {
 		case p.isWord(cur, "VIA"):
 			p.advance()
@@ -2474,6 +2484,9 @@ func (p *Parser) parseIndexOn() (ast.Statement, error) {
 
 	for {
 		cur := p.peek()
+		if p.clausulaEmLinhaNova(cur) {
+			break
+		}
 		switch {
 		case p.isWord(cur, "TAG"):
 			p.advance()
@@ -2539,6 +2552,9 @@ func (p *Parser) parseDeleteCommand() (ast.Statement, error) {
 	for {
 		cur := p.peek()
 		var err error
+		if p.clausulaEmLinhaNova(cur) {
+			break
+		}
 		switch {
 		case p.isKeyword(cur, "FOR"):
 			err = clauseVal(cur, "FOR")
@@ -2581,6 +2597,9 @@ func (p *Parser) parseLocateCommand() (ast.Statement, error) {
 	for {
 		cur := p.peek()
 		var err error
+		if p.clausulaEmLinhaNova(cur) {
+			break
+		}
 		switch {
 		// `LOCATE REST FOR <cond>` — REST (continua a partir do registro
 		// atual, não do topo) é um flag sem valor; sem tratá-lo aqui, o
@@ -2731,6 +2750,9 @@ func (p *Parser) parseCopyTo() (ast.Statement, error) {
 	for {
 		cur := p.peek()
 		var err error
+		if p.clausulaEmLinhaNova(cur) {
+			break
+		}
 		switch {
 		case p.isKeyword(cur, "FOR"):
 			err = clauseVal(cur, "FOR")
@@ -4454,7 +4476,7 @@ func (p *Parser) expandeComandoAbreviado() {
 // isEndException reconhece `END EXCEPTION` / `ENDEXCEPTION`.
 func (p *Parser) isEndException() bool {
 	return (p.isKeyword(p.peek(), "END") && p.isWord(p.peekAt(1), "EXCEPTION")) ||
-		p.isWord(p.peek(), "ENDEXCEPTION")
+		p.isWord(p.peek(), "ENDEXCEPTION") || p.isEndTry()
 }
 
 // parseTryException trata a família de comandos do tryexception.ch (include
@@ -4480,7 +4502,7 @@ func (p *Parser) parseTryException() (ast.Statement, error) {
 	}
 	for !atEnd() {
 		if p.isFunctionBoundary(p.peek()) {
-			return tc, nil
+			return nil, p.blocoAberto("Try Exception", "End Exception", startTok)
 		}
 		stmt, err := p.parseStatement()
 		if err != nil {
@@ -4510,7 +4532,7 @@ func (p *Parser) parseTryException() (ast.Statement, error) {
 			Value:  &ast.ArrayLit{Loc: loc, Elements: []ast.Expression{row}}}}
 		for !p.isEndException() && p.peek().Type != lexer.TOKEN_EOF {
 			if p.isFunctionBoundary(p.peek()) {
-				return tc, nil
+				return nil, p.blocoAberto("Try Exception", "End Exception", startTok)
 			}
 			stmt, err := p.parseStatement()
 			if err != nil {
@@ -4521,13 +4543,37 @@ func (p *Parser) parseTryException() (ast.Statement, error) {
 			}
 		}
 	}
-	if p.isEndException() {
-		if p.isWord(p.peek(), "ENDEXCEPTION") {
-			p.advance()
-		} else {
-			p.advance()
-			p.advance()
-		}
+	if !p.isEndException() {
+		return nil, p.blocoAberto("Try Exception", "End Exception", startTok)
+	}
+	if p.isWord(p.peek(), "ENDEXCEPTION") || p.isKeyword(p.peek(), "ENDTRY") {
+		p.advance()
+	} else {
+		p.advance()
+		p.advance()
 	}
 	return tc, nil
+}
+
+// blocoAberto é o erro do bloco de controle que chega à próxima função ou
+// ao fim do arquivo sem o fechamento: o Protheus recusa com C2024
+// (Unclosed control structures), apontando a linha que abriu o bloco.
+func (p *Parser) blocoAberto(bloco, fecho string, ini lexer.Token) error {
+	return fmt.Errorf("%s aberto na linha %d sem fechamento (%s) (em %s:%d:%d)",
+		bloco, ini.Line, fecho, p.fileName, ini.Line, ini.Col)
+}
+
+// clausulaEmLinhaNova: FOR, WHILE e NEXT também começam statement. Numa
+// linha física nova, depois de um comando de banco (COPY TO, APPEND FROM,
+// INDEX ON, DELETE, LOCATE), são o próximo comando — o `Next _nX` que
+// fecha o For — e não uma cláusula dele.
+func (p *Parser) clausulaEmLinhaNova(cur lexer.Token) bool {
+	return (p.isKeyword(cur, "FOR") || p.isKeyword(cur, "WHILE") || p.isKeyword(cur, "NEXT")) &&
+		cur.Line != p.peekAt(-1).Line
+}
+
+// isEndTry reconhece `EndTry` e `End Try` (duas palavras, mesma linha).
+func (p *Parser) isEndTry() bool {
+	return p.isKeyword(p.peek(), "ENDTRY") ||
+		(p.isKeyword(p.peek(), "END") && p.isKeyword(p.peekAt(1), "TRY") && p.peekAt(1).Line == p.peek().Line)
 }

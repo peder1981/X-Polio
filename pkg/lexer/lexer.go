@@ -634,12 +634,15 @@ func (l *Lexer) tokenizeIdentifier(line, col int) {
 		ch := l.peek()
 		if l.isAlphaNum(ch) || ch == '_' {
 			l.advance()
+		} else if ch == '`' && l.pos+1 < len(l.source) && l.isAlphaNum(l.source[l.pos+1]) {
+			l.advance() // acento grave no meio do nome (typo real): o Protheus o descarta
 		} else {
 			break
 		}
 	}
 
-	word := l.source[start:l.pos]
+	word := strings.ReplaceAll(l.source[start:l.pos], "`", "")
+	word = abreviaFecho(fechoComLixo(word))
 	upper := strings.ToUpper(word)
 
 	if Keywords[upper] {
@@ -940,4 +943,42 @@ func FilterTokens(tokens []Token) []Token {
 		result = append(result, t)
 	}
 	return result
+}
+
+// fechoComLixo: `endif` seguido só de bytes não-ASCII (fonte real em CP1252
+// com um caractere solto grudado, como "endif\xca") é o fechamento para o
+// Protheus. Só para palavras que fecham bloco: identificador acentuado
+// comum continua inteiro.
+func fechoComLixo(word string) string {
+	k := strings.IndexFunc(word, func(r rune) bool { return r >= 0x80 })
+	if k <= 0 {
+		return word
+	}
+	for i := k; i < len(word); i++ {
+		if word[i] < 0x80 {
+			return word
+		}
+	}
+	switch strings.ToUpper(word[:k]) {
+	case "ENDIF", "ENDDO", "ENDCASE", "NEXT", "END", "ENDTRY", "ENDSEQUENCE", "ELSE", "RETURN":
+		return word[:k]
+	}
+	return word
+}
+
+// abreviaFecho: o Protheus mantém a regra do Clipper de aceitar palavra
+// reservada abreviada a 4+ letras. Fontes reais usam ENDI, ENDD, ENDC, RETU
+// e OTHE; só essas palavras (fechamentos, Return, Otherwise) são expandidas,
+// para não confundir com nomes de variável comuns.
+func abreviaFecho(word string) string {
+	if len(word) < 4 {
+		return word
+	}
+	up := strings.ToUpper(word)
+	for _, alvo := range [...]string{"ENDIF", "ENDDO", "ENDCASE", "RETURN", "OTHERWISE"} {
+		if len(up) < len(alvo) && strings.HasPrefix(alvo, up) {
+			return alvo
+		}
+	}
+	return word
 }

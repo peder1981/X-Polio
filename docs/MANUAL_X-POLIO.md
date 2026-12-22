@@ -123,6 +123,14 @@ advplc check a.prw b.prw --format json
 
 Quando o erro tem posição, `line`/`col` trazem linha e coluna e `message` traz o
 texto sem o sufixo de arquivo (é o que o `AdvCodeEditor` usa para marcar o erro).
+
+O `check` recusa o que o compilador do Protheus recusa na estrutura do fonte:
+bloco sem fechamento (`If`, `While`, `For`, `Do Case`, `Begin Sequence`, `Try`)
+dá `If aberto na linha N sem fechamento (EndIf)`, e lista de parâmetros sem `)`
+dá `lista de parâmetros aberta na linha N sem ')'` (no Protheus, C2024 e C2002).
+Aceita o que o Protheus aceita: fechamento abreviado a 4 letras (`EndI`,
+`EndD`, `EndC`, `Retu`, `Othe`), `End Try` e `EndSequence`, `Begin Transaction`
+fechado fora da estrutura em que abriu e código morto depois do `Return`.
 Sem posição reconhecível, só `message`.
 
 Avisos não reprovam o arquivo: o código compila (como no ERP de referência), mas merece
@@ -269,6 +277,37 @@ advplc rpc ./fontes --allow U_MINHAFUNC --addr 0.0.0.0 --port 1234 --tls-cert c.
 | `--tls-cert` / `--tls-key` | Certificado e chave para HTTPS; informar os dois |
 
 Segurança: só as funções da lista são chamáveis, e sem lista o servidor não sobe. Por padrão ouve apenas em `127.0.0.1`; para expor a outra máquina use `--addr`, de preferência com TLS e com `ADVPP_RPC_USER`/`ADVPP_RPC_PASS` (Basic auth exigida de quem chama). No cliente, `ADVPP_RPC_MAP="host:porta=urlBase"` aponta o `RpcConnect` para a URL. O protocolo binário do AppServer não é falado. Ver o Guia do Desenvolvedor, seção 4.17.
+
+### Entrega a um compilador externo (`advplc deploy`)
+
+Valida os fontes com o `check` do X-Polio e, só se todos passarem, chama o
+compilador externo descrito num perfil. Serve para compilar no servidor de
+aplicação do ERP pela ferramenta de linha de comando oficial dele, em qualquer
+sistema operacional onde essa ferramenta exista. O X-Polio não gera o
+repositório do servidor: só valida, monta o roteiro e repassa.
+
+```bash
+advplc deploy fonte1.prw fonte2.prw --perfil xpolio-deploy.ini
+```
+
+Perfil (`xpolio-deploy.ini` na pasta atual, se `--perfil` não for informado):
+
+```ini
+programa   = /caminho/do/compilador-externo
+argumentos = cli {roteiro}
+modelo     = roteiro.ini   ; opcional, relativo ao perfil
+```
+
+| Marca | Vira |
+|-------|------|
+| `{fontes}` | caminhos absolutos dos fontes, separados por vírgula |
+| `{env:NOME}` | valor da variável de ambiente `NOME`; ausente = erro, nada é chamado |
+| `{roteiro}` | (só em `argumentos`) arquivo temporário gerado do `modelo` |
+
+O roteiro é gravado em CP1252, com permissão só do dono, e apagado no fim; por
+isso senhas devem vir de `{env:...}`, nunca escritas no modelo. O código de
+saída do `advplc deploy` é o do compilador externo; com o `check` falhando,
+sai com 1 sem chamar nada.
 
 ### Criptografia PQ/T (`advplc crypto`)
 

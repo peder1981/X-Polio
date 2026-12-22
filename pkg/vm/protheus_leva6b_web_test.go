@@ -4,8 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Erro capturado em uma linha: usado para comparar a mensagem do AppServer.
@@ -145,10 +147,11 @@ func TestLeva6bWFProcessID(t *testing.T) {
 	if ls[0] != "00000001|00" || ls[1] != ".F.|00000001|01|"+dir+"/m.htm" {
 		t.Fatalf("linhas 0-1 %q", ls[:2])
 	}
-	if ls[2] != "20|0000000101|0000000201" {
+	// Segundos do dia em hexa: 4 dígitos até 18:12, 5 depois (65536 s).
+	if want := strconv.Itoa(10+len(l6bWFToken(time.Now()))) + "|0000000101|0000000201"; ls[2] != want {
 		t.Fatalf("ids %q", ls[2])
 	}
-	if !regexp.MustCompile(`^0000000101[0-9a-f]{10}$`).MatchString(ls[3]) {
+	if !regexp.MustCompile(`^0000000101[0-9a-f]{10,11}$`).MatchString(ls[3]) {
 		t.Fatalf("formato do ID %q", ls[3])
 	}
 	if ls[4] != "0000000102" || ls[5] != "00000001" || ls[6] != "02" ||
@@ -389,5 +392,17 @@ func TestLeva6bEventInsertEGP(t *testing.T) {
 	defer l6bEventos.Unlock()
 	if len(l6bEventos.lista) != 2 || l6bEventos.lista[0].Titulo != "titulo" || l6bEventos.lista[0].Nivel != 1 || !l6bEventos.lista[0].Publico || l6bEventos.lista[1].Nivel != 9 {
 		t.Fatalf("eventos %+v", l6bEventos.lista)
+	}
+}
+
+// O sufixo cresce para 5 dígitos hexa depois das 18:12:16 (65536 s do dia).
+func TestLeva6bWFTokenSegundosDoDia(t *testing.T) {
+	manha := time.Date(2026, 12, 22, 11, 36, 23, 0, time.UTC) // 41783 s
+	tarde := time.Date(2026, 12, 22, 19, 25, 0, 0, time.UTC)  // 69900 s
+	if got := l6bWFToken(manha); got != "7eac16a337" {
+		t.Fatalf("manhã: %q", got)
+	}
+	if got := l6bWFToken(tarde); got != "7eac161110c" {
+		t.Fatalf("tarde: %q", got)
 	}
 }

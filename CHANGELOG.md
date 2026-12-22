@@ -2,6 +2,48 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+### Added
+- **`advplc deploy <fonte...> [--perfil xpolio-deploy.ini] [-I pasta]`:**
+  roda o `check` em todos os fontes e, só se todos passarem, chama o
+  compilador externo do perfil (`programa`, `argumentos`, `modelo`). O
+  modelo vira um roteiro temporário em CP1252 (permissão 0600, apagado no
+  fim), com `{fontes}` e `{env:NOME}` substituídos; variável ausente é erro.
+  O código de saída é o do compilador externo. Verificado ponta a ponta:
+  dois fontes entregues assim à ferramenta de linha de comando oficial do
+  ERP foram compilados no repositório do servidor de aplicação (Docker) e a
+  função executou lá.
+
+### Mudanças de comportamento
+- **`check`, `run` e `build` recusam bloco sem fechamento e lista de
+  parâmetros sem `)`**, como o compilador do Protheus (C2024 e C2002,
+  medidos no AppServer 7.00.210324P). Antes o bloco era fechado em silêncio
+  no fim da função e o fonte rodava diferente do Protheus. Mensagens: `If
+  aberto na linha N sem fechamento (EndIf)` e `lista de parâmetros aberta na
+  linha N sem ')'`. Num corpus de 24.710 fontes reais, 21 passaram a falhar:
+  todos são recusados pelo Protheus ou têm o defeito no próprio fonte
+  (`While` fechado por `EndIf`, `Else If` sem os `EndIf` aninhados, arquivo
+  truncado).
+
+### Fixed
+- `Return` sem valor não leva mais o comando da linha seguinte como valor:
+  um `ConOut(...)` depois do `Return` era executado. O código depois do
+  `Return` é código morto, checado mas não executado.
+- `COPY TO`, `APPEND FROM`, `INDEX ON`, `DELETE` e `LOCATE` não leem mais o
+  `Next`/`For`/`While` da linha de baixo como cláusula.
+- Aceitos: `End Try` em duas palavras e `TRY EXCEPTION ... END TRY`;
+  `EndSequence` numa palavra; fechamento abreviado a 4 letras (`EndI`,
+  `EndD`, `EndC`, `Retu`, `Othe`); fechamento com byte não-ASCII grudado
+  (`endif` + caractere CP1252 solto); acento grave no meio de um nome
+  (``o`bject``); resto de linha depois de `Do Case`.
+- `Begin Transaction` fechado fora da estrutura em que abriu (`If ... Begin
+  Transaction ... End If ... End Transaction`) vira `BeginTran()` e
+  `EndTran()`, como no Protheus, em vez de deixar o `If` aberto.
+- Menu legado: `MENU`, `ENDMENU` e `MENUITEM` são comandos de linha; o
+  código entre eles (For/If, com `MENU` aninhado em ramos de um If) é lido
+  normalmente. `MENUITEM` sem texto não leva mais o `ENDMENU` de baixo.
+
 ## [6.3.0] — 2026-12-22
 
 Compatibilidade Protheus, leva 4. O comportamento foi medido rodando cada

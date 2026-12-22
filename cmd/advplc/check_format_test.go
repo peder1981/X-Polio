@@ -124,11 +124,11 @@ func checkJSONDe(t *testing.T, src string) checkJSONResult {
 
 // O editor marca o erro na posição: line/col/message ao lado do error.
 func TestCheckJSONPosicao(t *testing.T) {
-	got := checkJSONDe(t, "User Function Main(\n\tConOut(\"x\"\nReturn\n")
-	if got.OK || got.Line != 2 || got.Col != 8 {
+	got := checkJSONDe(t, "User Function Main()\n\tConOut(\"x\"\nReturn\n")
+	if got.OK || got.Line != 3 || got.Col != 1 {
 		t.Fatalf("posição: %+v", got)
 	}
-	if got.Message == "" || strings.Contains(got.Message, "x.prw") || !strings.Contains(got.Error, "x.prw:2:8") {
+	if got.Message == "" || strings.Contains(got.Message, "x.prw") || !strings.Contains(got.Error, "x.prw:3:1") {
 		t.Errorf("message/error: %+v", got)
 	}
 }
