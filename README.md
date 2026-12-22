@@ -516,7 +516,16 @@ externas, idêntico em Linux, Windows e macOS.
 
 # Imprimir bytecode
 ./advplc bytecode program.prw
+
+# Servidor RPC: atende o RpcConnect/CallProc de outro X-Polio.
+# Só as funções de --allow são chamáveis; ouve em 127.0.0.1 por padrão
+./advplc rpc program.prw --allow U_MINHAFUNC --port 1234
 ```
+
+Para compatibilidade com o comportamento do Protheus, três diretivas ajustam o
+resto do arquivo: `#pragma TCSQLEXEC NUMERIC|LOGICAL`, `#pragma OPERADORES
+PROTHEUS|XPOLIO` e `#pragma CALLPROC EXECUTA|PROTHEUS` (ver o
+[Guia do Desenvolvedor](docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md), seções 4.16 e 4.17).
 
 ### IDE Gráfica
 

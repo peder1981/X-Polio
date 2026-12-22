@@ -252,6 +252,24 @@ advplc bytecode programa.prw  # imprime o bytecode
 advplc version                # versão do compilador
 ```
 
+### Servidor RPC (`advplc rpc`)
+
+Atende o `RpcConnect`/`CallProc` de outro X-Polio (ou da ponte `XPOLIOPONTE`), por HTTP, expondo funções de um fonte:
+
+```bash
+advplc rpc fonte.prw --allow U_MINHAFUNC,U_OUTRA
+advplc rpc ./fontes --allow U_MINHAFUNC --addr 0.0.0.0 --port 1234 --tls-cert c.pem --tls-key k.pem
+```
+
+| Opção | Descrição |
+|-------|-----------|
+| `--allow F1,F2` | Funções chamáveis (obrigatório; alternativa: variável `ADVPP_RPC_ALLOW`) |
+| `--addr <ip>` | Endereço de escuta (padrão `127.0.0.1`) |
+| `--port <n>` | Porta (padrão `1234`) |
+| `--tls-cert` / `--tls-key` | Certificado e chave para HTTPS; informar os dois |
+
+Segurança: só as funções da lista são chamáveis, e sem lista o servidor não sobe. Por padrão ouve apenas em `127.0.0.1`; para expor a outra máquina use `--addr`, de preferência com TLS e com `ADVPP_RPC_USER`/`ADVPP_RPC_PASS` (Basic auth exigida de quem chama). No cliente, `ADVPP_RPC_MAP="host:porta=urlBase"` aponta o `RpcConnect` para a URL. O protocolo binário do AppServer não é falado. Ver o Guia do Desenvolvedor, seção 4.17.
+
 ### Criptografia PQ/T (`advplc crypto`)
 
 O `advplc crypto` é a camada criptográfica versionada do X-Polio para
@@ -414,6 +432,9 @@ completo estão em `docs/pqcrypto.md`.
 | `--port <n>` | Porta do modo web (`serve`) | `--port 9000` |
 | `-w, --watch` | Hot reload no modo web (`serve`) | `--watch` |
 | `-o <file>` | Arquivo de saída (compile/build) | `-o saida.bytecode` |
+| `--allow <F1,F2>` | `rpc`: funções permitidas | `--allow U_MINHAFUNC` |
+| `--addr <ip>` | `rpc`: endereço de escuta (padrão `127.0.0.1`) | `--addr 127.0.0.1` |
+| `--tls-cert <path>` / `--tls-key <path>` | `serve`/`rpc`: certificado e chave HTTPS | `--tls-cert c.pem --tls-key k.pem` |
 | `--gui` | `build`: fixa app desktop (janela Fyne sempre; no Windows sem subsistema console) — obrigatório para `MSDIALOG` | `--gui` |
 | `--sign` | `compile`: assina o `.bytecode` gerado (exige `--key`; mesmo fluxo de `advplc sign`) | `--sign --key file:k.json` |
 | `--key <uri>` | `sign`/`compile --sign`: URI da chave do signer (`file:path` ou `file:///abs/path`) | `--key file:build.key.json` |
@@ -550,6 +571,22 @@ No banco local, `TCGenQry` materializa o resultado numa tabela de trabalho
 `XPQ_<pid>_<n>`, apagada pelo `DbCloseArea`. Usado sozinho, `TCGenQry`
 continua devolvendo o array de linhas. `DbUseArea` de uma tabela que não
 existe é erro de execução.
+
+## Diretivas `#pragma` de compatibilidade
+
+Três diretivas valem do ponto em que aparecem até o fim do arquivo:
+
+```advpl
+#pragma TCSQLEXEC NUMERIC          // ou LOGICAL: retorno fixo de TCSqlExec
+#pragma OPERADORES PROTHEUS        // ou XPOLIO: aritmética dos operadores
+#pragma CALLPROC EXECUTA           // ou PROTHEUS: CallProc de Len, SubStr, Upper...
+```
+
+- `TCSQLEXEC`: sem a diretiva, o compilador decide o retorno (número ou lógico) pelo uso.
+- `OPERADORES`: depois de `RpcSetEnv(cEmp, cFil)` vale a aritmética do Protheus (data + data soma os dias, data vazia vale 0, tipo misturado é erro `type mismatch`); fora dele, a do X-Polio. A diretiva força uma ou outra.
+- `CALLPROC`: `PROTHEUS` (padrão) devolve Nil para funções embutidas do compilador, como o Protheus; `EXECUTA` as executa.
+
+Valor inválido é erro de compilação. Mais detalhes no Guia do Desenvolvedor, seção 4.16.
 
 ## Comandos customizados (`#xcommand`/`#command`/`#xtranslate`/`#translate`)
 

@@ -660,14 +660,14 @@ existindo para diálogos tradicionais).
 | `FINDFUNCTION(name)` | string | bool | Função existe? |
 | `STARTJOB(funcName, env, wait, params...)` | variadic | bool | Background job |
 | `SLEEP(ms)` | number | Nil | Sleep em milissegundos |
-| `PROCNAME()` | — | string | Nome do proc (stub: "") |
-| `PROCLINE()` | — | number | Linha do proc (stub: 0) |
+| `PROCNAME([n])` | optional number | string | Nome da função na pilha (leva 6) |
+| `PROCLINE([n])` | optional number | number | Linha na pilha (leva 6) |
 | `GETMV(key, default)` | 2 args | value | Get MV parameter (stub: returns 2nd arg) |
 | `GETNEWPAR(key)` | string | string | Nova parâmetro (stub) |
 | `GETENV(name, [default])` | string | string | Environment variable |
 | `FWHASH(text)` | string | string | SHA-256 hex digest |
 | `FILE(path)` | string | bool | Arquivo existe? |
-| `MAKEDIR(path)` | string | Nil | Criar diretório (stub) |
+| `MAKEDIR(path)` | string | number | Cria o diretório (leva 6) |
 | `CURDIR()` | — | string | "./" |
 | `GETSRVNAME()` | — | string | "localhost" |
 | `FWHTTPENCODE(str)` | string | string | URL percent encoding |
@@ -685,7 +685,7 @@ existindo para diálogos tradicionais).
 | `FWHTTPCLEARHEADERS()` | — | Nil | Remove todos os headers customizados definidos via `FWHTTPHEADER` |
 | `FWLOADSM0()` | — | bool | .T. stub |
 | `FWJOINFILIAL(field, alias)` | 2 strings | string | Concat filial |
-| `FWRESTAREA/FWGETAREA/FWAPPSTACK` | — | Nil/string | Stubs |
+| `FWRESTAREA/FWGETAREA/FWAPPSTACK` | — | Nil/string | `GETAREA`/`RESTAREA` guardam e voltam alias, ordem e registro (leva 6); `FWAPPSTACK` segue stub |
 | `FWCALLAPP(cApp, oOwner, oEngine, oChannel, cHost, cSource, ...)` | app + canal | Nil | Real no `advplc serve`: abre o app X-Polio (pasta ou `.app`) em aba nova, ponte `JsToAdvpl`/`AdvPLToJS` com `@totvs/protheus-lib-core`; fora do modo web, erro claro |
 | `FWLIBVERSION()` | — | string | "1.0.0" |
 | `FWLISTBRANCHES()` | — | array | Empty array |
@@ -710,12 +710,12 @@ existindo para diálogos tradicionais).
 | `FWPDLOGUSER(username)` | string | bool | Auth log user (stub) |
 | `FWPUTSX5(key, val)` | 2 args | — | Put SX5 (stub) |
 | `FWX2CHAVE(field)` | string | bool | SX2 unique key (stub) |
-| `FWX2UNICO(field)` | string | bool | SX2 unique (stub) |
-| `FWX3TITULO(field)` | string | string | SX3 title (stub) |
+| `FWX2UNICO(alias)` | string | string | Chave única do SX2 (leva 6) |
+| `FWX3TITULO(field)` | string | string | Título do SX3 (leva 6) |
 | `FWUSREMP(username)` | string | string | User emp (stub) |
 | `FWVLDVINC(cVar)` | string | string | Validate variant (stub) |
 | `PESQBRW()` | — | Nil | Browse search (stub) |
-| `MARKBROW()` | — | Nil | Mark browse (stub) |
+| `MARKBROW()` | — | Nil | Implementado: grade com marca (leva 4) |
 | `MAKESQLEXPR(alias, fields)` | variadic | string | SQL expression (stub) |
 | `MAYIUSECODE()` | — | bool | Use code (stub) |
 | `RESTINTER(savePath)` | string | Nil | REST inter (stub) |
@@ -729,8 +729,8 @@ existindo para diálogos tradicionais).
 | `GETNAMES(obj)` | JsonObject | array | Lista propriedades do objeto |
 | `HELP()` | — | Nil | Help (stub) |
 | `FREEOBJ/FWFREEOBJ(obj)` | object | Nil | Free object (stub/no-op) |
-| `FWALIASINDIC()` | — | bool | .F. stub |
-| `FWMODEACCESS()` | — | number | 1 stub |
+| `FWALIASINDIC(alias)` | string | bool | Consulta o SX2 (leva 4) |
+| `FWMODEACCESS(alias, n)` | string, number | string | Modo de compartilhamento pelo SX2 (leva 6) |
 | `FWHASACCMODE()` | — | bool | .T. stub |
 | `USRRETNAME()` | — | string | Username stub |
 | `MSRETPATH()` | — | string | "./" stub |
@@ -764,12 +764,12 @@ existindo para diálogos tradicionais).
 | `GETAREA([alias])` | optional | String | Salva área corrente |
 | `RESTAREA(cAlias)` | string | — | Restaura área |
 | `RETSQLNAME(alias)` | string | string | Nome físico tabela |
-| `USED()` | — | Bool | .F. stub |
-| `FIELDGET(field)` | — | Nil | Read field (stub) |
-| `FIELDPUT(field, val)` | — | Nil | Write field (stub) |
+| `USED()` | — | Bool | Área corrente aberta? (leva 6) |
+| `FIELDGET(n)` | number | value | Lê o campo da posição n (leva 6) |
+| `FIELDPUT(n, val)` | number, value | value | Grava o campo da posição n (leva 6) |
 | `FIELDPOS(field)` | string | Number | Position of field |
-| `FIELDNAME()` | — | String | (stub) |
-| `XFILIAL(alias)` | optional string | string | Filial filter |
+| `FIELDNAME(n)` | number | String | Nome do campo da posição n (leva 6) |
+| `XFILIAL(alias)` | optional string | string | Filial pelo modo do SX2 e o tamanho do SM0 (leva 6) |
 | `TCSQLEXEC(query)` | string | Bool ou Number | Raw SQL execute. Pelo uso no fonte: comparado com número ou guardado em variável `n*` devolve número (0 ok, -1 erro, como no Protheus); nos demais casos devolve lógico. Erro de SQL devolve `.F.` (não encerra o programa) e a mensagem fica em `TCSqlError()`; um `BEGIN; ...; COMMIT;` que falha no meio é desfeito (4.8.6) |
 | `TCSQLQUERY(query)` | string | array | Raw SQL query → JsonObject[] |
 
@@ -784,7 +784,21 @@ existindo para diálogos tradicionais).
 | `FWLOADMODEL`/`FWMODELACTIVE`/`FWFLDGET`/`FWFLDPUT`/`FWMVCROTAUTO` | — | — | Ver `CHANGELOG.md` 6.2.0 |
 | `FWMBROWSE()` | — | Object | FWMBrowse object |
 | `MBROWSE`/`MARKBROW`/`MSSELECT`/`FWMARKBROWSE`/`FWBROWSE`/`FWBRWCOLUMN` | — | — | Grade do diálogo (web, terminal e Fyne) com marca, legenda e os botões do `aRotina`; sem interface, erro capturável. Ver `CHANGELOG.md` (leva 4) |
+| `RPCCONNECT`/`TRPC:CALLPROC`/`CALLPROCEX`/`STARTJOB`/`SETTIMEOUT`/`DISCONNECT`/`RPCDISCONNECT` | — | TRPC | RPC entre servidores (leva 6), pela ponte ou por `advplc rpc`. Ver seção 4.16 e `CHANGELOG.md` (leva 6) |
+| `MAILPOPON`/`MAILPOPOFF`/`POPMSGCOUNT`/`MAILRECEIVE`/`_POPMSGCOUNT`/`_MAILRECEIVE` e comandos `CONNECT POP SERVER`, `POP MESSAGE COUNT`, `RECEIVE MAIL MESSAGE` | — | — | POP3 real (porta 995 com TLS), anexos gravados em `cPath` (leva 6) |
+| `MAILSMTPON`/`MAILAUTH`/`MAILSEND`/`MAILGETERR`/`MAILSMTPOFF`, `TMAILMANAGER`, `FTPCONNECT` | — | — | SMTP real (TLS e STARTTLS) e FTP; os comandos `SEND MAIL` etc. passam a enviar de verdade (leva 6) |
+| `TWFPROCESS`/`TWFHTML`/`TNEWPROCESS`/`WFLOADFILE`/`WFSAVEFILE`/`WFNOTIFYADMIN`/`WFSENDMAIL`/`WFPREPENV`/`WFRETURN`/`WFMESSENGER`/`WFKILLPROCESS` | — | — | Workflow (leva 6 e 6b); `TWFPROCESS:START` devolve o ID de 20 posições |
+| `WSAUTOOPC`/`WSPROCH`/`WSQUERYADD`/`WSCTIMEOUT`/`WSCHANGEMODULE`/`WSCHGURL`/`USERFIELDS`/`PUTUSERFIELDS`/`EXECINPAGE`/`PWSHTMLALERT`/`HTMLDEFAULT`/`REDIRPAGE`/`HTMLPROCID` | — | — | Portal e páginas (leva 6b) |
+| `MSCBPRINTER`/`MSCBBEGIN`/`MSCBSAY`/`MSCBSAYBAR`/`MSCBBOX`/`MSCBEND`/`MSCBWRITE`/`MSCBGRAFIC`/`MSCBLOADGRF`/`MSCBINFOETI` | — | — | Etiquetas Zebra: gera ZPL em arquivo de spool (leva 5 e 6b) |
+| `CBOPENPORT`/`CBWRITEPORT`/`CBCLOSEPORT`/`MSOPENPORT`/`MSREAD`/`MSCLOSEPORT`/`FREADLN`/`IMPTERM`/`CRWNEWFILE`/`CRWPREVIEW`/`OLE_*` | — | — | Portas e impressão (leva 6b); `OLE_*` trabalha sobre modelos `.docx`/`.dotx`, sem Word |
+| `TRPOSITION`/`TREPINUSE`/`SETPGEJECT`/`PRINTOUT`/`ISPRINTER`/`FWPRINTERXLSX`/`IMPR`/`AVALIMP`/`READDRIVER` | — | — | Impressão e `TReport` (leva 5 e 6) |
+| `MESEXTENSO`/`EXTENSO`/`MODULO11`/`FIRSTDAY`/`LASTDATE`/`DAYSUM`/`MONTHSUM`/`YEARSUM`/`DATEDIFFDAY`/`DATEDIFFMONTH`/`DATEDIFFYEAR`/`STR2ARRAY`/`ARRAY2STR`/`FMTLIN`/`LAST_DAY`/`HRS2MIN`/`MIN2HRS`/`DIAEXTENSO`/`DATEWORKDAY`/`DATENOWORKDAY` | — | — | Texto e datas medidos no Protheus (leva 5 e 6b); `ARRAY2STR` usa o formato binário do Protheus |
+| `AVSX3`/`X3TITULO`/`X3DESCRIC`/`X3USO`/`X5DESCRI`/`RETSX3BOX`/`FWTAMSX3`/`GDMONTAHEADER`/`GDMONTACOLS`/`RUNTRIGGER`/`FWSX1UTIL`/`FWSX2UTIL`/`FWSX6UTIL`/`SIXDESCRICAO`/`X1PERGUNT` | — | — | Dicionário (leva 5, 6 e 6b) |
+| `PSWENCRIPT`/`PSWADMIN`/`FWFILNAME`/`ACONFIG`/`THISMARK`/`THISINV`/`FWLOADBRW`/`FWHASMVC`/`VALIDALL`/`MSGDBG`/`GETMARKBROW` | — | — | Dicionário e segurança (leva 6b) |
+| `SPF_*`/`SYSERRORBLOCK`/`__QUIT`/`JOBINFO`/`__DBAPP` | — | — | Sistema (leva 6b); `__Quit()` encerra com código 0 |
+| `LOCKBYNAME`/`UNLOCKBYNAME`/`GETSXENUM`/`GETSX8NUM`/`CONFIRMSX8`/`ROLLBACKSX8` | — | — | Com `ADVPP_LICENSE_SERVER=host:porta` usam o License Server e convivem com o Protheus (leva 6) |
 | `VIEWDEF()` | — | Nil | Scaffolding stub |
+| `AXINCLUI`/`AXALTERA`/`AXVISUAL`/`AXDELETA`/`MODELO2`/`MODELO3`/`MSGETDADOS`/`MSGETDB`/`MSMGET`/`ENCHOICE` | — | — | Telas que gravam o digitado em `M->CAMPO`, `aCols` e na tabela, com validação e gatilhos. Ver `CHANGELOG.md` (leva 6) |
 | `AXCADASTRO()` | — | Nil | Cadastro stub |
 
 #### JSON
@@ -1205,6 +1219,54 @@ Arquivo: `pkg/vm/rest_native.go`
 Annotation support: `@Get("/path")`, `@Post("/path")`, etc. scan bytecode at startup.
 
 ---
+
+### 4.16 Diretivas `#pragma` de compatibilidade
+
+Três diretivas ajustam, no resto do arquivo, um comportamento em que o X-Polio e o Protheus divergem.
+
+| Diretiva | Efeito |
+|----------|--------|
+| `#pragma TCSQLEXEC NUMERIC` / `LOGICAL` | Fixa o retorno de `TCSqlExec` (número 0/-1 ou lógico) em vez de deixar o compilador decidir pelo uso |
+| `#pragma OPERADORES PROTHEUS` / `XPOLIO` | Escolhe a aritmética dos operadores `+ - * / % ^` |
+| `#pragma CALLPROC EXECUTA` / `PROTHEUS` | `EXECUTA` faz o `CallProc` executar `Len`, `SubStr`, `Upper`... (no Protheus devolvem Nil); `PROTHEUS` é o padrão |
+
+```advpl
+#pragma TCSQLEXEC NUMERIC
+#pragma OPERADORES PROTHEUS
+#pragma CALLPROC EXECUTA
+
+User Function MinhaFunc()
+    Local nRet := TCSqlExec("UPDATE ...")   // sempre número
+    Local dD   := CToD("") + 5              // 04/01/1900, como no Protheus
+Return
+```
+
+Regra automática dos operadores: depois de `RpcSetEnv(cEmp, cFil)` (ambiente Protheus) vale a aritmética do Protheus (data + data soma os números de dia, data vazia vale 0, tipo misturado é erro `type mismatch on <op>`); fora dele vale a do X-Polio (`1 + "a"` concatena). `#pragma OPERADORES XPOLIO` fixa a antiga mesmo depois do `RpcSetEnv`. Valor inválido na diretiva é erro de compilação.
+
+### 4.17 RPC entre servidores
+
+Cliente (`RpcConnect` devolve o objeto `TRPC`, ou Nil se servidor, porta ou ambiente forem inválidos):
+
+```advpl
+Local oRpc := RpcConnect("servidor", 1234, "ambiente", "99", "01")
+If oRpc != Nil
+    xRet := oRpc:CallProc("U_MINHAFUNC", "arg")
+    RpcDisconnect(oRpc)
+EndIf
+```
+
+| Variável | Uso |
+|----------|-----|
+| `ADVPP_RPC_MAP` | `host:porta=urlBase[;host:porta=urlBase]`: liga o par do `RpcConnect` à URL (por exemplo o REST do Protheus com a ponte `XPOLIOPONTE`). Sem entrada, a URL é `http://host:porta` |
+| `ADVPP_RPC_USER` / `ADVPP_RPC_PASS` | Basic auth: no cliente, enviado na chamada; no servidor `advplc rpc`, exigido de quem chama |
+
+Servidor X-Polio:
+
+```bash
+advplc rpc fonte.prw --allow U_MINHAFUNC,U_OUTRA [--addr 127.0.0.1] [--port 1234] [--tls-cert c.pem --tls-key k.pem]
+```
+
+Só as funções de `--allow` (ou `ADVPP_RPC_ALLOW`) são chamáveis; sem lista o servidor não sobe. O padrão é ouvir só em `127.0.0.1`; para outra máquina use `--addr 0.0.0.0`, de preferência com TLS e usuário/senha. Não se fala o protocolo binário do AppServer: um Protheus é alcançado pela ponte. Detalhes e limitações em `CHANGELOG.md` (leva 6).
 
 ## 5. Framework MVC
 
@@ -1816,14 +1878,9 @@ batch/CI que não podem depender de um display disponível.
 | Função | Retorno Stub | Observação |
 |--------|-------------|------------|
 | `GETMV(key, default)` | `default` | Parâmetros MV não configurados |
-| `MAKEDIR(path)` | Nil | Não implementado |
-| `PROCNAME()` | `""` | Não implementado |
-| `PROCLINE()` | `0` | Não implementado |
 | `SETDATE(fmt)` | Nil | Apenas referencia |
 | `SETCENT(n)` | Nil | Apenas referencia |
 | `EMPNAME(cEmp)` | `"USER"` | Hardcoded stub |
-| `FWALIASINDIC()` | `.F.` | Hardcoded stub |
-| `FWMODEACCESS()` | `1` | Hardcoded stub |
 | `FWHASACCMODE()` | `.T.` | Hardcoded stub |
 | `FWLIBVERSION()` | `"1.0.0"` | Hardcoded version |
 | Todas funções `MP*` | Nil/Bool/String stub | Módulos MultiPrint não carregados |
@@ -1838,7 +1895,7 @@ batch/CI que não podem depender de um display disponível.
 
 2. **D_E_L_E_T_ = ' ':** Todas as queries de leitura filtram soft-delete implicitamente (via `DBCLOSEAREA` e browse engine).
 
-3. **Filial:** `xFilial('XXX')` retorna `""` (stub) — projetos reais devem configurar o valor no código.
+3. **Filial:** `xFilial`/`FWxFilial` devolvem a filial pelo tamanho do SM0 e o modo do SX2 (leva 6). Em base SQLite gravada com versão anterior, regrave o campo de filial (ver `CHANGELOG.md`, leva 6, mudanças de comportamento).
 
 4. **Thread safety:** VMs de diferentes jobs são totalmente isoladas (nenhum estado compartilhado). O mesmo banco SQLite é aberto por múltiplas conexões (WAL mode).
 

@@ -212,7 +212,60 @@ indicado.
   `LockByName` local segue os padrões medidos (lEmpresa `.T.`, lFilial
   `.F.`, nome com a caixa preservada).
 
+### Leva 6b — Added
+- **Operadores aritméticos do Protheus** (medidos em 294 combinações de
+  tipo de `+ - * / % ^` no AppServer 20.3.2.14). Valem depois do
+  `RpcSetEnv(cEmp, cFil)` (ambiente Protheus) ou com `#pragma OPERADORES
+  PROTHEUS`: data + data soma os números de dia, data vazia vale 0
+  (vazia + 5 = 04/01/1900), texto − texto leva os espaços do fim do 1º para
+  o fim do resultado, valor − Nil = Nil e tipo misturado é erro "type
+  mismatch on <op>". `#pragma OPERADORES XPOLIO` fixa a aritmética antiga.
+- **`CallProc` de função embutida do compilador** como no Protheus: `Len`,
+  `SubStr`, `Subs`, `Upper`, `Lower`, `AllTrim`, `Trim`, `LTrim`, `RTrim`,
+  `Round`, `StrZero` e `Val` devolvem Nil sem executar e a conexão segue;
+  `PCount` derruba a conexão; sem `ErrorBlock` próprio o programa aborta
+  com `RPCERROR ... Invalid function call : <nome>`. `#pragma CALLPROC
+  EXECUTA` executa essas funções no resto do fonte.
+- **Sistema:** `SPF_*` (em memória), `SysErrorBlock`, `__Quit` (encerra o
+  programa com código de saída 0), `JobInfo`, `__DbApp`.
+- **Dicionário e segurança:** `PswEncript` (byte a byte como o Protheus),
+  `PswAdmin`, `FWFilName`, `SIXDescricao`, `X1Pergunt`, `AConfig`,
+  `ThisMark`, `ThisInv`, `__Ap5NoMV`, `EasyEntryPoint`, `FWLoadBrw`,
+  `FWHasMVC`, `Zero`, `ValidAll`, `MsgDbg`, `SetAPilha`, `GetMarkBrow`,
+  `MakeAdvplExpr`, `Ap5GetHelp`.
+- **Impressão e portas:** `CRWNewFile`/`CRWNewFileE`/`CRWPreview`/
+  `CRWCloseFile`, `MSCBWrite`, `MSCBGrafic`, `MSCBLoadGrf`, `MSCBInfoEti`,
+  `CBOpenPort`/`CBWritePort`/`CBClosePort`, `MSOpenPort`/`MSRead`/
+  `MSClosePort`, `FReadLn`, `MsDocPath`, `ImpTerm`, `OLE_OpenFile`,
+  `RDListBox`.
+- **Texto e datas:** `Str2Array` e `Array2Str` no formato binário do
+  Protheus, `FmtLin`, `Last_Day`, `Ano`, `Hrs2Min`, `Min2Hrs`, `DecTime`,
+  `DifPeriodo`, `DiaExtenso`, `GravaData`, `Tira1`, `PicPes`, `RetPessoa`,
+  `SepExt`, `FWTimeUF`, `DateWorkDay` e `DateNoWorkDay` (feriados da tabela
+  63 do SX5).
+- **Workflow e portal:** `TWFProcess` com o número de processo e o ID de
+  `Start` no formato do Protheus, `WFSendMail`, `WFPrepEnv`, `WFSalvaID`,
+  `WFForceDir`, `WFTokenChar`, `WFReturn`, `WFMessenger`, `WFKillProcess`,
+  `FWWFFluig`, `HTMLDefault`, `RedirPage`, `HTMLProcID`, `TCFRetDirImg`,
+  `RetLogoEmp`, `WSAutoOpc`, `WSProcH`, `WSQueryAdd`, `WSCTimeOut`,
+  `WSChangeModule`, `WSChgURL`, `UserFields`, `PutUserFields`,
+  `ExecInPage`, `PWSHTMLAlert`, `W_PWSF130Cpy`, `GridHeader`,
+  `GridLinesEx`, a classe `FwMarkTimer`, `EventInsert`, `GPProcRegua` e
+  `GPIncProc`.
+
+### Leva 6b — Fixed
+- Métodos de `PoStepper`, `PoAccordion`, `PoCarousel` e dos componentes de
+  ações, navegação, páginas, exibição e moldura do PoUI deixavam um valor a
+  mais na pilha a cada chamada: `"G=" + cValToChar(o:GetStep())` somava
+  número com texto.
+- `TWebEngine():New()` sem URL deixava `cUrl`/`cLang` Nil em vez de `""`.
+- `advplc run` com `__Quit()` saía com erro; agora sai com código 0.
+
 ### Leva 6 — Mudanças de comportamento
+- **`Array2Str`** passa a gerar o formato binário do Protheus (cabeçalho e
+  tamanhos de 4 bytes) e, para argumento que não é array, a string `"U"`.
+- **`TWFProcess:Start`** devolve o ID de 20 posições do Protheus; antes
+  devolvia `000001`, reiniciando a cada processo.
 - **Datas com ambiente:** depois de `RpcSetEnv(cEmp, cFil)` ou `PREPARE
   ENVIRONMENT`, `DToC` sai com ano de 2 dígitos (`dd/mm/yy`), como no job
   do Protheus. Sem ambiente (e com `RpcSetEnv(cFilial)` de um argumento)
@@ -258,17 +311,28 @@ indicado.
 - Escape de texto em `FWPreparedStatement`/`%Exp%` dobra só as aspas
   simples, como o Protheus: no MySQL sem `NO_BACKSLASH_ESCAPES`, `\` no
   valor abre brecha de injeção.
-- RPC: `CallProc` de funções que o compilador do Protheus resolve em linha
-  (`Len`, `SubStr`, `AllTrim`, `Upper`, `StrZero`) devolve Nil no Protheus;
-  no X-Polio executa. `CreateRPCConn` e os comandos `CREATE RPCCONN`/
-  `CALLPROC IN` não existem no RPO medido; `TRPC():New()` exige argumentos
-  que não foram medidos. O protocolo binário do AppServer não é falado: um
-  Protheus só é alcançado pela ponte.
-- `1 + "a"` concatena no X-Polio; no Protheus é erro "type mismatch on +".
-  Mantido por compatibilidade com os programas que já rodam no X-Polio.
-- Não implementadas: `SPF_*`, `__DbApp`, `__Quit`, `ApOleClient` real,
-  `MPUserAccount`, `FWTableAtt`, `JobInfo` (devolve vazio), `FWPrintSetup` e
-  `TAvPrinter` (não existem no RPO medido).
+- RPC: `CreateRPCConn` e os comandos `CREATE RPCCONN`/`CALLPROC IN` não
+  existem no RPO medido; `TRPC():New()` exige argumentos que não foram
+  medidos; `CallProc("TYPE")` derruba o processo no Protheus e não foi
+  reproduzido. O protocolo binário do AppServer não é falado: um Protheus
+  só é alcançado pela ponte.
+- Fora do ambiente Protheus (sem `RpcSetEnv(cEmp, cFil)`), `1 + "a"`
+  continua concatenando e `"1000" - "1000"` continua dando 0, como sempre
+  no X-Polio; `#pragma OPERADORES PROTHEUS` aplica a regra do Protheus.
+- Não implementadas: `ApOleClient` real, `MPUserAccount`, `FWTableAtt`,
+  `SQLToTrb`, `NxtSX5Nota`, `GetFilRecnos`, `X31UpdTable`, `ConPad1`,
+  `FWI18NLang`, `GetUsrCode`, `GetUserFor`, `FWCalcStruct`, `FWAuthAdmin`,
+  `FWExecModalView`, `WriteNewProf`, `Condicao`, `FWCutOff`, `IsMoney`,
+  `FWPrintSetup` e `TAvPrinter` (as duas últimas não existem no RPO
+  medido).
+- Leva 6b, não medidos no Protheus: `MSOpenPort`/`MSClosePort`/`MSRead`
+  (seguem o uso); `Array2Str` com encriptação (2º argumento `.T.` é
+  ignorado); `GridHeader`/`GridLinesEx` e `EventInsert` dentro de requisição
+  (só erros e saída vazia); prefixo de data do ID de `TWFProcess:Start`
+  (o X-Polio usa ano, mês e dia em hexadecimal; o Protheus mediu outro
+  valor no último campo); `Last_Day` de data em branco usa o mês corrente;
+  `WFPrepEnv` não valida a empresa; os `#define FW_EV_*` exigem o
+  `FWEVENTVIEWCONSTS.CH` no caminho de includes.
 
 ## [6.2.0] - 2026-12-21
 
