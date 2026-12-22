@@ -108,6 +108,10 @@ func (v *VM) callTMailMessageMethod(obj *advplrt.ObjectValue, method string, arg
 		if st.from == "" || len(st.to) == 0 {
 			return advplrt.NewError("TMailMessage:Send: chame SetFrom() e AddTo() primeiro")
 		}
+		if err := l6SemCRLF("cabeçalho", append([]string{st.from, st.subject}, st.to...)...); err != nil {
+			v.push(advplrt.False)
+			return advplrt.NewError(fmt.Sprintf("TMailMessage:Send: %v", err))
+		}
 		msg := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\n%s\r\n",
 			st.from, strings.Join(st.to, ", "), st.subject, st.body)
 		var auth smtp.Auth

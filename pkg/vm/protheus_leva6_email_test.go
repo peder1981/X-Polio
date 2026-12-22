@@ -404,3 +404,95 @@ Return
 		t.Fatalf("saída %q", out)
 	}
 }
+
+// CR/LF em remetente, destinatário ou nome de anexo é injeção de
+// cabeçalho (mesmo com o endereço puro entre <> válido): MailSend devolve
+// .F., MailGetErr explica e nada é enviado.
+func TestLeva6MailRejeitaInjecaoDeCabecalho(t *testing.T) {
+	srv := newL6FakeSMTP(t)
+	dir := t.TempDir()
+	anexo := filepath.Join(dir, "a\r\nX-Evil: 1.txt")
+	if err := os.WriteFile(anexo, []byte("x"), 0o600); err != nil {
+		t.Skip("sistema de arquivos não aceita CR/LF em nome")
+	}
+	out := rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    Local cNL := Chr(13) + Chr(10)
+    MailSmtpOn("%s", "", "", 5)
+    ConOut(cValToChar(MailSend("x <de@x.com>" + cNL + "Bcc: v@z.com", {"a@y.com"}, {}, {}, "S", "b")))
+    ConOut(cValToChar(Empty(MailGetErr())))
+    ConOut(cValToChar(MailSend("de@x.com", {"a <a@y.com>" + cNL + "Bcc: v@z.com"}, {}, {}, "S", "b")))
+    ConOut(cValToChar(MailSend("de@x.com", {"a@y.com"}, {"c <c@y.com>" + cNL + "Bcc: v@z.com"}, {}, "S", "b")))
+    ConOut(cValToChar(MailSend("de@x.com", {"a@y.com"}, {}, {"d <d@y.com>" + cNL + "Bcc: v@z.com"}, "S", "b")))
+    ConOut(cValToChar(MailSend("de@x.com", {"a@y.com"}, {}, {}, "S", "b", {"%s/a" + cNL + "X-Evil: 1.txt"})))
+    ConOut(cValToChar(MailSend("de@x.com", {"a@y.com"}, {}, {}, "S", "b")))
+Return
+`, srv.addr(), dir))
+	if want := ".F.\n.F.\n.F.\n.F.\n.F.\n.F.\n.T."; out != want {
+		t.Fatalf("saída %q", out)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.msgs) != 1 || strings.Contains(srv.msgs[0], "v@z.com") || strings.Contains(srv.msgs[0], "X-Evil") {
+		t.Errorf("mensagens %q", srv.msgs)
+	}
+}
+
+// TMailMessage:Send pelo gerente devolve código de erro (1) com CR/LF no
+// remetente/destinatário; o caminho direto (SetServer) falha com erro.
+func TestLeva6TMailMessageRejeitaInjecao(t *testing.T) {
+	srv := newL6FakeSMTP(t)
+	host, port, _ := net.SplitHostPort(srv.addr())
+	out := rodaComBanco(t, fmt.Sprintf(`
+User Function T()
+    Local cNL := Chr(13) + Chr(10)
+    Local oS := TMailManager():New()
+    Local oM := TMailMessage():New()
+    oS:Init("", "%s", "usr", "pwd", 0, %s)
+    oS:SetUseSSL(.F.)
+    oS:SetUseTLS(.F.)
+    oS:SMTPConnect()
+    oM:Clear()
+    oM:cFrom := "de@x.com"
+    oM:cTo := "a <a@y.com>" + cNL + "Bcc: v@z.com"
+    oM:cBody := "b"
+    ConOut(cValToChar(oM:Send(oS)))
+    oM:cTo := "a@y.com"
+    oM:cFrom := "x <de@x.com>" + cNL + "Bcc: v@z.com"
+    ConOut(cValToChar(oM:Send(oS)))
+Return
+`, host, port))
+	if out != "1\n1" {
+		t.Fatalf("saída %q", out)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.msgs) != 0 {
+		t.Errorf("mensagens %q", srv.msgs)
+	}
+}
+
+// Caminho direto do TMailMessage (SetServer/Send): assunto com CR/LF é erro.
+func TestLeva6TMailMessageDiretoRejeitaAssuntoComCRLF(t *testing.T) {
+	srv := newL6FakeSMTP(t)
+	host, port, _ := net.SplitHostPort(srv.addr())
+	_, _, err := rodaPrg(t, fmt.Sprintf(`
+User Function T()
+    Local oM := TMailMessage():New()
+    oM:SetServer("%s", "%s")
+    oM:SetFrom("de@x.com")
+    oM:AddTo("a@y.com")
+    oM:SetSubject("S" + Chr(13) + Chr(10) + "Bcc: v@z.com")
+    oM:SetBody("b")
+    oM:Send()
+Return
+`, host, port))
+	if err == nil || !strings.Contains(err.Error(), "CR/LF") {
+		t.Fatalf("erro %v", err)
+	}
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.msgs) != 0 {
+		t.Errorf("mensagens %q", srv.msgs)
+	}
+}
