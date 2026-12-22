@@ -7,8 +7,11 @@ Ponte do X-Polio: executa no Protheus a funcao pedida pelo X-Polio e devolve o
 retorno. Corpo (JSON): {"funcao":"NOME","args":[...],"empresa":"99","filial":"01"}.
 Resposta: {"ok":true,"ret":...} ou {"ok":false,"erro":"..."}.
 Valores: numero, texto, logico e null direto; data = {"d":"AAAAMMDD"}; array = lista.
-Seguranca: o nome da funcao so aceita letras, digitos e "_" (nada de macro
-injetada); o acesso segue a autenticacao do REST do AppServer.
+Seguranca: so executa as funcoes listadas na chave XPOLIOPONTE da secao do
+ambiente no appserver.ini (ex.: XPOLIOPONTE=U_MINHAFUNC,STRZERO); sem a
+chave, nega tudo. O nome so aceita letras, digitos e "_" (nada de macro
+injetada); o acesso segue a autenticacao do REST do AppServer. Cada chamada
+fica no log (FWLogMsg).
 Erro de execucao da funcao volta em "erro" (Try/Catch).
 @type function
 @author Peder Munksgaard
@@ -22,6 +25,7 @@ User Function XPolioChamada()
 	Local cParse := ""
 	Local cFunc  := ""
 	Local cErro  := ""
+	Local cLog   := ""
 	Local aArgs  := {}
 	Local xRet   := Nil
 	Local oErr   := Nil
@@ -33,11 +37,19 @@ User Function XPolioChamada()
 		cFunc := Upper(AllTrim(XPTexto(jReq["funcao"])))
 		If !XPNomeOk(cFunc)
 			cErro := "nome de funcao invalido: " + cFunc
+		ElseIf !XPPermite(cFunc)
+			cErro := "funcao nao permitida na ponte: " + cFunc
 		ElseIf !FindFunction(cFunc)
 			// numa thread REST a chamada a funcao inexistente derruba a resposta
 			cErro := "InterFunctionCall: cannot find function " + cFunc + " in AppMap"
 		EndIf
 	EndIf
+	If Empty(cErro)
+		cLog := "chamada " + cFunc + " aceita"
+	Else
+		cLog := "chamada " + cFunc + " recusada: " + cErro
+	EndIf
+	FWLogMsg("INFO", , "XPOLIO", "XPOLIOPONTE", , "01", cLog)
 	If Empty(cErro)
 		Try
 			XPAmbiente(XPTexto(jReq["empresa"]), XPTexto(jReq["filial"]))
@@ -79,6 +91,19 @@ Static Function XPChama(cFunc, aArgs)
 	Next
 	cBloco += ")}"
 Return Eval(&(cBloco), aArgs)
+
+/*/{Protheus.doc} XPPermite
+Funcao listada na chave XPOLIOPONTE (separada por virgula) da secao do
+ambiente no appserver.ini. Sem a chave, nenhuma.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cFunc, character, nome validado, em maiusculas
+@return logical, permitida
+/*/
+Static Function XPPermite(cFunc)
+	Local cLista := Upper(StrTran(GetPvProfString(GetEnvServer(), "XPOLIOPONTE", "", GetAdv97()), " ", ""))
+Return !Empty(cLista) .And. ("," + cFunc + ",") $ ("," + cLista + ",")
 
 /*/{Protheus.doc} XPNomeOk
 Aceita so A-Z, 0-9 e "_", comecando por letra ou "_".

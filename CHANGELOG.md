@@ -114,8 +114,9 @@ indicado.
 ### Leva 6 — Added
 Comportamento medido no Protheus real (build 7.00.210324P, Docker) onde
 indicado.
-- **Nomes de função:** User Function e funções do programa valem pelos 10
-  primeiros caracteres, como no RPO do Protheus; aceita as abreviações de
+- **Nomes de função:** User Function (só com `U_`) e funções do programa
+  valem pelos 10 primeiros caracteres, como no RPO do Protheus, sem capturar
+  a chamada a uma função interna de nome exato; aceita as abreviações de
   funções internas que o Protheus aceita (`SPAC`, `STRZ`, `UPPE`, `RECN`,
   `TRAN`, `REPLI`, `SUBS`, `DBSELECTAR`...).
 - **Erros:** função inexistente gera o erro capturável do Protheus
@@ -125,7 +126,9 @@ indicado.
 - **Ponte com o Protheus:** função que o X-Polio não tem é executada no
   Protheus quando `ADVPP_PROTHEUS_REST` aponta o REST do AppServer
   (`ADVPP_PROTHEUS_USER`/`ADVPP_PROTHEUS_PASS` para Basic auth). O serviço do
-  lado Protheus está em `tools/protheus-ponte/XPOLIOPONTE.tlpp`. Texto,
+  lado Protheus está em `tools/protheus-ponte/XPOLIOPONTE.tlpp` e só executa
+  as funções listadas na chave `XPOLIOPONTE` da seção do ambiente no
+  `appserver.ini` (sem a chave, recusa tudo). Texto,
   número, lógico, data e array vão e voltam; bloco de código e objeto não.
 - **Convivência com o Protheus:** com `ADVPP_LICENSE_SERVER=host:porta` (e
   `PROTHEUS_ENVIRONMENT`), `LockByName`/`UnLockByName` e
