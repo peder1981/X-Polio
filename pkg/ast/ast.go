@@ -569,6 +569,9 @@ type FieldAccess struct {
 	// AliasExpr: `(cAlias)->CAMPO` — o alias é o valor da expressão em
 	// tempo de execução (Alias fica vazio).
 	AliasExpr Expression
+	// FieldExpr: `ALIAS->&(expr)` / `ALIAS->&cVar` — o nome do campo é o
+	// valor da expressão em tempo de execução (Field fica vazio).
+	FieldExpr Expression
 }
 
 // AreaExpr é `ALIAS->(expr)` / `(cAlias)->(expr)`: expr avaliada com a área

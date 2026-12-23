@@ -374,7 +374,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// identificador solto — por isso o gate escaneia adiante pela mesma
 	// linha em vez de fixar WITH no 3º token. `Replace(` (a função nativa
 	// de string) nunca chega aqui: RPAREN logo após o nome descarta.
-	if p.isAbrev(tok, "REPLACE") && p.peekAt(1).Type != lexer.TOKEN_LPAREN && p.isReplaceCommand() {
+	if p.isAbrev(tok, "REPLACE") && (p.peekAt(1).Type != lexer.TOKEN_LPAREN || p.parenSeguidoDeSeta(1)) && p.isReplaceCommand() {
 		return p.parseReplaceCmd()
 	}
 	// `Store Header/Cols ... TO ... [FROM ...] [FOR ...] [WHILE ...]
@@ -878,6 +878,26 @@ func (p *Parser) isReplaceCommand() bool {
 		}
 		if p.isWord(tok, "WITH") {
 			return true
+		}
+	}
+	return false
+}
+
+// parenSeguidoDeSeta: o `(` em peekAt(i) fecha num `)` seguido de `->`
+// (`REPLACE (cAlias)->CAMPO WITH v`, alias por expressão, não Replace()).
+func (p *Parser) parenSeguidoDeSeta(i int) bool {
+	depth := 0
+	for ; i < 200; i++ {
+		switch p.peekAt(i).Type {
+		case lexer.TOKEN_LPAREN:
+			depth++
+		case lexer.TOKEN_RPAREN:
+			depth--
+			if depth == 0 {
+				return p.peekAt(i+1).Type == lexer.TOKEN_ARROW
+			}
+		case lexer.TOKEN_EOF:
+			return false
 		}
 	}
 	return false
@@ -3676,37 +3696,22 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 				expr = &ast.AreaExpr{Loc: p.posFromToken(tok), Alias: aName, AliasExpr: aExpr, Expr: inner}
 				break
 			}
-			// alias->&(expr) / alias->&ident: macro-computed field name.
-			// The field name is only known at runtime (it's the whole point
-			// of the macro), which this VM can't resolve dynamically yet —
-			// consume the syntax so `check` succeeds, field left blank.
+			// alias->&(expr) / alias->&ident: o nome do campo vem da macro
+			// (dicionário dinâmico: `SX2->&(aStru[n][1]) := x`). FieldExpr
+			// guarda a expressão do nome; a VM resolve o campo em execução.
 			if p.peek().Type == lexer.TOKEN_AMPERSAND {
-				p.advance()
-				if p.peek().Type == lexer.TOKEN_LPAREN {
-					p.advance()
-					if _, err := p.parseExpression(); err != nil {
-						return nil, err
-					}
-					if _, err := p.expect(lexer.TOKEN_RPAREN); err != nil {
-						return nil, err
-					}
-				} else if _, err := p.expect(lexer.TOKEN_IDENT); err != nil {
+				prim, err := p.parsePrimary()
+				if err != nil {
 					return nil, err
-				} else if p.peek().Type == lexer.TOKEN_DOT {
-					// `M->&cCampo.` — terminador explícito clássico do
-					// Clipper/AdvPL pro fim da macro (mesma tolerância já
-					// aplicada ao `&nome.` isolado), comum depois de
-					// `alias->&macro` pra não colar com o que vier a
-					// seguir. Sem consumir, o ponto sobrava como token
-					// inesperado pro resto do parser.
-					p.advance()
 				}
-				switch a := expr.(type) {
-				case *ast.Ident:
-					expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Name, Field: ""}
-				case *ast.StringLit:
-					expr = &ast.FieldAccess{Loc: p.posFromToken(tok), Alias: a.Value, Field: ""}
+				m, ok := prim.(*ast.MacroExp)
+				if !ok {
+					return nil, fmt.Errorf("linha %d: nome de campo em macro inválido depois de ->", tok.Line)
 				}
+				fa := &ast.FieldAccess{Loc: p.posFromToken(tok), FieldExpr: m.Expr}
+				aName, aExpr := aliasOf(expr)
+				fa.Alias, fa.AliasExpr = aName, aExpr
+				expr = fa
 				break
 			}
 			// Field name can collide with a reserved word (`alias->END`,

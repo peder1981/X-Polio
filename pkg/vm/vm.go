@@ -1479,14 +1479,17 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 	case compiler.OP_FIELD_GET:
 		dynAlias := ""
-		if instr.Arg == 1 {
+		if instr.Arg&1 != 0 {
 			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
 		}
+		alias, field := splitFieldRef(instr.Str)
+		if instr.Arg&2 != 0 { // ALIAS->&(expr): nome do campo calculado
+			alias, field = campoDeMacro(instr.Str, v.pop())
+		}
+		if instr.Arg&1 != 0 {
+			alias = dynAlias
+		}
 		if v.dbEngine != nil {
-			alias, field := splitFieldRef(instr.Str)
-			if instr.Arg == 1 {
-				alias = dynAlias
-			}
 			var val advplrt.Value
 			if err := v.withArea(alias, func() (err error) {
 				val, err = v.dbEngine.FieldGet(field)
@@ -1504,15 +1507,18 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 	case compiler.OP_FIELD_PUT:
 		dynAlias := ""
-		if instr.Arg == 1 {
+		if instr.Arg&1 != 0 {
 			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
+		alias, field := splitFieldRef(instr.Str)
+		if instr.Arg&2 != 0 { // ALIAS->&(expr) := v
+			alias, field = campoDeMacro(instr.Str, v.pop())
+		}
+		if instr.Arg&1 != 0 {
+			alias = dynAlias
 		}
 		val := v.pop()
 		if v.dbEngine != nil {
-			alias, field := splitFieldRef(instr.Str)
-			if instr.Arg == 1 {
-				alias = dynAlias
-			}
 			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
 			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
 				return err
@@ -1660,6 +1666,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			}
 		}
 	case compiler.OP_LOAD_DYN:
+		if instr.Arg == 2 { // M->&(expr): nome da variável calculado
+			v.push(v.dynEnv[nomeMemvarDeMacro(v.pop())])
+			break
+		}
 		if val, ok := v.dynEnv[instr.Str]; ok {
 			v.push(val)
 		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
@@ -1677,6 +1687,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_STORE_DYN:
+		if instr.Arg == 2 { // M->&(expr) := v
+			nome := nomeMemvarDeMacro(v.pop())
+			v.dynEnv[nome] = v.pop()
+			break
+		}
 		v.dynEnv[instr.Str] = v.pop()
 	case compiler.OP_DECL_DYN:
 		if instr.Arg == 1 { // Public: global, nasce .F., redeclarar mantém o valor
@@ -1691,6 +1706,13 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 		v.dynEnv[instr.Str] = advplrt.Nil
 	case compiler.OP_MACRO:
+		if instr.Arg == 1 { // &cAlvo := valor
+			src := advplrt.ToString(v.pop())
+			if err := v.macroGrava(src, v.pop()); err != nil {
+				return err
+			}
+			break
+		}
 		src := advplrt.ToString(v.pop())
 		result, err := v.evalMacroLocais(src, v.current)
 		if ev, ok := err.(*advplrt.ErrorValue); ok {
