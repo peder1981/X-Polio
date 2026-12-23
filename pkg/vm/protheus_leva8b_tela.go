@@ -344,6 +344,9 @@ func (c *l8Ctl) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string,
 	case "CLASSNAME":
 		return advplrt.NewString(obj.ClassName), nil
 	}
+	if nome != "TWBrowse" && !l8SemEfeito[method] && !l8Tratados[nome][method] {
+		return advplrt.Nil, errSemMetodo(obj, method)
+	}
 	switch nome {
 	case "TListBox", "TComboBox":
 		return c.metodoLista(v, obj, method, args)
@@ -482,4 +485,31 @@ func (v *VM) registerLeva8bTela(n map[string]nativeFn) {
 	v.registerLeva8bAt(n)
 	v.registerLeva8bDefine(n)
 	v.registerLeva8bDiversos(n)
+}
+
+// Métodos dos controles da leva 8b: o que não está aqui nem em l8Tratados dá
+// o erro medido (Cannot find method CLASSE:METODO, GenCode 13). A lista saiu
+// dos métodos chamados nos fontes reais sobre esses controles.
+// ponytail: lista fechada; método legítimo que faltar vira erro — some aqui.
+var l8SemEfeito = metodos(append([]string{"CTRLREFRESH", "SETFONT", "SET3DLOOK", "UPDATEBUFFER",
+	"SETHEIGHT", "SETWIDTH", "SETTEXTALIGN", "SETCOLOR", "FREECHILDREN", "READCLIENTCOORS", "MOVE",
+	"DRAWSELECT", "FORCEREFRESH", "SETEMPTY", "LOADBITMAP", "LOADBMP", "EXTRACT", "SHOWPAGE",
+	"ENABLEITEM", "DISABLEITEM", "SETMSG", "SETTEXT", "ASSIGN", "GOTOP", "GOBOTTOM", "GODOWN", "GOUP",
+	"SETPOPUP", "COORSUPDATE", "ALIGN"}, telaComum...)...)
+
+// l8Tratados: métodos com case próprio em NativeCallMethod/metodoLista.
+var l8Tratados = map[string]map[string]bool{
+	"TListBox":  metodos("ADD", "DEL", "MODIFY", "RESET", "SETITEMS", "SETARRAY", "LEN", "SELECT", "SETOPTION", "GETSELTEXT"),
+	"TComboBox": metodos("ADD", "DEL", "MODIFY", "RESET", "SETITEMS", "LEN", "SELECT", "SETOPTION", "GETSELTEXT", "SET"),
+	"TRadMenu":  metodos("SETOPTION", "SELECT"),
+	"TCheckBox": metodos("SETCHECK", "CHECK"),
+	"TMeter":    metodos("SET", "SETTOTAL"),
+	"TFolder":   metodos("SETOPTION", "ADDITEM"),
+	"TPages":    metodos("SETOPTION", "ADDITEM"),
+	"TTabs":     metodos("SETOPTION", "ADDITEM"),
+	"TTimer":    metodos("ACTIVATE", "DEACTIVATE", "SETINTERVAL"),
+	"TBar":      metodos("NEWBAR"),
+	"TBtnBmp":   metodos("NEWBAR"),
+	"TBitmap":   metodos("LOAD", "SETBMP"),
+	"TBmpRep":   metodos("LOAD", "SETBMP"),
 }
