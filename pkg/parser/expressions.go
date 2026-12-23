@@ -241,17 +241,22 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isWord(tok, "CREATE") && p.isWord(p.peekAt(1), "SCOPE") {
 		crTok := p.advance() // CREATE
 		p.advance()          // SCOPE
-		if _, err := p.expectName(); err != nil {
+		nomeTok, err := p.expectName()
+		if err != nil {
 			return nil, err
 		}
+		esc := &escopoDB{}
 		for p.isKeyword(p.peek(), "FOR") || p.isKeyword(p.peek(), "WHILE") {
-			p.advance()
-			if _, err := p.parseOr(); err != nil {
+			if _, err := p.escopoClausula(esc); err != nil {
 				return nil, err
 			}
 		}
-		call := &ast.CallExpr{Loc: p.posFromToken(crTok), Name: "CREATE_SCOPE", Args: nil}
+		call := &ast.CallExpr{Loc: p.posFromToken(crTok), Name: "CREATE_SCOPE",
+			Args: []ast.Expression{&ast.StringLit{Loc: p.posFromToken(nomeTok), Value: nomeTok.Value}, p.escopoExpr(esc, p.posFromToken(crTok))}}
 		return &ast.ExprStmt{Loc: p.posFromToken(crTok), Expr: call}, nil
+	}
+	if st, ok, err := p.parseComandoBanco(tok); ok || err != nil {
+		return st, err
 	}
 	// `Append From (expr) [Via expr] [Fields ...] [For expr] [While expr]`
 	// — comando Clipper clássico de importação de registros de outro
@@ -272,7 +277,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isWord(tok, "COPY") {
 		save := p.pos
 		p.advance() // COPY
-		if _, err := p.parseOr(); err == nil && p.isKeyword(p.peek(), "TO") && p.isWord(p.peekAt(1), "MEMORY") {
+		if aliasExpr, err := p.parseOr(); err == nil && p.isKeyword(p.peek(), "TO") && p.isWord(p.peekAt(1), "MEMORY") {
 			memTok := p.advance() // TO
 			p.advance()           // MEMORY
 			// O nome do array de destino é opcional (`Copy "BBB" To Memory`
@@ -281,16 +286,17 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 			// mente o primeiro identificador da PRÓXIMA statement (`oEnc :=
 			// ...` na linha de baixo) como se fosse o nome — bug real
 			// encontrado testando este comando contra o corpus.
-			args := []ast.Expression{}
-			if p.peek().Type == lexer.TOKEN_IDENT && p.peek().Line == memTok.Line {
+			args := []ast.Expression{aliasExpr, p.nilLit(p.posFromToken(tok)), &ast.BoolLit{Loc: p.posFromToken(tok)}}
+			if p.peek().Type == lexer.TOKEN_IDENT && p.peek().Line == memTok.Line && !p.isWord(p.peek(), "BLANK") {
 				nameTok, err := p.expectName()
 				if err != nil {
 					return nil, err
 				}
-				args = append(args, &ast.StringLit{Loc: p.posFromToken(nameTok), Value: nameTok.Value})
+				args[1] = &ast.StringLit{Loc: p.posFromToken(nameTok), Value: nameTok.Value}
 			}
 			if p.isWord(p.peek(), "BLANK") && p.peek().Line == memTok.Line {
 				p.advance()
+				args[2] = &ast.BoolLit{Loc: p.posFromToken(tok), Value: true}
 			}
 			call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "COPY_TO_MEMORY", Args: args}
 			return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
@@ -365,48 +371,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// linha em vez de fixar WITH no 3º token. `Replace(` (a função nativa
 	// de string) nunca chega aqui: RPAREN logo após o nome descarta.
 	if p.isWord(tok, "REPLACE") && p.peekAt(1).Type != lexer.TOKEN_LPAREN && p.isReplaceCommand() {
-		rTok := p.advance()
-		for {
-			if _, err := p.parsePostfix(); err != nil {
-				return nil, err
-			}
-			if !p.isWord(p.peek(), "WITH") {
-				break
-			}
-			p.advance()
-			// parseAssignRHS: `WITH x := expr` (atribuição como valor) é idioma real
-			if _, err := p.parseAssignRHS(); err != nil {
-				return nil, err
-			}
-			if p.peek().Type != lexer.TOKEN_COMMA {
-				break
-			}
-			p.advance()
-		}
-		// Cláusulas de escopo do Clipper (`ALL`, `REST`, `NEXT <expr>`,
-		// `RECORD <expr>`, `FOR <cond>`, `WHILE <cond>`) — sem consumi-las,
-		// sobram como código bruto depois do REPLACE, e um `FOR <cond>`
-		// desses vaza pro parser como se fosse um `For` de loop de verdade
-		// (bug real: `REPLACE campo WITH x ALL FOR cond` — o `FOR cond`
-		// batia em "expected TO in For", já que não é um loop de verdade).
-		for {
-			cur := p.peek()
-			sameLine := p.pos > 0 && p.tokens[p.pos-1].Line == cur.Line
-			switch {
-			case sameLine && (p.isWord(cur, "ALL") || p.isWord(cur, "REST")):
-				p.advance()
-			case sameLine && (p.isWord(cur, "NEXT") || p.isWord(cur, "RECORD") || p.isKeyword(cur, "FOR") || p.isKeyword(cur, "WHILE")):
-				p.advance()
-				if _, err := p.parseOr(); err != nil {
-					return nil, err
-				}
-			default:
-				goto replaceDone
-			}
-		}
-	replaceDone:
-		call := &ast.CallExpr{Loc: p.posFromToken(rTok), Name: "REPLACE_FIELDS", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(rTok), Expr: call}, nil
+		return p.parseReplaceCmd()
 	}
 	// `Store Header/Cols ... TO ... [FROM ...] [FOR ...] [WHILE ...]
 	// [VETTRAB ...]` — macros do PLSMGER.CH; quando o .ch não é resolvível,
@@ -449,24 +414,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	}
 	// `Store <expr> To <var,...>` — atribuição múltipla Clipper.
 	if p.isWord(tok, "STORE") && !p.isWord(p.peekAt(1), "HEADER") && !p.isWord(p.peekAt(1), "COLS") {
-		stTok := p.advance()
-		if _, err := p.parseOr(); err != nil {
-			return nil, err
-		}
-		if p.isKeyword(p.peek(), "TO") {
-			p.advance()
-			for {
-				if _, err := p.parsePostfix(); err != nil {
-					return nil, err
-				}
-				if p.peek().Type != lexer.TOKEN_COMMA {
-					break
-				}
-				p.advance()
-			}
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(stTok), Name: "STORE_VARS", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(stTok), Expr: call}, nil
+		return p.parseStoreTo()
 	}
 	// `Count To <var> [For <expr>] [While <expr>]` / `Sum <expr,...> To
 	// <var,...> [For ...] [While ...]` / `Average <expr,...> To <var,...>` —
@@ -474,39 +422,9 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// descartados (mesmo espírito de DELETE FOR/LOCATE).
 	if (p.isWord(tok, "COUNT") || p.isWord(tok, "SUM") || p.isWord(tok, "AVERAGE")) &&
 		(p.isKeyword(p.peekAt(1), "TO") || p.isKeyword(p.peekAt(1), "FOR") || p.isKeyword(p.peekAt(1), "WHILE") ||
+			p.isWord(p.peekAt(1), "ALL") || p.isWord(p.peekAt(1), "REST") || p.isWord(p.peekAt(1), "NEXT") || p.isWord(p.peekAt(1), "RECORD") ||
 			(!p.isWord(tok, "COUNT") && (p.peekAt(1).Type == lexer.TOKEN_IDENT))) {
-		aggTok := p.advance()
-		// expressões agregadas (SUM/AVERAGE)
-		if !strings.EqualFold(aggTok.Value, "COUNT") && !p.isKeyword(p.peek(), "TO") {
-			if _, err := p.parseCommaValues(); err != nil {
-				return nil, err
-			}
-		}
-		for {
-			cur := p.peek()
-			switch {
-			case p.isKeyword(cur, "TO"):
-				p.advance()
-				for {
-					// alvo pode ser expressão (`self:nTotReg`), não só nome
-					if _, err := p.parsePostfix(); err != nil {
-						return nil, err
-					}
-					if p.peek().Type != lexer.TOKEN_COMMA {
-						break
-					}
-					p.advance()
-				}
-			case p.isKeyword(cur, "FOR"), p.isKeyword(cur, "WHILE"):
-				p.advance()
-				if _, err := p.parseOr(); err != nil {
-					return nil, err
-				}
-			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(aggTok), Name: strings.ToUpper(aggTok.Value) + "_RECORDS", Args: nil}
-				return &ast.ExprStmt{Loc: p.posFromToken(aggTok), Expr: call}, nil
-			}
-		}
+		return p.parseAgregado(p.advance())
 	}
 	// `DELETENODE <expr> ON <expr>` — remove nó de objeto XML.
 	if p.isWord(tok, "DELETENODE") {
@@ -577,33 +495,12 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.mailCmdStart(tok) {
 		return p.parseMailCommand()
 	}
-	// `Release Object <name>` / `Release All [Like <mask>]` — libera
-	// memvars/objetos; parseado e descartado. Só com OBJECT/ALL para não
-	// engolir um identificador "Release" usado como nome comum.
-	if p.isWord(tok, "RELEASE") && (p.isWord(p.peekAt(1), "OBJECT") || p.isWord(p.peekAt(1), "OBJECTS") || p.isKeyword(p.peekAt(1), "ALL")) {
-		relTok := p.advance() // RELEASE
-		if p.isWord(p.peek(), "OBJECT") || p.isWord(p.peek(), "OBJECTS") {
-			p.advance()
-			for {
-				if _, err := p.expectName(); err != nil {
-					return nil, err
-				}
-				if p.peek().Type != lexer.TOKEN_COMMA {
-					break
-				}
-				p.advance()
-			}
-		} else {
-			p.advance() // ALL
-			if p.isWord(p.peek(), "LIKE") {
-				p.advance()
-				if _, err := p.parseOr(); err != nil {
-					return nil, err
-				}
-			}
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(relTok), Name: "RELEASE_VARS", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(relTok), Expr: call}, nil
+	// `Release Object <nome,...>` / `Release All [Like|Except <máscara>]` /
+	// `Release <memvar,...>` — libera objetos/memvars. A forma sem OBJECT/ALL
+	// exige um nome na mesma linha seguido de vírgula ou do fim da linha, para
+	// não engolir um identificador "Release" usado como nome comum.
+	if p.isWord(tok, "RELEASE") && p.releaseCommand() {
+		return p.parseRelease()
 	}
 	if p.isWord(tok, "PUBLISH") && p.isWord(p.peekAt(1), "MODEL") {
 		return p.parsePublishModel()
@@ -618,18 +515,30 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// `CLOSE RPCCONN <expr>` — fecha conexão RPC.
 	// `CALLPROC IN <server> FUNCTION <name> PARAMETERS <args...>` — remote
 	// procedure call via RPC. All parsed and discarded.
+	if p.isWord(tok, "CALLPROC") && p.isKeyword(p.peekAt(1), "IN") {
+		return p.parseCallProc()
+	}
 	if (p.isWord(tok, "RESET") && p.isWord(p.peekAt(1), "ENVIRONMENT")) ||
-		(p.isWord(tok, "CLOSE") && p.isWord(p.peekAt(1), "RPCCONN")) ||
-		(p.isWord(tok, "CALLPROC") && p.isKeyword(p.peekAt(1), "IN")) {
-		p.advance() // RESET/CLOSE/CALLPROC
-		p.advance() // ENVIRONMENT/RPCCONN/IN
-		// consume remaining tokens on the same line (don't check
-		// isStatementBoundary — FUNCTION keyword would stop the loop
-		// prematurely in CALLPROC IN ... FUNCTION "name" PARAMETERS ...)
+		(p.isWord(tok, "CLOSE") && p.isWord(p.peekAt(1), "RPCCONN")) {
+		p.advance() // RESET/CLOSE
+		p.advance() // ENVIRONMENT/RPCCONN
+		nome := "RESET_ENVIRONMENT"
+		var args []ast.Expression
+		if strings.EqualFold(tok.Value, "CLOSE") {
+			nome = "RpcDisconnect"
+			if p.peek().Line == tok.Line && p.peek().Type != lexer.TOKEN_EOF {
+				a, err := p.parseOr()
+				if err != nil {
+					return nil, err
+				}
+				args = []ast.Expression{a}
+			}
+		}
+		// o resto da linha (IN SERVER <expr>, ...) não muda o efeito aqui
 		for p.peek().Type != lexer.TOKEN_EOF && p.peek().Line == tok.Line {
 			p.advance()
 		}
-		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "RESET_ENVIRONMENT", Args: nil}
+		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: nome, Args: args}
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 	}
 	// `ParamType <n> Var <name> As <type> [Default <expr>]` — declaração de
@@ -798,16 +707,23 @@ func (p *Parser) parseVarDecl() (ast.Statement, error) {
 	// macro; o nome só existe em runtime. Consome a macro e o valor,
 	// descartando a declaração (mesma tolerância de `&macro := x`).
 	if p.peek().Type == lexer.TOKEN_AMPERSAND {
-		if _, err := p.parseUnary(); err != nil {
+		nomeExpr, err := p.parseUnary()
+		if err != nil {
 			return nil, err
 		}
+		var valor ast.Expression = p.nilLit(p.posFromToken(tok))
 		if p.peek().Type == lexer.TOKEN_ASSIGN {
 			p.advance()
-			if _, err := p.parseAssignRHS(); err != nil {
+			valor, err = p.parseAssignRHS()
+			if err != nil {
 				return nil, err
 			}
 		}
-		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "DECLARE_MACRO_VAR", Args: nil}
+		if m, ok := nomeExpr.(*ast.MacroExp); ok {
+			nomeExpr = m.Expr
+		}
+		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "DECLARE_MACRO_VAR",
+			Args: []ast.Expression{&ast.StringLit{Loc: p.posFromToken(tok), Value: scope}, nomeExpr, valor}}
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 	}
 
@@ -2446,123 +2362,14 @@ func (p *Parser) parseDefineCommaValues() ([]ast.Expression, error) {
 // parseAppendFrom handles `Append From <expr> [Via <expr>] [Fields
 // f1,f2,...] [For <expr>] [While <expr>]`, desugaring to a dropped
 // `APPEND_FROM(source, via, fields..., for, while)` call.
-func (p *Parser) parseAppendFrom() (ast.Statement, error) {
-	tok := p.advance() // APPEND
-	p.advance()        // FROM
-
-	source, err := p.parseOr()
-	if err != nil {
-		return nil, err
-	}
-	args := []ast.Expression{source}
-
-	for {
-		cur := p.peek()
-		if p.clausulaEmLinhaNova(cur) {
-			break
-		}
-		switch {
-		case p.isWord(cur, "VIA"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "VIA"}, val)
-		case p.isWord(cur, "FIELDS"):
-			p.advance()
-			vals, err := p.parseCommaValues()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "FIELDS"})
-			args = append(args, vals...)
-		case p.isKeyword(cur, "FOR"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "FOR"}, val)
-		case p.isKeyword(cur, "WHILE"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "WHILE"}, val)
-		case p.isKeyword(cur, "REST"):
-			p.advance()
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "REST"})
-		case p.isKeyword(cur, "NEXT"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "NEXT"}, val)
-		default:
-			goto done
-		}
-	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "APPEND_FROM", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
-}
+func (p *Parser) parseAppendFrom() (ast.Statement, error) { return p.parseAppendFromCmd() }
 
 // parseCopyTo handles `Copy To <expr> [For expr] [While expr] [Via expr]
 // [Fields f1,f2,...] [SDF] [DELIMITED [WITH expr]] [REST] [NEXT expr]`,
 // desugaring to a dropped `COPY_TO(dest, ...)` call.
 // parseIndexOn handles `Index On <expr> [Tag <expr>] [For <expr>] [Unique]
 // [Descending] [Additive] To <expr>`, desugarado para `INDEX_ON(key, ...)`.
-func (p *Parser) parseIndexOn() (ast.Statement, error) {
-	tok := p.advance() // INDEX
-	p.advance()        // ON
-
-	key, err := p.parseOr()
-	if err != nil {
-		return nil, err
-	}
-	args := []ast.Expression{key}
-
-	for {
-		cur := p.peek()
-		if p.clausulaEmLinhaNova(cur) {
-			break
-		}
-		switch {
-		case p.isWord(cur, "TAG"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "TAG"}, val)
-		case p.isKeyword(cur, "FOR"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "FOR"}, val)
-		case p.isWord(cur, "UNIQUE"), p.isWord(cur, "DESCENDING"), p.isWord(cur, "ADDITIVE"):
-			p.advance()
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: strings.ToUpper(cur.Value)})
-		case p.isKeyword(cur, "TO"):
-			p.advance()
-			val, err := p.parseOr()
-			if err != nil {
-				return nil, err
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "TO"}, val)
-		default:
-			goto done
-		}
-	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "INDEX_ON", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
-}
+func (p *Parser) parseIndexOn() (ast.Statement, error) { return p.parseIndexOnCmd() }
 
 // parseDeleteCommand handles the two Clipper "DELETE" forms:
 //
@@ -2582,43 +2389,7 @@ func (p *Parser) parseDeleteCommand() (ast.Statement, error) {
 		call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "DELETE_FILE", Args: []ast.Expression{target}}
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 	}
-	args := []ast.Expression{}
-	clauseVal := func(cur lexer.Token, name string) error {
-		p.advance()
-		val, err := p.parseOr()
-		if err != nil {
-			return err
-		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: name}, val)
-		return nil
-	}
-	for {
-		cur := p.peek()
-		var err error
-		if p.clausulaEmLinhaNova(cur) {
-			break
-		}
-		switch {
-		case p.isKeyword(cur, "FOR"):
-			err = clauseVal(cur, "FOR")
-		case p.isKeyword(cur, "WHILE"):
-			err = clauseVal(cur, "WHILE")
-		case p.isKeyword(cur, "NEXT"):
-			err = clauseVal(cur, "NEXT")
-		case p.isWord(cur, "RECORD"):
-			err = clauseVal(cur, "RECORD")
-		case p.isWord(cur, "REST"), p.isWord(cur, "ALL"):
-			p.advance()
-		default:
-			goto done
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "DELETE_RECORD", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	return p.parseEscopoCmd("DELETE_RECORD", tok)
 }
 
 // parseLocateCommand handles Clipper's `Locate For <expr> [While <expr>]`
@@ -2627,43 +2398,7 @@ done:
 // discarded, same spirit as DELETE FOR/WHILE.
 func (p *Parser) parseLocateCommand() (ast.Statement, error) {
 	tok := p.advance() // LOCATE
-	args := []ast.Expression{}
-	clauseVal := func(cur lexer.Token, name string) error {
-		p.advance()
-		val, err := p.parseOr()
-		if err != nil {
-			return err
-		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: name}, val)
-		return nil
-	}
-	for {
-		cur := p.peek()
-		var err error
-		if p.clausulaEmLinhaNova(cur) {
-			break
-		}
-		switch {
-		// `LOCATE REST FOR <cond>` — REST (continua a partir do registro
-		// atual, não do topo) é um flag sem valor; sem tratá-lo aqui, o
-		// FOR que vem depois cai no parseFor() de verdade (statement de
-		// loop), que espera `FOR var := ...` e quebra em "FOR (cond)".
-		case p.isWord(cur, "REST"):
-			p.advance()
-		case p.isKeyword(cur, "FOR"):
-			err = clauseVal(cur, "FOR")
-		case p.isKeyword(cur, "WHILE"):
-			err = clauseVal(cur, "WHILE")
-		default:
-			goto done
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "LOCATE_RECORD", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	return p.parseEscopoCmd("LOCATE_RECORD", tok)
 }
 
 // parsePrepareEnvironment handles:
@@ -2683,13 +2418,17 @@ done:
 // descartada, mesmo espírito de PREPARE ENVIRONMENT/DEFINE.
 func (p *Parser) parseParamType() (ast.Statement, error) {
 	tok := p.advance() // PARAMTYPE
-	args := []ast.Expression{}
+	loc := p.posFromToken(tok)
+	// PARAM_TYPE(n, "NOME", valor, "TIPOS", lOpcional, padrão, setter)
+	var num, valor, padrao, setter ast.Expression = p.nilLit(loc), p.nilLit(loc), p.nilLit(loc), p.nilLit(loc)
+	nome, tipos := "", ""
+	opcional := false
 	if p.peek().Type == lexer.TOKEN_NUMBER {
 		n, err := p.parsePrimary()
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, n)
+		num = n
 	}
 	if p.isWord(p.peek(), "VAR") {
 		p.advance()
@@ -2697,19 +2436,19 @@ func (p *Parser) parseParamType() (ast.Statement, error) {
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(nameTok), Value: nameTok.Value})
+		nome = nameTok.Value
+		valor = &ast.Ident{Loc: p.posFromToken(nameTok), Name: nameTok.Value}
+		setter = p.setterDe(valor, loc)
 	}
 	if p.isKeyword(p.peek(), "AS") {
 		p.advance()
-		typeTok := p.peek()
-		typeName := p.parseTypeName()
+		tipos = p.parseTypeName()
 		// `As Numeric,Object`: mais de um tipo aceito, separados por vírgula.
 		for p.peek().Type == lexer.TOKEN_COMMA && p.peek().Line == tok.Line &&
 			(p.peekAt(1).Type == lexer.TOKEN_IDENT || p.peekAt(1).Type == lexer.TOKEN_KEYWORD) {
 			p.advance()
-			typeName += "," + p.parseTypeName()
+			tipos += "," + p.parseTypeName()
 		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(typeTok), Value: typeName})
 	}
 	// OPTIONAL/DEFAULT exigem mesma linha do `ParamType` — sem isso, um
 	// `ParamType N Var x As Tipo` (sem essas cláusulas) seguido, na
@@ -2720,6 +2459,7 @@ func (p *Parser) parseParamType() (ast.Statement, error) {
 	// encontrada em Store Header/Cols e Copy To Memory.
 	if p.isWord(p.peek(), "OPTIONAL") && p.peek().Line == tok.Line {
 		p.advance()
+		opcional = true
 	}
 	if p.isWord(p.peek(), "DEFAULT") && p.peek().Line == tok.Line {
 		p.advance()
@@ -2727,10 +2467,13 @@ func (p *Parser) parseParamType() (ast.Statement, error) {
 		if err != nil {
 			return nil, err
 		}
-		args = append(args, val)
+		padrao = val
+		opcional = true
 	}
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "PARAM_TYPE", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+	call := &ast.CallExpr{Loc: loc, Name: "PARAM_TYPE", Args: []ast.Expression{
+		num, &ast.StringLit{Loc: loc, Value: nome}, valor, &ast.StringLit{Loc: loc, Value: tipos},
+		&ast.BoolLit{Loc: loc, Value: opcional}, padrao, setter}}
+	return &ast.ExprStmt{Loc: loc, Expr: call}, nil
 }
 
 func (p *Parser) parsePrepareEnvironment() (ast.Statement, error) {
@@ -2773,75 +2516,7 @@ func (p *Parser) parsePrepareEnvironment() (ast.Statement, error) {
 	return &ast.ExprStmt{Loc: loc, Expr: call}, nil
 }
 
-func (p *Parser) parseCopyTo() (ast.Statement, error) {
-	tok := p.advance() // COPY
-	p.advance()        // TO
-
-	dest, err := p.parseOr()
-	if err != nil {
-		return nil, err
-	}
-	args := []ast.Expression{dest}
-
-	flag := func(name string) {
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: name})
-	}
-	clauseVal := func(cur lexer.Token, name string) error {
-		p.advance()
-		val, err := p.parseOr()
-		if err != nil {
-			return err
-		}
-		args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: name}, val)
-		return nil
-	}
-
-	for {
-		cur := p.peek()
-		var err error
-		if p.clausulaEmLinhaNova(cur) {
-			break
-		}
-		switch {
-		case p.isKeyword(cur, "FOR"):
-			err = clauseVal(cur, "FOR")
-		case p.isKeyword(cur, "WHILE"):
-			err = clauseVal(cur, "WHILE")
-		case p.isWord(cur, "VIA"):
-			err = clauseVal(cur, "VIA")
-		case p.isKeyword(cur, "NEXT"):
-			err = clauseVal(cur, "NEXT")
-		case p.isWord(cur, "FIELDS"):
-			p.advance()
-			vals, verr := p.parseCommaValues()
-			if verr != nil {
-				return nil, verr
-			}
-			args = append(args, &ast.StringLit{Loc: p.posFromToken(cur), Value: "FIELDS"})
-			args = append(args, vals...)
-		case p.isWord(cur, "SDF"):
-			p.advance()
-			flag("SDF")
-		case p.isKeyword(cur, "REST"):
-			p.advance()
-			flag("REST")
-		case p.isWord(cur, "DELIMITED"):
-			p.advance()
-			flag("DELIMITED")
-			if p.isWord(p.peek(), "WITH") {
-				err = clauseVal(p.peek(), "WITH")
-			}
-		default:
-			goto done
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-done:
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "COPY_TO", Args: args}
-	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
-}
+func (p *Parser) parseCopyTo() (ast.Statement, error) { return p.parseCopyToCmd() }
 
 // parseSetCommand handles Clipper's `SET <option> TO [<value>]` /
 // `SET <option> ON|OFF` family (SET DEVICE TO SCREEN, SET FILTER TO ...,
@@ -2884,6 +2559,12 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	nameTok, err := p.expectName()
 	if err != nil {
 		return nil, err
+	}
+	if p.isWord(nameTok, "FILTER") && p.isKeyword(p.peek(), "TO") {
+		return p.parseSetFilter(tok)
+	}
+	if (p.isWord(nameTok, "INDEX") || p.isWord(nameTok, "ORDER")) && p.isKeyword(p.peek(), "TO") {
+		return p.parseSetIndexOrdem(tok, nameTok)
 	}
 	args := []ast.Expression{}
 	// `SET KEY <nKey> TO [<uBlock>]` — o keycode é um argumento posicional
