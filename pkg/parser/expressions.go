@@ -214,25 +214,10 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// `CREATE PANEL oWizard HEADER ... MESSAGE ... BACK {||...} NEXT
 	// {||...} FINISH {||...}` — mesma forma de DEFINE WIZARD (var +
 	// cláusulas), só com "CREATE PANEL" em vez de "DEFINE WIZARD".
-	// `CREATE <var> XMLFILE <expr> [SETASARRAY <expr,...>]` — cria objeto
-	// XML a partir de arquivo (DSL XML legado); parseado e descartado.
-	if p.isWord(tok, "CREATE") && p.isWord(p.peekAt(2), "XMLFILE") {
-		crTok := p.advance() // CREATE
-		if _, err := p.expectName(); err != nil {
-			return nil, err
-		}
-		p.advance() // XMLFILE
-		if _, err := p.parseOr(); err != nil {
-			return nil, err
-		}
-		for p.isWord(p.peek(), "SETASARRAY") {
-			p.advance()
-			if _, err := p.parseCommaValues(); err != nil {
-				return nil, err
-			}
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(crTok), Name: "CREATE_XMLFILE", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(crTok), Expr: call}, nil
+	// DSL de XML (CREATE/SAVE ... XMLSTRING|XMLFILE, ADDITEM, ADDNODE,
+	// DELETENODE) e WEB EXTENDED INIT ... END (leva 8 A3).
+	if st, ok, err := p.parseDslA3(tok); ok || err != nil {
+		return st, err
 	}
 	if p.isWord(tok, "CREATE") && p.isWord(p.peekAt(1), "PANEL") {
 		return p.parseDefine()
@@ -382,7 +367,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// consome a sintaxe de forma tolerante para o check passar.
 	if p.isWord(tok, "STORE") && (p.isWord(p.peekAt(1), "HEADER") || p.isWord(p.peekAt(1), "COLS")) {
 		stTok := p.advance() // STORE
-		p.advance()          // HEADER/COLS
+		hc := p.advance()    // HEADER/COLS
 		for p.isWord(p.peek(), "TOPCONN") || p.isWord(p.peek(), "BLANK") || p.isWord(p.peek(), "AREA") || p.isWord(p.peek(), "NAME") {
 			p.advance()
 		}
@@ -411,8 +396,13 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 					return nil, err
 				}
 			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(stTok), Name: "STORE_MACRO", Args: nil}
-				return &ast.ExprStmt{Loc: p.posFromToken(stTok), Expr: call}, nil
+				// sem o #command do include (PLSMGER.CH) não há o que executar:
+				// falha com o nome na execução e avisa no check (leva 8 A3)
+				p.avisos = append(p.avisos, Aviso{Line: stTok.Line, Col: stTok.Col,
+					Message: "comando STORE " + strings.ToUpper(hc.Value) + " sem o #command do include (PLSMGER.CH) não é suportado (falha na execução)"})
+				loc := p.posFromToken(stTok)
+				return p.chamada(loc, "CMD_NAO_SUPORTADO", &ast.StringLit{Loc: loc, Value: "STORE " + strings.ToUpper(hc.Value) + " (sem PLSMGER.CH)"},
+					&ast.StringLit{Loc: loc, Value: ""}), nil
 			}
 		}
 	}
@@ -430,62 +420,51 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 			(!p.isWord(tok, "COUNT") && (p.peekAt(1).Type == lexer.TOKEN_IDENT))) {
 		return p.parseAgregado(p.advance())
 	}
-	// `DELETENODE <expr> ON <expr>` — remove nó de objeto XML.
-	if p.isWord(tok, "DELETENODE") {
-		dnTok := p.advance()
-		if _, err := p.parseOr(); err != nil {
-			return nil, err
-		}
-		if p.isKeyword(p.peek(), "ON") {
-			p.advance()
-			if _, err := p.parseOr(); err != nil {
-				return nil, err
-			}
-		}
-		call := &ast.CallExpr{Loc: p.posFromToken(dnTok), Name: "DELETE_NODE", Args: nil}
-		return &ast.ExprStmt{Loc: p.posFromToken(dnTok), Expr: call}, nil
-	}
-	// `ADDNODE <expr> NODE <expr> ON <expr>` — insere nó em objeto XML
-	// (DSL do WSDL/XML legado); parseado e descartado.
-	if p.isWord(tok, "ADDNODE") {
-		anTok := p.advance()
-		if _, err := p.parseOr(); err != nil {
-			return nil, err
-		}
-		for {
-			cur := p.peek()
-			switch {
-			case p.isWord(cur, "NODE"), p.isKeyword(cur, "ON"):
-				p.advance()
-				if _, err := p.parseOr(); err != nil {
-					return nil, err
-				}
-			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(anTok), Name: "ADD_NODE", Args: nil}
-				return &ast.ExprStmt{Loc: p.posFromToken(anTok), Expr: call}, nil
-			}
-		}
-	}
 	// `DBADDTREE <expr> PROMPT <expr> [RESOURCE <expr,...>] [CARGO <expr>]
 	// [OPENED]` — insere nó em árvore (TWFTreeView); parseado e descartado.
-	if p.isWord(tok, "DBADDTREE") {
+	// DBADDITEM (item folha) segue o mesmo formato (dbtree.ch); DBENDTREE
+	// fecha o nível: oTree:EndTree().
+	if p.isWord(tok, "DBENDTREE") {
+		dbTok := p.advance()
+		treeExpr, err := p.parseOr()
+		if err != nil {
+			return nil, err
+		}
+		return &ast.ExprStmt{Loc: p.posFromToken(dbTok), Expr: &ast.MethodCall{Loc: p.posFromToken(dbTok),
+			Object: treeExpr, Method: "EndTree"}}, nil
+	}
+	if p.isWord(tok, "DBADDTREE") || p.isWord(tok, "DBADDITEM") {
 		dbTok := p.advance()
 		treeExpr, err := p.parseOr()
 		if err != nil {
 			return nil, err
 		}
 		treeCls := []atClause{{"TREE", []ast.Expression{treeExpr}}}
+		if p.isWord(dbTok, "DBADDITEM") {
+			treeCls = append(treeCls, atClause{"ITEM", nil})
+		}
 		for {
 			cur := p.peek()
+			nome := strings.ToUpper(cur.Value)
+			switch nome {
+			case "LABEL":
+				nome = "PROMPT"
+			case "RES":
+				nome = "RESOURCE"
+			case "FILENAME", "FILE", "BITMAP":
+				nome = "BITMAP"
+			case "OPEN":
+				nome = "OPENED"
+			}
 			switch {
-			case p.isWord(cur, "PROMPT"), p.isWord(cur, "RESOURCE"), p.isWord(cur, "CARGO"):
+			case nome == "PROMPT" || nome == "RESOURCE" || nome == "CARGO" || nome == "BITMAP":
 				p.advance()
 				tv, err := p.parseCommaValues()
 				if err != nil {
 					return nil, err
 				}
-				treeCls = append(treeCls, atClause{strings.ToUpper(cur.Value), tv})
-			case p.isWord(cur, "OPENED"):
+				treeCls = append(treeCls, atClause{nome, tv})
+			case nome == "OPENED":
 				p.advance()
 				treeCls = append(treeCls, atClause{"OPENED", nil})
 			default:

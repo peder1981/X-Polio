@@ -20,6 +20,7 @@ import (
 func (v *VM) registerLeva8a3Natives(n map[string]nativeFn) {
 	v.registerLeva8a3Cmds(n)
 	v.registerLeva8a3Saida(n)
+	v.registerLeva8a3Xml(n)
 }
 
 // a3Escopo: escopo nos argumentos posicionais do std.ch (bFor, bWhile,

@@ -68,7 +68,7 @@ func (v *VM) registerLeva8bDiversos(n map[string]nativeFn) {
 		return it, nil
 	}
 
-	// DBADDTREE oTree PROMPT cTexto [RESOURCE r1,r2] [CARGO x] [OPENED]: acrescenta o nó.
+	// DBADDTREE/DBADDITEM oTree PROMPT cTexto [RESOURCE r1,r2] [FILE b1,b2] [CARGO x] [OPENED]: acrescenta o nó.
 	n["DB_ADD_TREE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		p := v.l8Pares(args, 0)
 		tree, ok := p["TREE"].(*advplrt.ObjectValue)
@@ -80,6 +80,8 @@ func (v *VM) registerLeva8bDiversos(n map[string]nativeFn) {
 		no.SetProp("CCARGO", orNil(p["CARGO"]))
 		no.SetProp("ARESOURCES", orNil(p["RESOURCE"]))
 		no.SetProp("LOPENED", advplrt.NewBool(hasKey(p, "OPENED")))
+		no.SetProp("ABITMAPS", orNil(p["BITMAP"]))              // FILE/BITMAP (dbtree.ch)
+		no.SetProp("LITEM", advplrt.NewBool(hasKey(p, "ITEM"))) // DBADDITEM
 		nos, _ := tree.Props["ANODES"].(*advplrt.ArrayValue)
 		if nos == nil {
 			nos = advplrt.NewArray(nil)

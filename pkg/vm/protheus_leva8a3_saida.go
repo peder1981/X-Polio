@@ -21,6 +21,7 @@ import (
 type a3Estado struct {
 	mu           sync.Mutex
 	readPendente *webDialog // @ ... GET fora de diálogo, à espera do READ
+	xmlErro      int        // XMLError(): resultado do último XMLStr/XMLFile
 
 	semConsole                         bool // SET CONSOLE OFF
 	alternate, impressoraLigada, extra bool
