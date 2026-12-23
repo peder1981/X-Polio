@@ -331,6 +331,6 @@ func (v *VM) callFwTotvsLinkClientMethod(obj *advplrt.ObjectValue, method string
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on FwTotvsLinkClient", method)
+		return errSemMetodo(obj, method)
 	}
 }

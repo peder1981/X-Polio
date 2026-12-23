@@ -294,7 +294,7 @@ func (v *VM) callGRPCServerMethod(obj *advplrt.ObjectValue, method string, args 
 		return nil
 
 	default:
-		return fmt.Errorf("GRPCServer: método desconhecido %q", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

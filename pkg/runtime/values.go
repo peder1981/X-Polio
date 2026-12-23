@@ -542,6 +542,7 @@ type ErrorValue struct {
 	Stack       string
 	ClassName   string
 	GenCode     int
+	SubCode     int
 	// Break(x): x vai para o Recover Using (IsBreak distingue Break(Nil)).
 	Payload Value
 	IsBreak bool

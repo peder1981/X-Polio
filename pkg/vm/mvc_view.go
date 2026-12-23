@@ -401,7 +401,7 @@ func (v *VM) callMvcViewMethod(vw *mvcView, method string, args []advplrt.Value)
 		vw.Props[method] = advplrt.NewArray(append([]advplrt.Value(nil), args...))
 		return ok()
 	}
-	return fmt.Errorf("unknown method %s on object FWFormView", method)
+	return errSemMetodo(vw.obj, method)
 }
 
 // mvcViewSetValue altera um campo pela view: modelo (validações e

@@ -114,7 +114,7 @@ func (v *VM) callMCPServerMethod(obj *advplrt.ObjectValue, method string, args [
 		v.push(advplrt.Nil)
 
 	default:
-		return fmt.Errorf("MCPServer: método desconhecido %q", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

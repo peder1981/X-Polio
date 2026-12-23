@@ -133,7 +133,7 @@ func (v *VM) callFWRestMethod(obj *advplrt.ObjectValue, method string, args []ad
 	case "GETHTTPCODE":
 		ret = advplrt.NewString(r.code)
 	default:
-		return fmt.Errorf("FWRest: método %s não suportado", method)
+		return errSemMetodo(obj, method)
 	}
 	obj.SetProp("CRESULT", advplrt.NewString(r.result))
 	v.push(ret)

@@ -287,8 +287,11 @@ func (v *VM) callFontMethod(obj *advplrt.ObjectValue, method string, args []advp
 		v.push(obj)
 		return nil
 	}
-	v.push(advplrt.Nil)
-	return nil
+	if method == "GETTEXTWIDTH" && f != nil { // GetTextWidth(cTexto): largura em pixels
+		v.push(advplrt.NewNumber(textWidth(getArgString(args, 0, ""), f.size, f.pdf()) * prnDPI / 72))
+		return nil
+	}
+	return v.semEfeito(obj, method, tFontSemEfeito)
 }
 
 func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
@@ -355,6 +358,12 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 		} else {
 			ret = advplrt.NewNumber(math.Round(h * prnDPI / 72))
 		}
+	case "NHORZSIZE", "NVERTSIZE": // tamanho da página em milímetros
+		w, h := p.pageSize()
+		if method == "NVERTSIZE" {
+			w = h
+		}
+		ret = advplrt.NewNumber(math.Round(w * 25.4 / 72))
 	case "NLOGPIXELX", "NLOGPIXELY":
 		ret = advplrt.NewNumber(prnDPI)
 	case "GETTEXTWIDTH":
@@ -394,8 +403,14 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 			return err
 		}
 		ret = advplrt.True
+	case "CANCELED": // sem tela de impressão não há cancelamento
+		ret = advplrt.False
+	case "GETTEXTHEIGHT":
+		ret = advplrt.NewNumber(fontOf(getArg(args, 1)).size * prnDPI / 72)
+	default:
+		// SetResolution, SetMargin, QRCode (sem codificador), End/Destroy...
+		return v.semEfeito(obj, method, printerSemEfeito)
 	}
-	// SetResolution, SetMargin, QRCode (sem codificador), End/Destroy: sem efeito.
 	v.push(ret)
 	return nil
 }

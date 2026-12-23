@@ -125,7 +125,7 @@ func (v *VM) callFormBrowseMethod(obj *advplrt.ObjectValue, method string, args 
 		v.push(advplrt.Nil)
 
 	default:
-		return fmt.Errorf("unknown method %s on FWMBrowse", method)
+		return v.semEfeito(obj, method, fwMBrowseSemEfeito)
 	}
 	return nil
 }

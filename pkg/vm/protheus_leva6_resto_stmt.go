@@ -156,7 +156,7 @@ func (v *VM) callL6StmtMethod(obj *advplrt.ObjectValue, method string, args []ad
 		st.params = map[int]string{}
 		v.push(advplrt.Nil)
 	default:
-		return advplrt.NewError("unknown method " + method + " on " + obj.ClassName)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

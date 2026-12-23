@@ -149,7 +149,7 @@ func (m *l6MailMgr) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method str
 		}
 		return advplrt.NewString(fmt.Sprintf("Error code (%d) is unexpected.", n)), nil
 	}
-	return nil, fmt.Errorf("método %s não existe em TMailManager", method)
+	return nil, errSemMetodo(obj, method)
 }
 
 // l6SendMessage envia o TMailMessage pela sessão do gerente: 0 ok; 12 sem

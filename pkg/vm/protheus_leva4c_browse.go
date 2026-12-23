@@ -526,7 +526,7 @@ func (v *VM) callMsSelectMethod(obj *advplrt.ObjectValue, method string, args []
 		obj.SetProp("OBROWSE", b)
 		v.push(obj)
 	default:
-		v.push(advplrt.Nil)
+		return v.semEfeito(obj, method, msSelectSemEfeito)
 	}
 	return nil
 }
@@ -634,10 +634,23 @@ func (v *VM) callFWBrowseMethod(obj *advplrt.ObjectValue, method string, args []
 		if i := int(advplrt.ToFloat(getArg(args, 0))); i >= 1 && i <= len(g.cols) {
 			r = colObject(g.cols[i-1])
 		}
+	case "ALIAS":
+		r = advplrt.NewString(g.alias)
+	case "NROWCOUNT":
+		n := 0
+		if g.array != nil {
+			n = len(g.array.Elements)
+		}
+		r = advplrt.NewNumber(float64(n))
+	case "ISINVERT":
+		r = advplrt.NewBool(g.invert)
+	case "GETFILTERDEFAULT":
+		r = advplrt.NewString(advplrt.ToString(g.filtro))
 	default:
 		// demais métodos do framework (SetTemporary, DisableReport,
 		// SetWalkThru, Refresh, GoTop, SetSeek, SetUseFilter...) ajustam a
 		// aparência ou recarregam a grade, o que o X-Polio faz a cada tela.
+		return v.semEfeito(obj, method, fwBrowseSemEfeito)
 	}
 	v.push(r)
 	return nil
@@ -734,9 +747,12 @@ func (v *VM) callBrwColumnMethod(obj *advplrt.ObjectValue, method string, args [
 		r = advplrt.NewString(c.title)
 	case "GETDATA":
 		r = c.data
+	case "GETID":
+		r = advplrt.NewString(c.field)
 	default:
 		// SetAlign, SetEdit, SetReadVar, SetDoubleClick...: aparência e
 		// edição na célula, que a grade do X-Polio não tem.
+		return v.semEfeito(obj, method, brwColumnSemEfeito)
 	}
 	v.push(r)
 	return nil

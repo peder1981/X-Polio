@@ -1286,6 +1286,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if o, ok := obj.(*advplrt.ObjectValue); ok {
 			if val, exists := o.Props[chaveProp(o, propName)]; exists {
 				v.push(val)
+			} else if err := v.propInexistente(o, propName); err != nil {
+				return err
 			} else {
 				v.push(advplrt.Nil)
 			}
@@ -1295,6 +1297,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 				v.push(advplrt.NewString(e.Description))
 			case "GENCODE":
 				v.push(advplrt.NewNumber(float64(e.GenCode)))
+			case "SUBCODE":
+				v.push(advplrt.NewNumber(float64(e.SubCode)))
 			case "SEVERITY":
 				v.push(advplrt.NewString(e.Severity))
 			default:
@@ -1308,13 +1312,21 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		obj := v.pop()
 		val := v.pop()
 		if o, ok := obj.(*advplrt.ObjectValue); ok {
-			o.SetProp(chaveProp(o, propName), val)
+			k := chaveProp(o, propName)
+			if _, exists := o.Props[k]; !exists {
+				if err := v.propInexistente(o, propName); err != nil {
+					return err
+				}
+			}
+			o.SetProp(k, val)
 		} else if e, ok := obj.(*advplrt.ErrorValue); ok {
 			switch strings.ToUpper(propName) {
 			case "DESCRIPTION":
 				e.Description = advplrt.ToString(val)
 			case "GENCODE":
 				e.GenCode = int(advplrt.ToFloat(val))
+			case "SUBCODE":
+				e.SubCode = int(advplrt.ToFloat(val))
 			case "SEVERITY":
 				e.Severity = advplrt.ToString(val)
 			}
@@ -2618,7 +2630,7 @@ func (v *VM) callNativeMethod(obj *advplrt.ObjectValue, method string, args []ad
 			className = root
 		}
 	}
-	return v.callNativeMethodOn(obj, className, method, args)
+	return v.l8dClassName(obj, method, v.callNativeMethodOn(obj, className, method, args))
 }
 
 // callNativeMethodOn despacha o método nativo usando `className` (a raiz
@@ -2698,9 +2710,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callSM0UtilMethod(obj, upperMethod, args)
 	case "MsSelect":
 		return v.callMsSelectMethod(obj, upperMethod, args)
-	case "MsSelectBrowse":
-		v.push(advplrt.Nil) // Refresh, SetFocus...: a grade recarrega a cada tela
-		return nil
+	case "MsSelectBrowse": // Refresh, SetFocus...: a grade recarrega a cada tela
+		return v.semEfeito(obj, upperMethod, msSelectBrowseSemEfeito)
 	case "FWMarkBrowse", "FWBrowse":
 		return v.callFWBrowseMethod(obj, upperMethod, args)
 	case "FWBrwColumn":
@@ -2769,7 +2780,7 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 			v.push(res)
 			return nil
 		}
-		return fmt.Errorf("unknown method %s on object %s", method, className)
+		return errSemMetodo(obj, method)
 	}
 }
 
@@ -2782,7 +2793,7 @@ func (v *VM) callErrorClassMethod(obj *advplrt.ObjectValue, method string, _ []a
 		v.push(obj)
 		return nil
 	default:
-		return fmt.Errorf("unknown method %s on ErrorClass", method)
+		return errSemMetodo(obj, method)
 	}
 }
 
@@ -2913,7 +2924,7 @@ func (v *VM) callJsonObjectMethod(obj *advplrt.ObjectValue, method string, args 
 		v.push(obj)
 		return nil
 	default:
-		return fmt.Errorf("unknown method %s on JsonObject", method)
+		return v.l8dJsonObject(obj, method, args)
 	}
 }
 

@@ -139,7 +139,7 @@ User Function T()
     oLayer:AddLine("L1", 100, .F.)
     oLayer:AddCollumn("C1", 100, .T., "L1")
     oLayer:AddWindow("C1", "W1", "Titulo", 100, .F., .F., , "L1")
-    oLayer:Qualquer()
+    oLayer:SetColSplit("C1", 1, "L1")
     @ 5, 5 SAY "dentro" OF oLayer:GetWinPanel("C1", "W1", "L1") PIXEL
     ConOut(ValType(oLayer:GetColPanel("C1", "L1")) + ValType(oLayer:GetLinePanel("L1")))
     oModal:Activate()

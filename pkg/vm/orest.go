@@ -18,7 +18,6 @@ package vm
 
 import (
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 
@@ -286,7 +285,7 @@ func (v *VM) callORestMethod(obj *advplrt.ObjectValue, st *oRestState, method st
 		st.bodySet = true
 		v.push(advplrt.Nil)
 	default:
-		return fmt.Errorf("oRest: método desconhecido %q", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

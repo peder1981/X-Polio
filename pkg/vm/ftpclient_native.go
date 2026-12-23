@@ -457,7 +457,7 @@ func (v *VM) callTFtpClientMethod(obj *advplrt.ObjectValue, method string, args 
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on TFtpClient", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

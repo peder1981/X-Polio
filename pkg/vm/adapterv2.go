@@ -191,7 +191,7 @@ func (st *adapterV2State) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, meth
 		return advplrt.NewBool(st.hasErr), nil
 
 	default:
-		return advplrt.Nil, fmt.Errorf("FWAdapterBaseV2: método desconhecido %q", method)
+		return advplrt.Nil, errSemMetodo(obj, method)
 	}
 }
 
@@ -568,4 +568,3 @@ func adapterJSONValue(tipo, raw string) advplrt.Value {
 		return advplrt.NewString(raw)
 	}
 }
-

@@ -367,7 +367,7 @@ func (e *l6Ench) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 	case "ISENABLED", "LACTIVE":
 		return advplrt.True, nil
 	}
-	return advplrt.Nil, nil // Refresh, Hide, Show, SetFocus...: sem efeito na tela
+	return semEfeitoVal(obj, method, enchSemEfeito) // Refresh, Hide, Show, SetFocus...: sem efeito na tela
 }
 
 func (v *VM) l6EnchNew(e *l6Ench, args []advplrt.Value) error {

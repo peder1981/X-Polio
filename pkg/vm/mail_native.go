@@ -125,7 +125,7 @@ func (v *VM) callTMailMessageMethod(obj *advplrt.ObjectValue, method string, arg
 		}
 		v.push(advplrt.True)
 	default:
-		return fmt.Errorf("TMailMessage: método desconhecido %s", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

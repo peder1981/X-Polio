@@ -218,7 +218,7 @@ func (st *telaObj) getDadosMethod(v *VM, obj *advplrt.ObjectValue, method string
 		ok, err := v.evalOk(x)
 		return advplrt.NewBool(ok), err
 	}
-	return advplrt.Nil, nil
+	return semEfeitoVal(obj, method, getDadosSemEfeito)
 }
 
 func (st *telaObj) browseMethod(v *VM, obj *advplrt.ObjectValue, method string, args []advplrt.Value) (advplrt.Value, error) {
@@ -269,8 +269,12 @@ func (st *telaObj) browseMethod(v *VM, obj *advplrt.ObjectValue, method string, 
 			return advplrt.NewNumber(float64(len(st.g.array.Elements))), nil
 		}
 		return advplrt.NewNumber(0), nil
+	case "GOPOSITION": // GoPosition(nLinha)
+		obj.SetProp("NAT", advplrt.NewNumber(advplrt.ToFloat(getArg(args, 0))))
+	default: // Refresh, SetFocus, Disable...: a grade recarrega a cada tela
+		return semEfeitoVal(obj, method, twBrowseSemEfeito)
 	}
-	return advplrt.Nil, nil // Refresh, SetFocus, Disable...: a grade recarrega a cada tela
+	return advplrt.Nil, nil
 }
 
 func (st *telaObj) modalMethod(v *VM, obj *advplrt.ObjectValue, method string, args []advplrt.Value) (advplrt.Value, error) {
@@ -308,8 +312,10 @@ func (st *telaObj) modalMethod(v *VM, obj *advplrt.ObjectValue, method string, a
 		err := v.runDialog(st.dlg)
 		v.curDialog = nil
 		return advplrt.Nil, catchable(err) // sem interface: o mesmo erro do MSDIALOG, capturável
+	default: // SetSize, EnableAllClient, DeActivate, SetEscClose...: sem efeito na tela web
+		return semEfeitoVal(obj, method, modalSemEfeito)
 	}
-	return advplrt.Nil, nil // SetSize, EnableAllClient, DeActivate, SetEscClose...: sem efeito na tela web
+	return advplrt.Nil, nil
 }
 
 func (st *telaObj) layerMethod(v *VM, obj *advplrt.ObjectValue, method string, args []advplrt.Value) (advplrt.Value, error) {
@@ -323,8 +329,10 @@ func (st *telaObj) layerMethod(v *VM, obj *advplrt.ObjectValue, method string, a
 			st.dlg = v.curDialog
 		}
 		return dlgObj(st.dlg), nil
+	default: // AddLine, AddCollumn, AddWindow...: só organizam painéis
+		return semEfeitoVal(obj, method, layerSemEfeito)
 	}
-	return advplrt.Nil, nil // AddLine, AddCollumn, AddWindow...: só organizam painéis
+	return advplrt.Nil, nil
 }
 
 func (v *VM) registerLeva5Tela(n map[string]nativeFn) {

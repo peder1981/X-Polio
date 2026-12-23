@@ -438,7 +438,7 @@ func (v *VM) callTRunDllMethod(obj *advplrt.ObjectValue, method string, args []a
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on object TRunDll", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

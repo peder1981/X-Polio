@@ -17,7 +17,6 @@
 package vm
 
 import (
-	"fmt"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
@@ -116,6 +115,6 @@ func (v *VM) callTUnicodeMethod(obj *advplrt.ObjectValue, method string, args []
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tUnicode", method)
+		return errSemMetodo(obj, method)
 	}
 }

@@ -209,7 +209,7 @@ func (v *VM) callTRPCMethod(obj *advplrt.ObjectValue, method string, args []advp
 		r.vivo = false
 		v.push(advplrt.Nil)
 	default:
-		return advplrt.NewError("TRPC: método " + method + " não existe")
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

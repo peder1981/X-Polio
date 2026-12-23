@@ -69,6 +69,7 @@ type mvcSub struct {
 	Calc                                   []*mvcCalc // AddCalc: submodelo de totais (não grava)
 	parent                                 *mvcLine   // dono grid: linha cujos filhos estão em Lines
 	unloaded                               bool       // filhos de parent ainda não lidos do banco
+	l8d                                    mvcSubL8d  // leva 8d: SetUniqueLine, SetMaxLine...
 }
 
 // mvcCalc é um total de AddCalc sobre um campo do grid.
@@ -580,6 +581,10 @@ func (v *VM) callMvcGridMethod(s *mvcSub, method string, args []advplrt.Value) (
 	case "GETLINE":
 		return num(s.Cur + 1)
 	case "ADDLINE":
+		if s.l8d.maxLine > 0 && s.length(true) >= s.l8d.maxLine {
+			s.model.setErr(s.ID, "", fmt.Sprintf("%s: o grid aceita no máximo %d linhas", s.ID, s.l8d.maxLine))
+			return num(0)
+		}
 		if !edit || s.NoInsert {
 			s.model.setErr(s.ID, "", s.ID+": grid não permite incluir linhas")
 			return num(0)
@@ -1044,7 +1049,7 @@ func (v *VM) callMvcModelMethod(m *mvcModel, method string, args []advplrt.Value
 		v.mvcDeActivate(m)
 		return v.push(advplrt.Nil)
 	}
-	return fmt.Errorf("unknown method %s on object %s", method, m.obj.ClassName)
+	return errSemMetodo(m.obj, method)
 }
 
 func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) error {
@@ -1106,7 +1111,10 @@ func (v *VM) callMvcSubMethod(s *mvcSub, method string, args []advplrt.Value) er
 	case "GETERRORMESSAGE":
 		return v.push(s.model.errArray())
 	}
-	return fmt.Errorf("unknown method %s on object %s", method, s.obj.ClassName)
+	if ok, err := v.l8dMvcSub(s, method, args); ok {
+		return err
+	}
+	return errSemMetodo(s.obj, method)
 }
 
 // mvcModelOf extrai o modelo de um objeto MPFormModel/FWFormModel (ou de um submodelo).
