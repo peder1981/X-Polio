@@ -13,16 +13,16 @@ User Function MacroGapsTest()
     Local aArr
     Local oSecFil
 
-    ConOut("macro_eval=" + Str(nVal))
+    ConOut("macro_eval=" + cValToChar(nVal))
 
     Private K2A
     K2A := 99
     nx := K2&cSuf
-    ConOut("ident_macro=" + Str(nx))
+    ConOut("ident_macro=" + cValToChar(nx))
 
     // NamedParam fora de call args: elemento de array via `nome := valor`
     aArr := { 1, nx := 100, 3 }
-    ConOut("named_param=" + Str(nx))
+    ConOut("named_param=" + cValToChar(nx))
 
     // A consulta do BEGIN REPORT QUERY roda de verdade: seção real e tabela.
     oSecFil := TRSection():New(TReport():New("MACROGAP", "Gaps"), "RFT")

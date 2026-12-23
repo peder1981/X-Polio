@@ -44,10 +44,10 @@ Static Function RuntimeGaps()
     Private K2A
     K2A := 7
     Local nOut := K2&cSuf
-    ConOut("ident_macro_for_bound=" + Str(nOut))
+    ConOut("ident_macro_for_bound=" + cValToChar(nOut))
 
     Local aM := {10, 20, 30}
     Local nAux := 0
     Local nVal := aM[nAux+=1]
-    ConOut("array_index_compound_assign=" + Str(nVal) + "," + Str(nAux))
+    ConOut("array_index_compound_assign=" + cValToChar(nVal) + "," + cValToChar(nAux))
 Return

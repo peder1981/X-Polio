@@ -13,34 +13,34 @@ User Function HttpNativeTest()
 
     // --- GET ---
     Local nStatus := FWHttpGet(cTestUrl + "/echo-get?nome=teste", "", "")
-    ConOut("get_status=" + Str(nStatus))
+    ConOut("get_status=" + cValToChar(nStatus))
     If nStatus > 0
         ConOut("get_body_ok=" + IIf(FWHttpBody() != "", "1", "0"))
-        ConOut("get_last_status=" + Str(FWHttpStatus()))
+        ConOut("get_last_status=" + cValToChar(FWHttpStatus()))
     EndIf
 
     // --- POST ---
     nStatus := FWHttpPost(cTestUrl + "/echo-post", '{"teste":123}', "application/json", "", "")
-    ConOut("post_status=" + Str(nStatus))
+    ConOut("post_status=" + cValToChar(nStatus))
     If nStatus > 0
         ConOut("post_body_ok=" + IIf(FWHttpBody() != "", "1", "0"))
     EndIf
 
     // --- PUT ---
     nStatus := FWHttpPut(cTestUrl + "/echo-put", '{"id":1}', "application/json", "", "")
-    ConOut("put_status=" + Str(nStatus))
+    ConOut("put_status=" + cValToChar(nStatus))
 
     // --- PATCH ---
     nStatus := FWHttpPatch(cTestUrl + "/echo-patch", '{"campo":"valor"}', "application/json", "", "")
-    ConOut("patch_status=" + Str(nStatus))
+    ConOut("patch_status=" + cValToChar(nStatus))
 
     // --- DELETE ---
     nStatus := FWHttpDelete(cTestUrl + "/echo-delete", "", "")
-    ConOut("delete_status=" + Str(nStatus))
+    ConOut("delete_status=" + cValToChar(nStatus))
 
     // --- URL inválida (deve retornar 0 sem crash) ---
     nStatus := FWHttpGet("http://192.0.2.1:1/teste", "", "")
-    ConOut("erro_status=" + Str(nStatus))
+    ConOut("erro_status=" + cValToChar(nStatus))
     ConOut("erro_msg_vazia=" + IIf(FWHttpError() == "", "1", "0"))
     IIf(nStatus == 0, ConOut("erro_tratado=1"), ConOut("erro_tratado=0"))
 
