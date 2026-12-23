@@ -1036,7 +1036,7 @@ func (e *DbapiSQLEngine) openQuery(query string, args []any) (int, []dbapiColMet
 			e.noBind = true // driver sem prepare: não tenta de novo nesta conexão
 		}
 	}
-	q, err := dbapiInlineArgs(query, args)
+	q, err := dbapiInlineArgsBS(query, args, e.BackslashEscapes())
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1046,7 +1046,7 @@ func (e *DbapiSQLEngine) openQuery(query string, args []any) (int, []dbapiColMet
 // Exec implementa SQLEngine: SQLExec no dbaccess64 (args viram
 // literais escapados — SqlBind do dbapi é só para SELECT).
 func (e *DbapiSQLEngine) Exec(query string, args ...any) error {
-	q, err := dbapiInlineArgs(query, args)
+	q, err := dbapiInlineArgsBS(query, args, e.BackslashEscapes())
 	if err != nil {
 		return err
 	}
@@ -1774,4 +1774,14 @@ func (e *DbapiSQLEngine) DescribeTable(table string) ([]FieldDesc, error) {
 		out[i] = FieldDesc{Name: strings.ToUpper(strings.TrimSpace(c.name)), Type: strings.ToUpper(strings.TrimSpace(c.typ)), Size: c.size, Dec: c.dec}
 	}
 	return out, nil
+}
+
+// BackslashEscapes: o ambiente DBAccess aponta para MySQL/MariaDB ("MYSQL/env"),
+// onde a barra invertida escapa dentro de literal (padrão do servidor). O
+// DBAccess repassa o texto SQL sem reescrever literais — NÃO MEDIDO contra um
+// DBAccess com MySQL real; na dúvida a barra é dobrada (injeção é pior que
+// um dado com barra a mais).
+func (e *DbapiSQLEngine) BackslashEscapes() bool {
+	env := strings.ToUpper(e.cfg.Service)
+	return strings.HasPrefix(env, "MYSQL/") || strings.HasPrefix(env, "MARIADB/")
 }

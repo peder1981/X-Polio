@@ -98,6 +98,12 @@ func dbapiNum(a any) (float64, bool) {
 // parse do SQL antes de mandar ao SGBD). Quantidade de '?' diferente
 // da de args é erro, nunca execução parcial.
 func dbapiInlineArgs(query string, args []any) (string, error) {
+	return dbapiInlineArgsBS(query, args, false)
+}
+
+// dbapiInlineArgsBS: como dbapiInlineArgs; backslash dobra também a "\" do
+// texto (ambiente MySQL, onde a barra escapa dentro do literal).
+func dbapiInlineArgsBS(query string, args []any, backslash bool) (string, error) {
 	if len(args) == 0 {
 		return query, nil
 	}
@@ -117,7 +123,7 @@ func dbapiInlineArgs(query string, args []any) (string, error) {
 			if n >= len(args) {
 				return "", fmt.Errorf("DBACCESS: mais '?' que argumentos (%d)", len(args))
 			}
-			lit, err := dbapiLiteral(args[n])
+			lit, err := dbapiLiteralBS(args[n], backslash)
 			if err != nil {
 				return "", fmt.Errorf("DBACCESS: argumento %d: %v", n+1, err)
 			}
@@ -133,7 +139,9 @@ func dbapiInlineArgs(query string, args []any) (string, error) {
 	return out.String(), nil
 }
 
-func dbapiLiteral(a any) (string, error) {
+func dbapiLiteral(a any) (string, error) { return dbapiLiteralBS(a, false) }
+
+func dbapiLiteralBS(a any, backslash bool) (string, error) {
 	switch v := a.(type) {
 	case nil:
 		return "NULL", nil
@@ -141,7 +149,7 @@ func dbapiLiteral(a any) (string, error) {
 		if strings.IndexByte(v, 0) >= 0 {
 			return "", fmt.Errorf("texto com byte NUL")
 		}
-		return "'" + strings.ReplaceAll(v, "'", "''") + "'", nil
+		return SQLString(v, backslash), nil
 	case time.Time:
 		return "'" + v.Format("20060102") + "'", nil
 	case bool:

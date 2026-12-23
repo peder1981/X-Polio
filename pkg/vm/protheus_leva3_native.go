@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/advpl/compiler/pkg/db"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -34,7 +35,7 @@ import (
 // Try/Catch no início (um erro capturado fora dele desfaz a transação).
 type tranEntry struct {
 	depth, tries int
-	own          bool         // abriu a transação no banco (o Begin mais externo)
+	own          bool        // abriu a transação no banco (o Begin mais externo)
 	tx           mvcTxEngine // motor em que a transação foi aberta
 }
 
@@ -582,7 +583,7 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 	n["FORMATIN"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		partes := strings.Split(getArgString(args, 0, ""), getArgString(args, 1, ","))
 		for i, p := range partes {
-			partes[i] = "'" + strings.ReplaceAll(p, "'", "''") + "'"
+			partes[i] = db.SQLString(p, v.sqlBackslash())
 		}
 		return str("(" + strings.Join(partes, ",") + ")"), nil
 	}

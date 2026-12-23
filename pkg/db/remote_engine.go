@@ -93,6 +93,9 @@ type RemoteSQLEngine struct {
 	driver       string     // origem, para Clone(); vazio = engine montado à mão
 	cfg          ConnConfig // idem
 	closeOnce    sync.Once
+	queryAreas   map[string]*areaSnap // áreas abertas sobre consulta (OpenQueryArea)
+	bsOnce       sync.Once
+	bsEscapes    bool
 }
 
 // DBName: o banco (POSTGRES, ORACLE, MSSQL), para o ChangeQuery.
@@ -101,6 +104,25 @@ func (e *RemoteSQLEngine) DBName() string {
 		return ""
 	}
 	return e.dialect.Name()
+}
+
+// BackslashEscapes diz se o servidor trata "\\" como escape em literal:
+// só o MySQL, e só quando o sql_mode da conexão não tem NO_BACKSLASH_ESCAPES
+// (as conexões do X-Polio o ligam — ver mysqlSQLMode). Lido do servidor, uma
+// vez; se a leitura falhar, assume que escapa (o lado seguro).
+func (e *RemoteSQLEngine) BackslashEscapes() bool {
+	if e.dialect == nil || e.dialect.Name() != "MYSQL" {
+		return false
+	}
+	e.bsOnce.Do(func() {
+		var mode sql.NullString
+		if err := e.tx.runner(e.db).QueryRow("SELECT @@sql_mode").Scan(&mode); err != nil {
+			e.bsEscapes = true
+			return
+		}
+		e.bsEscapes = !strings.Contains(strings.ToUpper(mode.String), "NO_BACKSLASH_ESCAPES")
+	})
+	return e.bsEscapes
 }
 
 func NewRemoteSQLEngine(sqlDB *sql.DB, dialect Dialect) *RemoteSQLEngine {
@@ -146,6 +168,13 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 	if s := e.areas.take(novo, cached); s != nil {
 		e.columns, e.records, e.current, e.isLocked = s.columns, s.records, s.current, s.locked
 		e.bof = false
+		e.recordsMutex.Unlock()
+		return nil
+	}
+	if qa := e.queryAreas[novo]; qa != nil {
+		e.columns, e.records = qa.columns, qa.records
+		e.current = e.areas.restore(novo, e.records)
+		e.isLocked, e.bof = false, false
 		e.recordsMutex.Unlock()
 		return nil
 	}
@@ -549,6 +578,19 @@ func (e *RemoteSQLEngine) QueryRows(query string, args ...any) ([]map[string]str
 	return out, err
 }
 
+// QueryRowsOrdered é o QueryRows com as colunas na ordem do SELECT (TCGenQry
+// e áreas abertas sobre consulta dependem dela).
+func (e *RemoteSQLEngine) QueryRowsOrdered(query string, args ...any) ([]string, []map[string]string, error) {
+	var cols []string
+	var out []map[string]string
+	err := e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		var err error
+		cols, out, err = queryRowsOrdered(r, e.rebind(query, len(args)), args...)
+		return err
+	})
+	return cols, out, err
+}
+
 func (e *RemoteSQLEngine) isPostgres() bool {
 	return e.dialect != nil && e.dialect.Name() == "POSTGRES"
 }
@@ -556,16 +598,27 @@ func (e *RemoteSQLEngine) isPostgres() bool {
 var errSemSIX = fmt.Errorf("SIX sem chave")
 
 func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string, error) {
+	_, out, err := queryRowsOrdered(r, query, args...)
+	return out, err
+}
+
+// queryRowsOrdered é o queryRowsMaps que também devolve os nomes das colunas
+// NA ORDEM do SELECT (o mapa por linha perde a ordem).
+func queryRowsOrdered(r sqlRunner, query string, args ...any) ([]string, []map[string]string, error) {
 	rows, err := r.Query(query, args...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
 	cols, err := rows.Columns()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	colTypes, _ := rows.ColumnTypes()
+	upperCols := make([]string, len(cols))
+	for i, c := range cols {
+		upperCols[i] = strings.ToUpper(c)
+	}
 	var out []map[string]string
 	for rows.Next() {
 		values := make([]interface{}, len(cols))
@@ -574,7 +627,7 @@ func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string,
 			ptrs[i] = &values[i]
 		}
 		if err := rows.Scan(ptrs...); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		row := make(map[string]string)
 		for i, c := range cols {
@@ -592,7 +645,7 @@ func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string,
 		}
 		out = append(out, row)
 	}
-	return out, rows.Err()
+	return upperCols, out, rows.Err()
 }
 
 // pragmaTableInfo devolve, no formato do PRAGMA table_info(X) do SQLite
@@ -628,6 +681,72 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 		})
 	}
 	return out, nil
+}
+
+// OpenQueryArea executa a consulta e registra o resultado como uma área de
+// trabalho de nome name (SelectArea(name) a abre), sem criar tabela no banco:
+// o BeginSql/TCQuery/MPSysOpenQuery do Protheus abre um cursor, e o usuário
+// do banco de produção pode nem ter permissão de CREATE TABLE.
+func (e *RemoteSQLEngine) OpenQueryArea(name, query string, args ...any) error {
+	name = strings.ToUpper(name)
+	if !identRe.MatchString(name) {
+		return fmt.Errorf("invalid table name: %q", name)
+	}
+	var snap *areaSnap
+	err := e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		rows, err := r.Query(e.rebind(query, len(args)), args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		cols, err := rows.Columns()
+		if err != nil {
+			return err
+		}
+		colTypes, ctErr := rows.ColumnTypes()
+		snap = &areaSnap{records: make([]map[string]advplrt.Value, 0)}
+		for i, c := range cols {
+			sqlType := ""
+			if ctErr == nil && i < len(colTypes) {
+				sqlType = strings.ToUpper(colTypes[i].DatabaseTypeName())
+			}
+			snap.columns = append(snap.columns, columnInfo{name: strings.ToUpper(c), sqlType: sqlType})
+		}
+		for rows.Next() {
+			values := make([]interface{}, len(cols))
+			ptrs := make([]interface{}, len(cols))
+			for i := range values {
+				ptrs[i] = &values[i]
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				return err
+			}
+			rec := make(map[string]advplrt.Value, len(cols))
+			for i := range cols {
+				rec[snap.columns[i].name] = remoteValue(values[i], snap.columns[i].sqlType)
+			}
+			snap.records = append(snap.records, rec)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return err
+	}
+	e.recordsMutex.Lock()
+	if e.queryAreas == nil {
+		e.queryAreas = map[string]*areaSnap{}
+	}
+	e.queryAreas[name] = snap
+	e.recordsMutex.Unlock()
+	return nil
+}
+
+// DropQueryArea esquece a área aberta por OpenQueryArea.
+func (e *RemoteSQLEngine) DropQueryArea(name string) {
+	name = strings.ToUpper(name)
+	e.recordsMutex.Lock()
+	delete(e.queryAreas, name)
+	e.recordsMutex.Unlock()
 }
 
 // probeTable lê nomes e tipos das colunas pela consulta vazia

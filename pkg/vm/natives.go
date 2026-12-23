@@ -31,6 +31,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/advpl/compiler/pkg/db"
 	"github.com/advpl/compiler/pkg/mvc"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 	"github.com/mattn/go-colorable"
@@ -1066,11 +1067,11 @@ func (v *VM) registerNatives() {
 		// VALTOSQL(x): literal SQL — strings entre aspas simples com '' de
 		// escape; números e lógicos saem sem aspas (como no Protheus).
 		"VALTOSQL": func(args []advplrt.Value) (advplrt.Value, error) {
-			v := advplrt.Deref(getArg(args, 0))
-			if s, ok := v.(*advplrt.StringValue); ok {
-				return advplrt.NewString("'" + strings.ReplaceAll(s.Val, "'", "''") + "'"), nil
+			arg := advplrt.Deref(getArg(args, 0))
+			if s, ok := arg.(*advplrt.StringValue); ok {
+				return advplrt.NewString(db.SQLString(s.Val, v.sqlBackslash())), nil
 			}
-			return advplrt.NewString(advplrt.ToString(v)), nil
+			return advplrt.NewString(advplrt.ToString(arg)), nil
 		},
 		"GETENV": func(args []advplrt.Value) (advplrt.Value, error) {
 			// Variável inexistente devolve "" (como no Protheus), ou o 2º

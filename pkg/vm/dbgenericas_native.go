@@ -1045,14 +1045,22 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		if !ok {
 			return advplrt.Nil, nil
 		}
-		sql := "CREATE TABLE IF NOT EXISTS " + cName +
-			" (R_E_C_N_O_ INTEGER PRIMARY KEY AUTOINCREMENT, D_E_L_E_T_ TEXT DEFAULT ' '"
-		if len(defs) > 0 {
-			sql += ", " + strings.Join(defs, ", ")
-		}
-		sql += ")"
-		if err := eng.Exec(sql); err != nil {
-			return advplrt.Nil, nil
+		if n, isNamed := eng.(interface{ DBName() string }); isNamed && n.DBName() != "" && n.DBName() != "SQLITE" {
+			// Banco remoto (Postgres, SQL Server, Oracle, MySQL): DDL em tipos
+			// portáveis (o mesmo do FWTemporaryTable), não o do SQLite.
+			if err := v.dbCreateRemote(eng, cName, aStruct, cols); err != nil {
+				return advplrt.Nil, nil
+			}
+		} else {
+			sql := "CREATE TABLE IF NOT EXISTS " + cName +
+				" (R_E_C_N_O_ INTEGER PRIMARY KEY AUTOINCREMENT, D_E_L_E_T_ TEXT DEFAULT ' '"
+			if len(defs) > 0 {
+				sql += ", " + strings.Join(defs, ", ")
+			}
+			sql += ")"
+			if err := eng.Exec(sql); err != nil {
+				return advplrt.Nil, nil
+			}
 		}
 		s := v.dbGenStateFor()
 		s.mu.Lock()

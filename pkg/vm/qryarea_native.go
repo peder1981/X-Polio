@@ -50,6 +50,23 @@ type qryPendente struct {
 	binds []any
 }
 
+// queryAreaEngine é o motor que abre a consulta como área em memória, sem
+// criar tabela (os motores remotos; o SQLite local usa a tabela XPQ_*).
+type queryAreaEngine interface {
+	OpenQueryArea(name, query string, args ...any) error
+	DropQueryArea(name string)
+}
+
+// consultaLocal: TCGenQry roda direto no motor da VM (SQLite local ou motor
+// remoto de DbConnection) em vez de passar pela conexão do dbstate.
+func (v *VM) consultaLocal() bool {
+	if _, conn := dbaccessActiveConn(); !conn {
+		return true
+	}
+	_, remoto := v.dbEngine.(queryAreaEngine)
+	return remoto
+}
+
 type sqlEngineOrdenado interface {
 	QueryRowsOrdered(query string, args ...any) ([]string, []map[string]string, error)
 }
@@ -81,7 +98,7 @@ func (v *VM) tcGenQryLocal(query string, aBinds advplrt.Value) (*advplrt.ArrayVa
 func (v *VM) registerAreaQueryNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {
 	genQry := natives["TCGENQRY"]
 	natives["TCGENQRY"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		if _, conn := dbaccessActiveConn(); !conn {
+		if v.consultaLocal() {
 			if arr, ok := v.tcGenQryLocal(getArgString(args, 2, ""), nil); ok {
 				return arr, nil
 			}
@@ -90,7 +107,7 @@ func (v *VM) registerAreaQueryNatives(natives map[string]func(args []advplrt.Val
 	}
 	genQry2 := natives["TCGENQRY2"]
 	natives["TCGENQRY2"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		if _, conn := dbaccessActiveConn(); !conn {
+		if v.consultaLocal() {
 			if arr, ok := v.tcGenQryLocal(getArgString(args, 2, ""), getArg(args, 3)); ok {
 				return arr, nil
 			}
@@ -111,14 +128,22 @@ func (v *VM) registerAreaQueryNatives(natives map[string]func(args []advplrt.Val
 			return advplrt.Nil, fmt.Errorf("DbUseArea: sem banco para a query")
 		}
 		tabela := fmt.Sprintf("XPQ_%d_%d", os.Getpid(), atomic.AddInt64(&qryTabelaSeq, 1))
-		if err := eng.Exec("CREATE TABLE "+tabela+" AS "+p.query, p.binds...); err != nil {
+		if qe, isQA := eng.(queryAreaEngine); isQA {
+			if err := qe.OpenQueryArea(tabela, p.query, p.binds...); err != nil {
+				return advplrt.Nil, fmt.Errorf("DbUseArea: query: %w", err)
+			}
+		} else if err := eng.Exec("CREATE TABLE "+tabela+" AS "+p.query, p.binds...); err != nil {
 			return advplrt.Nil, fmt.Errorf("DbUseArea: query: %w", err)
 		}
 		novos := append([]advplrt.Value{}, args...)
 		novos[2] = advplrt.NewString(tabela)
 		res, err := useArea(novos)
 		if err != nil {
-			_ = eng.Exec("DROP TABLE IF EXISTS " + tabela)
+			if qe, isQA := eng.(queryAreaEngine); isQA {
+				qe.DropQueryArea(tabela)
+			} else {
+				_ = eng.Exec("DROP TABLE IF EXISTS " + tabela)
+			}
 			return res, err
 		}
 		if v.qryTabelas == nil {
@@ -133,7 +158,9 @@ func (v *VM) registerAreaQueryNatives(natives map[string]func(args []advplrt.Val
 		alias := v.dbGenAlias()
 		if tabela, ok := v.qryTabelas[alias]; ok {
 			delete(v.qryTabelas, alias)
-			if eng, ok := v.dbEngine.(SQLEngine); ok && eng != nil {
+			if qe, ok := v.dbEngine.(queryAreaEngine); ok {
+				qe.DropQueryArea(tabela)
+			} else if eng, ok := v.dbEngine.(SQLEngine); ok && eng != nil {
 				_ = eng.Exec("DROP TABLE IF EXISTS " + tabela)
 			}
 		}

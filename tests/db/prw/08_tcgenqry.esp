@@ -1,0 +1,5 @@
+linhas=2|cols=3
+l1=7.5,zeta,000001
+area=000001|15
+area2=000002|5
+eof=.T.
