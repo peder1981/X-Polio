@@ -168,6 +168,7 @@ type VM struct {
 	jobs                  sync.WaitGroup    // jobs em background pendentes
 	outWriter             io.Writer         // espelho opcional da saída de console (modo web)
 	curDialog             *webDialog        // MSDIALOG em construção (fase 4 do renderer web)
+	a3                    *a3Estado         // leva 8 A3: GETs do READ e saída de SET ALTERNATE/PRINTER
 	l8                    *l8Estado         // comandos de tela da leva 8B (SetKey, menu, VT)
 	poApp                 *poAppState       // PoApp corrente (componentes PO-UI, poui*.go)
 	globals               []advplrt.Value   // locais do frame principal (Run): globais do arquivo

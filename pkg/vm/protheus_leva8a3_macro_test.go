@@ -54,3 +54,21 @@ Return
 		t.Fatalf("obtido %q", saida)
 	}
 }
+
+// DbSeek(k) sem sucesso deixa a área em EOF (Found() .F.), com ou sem índice
+// conhecido, como o comando SEEK.
+func TestLeva8a3DbSeekMissEOF(t *testing.T) {
+	rodaMotores(t, `
+User Function T()
+    Prep()
+    DbGoTo(2)
+    ConOut(cValToChar(DbSeek("ZZZ")) + cValToChar(Eof()) + cValToChar(Found()))
+    DbGoTo(2)
+    INDEX ON ZA_COD TO tmpidx
+    DbGoTo(2)
+    ConOut(cValToChar(DbSeek("Q")) + cValToChar(Eof()))
+    ConOut(cValToChar(DbSeek("C")) + ZZA->ZA_COD + cValToChar(Eof()))
+    ConOut(cValToChar(ZZA->(DbSeek("X"))) + cValToChar(ZZA->(Eof())))
+Return
+`+l8aPrep, ".F..T..F.\n.F..T.\n.T.C.F.\n.F..T.")
+}

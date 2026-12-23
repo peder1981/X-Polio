@@ -127,6 +127,9 @@ func (p *Parser) parseEscopoTodo() (*escopoDB, error) {
 // nomeOuExpr: o argumento "<(x)>" do std.ch — nome solto vira texto, texto
 // entre aspas, parênteses ou macro valem como expressão.
 func (p *Parser) nomeOuExpr() (ast.Expression, error) {
+	if e, ok := p.macroComoTexto(); ok {
+		return e, nil
+	}
 	t := p.peek()
 	if (t.Type == lexer.TOKEN_IDENT || t.Type == lexer.TOKEN_KEYWORD) && p.peek().Line == p.tokens[p.pos-1].Line {
 		n := p.peekAt(1)

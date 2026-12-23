@@ -2635,6 +2635,9 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 		}
 		args = append(args, target)
 	}
+	if toTok := p.peek(); p.isKeyword(toTok, "TO") && setComArquivo(nameTok) {
+		return p.parseSetArquivo(tok, nameTok)
+	}
 	if toTok := p.peek(); p.isKeyword(toTok, "TO") {
 		p.advance()
 		// `SET COLOR TO W+/R` / `N/W,,,,`: especificação de cor do Clipper
