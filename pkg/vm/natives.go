@@ -21,6 +21,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"math"
 	"math/rand"
 	"os"
@@ -46,7 +47,16 @@ import (
 // ENABLE_VIRTUAL_TERMINAL_PROCESSING imprimiria os escapes literalmente em
 // vez de aplicá-los. É o que garante 100% de paridade visual entre Linux,
 // Windows e macOS para os mesmos bytes de saída.
-var stdoutW = colorable.NewColorableStdout()
+var stdoutW io.Writer = colorable.NewColorableStdout()
+
+// SetConsoleStdout troca o destino do console (ConOut e afins) e devolve o
+// anterior. O advplc debug usa: lá o stdout é o transporte DAP, e a saída do
+// programa vai como evento "output" (SetOutputWriter).
+func SetConsoleStdout(w io.Writer) io.Writer {
+	antes := stdoutW
+	stdoutW = w
+	return antes
+}
 
 func (v *VM) registerNatives() {
 	natives := map[string]func(args []advplrt.Value) (advplrt.Value, error){

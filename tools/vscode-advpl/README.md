@@ -47,7 +47,7 @@ this extension → `PATH`.
 | Shortcut | Command | Runs |
 |----------|---------|------|
 | `Ctrl+F9` | X-Polio: Build standalone executable | `advplc build <file> -o <file-without-ext> --gui` |
-| `F9` / `F5` | X-Polio: Run current file | `advplc run <file>` |
+| `F9` | X-Polio: Run current file | `advplc run <file>` |
 | `Ctrl+Shift+F9` | X-Polio: Compile current file (bytecode) | `advplc compile <file>` |
 | `Ctrl+Alt+F9` | X-Polio: Serve current file (web / X-Polio) | `advplc serve <file> --debug-port <port>` |
 
@@ -55,7 +55,7 @@ Note: `Ctrl+F9` passes `--gui` by default (`advpl.buildGui` setting) so the buil
 
 Note: `F9` also collides with VS Code's built-in "Toggle Breakpoint" (`when: editorTextFocus`) — our binding took priority in testing, but if you ever see it toggle a breakpoint instead of running, that's the conflict surfacing; rebind one of them from **Preferences → Keyboard Shortcuts**.
 
-Note: `F5` normally starts debugging (VS Code's built-in default). In a `.prw`/`.prg`/`.tlpp` file, our binding takes priority and runs instead — to debug, use the Command Palette (`Debug: Start Debugging`) or the Run/Debug panel.
+Note: `F5` keeps VS Code's default — start debugging, and continue while a debug session is paused (see Debugging below). It is not bound to Run: until 6.6.1 it was, and pressing `F5` to continue at a breakpoint ran the file again.
 
 `X-Polio: Check current file` (syntax check, `advplc check`) is available via
 the Command Palette without a default keybinding. All shortcuts are

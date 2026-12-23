@@ -2,6 +2,80 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.6.2] — 2026-12-23
+
+Correções a partir da validação da 6.6.1 (deploy no RPO de um ambiente de
+compilação Protheus e bateria de testes de outro agente).
+
+### Correções
+- **`-D` / `--define`**: o símbolo definido na linha de comando era gravado
+  numa cópia do mapa de definições e se perdia; `#ifdef DEBUG` com
+  `-D DEBUG=1` caía no ramo errado. Vale para `run`, `check`, `compile`,
+  `serve`, `build` e `deploy`.
+- **`advplc check`**:
+  - `Local nX :=` (ou `nX :=`) seguido de comando (`Return`, `EndIf`...) ou
+    do fim do arquivo é erro `C2003 Syntax Error`, como no Protheus
+    (medido). Valor na linha de baixo sem `;` no fim da anterior
+    (`aX :=` e `{...}` na linha seguinte) o Protheus também recusa, mas há
+    programa X-Polio rodando assim: fica aceito, com aviso C2003. A
+    continuação com `;` segue aceita sem aviso.
+  - `#include` de header que não existe e não é um dos headers padrão
+    embutidos (TOTVS e Harbour) gera aviso com o código do Protheus
+    (`Error C2090 File not found`). Até aqui sumia em silêncio. É aviso, não
+    erro, pela mesma regra do include de fonte inexistente (4.8.1): o
+    X-Polio não tem o pacote de includes do ambiente.
+  - String sem fechar (`cX := "abc`) continua aceita: o Protheus também
+    compila (medido).
+- **`advplc deploy`**:
+  - O compilador do Protheus sai com código 0 mesmo recusando o fonte
+    (`Error C2090`). O deploy agora lê a saída e, com código 0 e linha de
+    erro (`Error C9999`, `C9999 Syntax Error`, `compilation failed`,
+    `Errors(n)`), sai com 1. A chave `erro` do perfil troca a expressão.
+  - Nova marca `{includes}`: as pastas do `-I` e a de cada fonte
+    (absolutas, separadas por `;`) chegam ao roteiro do compilador externo. Antes o `-I` valia só para
+    o check, e o compilador externo recusava o include que o check aceitara.
+    Com `-I` e sem `{includes}` no perfil, o deploy avisa.
+- **`advplc debug`**: a saída do programa (`ConOut` e afins) ia direto ao
+  stdout, que é o canal das mensagens DAP, e quebrava a sessão no primeiro
+  `ConOut`. Agora chega ao editor só como evento `output`.
+- **`RpcConnect` com servidor TLS** (`advplc rpc --tls-cert`): o cliente
+  falava HTTP e devolvia `Nil`. Agora percebe o servidor HTTPS e passa a
+  usá-lo; certificado próprio é aceito com `ADVPP_RPC_CA` (arquivo PEM).
+- **`FWGridProcess`**: o `bProcess` e o bloco de `SetAfterExecute` rodavam
+  numa VM à parte e não enxergavam as `Private` da rotina; no padrão do
+  TDN (`Private oGrid` usado dentro do `bProcess`), o `oGrid` chegava `Nil`
+  e a rotina abortava sem terminar. Agora rodam na thread da rotina, como no
+  Protheus. As threads do grid (`CallExecute`) continuam isoladas.
+- **Variáveis globais**:
+  - `GetGlbVars(cNome, @xVar)` não gravava nada na variável (limitação
+    antiga). Agora grava uma cópia do que o `PutGlbVars` guardou e devolve
+    `.T.` (`.F.` se não existe), como no Protheus (medido). O `PutGlbVars`
+    também guarda cópia.
+  - Novas `MemGlbSize()` (bytes ocupados, aproximado) e
+    `TimeGlbValue(cNome)` (-1 se não existe, medido; existindo, ver
+    `docs/LIMITACOES.md`).
+- **`advplc build`**: o executável usa Fyne, que exige CGO e um compilador
+  C. Sem ele, o build falhava com erro genérico do Go; agora para antes e
+  diz o que instalar (gcc, MinGW-w64 no Windows, Xcode Command Line Tools no
+  macOS) ou que `CGO_ENABLED=0` está no ambiente.
+- **Extensão do VS Code**: `F5` não roda mais o arquivo. Ele estava preso ao
+  Run e, numa sessão de debug parada num breakpoint, rodava o arquivo de
+  novo em vez de continuar. Agora `F9` roda e `F5` é o do VS Code (iniciar
+  ou continuar o debug), como o README da extensão já descrevia.
+- **Testes**: os testes que sobem servidor (REST, MCP, menu web) deixavam o
+  processo órfão quando o `go test` era morto (timeout, Ctrl+C): um servidor
+  REST ficou 23 horas no ar. No Linux o filho agora morre junto com o teste;
+  em todo sistema ele é derrubado e esperado no fim do teste.
+
+### Conferido e sem mudança
+- `CallProc(...)` como função solta: o Protheus dá o mesmo erro do X-Polio
+  (`cannot find function CALLPROC in AppMap`, medido). Só existe como
+  método do objeto de `RpcConnect`.
+- `tGrpc`: segue o TDN, que define um conjunto fixo de mensagens
+  (`ClientSetup`, `TenantSetup`, `TenantUndo`, `SendMessage`,
+  `WaitForMessages`, `AckMessage`). Não há método `Ping`, e o `MsgContent`
+  só muda em `WaitForMessages`.
+
 ## [6.6.1] — 2026-12-23
 
 ### Avisos

@@ -3,6 +3,8 @@ package vm
 import (
 	"bytes"
 	"crypto/subtle"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,7 +26,8 @@ import (
 // Endereço: ADVPP_RPC_MAP="host:porta=urlBase[;host:porta=urlBase]" liga o
 // par do RpcConnect à URL (ex. o REST do Protheus); sem entrada, a URL é
 // http://host:porta (o `advplc rpc` ouvindo nessa porta). Usuário e senha
-// em ADVPP_RPC_USER / ADVPP_RPC_PASS.
+// em ADVPP_RPC_USER / ADVPP_RPC_PASS. Servidor com TLS (--tls-cert) é
+// percebido sozinho; certificado próprio precisa de ADVPP_RPC_CA (PEM).
 //
 // Comportamento medido no Protheus (AppServer 20.3.2.14): retorno TRPC;
 // CallProc/CallProcEx devolvem o retorno remoto (objeto e bloco viram Nil);
@@ -49,6 +52,43 @@ func l6RpcURL(host string, porta int) string {
 		}
 	}
 	return "http://" + strings.TrimSpace(host) + ":" + strconv.Itoa(porta)
+}
+
+// l6RpcClient: cliente HTTP do RPC; ADVPP_RPC_CA (arquivo PEM) soma
+// certificados confiáveis aos do sistema (servidor com certificado próprio).
+func l6RpcClient(timeout time.Duration) *http.Client {
+	cli := &http.Client{Timeout: timeout}
+	if ca := os.Getenv("ADVPP_RPC_CA"); ca != "" {
+		pool, err := x509.SystemCertPool()
+		if err != nil || pool == nil {
+			pool = x509.NewCertPool()
+		}
+		if b, err := os.ReadFile(ca); err == nil && pool.AppendCertsFromPEM(b) {
+			cli.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}
+		}
+	}
+	return cli
+}
+
+// ping manda uma chamada vazia (prova que o servidor está no ar).
+func (r *l6Rpc) ping() (*http.Response, []byte, error) {
+	hr, err := http.NewRequest(http.MethodPost, r.url+"/xpolio/chamada", strings.NewReader(`{"funcao":"","args":[]}`))
+	if err != nil {
+		return nil, nil, err
+	}
+	hr.Header.Set("Content-Type", "application/json")
+	if u := os.Getenv("ADVPP_RPC_USER"); u != "" {
+		hr.SetBasicAuth(u, os.Getenv("ADVPP_RPC_PASS"))
+	}
+	ping := *r.cli
+	ping.Timeout = 15 * time.Second
+	resp, err := ping.Do(hr)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return resp, raw, nil
 }
 
 // chama manda uma chamada; ok=false quando a conexão não respondeu ou a
@@ -120,22 +160,20 @@ func (v *VM) registerLeva6Rpc(n map[string]nativeFn) {
 			url: l6RpcURL(host, porta),
 			emp: strings.TrimSpace(advplrt.ToString(getArg(args, 3))),
 			fil: strings.TrimSpace(advplrt.ToString(getArg(args, 4))),
-			cli: &http.Client{Timeout: 120 * time.Second},
+			cli: l6RpcClient(120 * time.Second),
 		}
 		// Conexão = o servidor responde ao endpoint (nome vazio é recusado
 		// por ele, mas a resposta prova que está no ar).
-		hr, _ := http.NewRequest(http.MethodPost, r.url+"/xpolio/chamada", strings.NewReader(`{"funcao":"","args":[]}`))
-		hr.Header.Set("Content-Type", "application/json")
-		if u := os.Getenv("ADVPP_RPC_USER"); u != "" {
-			hr.SetBasicAuth(u, os.Getenv("ADVPP_RPC_PASS"))
+		resp, raw, err := r.ping()
+		if err == nil && resp.StatusCode == http.StatusBadRequest && strings.HasPrefix(r.url, "http://") &&
+			strings.Contains(string(raw), "HTTPS server") {
+			// `advplc rpc --tls-cert`: o servidor só fala HTTPS
+			r.url = "https://" + strings.TrimPrefix(r.url, "http://")
+			resp, raw, err = r.ping()
 		}
-		ping := &http.Client{Timeout: 15 * time.Second}
-		resp, err := ping.Do(hr)
 		if err != nil {
 			return advplrt.Nil, nil
 		}
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		resp.Body.Close()
 		var js map[string]any
 		if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &js) != nil {
 			return advplrt.Nil, nil

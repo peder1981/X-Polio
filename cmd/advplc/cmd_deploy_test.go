@@ -22,6 +22,7 @@ func TestMain(m *testing.M) {
 			conteudo, _ = os.ReadFile(args[len(args)-1])
 		}
 		_ = os.WriteFile(saida, append([]byte(strings.Join(args, "|")+"\n"), conteudo...), 0o600)
+		os.Stdout.WriteString(os.Getenv("XPOLIO_DEPLOY_MSG"))
 		rc, _ := strconv.Atoi(os.Getenv("XPOLIO_DEPLOY_RC"))
 		os.Exit(rc)
 	}
@@ -109,5 +110,40 @@ func TestDeployRepassaCodigoDeSaida(t *testing.T) {
 	rc, err := cmdDeploy([]string{prw, "--perfil", perfil}, &out, &out)
 	if rc != 3 || err != nil {
 		t.Fatalf("rc=%d err=%v", rc, err)
+	}
+}
+
+// O compilador do Protheus sai com 0 mesmo com Error C2090; a mensagem manda.
+func TestDeployErroNaSaidaComCodigoZero(t *testing.T) {
+	perfil, prw, _ := preparaDeploy(t, "program={fontes}\n", fonteOK)
+	t.Setenv("XPOLIO_DEPLOY_MSG", "APPRE0.PRW(1) Error C2090  File not found xpdpl.ch\n")
+	var out bytes.Buffer
+	rc, err := cmdDeploy([]string{prw, "--perfil", perfil}, &out, &out)
+	if rc != 1 || err == nil || !strings.Contains(out.String(), "C2090") {
+		t.Fatalf("rc=%d err=%v out=%s", rc, err, out.String())
+	}
+}
+
+// Saída de sucesso com código 0 continua 0.
+func TestDeploySucessoSemErroNaSaida(t *testing.T) {
+	perfil, prw, _ := preparaDeploy(t, "program={fontes}\n", fonteOK)
+	t.Setenv("XPOLIO_DEPLOY_MSG", "[LOG] [SUCCESS] Source soma.prw compiled successfully.\n[LOG] All files compiled successfully.\n")
+	var out bytes.Buffer
+	if rc, err := cmdDeploy([]string{prw, "--perfil", perfil}, &out, &out); rc != 0 || err != nil {
+		t.Fatalf("rc=%d err=%v out=%s", rc, err, out.String())
+	}
+}
+
+// {includes}: as pastas do -I (absolutas) chegam ao compilador externo.
+func TestDeployIncludesNoRoteiro(t *testing.T) {
+	perfil, prw, saida := preparaDeploy(t, "includes={includes};/fixo\n", fonteOK)
+	inc := t.TempDir()
+	var out bytes.Buffer
+	if rc, err := cmdDeploy([]string{prw, "--perfil", perfil, "-I", inc}, &out, &out); rc != 0 || err != nil {
+		t.Fatalf("rc=%d err=%v out=%s", rc, err, out.String())
+	}
+	got, _ := os.ReadFile(saida)
+	if !strings.Contains(string(got), "includes="+inc+";"+filepath.Dir(prw)+";/fixo") {
+		t.Fatalf("roteiro sem as pastas do -I: %q", got)
 	}
 }

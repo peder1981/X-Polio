@@ -101,6 +101,7 @@ func TestBuildStandaloneSmoke(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	run := exec.CommandContext(ctx, outPath)
+	morreComOPai(run)
 	out, err := run.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {
 		t.Fatal("o executável standalone não saiu sozinho em 15s (deveria terminar sem interação, é um programa 100% console)")

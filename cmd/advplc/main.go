@@ -505,7 +505,7 @@ func parseFonteComAvisos(sourceFile string, includes []string, opts *Options) (*
 	// Preprocess
 	pp := preprocessor.NewPreprocessor(includes)
 	for k, v := range opts.defines {
-		pp.GetDefines()[k] = v
+		pp.Define(k, v)
 	}
 	processed, err := pp.Process(sourceStr, sourceFile)
 	if err != nil {
@@ -996,6 +996,7 @@ func runDebugAdapter(opts *Options) error {
 	if devNull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0); err == nil {
 		os.Stdout = devNull
 	}
+	vm.SetConsoleStdout(io.Discard) // ConOut guarda o stdout do init; tira do transporte também
 
 	conn := dap.NewConn(os.Stdin, realStdout)
 	srv := dap.NewServer(conn,

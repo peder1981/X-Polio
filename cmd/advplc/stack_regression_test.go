@@ -58,6 +58,7 @@ func TestStackLeakRegression(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	run := exec.CommandContext(ctx, binPath, "run", "tests/stack_regression_test.prw")
+	morreComOPai(run)
 	run.Dir = repoRoot
 	out, err := run.CombinedOutput()
 	if ctx.Err() == context.DeadlineExceeded {

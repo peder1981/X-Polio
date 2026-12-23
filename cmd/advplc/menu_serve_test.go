@@ -65,10 +65,7 @@ func TestMenuServeFixture(t *testing.T) {
 	cmd.Dir = repoRoot
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	defer cmd.Process.Kill()
+	iniciaFilho(t, cmd)
 
 	client := &http.Client{Timeout: 3 * time.Second}
 	if !waitForServer(client, baseURL+"/", 10*time.Second) {

@@ -79,3 +79,19 @@ func mustRead(t *testing.T, p string) []byte {
 	}
 	return b
 }
+
+// Header que não é dos padrões embutidos e não existe: aviso, porque o
+// compilador do Protheus recusa (Error C2090 File not found).
+func TestIncludeHeaderInexistente(t *testing.T) {
+	d := t.TempDir()
+	raiz := filepath.Join(d, "t.prw")
+	escreve(t, raiz, "#include \"TOTVS.CH\"\n#include \"tlpp-core.th\"\n#include \"xpdpl.ch\"\nUser Function T()\nReturn\n")
+	p := NewPreprocessor(nil)
+	if _, err := p.Process(string(mustRead(t, raiz)), raiz); err != nil {
+		t.Fatalf("nao devia falhar: %v", err)
+	}
+	av := p.Avisos()
+	if len(av) != 1 || av[0].Linha != 3 || !strings.Contains(av[0].Mensagem, "xpdpl.ch") || !strings.Contains(av[0].Mensagem, "C2090") {
+		t.Fatalf("esperava 1 aviso C2090 na linha 3 sobre xpdpl.ch, veio: %+v", av)
+	}
+}

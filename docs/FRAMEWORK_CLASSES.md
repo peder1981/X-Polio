@@ -47,7 +47,8 @@ estado no campo `Native` do `ObjectValue`.
 - `CallExecute(p0..p9)` — despacha a função `cGrid` para o pool; cada
   execução roda em VM isolada com conexão SQLite própria; retorna `.F.`
   se `StopExecute()` foi chamado; aplica backpressure quando o pool enche
-- `Activate()` / `Execute()` — avalia `bProcess` e espera as threads
+- `Activate()` / `Execute()` — avalia `bProcess` na thread da rotina (vê as
+  `Private` dela, como o `oGrid`) e espera as threads
 - `StopExecute()`, `IsFinished()`, `SetAbort(l)`, `SetAfterExecute(b)`
 - `SetMeters(n)`, `SetMaxMeter(nMax,nMeter,cMsg)`, `SetIncMeter(nMeter,cMsg)` — contadores de progresso (sem UI)
 - `SaveLog(cMsg)` / `GetLastLog()` — log em memória (eco no console com `lSaveLog=.T.`)

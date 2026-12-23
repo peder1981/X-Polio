@@ -19,6 +19,7 @@ package compiler
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -168,4 +169,36 @@ func ambienteDeBuild() []string {
 	bin := filepath.Dir(gcc)
 	env = defineEnv(env, "PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return env
+}
+
+// checaCompiladorC: o executável standalone usa Fyne, que exige CGO e um
+// compilador C. Sem ele o go build falha com mensagem obscura; aqui falha
+// antes e diz o que instalar.
+func checaCompiladorC(env []string) error {
+	val := func(k string) string {
+		v := ""
+		for _, e := range env {
+			if nome, x, ok := strings.Cut(e, "="); ok && nome == k {
+				v = x
+			}
+		}
+		return strings.TrimSpace(v)
+	}
+	if val("CGO_ENABLED") == "0" {
+		return fmt.Errorf("advplc build precisa de CGO (a janela Fyne usa código C): CGO_ENABLED=0 no ambiente")
+	}
+	cc := val("CC")
+	if cc == "" {
+		cc = "gcc"
+		if targetGOOS() == "darwin" {
+			cc = "clang"
+		}
+	}
+	if f := strings.Fields(cc); len(f) > 0 {
+		cc = f[0]
+	}
+	if _, err := exec.LookPath(cc); err != nil {
+		return fmt.Errorf("advplc build precisa de um compilador C (%s não encontrado): instale gcc (Linux; no Windows, MinGW-w64) ou o Xcode Command Line Tools (macOS), ou aponte a variável CC para ele", cc)
+	}
+	return nil
 }

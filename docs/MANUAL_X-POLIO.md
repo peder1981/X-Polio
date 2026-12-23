@@ -157,6 +157,9 @@ advplc build programa.prw -o programa
 
 Embute bytecode e runtime num executável independente (requer Go instalado,
 ou a variável `ADVPP_SRC` apontando para um checkout deste repositório).
+Requer também um compilador C, porque a janela Fyne usa CGO: gcc no Linux,
+MinGW-w64 no Windows, Xcode Command Line Tools no macOS (ou a variável `CC`
+apontando para ele). Sem ele, o `build` para antes e diz o que falta.
 
 O binário resultante detecta sozinho se deve rodar em console ou abrir uma
 janela **Fyne** (GUI desktop nativa, não é X-Polio/web): varre o bytecode em
@@ -301,13 +304,23 @@ modelo     = roteiro.ini   ; opcional, relativo ao perfil
 | Marca | Vira |
 |-------|------|
 | `{fontes}` | caminhos absolutos dos fontes, separados por vírgula |
+| `{includes}` | pastas do `-I` e a de cada fonte, absolutas, separadas por `;` (ex.: `includes={includes};C:\totvs\includes` no modelo) |
 | `{env:NOME}` | valor da variável de ambiente `NOME`; ausente = erro, nada é chamado |
 | `{roteiro}` | (só em `argumentos`) arquivo temporário gerado do `modelo` |
 
 O roteiro é gravado em CP1252, com permissão só do dono, e apagado no fim; por
 isso senhas devem vir de `{env:...}`, nunca escritas no modelo. O código de
 saída do `advplc deploy` é o do compilador externo; com o `check` falhando,
-sai com 1 sem chamar nada.
+sai com 1 sem chamar nada. O compilador do Protheus sai com 0 mesmo
+recusando o fonte (`Error C2090 File not found`): por isso, se a saída tiver
+linha de erro (`Error C9999`, `C9999 Syntax Error`, `compilation failed`,
+`Errors(n)`), o deploy sai com 1. A chave `erro = <expressão regular>` do
+perfil troca essa regra.
+
+O `-I` vale para o `check` do X-Polio; o compilador externo só usa as mesmas
+pastas se o perfil ou o modelo tiver `{includes}` (sem a marca, o deploy
+avisa). Sem isso, um include que só existe na pasta do `-I` passa no check e
+é recusado pelo compilador do ERP.
 
 ### Criptografia PQ/T (`advplc crypto`)
 
@@ -983,7 +996,12 @@ Cada job roda em uma VM isolada (memória própria, como um work process
 do servidor de aplicação) com sua própria conexão ao banco SQLite compartilhado.
 As variáveis globais (`PutGlbValue`/`GetGlbValue`, `PutGlbVars`/`GetGlbVars`,
 `VarSetUID` e família) são compartilhadas entre o processo, os jobs e as
-requisições REST — é por elas que threads trocam dados.
+requisições REST — é por elas que threads trocam dados. `GetGlbVars(cNome,
+@xVar)` grava na variável uma cópia do que o `PutGlbVars` guardou (alterar a
+cópia não muda a global) e devolve `.F.` se o nome não existe.
+`ClearGlbValue` aceita curinga (`"T_*"`) e devolve quantas apagou;
+`MemGlbSize()` dá os bytes ocupados; `TimeGlbValue(cNome)` dá -1 se o nome
+não existe.
 Jobs assíncronos pendentes são aguardados antes de o processo encerrar,
 exceto quando a função principal termina com erro: aí o processo sai na hora
 com código ≠ 0 (um job infinito não o prende vivo).
@@ -1005,6 +1023,10 @@ If oGrid:IsFinished()
     ConOut("ok")
 EndIf
 ```
+
+O `bProcess` (rotina principal) e o bloco do `SetAfterExecute` rodam na
+thread da rotina e enxergam as `Private` dela (o `oGrid` do padrão do TDN);
+só as execuções de `CallExecute` vão para threads isoladas.
 
 Métodos suportados: `New`, `Activate`, `Execute`, `DeActivate`,
 `SetThreadGrid`, `SetMaxThreadGrid`, `CallExecute`, `StopExecute`,
@@ -1206,56 +1228,39 @@ completo em `docs/_archive/tdn-known-limitations.md`.
 
 ## Integração com IDE
 
-### Compilação via IDE
+### VS Code (extensão X-Polio Compiler)
 
-O X-Polio IDE integra o AdvPlc automaticamente:
+Com um `.prw`, `.prg` ou `.tlpp` aberto:
 
-1. Abra o arquivo no editor
-2. Pressione **F5** para compilar
-3. O resultado aparece no terminal
-4. Erros são destacados no editor
+| Atalho | Faz |
+|--------|-----|
+| `F9` | roda o arquivo (`advplc run`) |
+| `F5` | inicia o debug (breakpoints, passo a passo, variáveis); com o programa parado, continua |
+| `Ctrl+Shift+F9` | compila para bytecode (`advplc compile`) |
+| `Ctrl+F9` | gera o executável standalone (`advplc build --gui`) |
+| `Ctrl+Alt+F9` | serve no navegador (`advplc serve`) |
 
-### Configuração do Compilador
+`X-Polio: Check current file` (`advplc check`) fica na paleta de comandos.
+O arquivo é salvo antes de cada comando. Detalhes no README da extensão
+(`tools/vscode-advpl/README.md`).
 
-Configure o compilador no IDE:
+### X-Polio IDE (`advpp-ide`)
 
-1. Menu **Ferramentas** → **Configurações** → **Compilação**
-2. Configure:
-   - Caminho do compilador
-   - Flags de compilação
-   - Diretórios de include
-   - Nível de otimização
+Menu **Build**: Compile, Run, Compile and Run e Build standalone executable.
+O resultado aparece no painel de saída da IDE.
 
 ## Projetos
 
-### Arquivo de Projeto
-
-Crie um arquivo `advpl-project.json`:
-
-```json
-{
-  "name": "Meu Projeto",
-  "version": "1.0.0",
-  "target": "tlpp",
-  "optimization": 2,
-  "includes": [
-    "./include"
-  ],
-  "defines": [
-    "DEBUG"
-  ],
-  "sources": [
-    "./src"
-  ],
-  "output": "./build"
-}
-```
-
-### Compilar Projeto
+Não há arquivo de projeto. Um projeto é uma pasta de fontes:
 
 ```bash
-advplc -p advpl-project.json
+advplc serve ./fontes                 # todos os .prw/.prx/.tlpp/.aph da pasta, como um repositório
+advplc check ./fontes/*.prw -I ./include -D DEBUG=1
+advplc rpc ./fontes --allow U_MINHAFUNC
 ```
+
+`-I` acrescenta pastas de include (a pasta do fonte sempre entra) e `-D`
+define símbolos do pré-processador.
 
 ## Boas Práticas
 
@@ -1273,10 +1278,9 @@ projeto/
 ├── src/              # Arquivos fonte
 │   ├── main.prw
 │   └── functions.prw
-├── include/          # Arquivos de cabeçalho
+├── include/          # Arquivos de cabeçalho (passe com -I include)
 │   └── myheader.ch
-├── build/            # Arquivos compilados
-└── advpl-project.json
+└── build/            # Bytecode e executáveis gerados
 ```
 
 ### Comentários
@@ -1379,7 +1383,6 @@ advplc -v arquivo.prw
 
 ### Otimizações de Performance
 
-- Use `-O2` para melhor equilíbrio
 - Compile apenas arquivos modificados
 - Use include paths corretos
 - Evite includes desnecessários
@@ -1457,23 +1460,24 @@ return
 ### Comandos Rápidos
 
 ```bash
-# Compilar arquivo
-advplc arquivo.prw
+# Verificar a sintaxe (vários arquivos)
+advplc check a.prw b.prw
 
-# Compilar com saída específica
-advplc -o output.bytecode arquivo.prw
+# Compilar e executar
+advplc run arquivo.prw
 
-# Compilar diretório
-advplc -d ./src
+# Compilar para bytecode e executar o bytecode
+advplc compile arquivo.prw -o arquivo.bytecode
+advplc exec arquivo.bytecode
 
-# Compilar com otimização
-advplc -O2 arquivo.prw
+# Pasta inteira como um projeto, no navegador
+advplc serve ./src
 
-# Compilar com debug
-advplc -g arquivo.prw
+# Executável standalone
+advplc build arquivo.prw -o arquivo
 
-# Compilar projeto
-advplc -p advpl-project.json
+# Include e define
+advplc run arquivo.prw -I ./include -D DEBUG=1
 
 # Mostrar versão
 advplc --version
