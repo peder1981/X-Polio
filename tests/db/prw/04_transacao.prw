@@ -1,4 +1,4 @@
-// Transação: confirma, desfaz com DisarmTransaction e erro dentro dela.
+// Transacao: confirma, desfaz com DisarmTransaction e erro dentro dela.
 User Function T()
     If !XpConecta()
         Return
@@ -15,7 +15,7 @@ User Function T()
     ConOut("rollback=" + Cnt() + "|" + Nome("000001"))
     Begin Transaction
         TCSqlExec("INSERT INTO ZB1 (ZB1_FILIAL, ZB1_COD, ZB1_NOME, ZB1_VAL, D_E_L_E_T_, R_E_C_N_O_, R_E_C_D_E_L_) VALUES ('  ', '000003', 'a', 3, ' ', 3, 0)")
-        // chave duplicada de R_E_C_N_O_: o banco recusa e a transação é desfeita
+        // chave duplicada de R_E_C_N_O_: o banco recusa e a transacao e desfeita
         If TCSqlExec("INSERT INTO ZB1 (ZB1_FILIAL, ZB1_COD, ZB1_NOME, ZB1_VAL, D_E_L_E_T_, R_E_C_N_O_, R_E_C_D_E_L_) VALUES ('  ', '000004', 'dup', 4, ' ', 3, 0)") < 0
             DisarmTransaction()
         EndIf

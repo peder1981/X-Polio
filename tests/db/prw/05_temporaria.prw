@@ -1,4 +1,4 @@
-// FWTemporaryTable: criação, índice, gravação, navegação e remoção.
+// FWTemporaryTable: criacao, indice, gravacao, navegacao e remocao.
 User Function T()
     Local oTmp, cS := "", cReal
     If !XpConecta()

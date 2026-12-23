@@ -1,4 +1,4 @@
-// Área de trabalho: append, edição, navegação, DbSeek, filtro, exclusão.
+// Area de trabalho: append, edicao, navegacao, DbSeek, filtro, exclusao.
 User Function T()
     Local i, cS := ""
     If !XpConecta()

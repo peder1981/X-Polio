@@ -1,4 +1,4 @@
-// BeginSql/EndSql, TCQuery e MPSysOpenQuery com parâmetros e texto com aspas.
+// BeginSql/EndSql, TCQuery e MPSysOpenQuery com parametros e texto com aspas.
 User Function T()
     Local cCod := "000002", nMin := 2, cS := ""
     Local cTxt := "O'Brien \ x"

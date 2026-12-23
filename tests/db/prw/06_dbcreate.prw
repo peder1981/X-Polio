@@ -1,4 +1,4 @@
-// DbCreate: cria a tabela, grava, lê e confere a estrutura.
+// DbCreate: cria a tabela, grava, le e confere a estrutura.
 User Function T()
     Local aEst := {{"CR_COD", "C", 6, 0}, {"CR_VAL", "N", 10, 2}, {"CR_QTD", "N", 5, 0}}
     Local aS, i, cS := ""

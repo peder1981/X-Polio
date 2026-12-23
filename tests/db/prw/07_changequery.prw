@@ -1,4 +1,4 @@
-// ChangeQuery: o T-SQL do fonte é traduzido para o banco conectado e executa.
+// ChangeQuery: o T-SQL do fonte e traduzido para o banco conectado e executa.
 User Function T()
     Local cQ, aR
     If !XpConecta()

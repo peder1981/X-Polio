@@ -1,5 +1,5 @@
-// TCGenQry/MPSysOpenQuery: colunas na ordem do SELECT (não a alfabética) e
-// área aberta sobre a consulta, com campo numérico, texto e data.
+// TCGenQry/MPSysOpenQuery: colunas na ordem do SELECT (nao a alfabetica) e
+// area aberta sobre a consulta, com campo numerico, texto e data.
 User Function T()
     Local aR, cAl
     If !XpConecta()
