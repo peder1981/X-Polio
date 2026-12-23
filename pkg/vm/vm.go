@@ -194,6 +194,7 @@ type VM struct {
 	leva4                 *leva4State       // estado das funções da leva 4 (PswSeek...)
 	leva5Impr             *imprEstado       // impressão MSCB/OLE da leva 5
 	nomes10               map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
+	lastQuery             *l10eLast         // última consulta de BeginSql (GetLastQuery, leva 10)
 	errorBlock            advplrt.Value     // ErrorBlock() desta VM (cada sessão tem o seu)
 	emErrorBlock          bool
 	l6cache               *l6Cache                      // cache do dicionário (SX2/SM0/SX3) de xFilial e afins; ver protheus_leva6_cache.go
@@ -1205,6 +1206,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if a == nil {
 				v.push(advplrt.Nil)
 				break
+			}
+			if advplrt.IsNil(idx) {
+				// Medido no Protheus: subscrito NIL (inclusive o vazio de a[][2]).
+				return &advplrt.ErrorValue{Description: "type mismatch in array subscriptor - expected N->U", GenCode: 33, Severity: "ERROR", ClassName: "ErrorClass"}
 			}
 			i := int(advplrt.ToFloat(idx))
 			// Bounds checking: arrays are 1-based in AdvPL

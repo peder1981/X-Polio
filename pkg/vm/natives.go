@@ -229,7 +229,14 @@ func (v *VM) registerNatives() {
 			s := advplrt.ToString(getArg(args, 0))
 			start := int(advplrt.ToFloat(getArg(args, 1)))
 
-			// Bounds checking: clamp negative start to 1 (AdvPL behavior)
+			// Medido no Protheus: início negativo conta do fim (SubStr("abcdef",-2,2)
+			// = "ef"); antes do começo da string, vazio; 0 vale 1.
+			if start < 0 {
+				start = len(s) + start + 1
+				if start < 1 {
+					return advplrt.NewString(""), nil
+				}
+			}
 			if start < 1 {
 				start = 1
 			}
@@ -2156,6 +2163,7 @@ func (v *VM) registerNatives() {
 	v.registerLeva3Natives(natives)
 	v.registerLeva6Stubs(natives)
 	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
+	v.registerLeva10eNatives(natives)
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

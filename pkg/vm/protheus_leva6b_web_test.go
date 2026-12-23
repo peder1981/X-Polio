@@ -399,10 +399,10 @@ func TestLeva6bEventInsertEGP(t *testing.T) {
 func TestLeva6bWFTokenSegundosDoDia(t *testing.T) {
 	manha := time.Date(2026, 12, 22, 11, 36, 23, 0, time.UTC) // 41783 s
 	tarde := time.Date(2026, 12, 22, 19, 25, 0, 0, time.UTC)  // 69900 s
-	if got := l6bWFToken(manha); got != "7eac16a337" {
+	if got := l6bWFToken(manha); got != "7eac10a337" {
 		t.Fatalf("manhã: %q", got)
 	}
-	if got := l6bWFToken(tarde); got != "7eac161110c" {
+	if got := l6bWFToken(tarde); got != "7eac101110c" {
 		t.Fatalf("tarde: %q", got)
 	}
 }
