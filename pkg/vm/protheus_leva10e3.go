@@ -19,4 +19,5 @@ func (v *VM) registerLeva10e3(n map[string]nativeFn) {
 	v.registerLeva10e3Dic(n)
 	v.registerLeva10e3Misc(n)
 	v.registerLeva10e3Usr(n)
+	v.registerLeva10e3UI(n)
 }
