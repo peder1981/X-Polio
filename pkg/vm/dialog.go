@@ -165,6 +165,9 @@ func (v *VM) registerDialogNatives(natives map[string]func([]advplrt.Value) (adv
 	}
 
 	natives["ACTIVATE_MSDIALOG"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if feito, err := v.l8AtivaObj(getArg(args, 0), args); feito {
+			return advplrt.Nil, err
+		}
 		dlg := v.curDialog
 		if obj, ok := getArg(args, 0).(*advplrt.ObjectValue); ok {
 			if d, ok := obj.Native.(*webDialog); ok {

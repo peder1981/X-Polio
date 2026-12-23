@@ -2,6 +2,40 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [Não lançado]
+
+### Leva 8B — Comandos de tela e relatório
+- **Os comandos de interface deixam de quebrar na execução.** Antes o
+  `check` passava e a VM dava "cannot find function AT_LISTBOX in AppMap".
+  Agora, com a semântica dos `#xcommand` oficiais (mesmos argumentos do
+  `New()`, objeto atribuído à variável, `VAR` ligado por getter/setter):
+  `@ l,c LISTBOX` (itens e `FIELDS`), `CHECKBOX`, `COMBOBOX`, `MSCOMBOBOX`,
+  `RADIO`, `GROUP`, `BMPBUTTON`, `BITMAP`, `JPEG`, `ICON`, `REPOSITORY`,
+  `FOLDER`, `TABS`, `MSPANEL`, `SCROLLBOX`, `BTNBMP`, `METER`, `MSGRAPHIC`
+  (e as formas rwmake, com `OBJECT`); `DEFINE WIZARD`/`CREATE PANEL`/
+  `ACTIVATE WIZARD`, `TIMER`/`ACTIVATE TIMER`, `BUTTONBAR`, `BUTTON`,
+  `CURSOR`, `PAGES`, `MSGITEM`, `WINDOW`, `DIALOG`; `DEFINE REPORT`/
+  `SECTION`/`CELL`/`BREAK`/`FUNCTION` sobre o `TReport` existente;
+  `SET KEY` (agora `SetKey` de verdade: guarda o bloco e devolve o anterior),
+  `SET MESSAGE/CURSOR/COLOR/PRINT/RESOURCES`, `MENUITEM` e `DBADDTREE`.
+- Classes novas com estado: `TListBox`, `TCheckBox`, `TComboBox`, `TRadMenu`,
+  `TGroup`, `TBitmap`, `TBmpRep`, `TFolder`, `TTabs`, `TPanel`,
+  `TScrollBox`, `TTimer`, `TBar`, `TBtnBmp`, `SButton`, `TMsgBar`,
+  `TMsgItem`, `TPages`, `APWizard`; também chamáveis direto
+  (`TListBox():New(...)`).
+- Sem tela, o objeto existe e guarda estado. No modo web (`advplc serve`)
+  `BMPBUTTON`/`BTNBMP`/`DEFINE BUTTON` viram botões do diálogo e
+  `LISTBOX ... FIELDS` vira a grade do `TWBrowse`; o resto só guarda estado.
+- **`LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...`** (números soltos depois
+  do `HEADER`) agora é aceito: os números são as larguras das colunas.
+- `PCount()` dentro de bloco chamado pela VM (`{|u| If(PCount() > 0, x := u, x)}`)
+  passa a contar os argumentos.
+- Não medido no Protheus (decisão da 8B): seleção inicial de `TListBox`/
+  `TComboBox` por variável de texto (item sem seleção cai no 1º); o
+  `ACTIVATE WIZARD` percorre os painéis como se o usuário avançasse em todos
+  (`EXEC`, `NEXT`, `FINISH` no último, `VALID`); `VTSAY`/`VTGET` só guardam
+  o texto; `WEB EXTENDED`/`PANELONLINE` não fazem nada.
+
 ## [6.5.0] — 2026-12-22
 
 ### Leva 7 — Motor
@@ -43,9 +77,8 @@ Todas as mudanças relevantes no projeto X-Polio.
   compila caíram de 20 para 1 (falhas totais de 132 para 98, nenhuma nova).
 
 ### Leva 7 — Limitações conhecidas
-- `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...` (números soltos depois
-  do `HEADER`) continua recusado: compila no Protheus, mas não casa com os
-  `#xcommand` de `LISTBOX` dele e o que ele gera não foi visto.
+- (resolvido na leva 8B) `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...`
+  (números soltos depois do `HEADER`) era recusado; agora vale como larguras.
 - `a += b += c` associa pela direita e `o::Metodo()`/`a[][n]` executam como
   `o:Metodo()`/`a[Nil][n]`: aceitos porque o Protheus compila; o que ele
   faz em execução não foi medido.

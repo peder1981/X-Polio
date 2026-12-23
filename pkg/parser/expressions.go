@@ -548,21 +548,26 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// [OPENED]` — insere nó em árvore (TWFTreeView); parseado e descartado.
 	if p.isWord(tok, "DBADDTREE") {
 		dbTok := p.advance()
-		if _, err := p.parseOr(); err != nil {
+		treeExpr, err := p.parseOr()
+		if err != nil {
 			return nil, err
 		}
+		treeCls := []atClause{{"TREE", []ast.Expression{treeExpr}}}
 		for {
 			cur := p.peek()
 			switch {
 			case p.isWord(cur, "PROMPT"), p.isWord(cur, "RESOURCE"), p.isWord(cur, "CARGO"):
 				p.advance()
-				if _, err := p.parseCommaValues(); err != nil {
+				tv, err := p.parseCommaValues()
+				if err != nil {
 					return nil, err
 				}
+				treeCls = append(treeCls, atClause{strings.ToUpper(cur.Value), tv})
 			case p.isWord(cur, "OPENED"):
 				p.advance()
+				treeCls = append(treeCls, atClause{"OPENED", nil})
 			default:
-				call := &ast.CallExpr{Loc: p.posFromToken(dbTok), Name: "DB_ADD_TREE", Args: nil}
+				call := &ast.CallExpr{Loc: p.posFromToken(dbTok), Name: "DB_ADD_TREE", Args: tagClauses(p.posFromToken(dbTok), treeCls)}
 				return &ast.ExprStmt{Loc: p.posFromToken(dbTok), Expr: call}, nil
 			}
 		}
@@ -633,7 +638,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isWord(tok, "PARAMTYPE") {
 		return p.parseParamType()
 	}
-	if p.isKeyword(tok, "ACTIVATE") && (p.isWord(p.peekAt(1), "MSDIALOG") || p.isWord(p.peekAt(1), "DIALOG") || p.isWord(p.peekAt(1), "WIZARD") || p.isWord(p.peekAt(1), "WINDOW") || p.isWord(p.peekAt(1), "FWMBROWSE") || p.isWord(p.peekAt(1), "MBROWSE") || p.isWord(p.peekAt(1), "REPORT") || p.isWord(p.peekAt(1), "FWBROWSE") || p.isWord(p.peekAt(1), "FWFORMBROWSE") || p.isWord(p.peekAt(1), "POPUP") || p.isWord(p.peekAt(1), "MENU")) {
+	if p.isKeyword(tok, "ACTIVATE") && (p.isWord(p.peekAt(1), "MSDIALOG") || p.isWord(p.peekAt(1), "DIALOG") || p.isWord(p.peekAt(1), "WIZARD") || p.isWord(p.peekAt(1), "WINDOW") || p.isWord(p.peekAt(1), "FWMBROWSE") || p.isWord(p.peekAt(1), "MBROWSE") || p.isWord(p.peekAt(1), "REPORT") || p.isWord(p.peekAt(1), "FWBROWSE") || p.isWord(p.peekAt(1), "FWFORMBROWSE") || p.isWord(p.peekAt(1), "POPUP") || p.isWord(p.peekAt(1), "MENU") || p.isWord(p.peekAt(1), "TIMER")) {
 		return p.parseActivateDialog()
 	}
 	if tok.Type == lexer.TOKEN_AT {
@@ -1785,12 +1790,15 @@ func (p *Parser) parseAddWidget() (ast.Statement, error) {
 // inside a MENU...ENDMENU block. Parsed and discarded.
 func (p *Parser) parseMenuItem() (ast.Statement, error) {
 	tok := p.advance() // MENUITEM
+	var itemArgs []ast.Expression
 	// Texto do item só na mesma linha: `MENUITEM` sozinho (fonte real) não
 	// pode levar o ENDMENU da linha de baixo como texto.
 	if p.peek().Line == tok.Line && p.peek().Type != lexer.TOKEN_EOF {
-		if _, err := p.parseOr(); err != nil {
+		txt, err := p.parseOr()
+		if err != nil {
 			return nil, err
 		}
+		itemArgs = append(itemArgs, txt)
 	}
 	// clauses: ACTION, RESOURCE, etc.
 	for p.isWord(p.peek(), "ACTION") || p.isWord(p.peek(), "RESOURCE") ||
@@ -1803,17 +1811,29 @@ func (p *Parser) parseMenuItem() (ast.Statement, error) {
 		// vírgula, cada uma podendo ser uma atribuição — ex. real:
 		// `ACTION cVar := Func(...), OutroFunc(...)` — mesma forma de
 		// sequência do corpo de um codeblock sem chaves.
-		if _, err := p.parseAssignRHS(); err != nil {
+		first, err := p.parseAssignRHS()
+		if err != nil {
 			return nil, err
 		}
+		vals := []ast.Expression{first}
 		for p.peek().Type == lexer.TOKEN_COMMA {
 			p.advance()
-			if _, err := p.parseAssignRHS(); err != nil {
+			nx, err := p.parseAssignRHS()
+			if err != nil {
 				return nil, err
 			}
+			vals = append(vals, nx)
+		}
+		if p.isWord(clauseTok, "ACTION") {
+			var body ast.Expression = vals[0]
+			if len(vals) > 1 {
+				body = &ast.SeqExpr{Loc: p.posFromToken(clauseTok), Exprs: vals}
+			}
+			itemArgs = append(itemArgs, &ast.StringLit{Loc: p.posFromToken(clauseTok), Value: "ACTION"},
+				&ast.CodeBlock{Loc: p.posFromToken(clauseTok), Expr: body})
 		}
 	}
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "MENU_ITEM", Args: nil}
+	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "MENU_ITEM", Args: itemArgs}
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 }
 
@@ -2038,6 +2058,7 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 	}
 
 	clauses := map[string][]ast.Expression{}
+	var defCls []atClause // leva 8B: as cláusulas, na ordem, para a VM
 	for {
 		cur := p.peek()
 		var name string
@@ -2055,6 +2076,7 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 			p.isWord(cur, "VERTICAL"), p.isWord(cur, "HORIZONTAL"),
 			p.isWord(cur, "BOTTOM"), p.isWord(cur, "ADJUST"), p.isWord(cur, "HTML"),
 			p.isWord(cur, "CENTERED"), p.isWord(cur, "NOBORDER"):
+			defCls = append(defCls, atClause{strings.ToUpper(cur.Value), nil})
 			p.advance() // flag clauses, no value
 			continue
 		// `DEFINE FWBrowse ... NO CONFIG/REPORT/SEEK/LOCATE ...` — two-word flags
@@ -2117,6 +2139,7 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 		// dígito); trata o par junto como uma única flag.
 		case cur.Type == lexer.TOKEN_NUMBER && cur.Value == "3" &&
 			p.peekAt(1).Type == lexer.TOKEN_IDENT && strings.EqualFold(p.peekAt(1).Value, "D"):
+			defCls = append(defCls, atClause{"3D", nil})
 			p.advance()
 			p.advance()
 			continue
@@ -2124,6 +2147,7 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 		// aggregate, three-word flag with no value.
 		case p.isWord(cur, "NO") && p.isWord(p.peekAt(1), "END") &&
 			(p.isWord(p.peekAt(2), "SECTION") || p.isWord(p.peekAt(2), "REPORT")):
+			defCls = append(defCls, atClause{"NOEND" + strings.ToUpper(p.peekAt(2).Value), nil})
 			p.advance()
 			p.advance()
 			p.advance()
@@ -2226,6 +2250,10 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 		// esse desvio, o parser tenta ler um valor pra ela e engole o
 		// início do PRÓXIMO statement inteiro (não há nada depois na mesma
 		// linha real).
+		// `DEFINE FUNCTION ... BREAK oBreak`: aqui BREAK leva o objeto de quebra
+		case p.isWord(cur, "BREAK") && kind == "FUNCTION" && p.peekAt(1).Type == lexer.TOKEN_IDENT &&
+			p.peekAt(1).Line == cur.Line && !p.isDefineClauseWord(p.peekAt(1)):
+			name = "BREAK"
 		case p.isWord(cur, "BREAK"):
 			p.advance()
 			continue
@@ -2246,6 +2274,7 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 			p.advance()
 			if p.isWord(p.peek(), "LEFT") || p.isWord(p.peek(), "RIGHT") ||
 				p.isWord(p.peek(), "CENTER") || p.isWord(p.peek(), "CENTERED") {
+				defCls = append(defCls, atClause{"ALIGN", []ast.Expression{&ast.StringLit{Loc: p.posFromToken(p.peek()), Value: strings.ToUpper(p.peek().Value)}}})
 				p.advance()
 			}
 			continue
@@ -2317,6 +2346,11 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 			return nil, err
 		}
 		clauses[name] = vals
+		// `FUNCTION SUM`: o nome da função agregada é texto (<"cFunction">)
+		if id, ok := vals[0].(*ast.Ident); ok && name == "AGGFUNCTION" {
+			vals = []ast.Expression{&ast.StringLit{Loc: id.Loc, Value: strings.ToUpper(id.Name)}}
+		}
+		defCls = append(defCls, atClause{name, vals})
 	}
 done:
 	nilExpr := func() ast.Expression { return &ast.NilLit{Loc: p.posFromToken(tok)} }
@@ -2327,7 +2361,16 @@ done:
 		return nilExpr()
 	}
 	args := []ast.Expression{at("FROM", 0), at("FROM", 1), at("TO", 0), at("TO", 1), at("TITLE", 0)}
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: kind, Args: args}
+	// `CREATE PANEL oWizard ...` chama oWizard:NewPanel(...): a VM precisa do alvo.
+	if kind == "PANEL" && p.isWord(tok, "CREATE") && target != nil {
+		defCls = append([]atClause{{"WIZARD", []ast.Expression{target}}}, defCls...)
+	}
+	args = append(args, tagClauses(p.posFromToken(tok), defCls)...)
+	callName := kind
+	if kind == "BREAK" { // `Break()` é função do usuário (Begin Sequence): não pode ser sombreada
+		callName = "DEFINE_BREAK"
+	}
+	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: callName, Args: args}
 	if target == nil {
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 	}
@@ -2951,6 +2994,9 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 		}
 	}
 doneClauses:
+	if p.isWord(nameTok, "KEY") && len(args) > 0 {
+		return p.setKeyStmt(tok, args), nil
+	}
 	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "SET_" + strings.ToUpper(nameTok.Value), Args: args}
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 }
@@ -3108,11 +3154,15 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 
 	args := []ast.Expression{x, y}
 	var setterArg ast.Expression
+	ctl := atCtlVerbs[verb] // leva 8B: verbos que criam objeto de tela
+	var ctlMain ast.Expression
+	var ctlCls []atClause
 	if !p.isAtClauseWord(p.peek()) && p.peek().Type != lexer.TOKEN_EOF && !p.isStatementBoundary(p.peek()) {
 		mainVal, err := p.parseOr()
 		if err != nil {
 			return nil, err
 		}
+		ctlMain = mainVal
 		// `@ x,y MSGET cVar := expr When ...`: a variável do GET é uma
 		// atribuição (o Protheus compila); o alvo continua sendo cVar e o
 		// valor mostrado é o da expressão, já gravado em cVar.
@@ -3174,8 +3224,12 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		// lista separada por vírgula), distinta de `FIELDS "a","b","c"`.
 		if p.isWord(clauseTok, "FIELDS") && p.isWord(p.peek(), "ALIAS") {
 			p.advance() // ALIAS
-			if _, err := p.parseOr(); err != nil {
+			al, err := p.parseOr()
+			if err != nil {
 				return nil, err
+			}
+			if ctl {
+				ctlCls = append(ctlCls, atClause{"ALIAS", []ast.Expression{al}})
 			}
 			continue
 		}
@@ -3183,8 +3237,12 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		// lista de valores própria (ou ser só flag antes de HEADER).
 		if p.isWord(clauseTok, "FIELDS") && !p.isAtClauseWord(p.peek()) &&
 			(p.peek().Type == lexer.TOKEN_STRING || p.peek().Type == lexer.TOKEN_IDENT || p.peek().Type == lexer.TOKEN_NUMBER) {
-			if _, err := p.parseCommaValues(); err != nil {
+			fv, err := p.parseCommaValues()
+			if err != nil {
 				return nil, err
+			}
+			if ctl {
+				ctlCls = append(ctlCls, atClause{"FIELDS", []ast.Expression{&ast.ArrayLit{Loc: p.posFromToken(clauseTok), Elements: fv}}})
 			}
 			continue
 		}
@@ -3193,7 +3251,11 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 			p.advance()
 			continue
 		}
-		if p.isWord(clauseTok, "PIXEL") || p.isWord(clauseTok, "CLICKFOCUS") || p.isWord(clauseTok, "RESET") || p.isWord(clauseTok, "MEMO") || p.isWord(clauseTok, "FIELDS") || p.isWord(clauseTok, "NOSCROLL") || p.isWord(clauseTok, "NOBORDER") || p.isWord(clauseTok, "PASSWORD") || p.isWord(clauseTok, "LOWERED") || p.isWord(clauseTok, "READONLY") || p.isWord(clauseTok, "VERTICAL") || p.isWord(clauseTok, "HORIZONTAL") || p.isWord(clauseTok, "MULTILINE") || p.isWord(clauseTok, "HSCROLL") || p.isWord(clauseTok, "VSCROLL") || p.isWord(clauseTok, "HASBUTTON") || p.isWord(clauseTok, "SYMBOL") || p.isWord(clauseTok, "RIGHT") || p.isWord(clauseTok, "CENTERED") || p.isWord(clauseTok, "RAISED") || p.isWord(clauseTok, "HTML") || p.isWord(clauseTok, "ADJUST") {
+		if p.isWord(clauseTok, "PIXEL") || p.isWord(clauseTok, "CLICKFOCUS") || p.isWord(clauseTok, "RESET") || p.isWord(clauseTok, "MEMO") || p.isWord(clauseTok, "FIELDS") || p.isWord(clauseTok, "NOSCROLL") || p.isWord(clauseTok, "NOBORDER") || p.isWord(clauseTok, "PASSWORD") || p.isWord(clauseTok, "LOWERED") || p.isWord(clauseTok, "READONLY") || p.isWord(clauseTok, "VERTICAL") || p.isWord(clauseTok, "HORIZONTAL") || p.isWord(clauseTok, "MULTILINE") || p.isWord(clauseTok, "HSCROLL") || p.isWord(clauseTok, "VSCROLL") || p.isWord(clauseTok, "HASBUTTON") || p.isWord(clauseTok, "SYMBOL") || p.isWord(clauseTok, "RIGHT") || p.isWord(clauseTok, "CENTERED") || p.isWord(clauseTok, "RAISED") || p.isWord(clauseTok, "HTML") || p.isWord(clauseTok, "ADJUST") ||
+			p.isWord(clauseTok, "NOPERCENTAGE") || p.isWord(clauseTok, "BORDER") || p.isWord(clauseTok, "UPDATE") || p.isWord(clauseTok, "DESIGN") {
+			if ctl {
+				ctlCls = append(ctlCls, atClause{strings.ToUpper(clauseTok.Value), nil})
+			}
 			continue // flag clauses, no value
 		}
 		// `@ ... LISTBOX ... ON DBLCLICK <expr> ...` — o nome do evento
@@ -3211,6 +3273,7 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 				val = &ast.CodeBlock{Loc: p.posFromToken(clauseTok), Expr: val}
 			}
 			args = append(args, &ast.StringLit{Loc: p.posFromToken(clauseTok), Value: clauseName}, val)
+			ctlCls = append(ctlCls, atClause{clauseName, []ast.Expression{val}})
 			continue
 		}
 		clauseName := strings.ToUpper(clauseTok.Value)
@@ -3225,6 +3288,22 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		if err != nil {
 			return nil, err
 		}
+		// `LISTBOX ... HEADER "a","b" 50,40 SIZE ...`: os números soltos depois
+		// da lista do HEADER são as larguras das colunas (SIZES). Medido: o
+		// Protheus compila; o que ele gera não foi visto (decisão da leva 8B).
+		if (clauseName == "HEADER" || clauseName == "HEADERS" || clauseName == "HEAD") &&
+			p.peek().Type == lexer.TOKEN_NUMBER && p.peek().Line == clauseTok.Line {
+			sz, err := p.parseCommaValues()
+			if err != nil {
+				return nil, err
+			}
+			args = append(args, &ast.StringLit{Loc: p.posFromToken(clauseTok), Value: clauseName})
+			args = append(args, vals...)
+			args = append(args, &ast.StringLit{Loc: p.posFromToken(clauseTok), Value: "SIZES"})
+			args = append(args, sz...)
+			ctlCls = append(ctlCls, atClause{clauseName, vals}, atClause{"SIZES", sz})
+			continue
+		}
 		// VALID/WHEN/ACTION são lazy no Protheus (#xcommand embrulha em
 		// codeblock); replica isso para não avaliar a expressão na hora
 		// de montar o controle
@@ -3238,8 +3317,12 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		// etiqueta a cláusula: AT_SAY(x, y, txt, "SIZE", w, h, "PICTURE", pic)
 		args = append(args, &ast.StringLit{Loc: p.posFromToken(clauseTok), Value: clauseName})
 		args = append(args, vals...)
+		ctlCls = append(ctlCls, atClause{clauseName, vals})
 	}
 
+	if ctl {
+		return p.atCtlFinish(p.posFromToken(tok), verb, x, y, ctlMain, ctlCls), nil
+	}
 	if setterArg != nil {
 		args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: "SETTER"}, setterArg)
 	}
@@ -3317,6 +3400,9 @@ func (p *Parser) isAtClauseWord(tok lexer.Token) bool {
 		// `@ y,x VTSAY cTexto VTGET var VALID expr` — DSL VT100 (coletores
 		// de dados): VTGET encadeia um campo de entrada na mesma linha @.
 		"VTGET",
+		// leva 8B: `@ y,x FOLDER o PROMPT "a","b" PAGES "p1","p2"`, `... TABS ...
+		// EXECUTE f()`, `... METER ... NOPERCENTAGE`, `... SCROLLBOX ... BORDER`
+		"PAGES", "DIALOGS", "EXECUTE", "NOPERCENTAGE", "BORDER", "UPDATE", "DESIGN",
 	} {
 		if p.isWord(tok, kw) {
 			return true
@@ -3404,6 +3490,9 @@ done:
 	for _, name := range []string{"INIT", "VALID"} {
 		if v, ok := clauses[name]; ok {
 			args = append(args, v)
+		} else if name == "INIT" && len(clauses) > 0 {
+			// só VALID: o INIT fica vazio para o VALID não virar o ON INIT
+			args = append(args, &ast.NilLit{Loc: p.posFromToken(tok)})
 		}
 	}
 	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "ACTIVATE_MSDIALOG", Args: args}

@@ -34,7 +34,7 @@ import (
 // Try/Catch no início (um erro capturado fora dele desfaz a transação).
 type tranEntry struct {
 	depth, tries int
-	own          bool         // abriu a transação no banco (o Begin mais externo)
+	own          bool        // abriu a transação no banco (o Begin mais externo)
 	tx           mvcTxEngine // motor em que a transação foi aberta
 }
 
@@ -606,6 +606,7 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 	v.registerLeva4Natives(n)
 	v.registerLeva5Natives(n)
 	v.registerLeva6Natives(n)
+	v.registerLeva8bTela(n)
 	n["__COPYFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewBool(copyFile(normPath(getArgString(args, 0, "")), normPath(getArgString(args, 1, ""))) == nil), nil
 	}
