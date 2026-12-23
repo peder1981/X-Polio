@@ -265,6 +265,15 @@ func (v *VM) registerLeva10e3Misc(n map[string]nativeFn) {
 	n["PTGETTHEME"] = func(args []advplrt.Value) (advplrt.Value, error) { return str("") }
 	n["ISLOGIX"] = falso
 	n["ISTOTVS"] = falso
+	n["SIGAWSSTART"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.True, nil }
+	// PlayWave(cArq): som no SmartClient. Em job o Protheus aborta a thread
+	// com esta mensagem; aqui vira erro capturável. Com tela, não toca nada.
+	n["PLAYWAVE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		if v.uiProvider == nil {
+			return advplrt.Nil, l10eErr("Function PlayWave() isn't available for this AP Remote version.", 0)
+		}
+		return advplrt.Nil, nil
+	}
 	n["ISPROTHEUS"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.True, nil }
 	n["RPCGETTYPE"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewNumber(1), nil }
 	// RemoteType(): -1 em job (medido); no advplc serve, 5 (SmartClient HTML).

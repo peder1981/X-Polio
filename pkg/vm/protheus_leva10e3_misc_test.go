@@ -401,4 +401,12 @@ P("TBA", {|| oA := TBIXMLAttrib():New(), oA:lSet("id", "1"), {oA:cGet("id"), Val
 >>TBA ERRO Cannot find method TBIXMLATTRIB:CGET/13
 `)
 	})
+	t.Run("SemRemote", func(t *testing.T) {
+		l10e3Confere(t, `P("SWS", {|| SIGAWSSTART()})
+P("PW", {|| PlayWave("x.wav")})
+`, `
+>>SWS = .T.
+>>PW ERRO Function PlayWave() isn't available for this AP Remote version./0
+`)
+	})
 }
