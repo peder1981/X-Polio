@@ -18,6 +18,8 @@ package vm
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/advpl/compiler/pkg/compiler"
 	"github.com/advpl/compiler/pkg/lexer"
@@ -29,18 +31,48 @@ import (
 // substitution) do Clipper/AdvPL: o conteúdo em runtime da string é
 // lexado, parseado e compilado como uma expressão isolada, e executado
 // contra o MESMO estado de VM (dynEnv compartilhado, para que a macro
-// enxergue variáveis Private/Public correntes — Locals não são visíveis,
-// igual ao Clipper real, já que Locals não existem por nome em runtime).
+// enxergue variáveis Private/Public correntes). Sem Local: é o caminho das
+// funções internas (Type, MacroExp de dicionário...), que no Protheus não
+// enxergam as Local de ninguém. O operador & usa evalMacroLocais.
 //
 // A expressão compila acrescentada ao bytecode do programa (CompileInto):
 // chama as funções do programa e os codeblocks criados nela seguem
 // chamáveis depois que a macro termina.
 func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
-	fnName, ok := v.macroCache[src]
+	return v.evalMacroLocais(src, nil)
+}
+
+// evalMacroLocais avalia a macro enxergando as Local do frame de quem a
+// executa, como o & do Protheus (medido: lê, atribui, e o bloco criado na
+// macro também as vê). As Local entram como parâmetros por referência da
+// função que a macro compila.
+// ponytail: só as Local do frame; as variáveis de fora capturadas por um
+// codeblock (upvalues) não entram, ampliar se aparecer uso.
+func (v *VM) evalMacroLocais(src string, caller *CallFrame) (advplrt.Value, error) {
+	var nomes []string
+	var slots []int
+	if caller != nil {
+		if ci, ok := v.bc.Functions[caller.FuncName]; ok {
+			for n, i := range ci.LocalNames {
+				if macroNomeOk(n) && i < len(caller.Locals) {
+					nomes = append(nomes, n)
+				}
+			}
+			sort.Strings(nomes)
+			for _, n := range nomes {
+				slots = append(slots, ci.LocalNames[n])
+			}
+		}
+	}
+	chave := src
+	if len(nomes) > 0 {
+		chave = src + "\x00" + strings.Join(nomes, ",")
+	}
+	fnName, ok := v.macroCache[chave]
 	if _, still := v.bc.Functions[fnName]; !ok || !still {
 		v.macroSeq++
 		fnName = fmt.Sprintf("__ADVPPMACROEVAL_%d", v.macroSeq)
-		wrapped := "Function " + fnName + "()\nReturn (" + src + ")\n"
+		wrapped := "Function " + fnName + "(" + strings.Join(nomes, ", ") + ")\nReturn (" + src + ")\n"
 		tokens, err := lexer.Tokenize(wrapped, "&macro")
 		if err != nil {
 			return advplrt.Nil, err
@@ -65,7 +97,7 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 		if v.macroCache == nil {
 			v.macroCache = map[string]string{}
 		}
-		v.macroCache[src] = fnName
+		v.macroCache[chave] = fnName
 	}
 	info, ok := v.bc.Functions[fnName]
 	if !ok {
@@ -78,6 +110,13 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 		IP:        info.Offset,
 		Locals:    make([]advplrt.Value, info.NumLocals),
 		StackBase: len(v.stack),
+	}
+	for i, slot := range slots {
+		if r, ok := caller.Locals[slot].(*advplrt.RefValue); ok {
+			frame.Locals[i] = r // já é referência (parâmetro @): repassa
+		} else {
+			frame.Locals[i] = advplrt.RefTo(&caller.Locals[slot])
+		}
 	}
 
 	// runLoop() é reentrante em v.frames/v.current: ele roda até v.current
@@ -94,4 +133,18 @@ func (v *VM) evalMacroString(src string) (advplrt.Value, error) {
 	v.frames, v.current = savedFrames, savedCurrent
 	v.frameBase -= len(savedFrames)
 	return result, err
+}
+
+// macroNomeOk: só identificador AdvPL vira parâmetro da macro (o compilador
+// guarda também temporários internos nas Local).
+func macroNomeOk(n string) bool {
+	if n == "" || strings.HasPrefix(n, "__") {
+		return false
+	}
+	for i, r := range n {
+		if !(r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || i > 0 && r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }

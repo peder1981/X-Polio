@@ -7,6 +7,10 @@ Ponte do X-Polio: executa no Protheus a funcao pedida pelo X-Polio e devolve o
 retorno. Corpo (JSON): {"funcao":"NOME","args":[...],"empresa":"99","filial":"01"}.
 Resposta: {"ok":true,"ret":...} ou {"ok":false,"erro":"..."}.
 Valores: numero, texto, logico e null direto; data = {"d":"AAAAMMDD"}; array = lista.
+Contexto: "privados" ({"NOME":valor}) viram variaveis Private visiveis pela
+funcao chamada, e "area" ({"alias":"SC5","recno":10}) posiciona a area; a
+resposta devolve os privados (valores depois da chamada) e a area com o
+registro final.
 Seguranca: so executa as funcoes listadas na chave XPOLIOPONTE da secao do
 ambiente no appserver.ini (ex.: XPOLIOPONTE=U_MINHAFUNC,STRZERO); sem a
 chave, nega tudo. O nome so aceita letras, digitos e "_" (nada de macro
@@ -29,6 +33,13 @@ User Function XPolioChamada()
 	Local aArgs  := {}
 	Local xRet   := Nil
 	Local oErr   := Nil
+	Local jPriv  := Nil
+	Local jArea  := Nil
+	Local jVolta := Nil
+	Local aNomes := {}
+	Local cNome  := ""
+	Local cAlias := ""
+	Local nI     := 0
 
 	cParse := jReq:FromJson(oRest:getBodyRequest())
 	If ValType(cParse) == "C" .And. !Empty(cParse)
@@ -57,8 +68,40 @@ User Function XPolioChamada()
 			If ValType(aArgs) <> "A"
 				aArgs := {}
 			EndIf
+			// Private criada aqui (SetPrvt nesta funcao) e visivel pela chamada
+			jPriv := jReq["privados"]
+			If ValType(jPriv) == "J"
+				For nI := 1 To Len(jPriv:GetNames())
+					cNome := Upper(jPriv:GetNames()[nI])
+					If XPNomeOk(cNome) .And. XPPrivOk(cNome)
+						SetPrvt(cNome)
+						&(cNome) := XPDec(jPriv[jPriv:GetNames()[nI]])
+						aAdd(aNomes, cNome)
+					EndIf
+				Next
+			EndIf
+			jArea := jReq["area"]
+			If ValType(jArea) == "J"
+				cAlias := Upper(XPTexto(jArea["alias"]))
+				If XPNomeOk(cAlias) .And. ValType(jArea["recno"]) == "N" .And. jArea["recno"] > 0
+					XPArea(cAlias, jArea["recno"])
+				Else
+					cAlias := ""
+				EndIf
+			EndIf
 			xRet := XPChama(cFunc, aArgs)
 			jResp["ret"] := XPEnc(xRet)
+			jVolta := JsonObject():New()
+			For nI := 1 To Len(aNomes)
+				XPVolta(jVolta, aNomes[nI])
+			Next
+			jResp["privados"] := jVolta
+			If !Empty(cAlias) .And. Select(cAlias) > 0
+				jArea := JsonObject():New()
+				jArea["alias"] := cAlias
+				jArea["recno"] := (cAlias)->(Recno())
+				jResp["area"] := jArea
+			EndIf
 		Catch oErr
 			cErro := oErr:Description
 		EndTry
@@ -91,6 +134,60 @@ Static Function XPChama(cFunc, aArgs)
 	Next
 	cBloco += ")}"
 Return Eval(&(cBloco), aArgs)
+
+/*/{Protheus.doc} XPPrivOk
+Private que pode vir do X-Polio: nao colide com as Local desta ponte nem com
+as variaveis do ambiente, que o RpcSetEnv da ponte define.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cNome, character, nome em maiusculas
+@return logical, aceita
+/*/
+Static Function XPPrivOk(cNome)
+	Local cFora := "|JREQ|JRESP|CPARSE|CFUNC|CERRO|CLOG|AARGS|XRET|OERR|JPRIV|JAREA|JVOLTA|ANOMES|CNOME|CALIAS|NI|OREST|" + ;
+		"CEMPANT|CFILANT|CNUMEMP|CARQEMP|CARQTAB|CMODULO|NMODULO|__CUSERID|CUSERNAME|"
+Return !(("|" + cNome + "|") $ cFora)
+
+/*/{Protheus.doc} XPArea
+Seleciona a area pedida pelo X-Polio e vai ao registro; area que nao abre
+(alias de consulta do X-Polio, tabela inexistente) e ignorada.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param cAlias, character, alias validado
+@param nRecno, numeric, registro
+@return nil
+/*/
+Static Function XPArea(cAlias, nRecno)
+	Local oErr := Nil
+
+	Try
+		DbSelectArea(cAlias)
+		DbGoto(nRecno)
+	Catch oErr
+		FWLogMsg("WARN", , "XPOLIO", "XPOLIOPONTE", , "02", "area " + cAlias + " ignorada: " + oErr:Description)
+	EndTry
+Return Nil
+
+/*/{Protheus.doc} XPVolta
+Grava no JSON de volta o valor atual da Private; bloco e objeto ficam de fora.
+@type function
+@author Peder Munksgaard
+@since 22/12/2026
+@param jVolta, json, destino
+@param cNome, character, nome validado da Private
+@return nil
+/*/
+Static Function XPVolta(jVolta, cNome)
+	Local oErr := Nil
+
+	Try
+		jVolta[cNome] := XPEnc(&(cNome))
+	Catch oErr
+		FWLogMsg("INFO", , "XPOLIO", "XPOLIOPONTE", , "03", cNome + " nao volta: " + oErr:Description)
+	EndTry
+Return Nil
 
 /*/{Protheus.doc} XPPermite
 Funcao listada na chave XPOLIOPONTE (separada por virgula) da secao do

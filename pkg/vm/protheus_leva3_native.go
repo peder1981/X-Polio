@@ -145,6 +145,59 @@ func soma1(s string) (string, error) {
 	return "", fmt.Errorf("Soma1(%q): estouro da sequência não suportado", s)
 }
 
+// somaProtheus é o Soma1 do Protheus (medido no build 7.00.210324P): só
+// dígitos (espaço vale zero) e não todos '9' -> incremento decimal na mesma
+// largura; caso contrário incremento em base 36 (0-9 depois A-Z) com vai-um
+// da direita para a esquerda. Estouro (tudo 'Z') vira nTam zeros (nTam<0 =
+// não informado -> seis zeros); fora do estouro nTam é ignorado. Minúscula
+// conta como a maiúscula no cálculo (vai-um de 'z' não foi medido); o
+// caractere minúsculo que não muda é preservado.
+func somaProtheus(s string, tam int) string {
+	if s == "" {
+		return ""
+	}
+	b := []byte(s)
+	soDig, todos9 := true, true
+	for i, c := range b {
+		if c == ' ' {
+			b[i] = '0'
+			c = '0'
+		}
+		if c < '0' || c > '9' {
+			soDig = false
+		}
+		if c != '9' {
+			todos9 = false
+		}
+	}
+	if soDig && !todos9 {
+		for i := len(b) - 1; i >= 0; i-- {
+			if b[i] < '9' {
+				b[i]++
+				break
+			}
+			b[i] = '0'
+		}
+		return string(b)
+	}
+	for i := len(b) - 1; i >= 0; i-- {
+		switch c := b[i]; {
+		case c >= '0' && c < '9', c >= 'A' && c < 'Z', c >= 'a' && c < 'z':
+			b[i]++
+			return string(b)
+		case c == '9':
+			b[i] = 'A'
+			return string(b)
+		default: // 'Z'/'z' ou outro caractere: zera e vai um
+			b[i] = '0'
+		}
+	}
+	if tam < 0 {
+		tam = 6
+	}
+	return strings.Repeat("0", tam)
+}
+
 func maxSeq(a, b string) string {
 	if len(strings.TrimSpace(a)) == 0 {
 		return b
@@ -428,8 +481,14 @@ func (v *VM) registerLeva3Natives(n map[string]nativeFn) {
 		return advplrt.Nil, v.endSX8(false)
 	}
 	n["SOMA1"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		r, err := soma1(getArgString(args, 0, ""))
-		return str(r), err
+		if advplrt.IsNil(getArg(args, 0)) {
+			return advplrt.Nil, advplrt.NewError("argument error in function Len() on FWSOMA1")
+		}
+		tam := -1
+		if x := getArg(args, 1); !advplrt.IsNil(x) {
+			tam = int(advplrt.ToFloat(x))
+		}
+		return str(somaProtheus(getArgString(args, 0, ""), tam)), nil
 	}
 
 	// --- aHeader/aCols ---

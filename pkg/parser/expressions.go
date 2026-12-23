@@ -2660,6 +2660,12 @@ func (p *Parser) parseParamType() (ast.Statement, error) {
 		p.advance()
 		typeTok := p.peek()
 		typeName := p.parseTypeName()
+		// `As Numeric,Object`: mais de um tipo aceito, separados por vírgula.
+		for p.peek().Type == lexer.TOKEN_COMMA && p.peek().Line == tok.Line &&
+			(p.peekAt(1).Type == lexer.TOKEN_IDENT || p.peekAt(1).Type == lexer.TOKEN_KEYWORD) {
+			p.advance()
+			typeName += "," + p.parseTypeName()
+		}
 		args = append(args, &ast.StringLit{Loc: p.posFromToken(typeTok), Value: typeName})
 	}
 	// OPTIONAL/DEFAULT exigem mesma linha do `ParamType` — sem isso, um
@@ -2811,6 +2817,23 @@ func setDatePais(t lexer.Token) bool {
 	return false
 }
 
+// corSemAspas: depois de `SET COLOR TO`, a linha começa com palavra e traz
+// `/` no nível superior — cor do Clipper (`W+/R`), não expressão com aspas.
+func (p *Parser) corSemAspas(linha int) bool {
+	if p.peek().Line != linha || (p.peek().Type != lexer.TOKEN_IDENT && p.peek().Type != lexer.TOKEN_KEYWORD) {
+		return false
+	}
+	for i := 0; ; i++ {
+		t := p.peekAt(i)
+		if t.Type == lexer.TOKEN_EOF || t.Line != linha || t.Type == lexer.TOKEN_SEMICOLON {
+			return false
+		}
+		if t.Type == lexer.TOKEN_SLASH {
+			return true
+		}
+	}
+}
+
 func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	tok := p.advance() // SET
 	// nameTok pode ser reservado (`SET DELETE ON`, `SET FUNCTION ...`), não
@@ -2865,6 +2888,18 @@ func (p *Parser) parseSetCommand() (ast.Statement, error) {
 	}
 	if toTok := p.peek(); p.isKeyword(toTok, "TO") {
 		p.advance()
+		// `SET COLOR TO W+/R` / `N/W,,,,`: especificação de cor do Clipper
+		// sem aspas. Sem efeito aqui (como o resto dos SET); o texto da linha
+		// vira o literal.
+		if p.isWord(nameTok, "COLOR") && p.corSemAspas(toTok.Line) {
+			var sb strings.Builder
+			for p.peek().Line == toTok.Line && p.peek().Type != lexer.TOKEN_EOF && p.peek().Type != lexer.TOKEN_SEMICOLON {
+				sb.WriteString(p.advance().Value)
+			}
+			args = append(args, &ast.StringLit{Loc: p.posFromToken(toTok), Value: sb.String()})
+			call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: "SET_" + strings.ToUpper(nameTok.Value), Args: args}
+			return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
+		}
 		// `SET FILTER TO` with nothing after (clearing the option) is also
 		// common; only a STRING/NUMBER/LPAREN is unambiguously a value. A
 		// bare IDENT is only treated as one if it isn't itself the start of
@@ -2920,6 +2955,29 @@ doneClauses:
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 }
 
+// boxAntigoAdiante diz se, a partir da vírgula atual, a linha tem `BOX` no
+// nível superior de parênteses — forma antiga `@ t,l,b,r BOX expr`.
+func (p *Parser) boxAntigoAdiante() bool {
+	linha := p.peek().Line
+	prof := 0
+	for i := 0; ; i++ {
+		t := p.peekAt(i)
+		if t.Type == lexer.TOKEN_EOF || t.Line != linha {
+			return false
+		}
+		switch t.Type {
+		case lexer.TOKEN_LPAREN, lexer.TOKEN_LBRACKET, lexer.TOKEN_LBRACE:
+			prof++
+		case lexer.TOKEN_RPAREN, lexer.TOKEN_RBRACKET, lexer.TOKEN_RBRACE:
+			prof--
+		default:
+			if prof == 0 && p.isWord(t, "BOX") {
+				return true
+			}
+		}
+	}
+}
+
 // parseAtCommand handles the `@ x,y VERB ...` screen-positioning DSL
 // (SAY/GET/BUTTON/...), desugaring to a no-op-ish `AT_<VERB>(x,y,mainValue)`
 // call so `check` succeeds. Like parseDefine, this doesn't have a rendering
@@ -2951,14 +3009,17 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 	if p.peek().Type == lexer.TOKEN_COMMA {
 		p.advance()
 	}
-	y, err := p.parseOr()
+	// parseAssignableExpr: a coluna também pode ser atribuição composta
+	// (`@ nLin,nCol+=4 PSAY ...`).
+	y, err := p.parseAssignableExpr()
 	if err != nil {
 		return nil, err
 	}
 
 	// `@ x1,y1 TO x2,y2 [BOX expr] [...]` draws a box/rectangle — a second
-	// coordinate pair instead of a SAY/GET/BUTTON verb.
-	if p.isKeyword(p.peek(), "TO") {
+	// coordinate pair instead of a SAY/GET/BUTTON verb. A forma antiga
+	// `@ x1,y1,x2,y2 BOX expr` (quatro coordenadas, sem TO) é a mesma coisa.
+	if p.isKeyword(p.peek(), "TO") || (p.peek().Type == lexer.TOKEN_COMMA && p.boxAntigoAdiante()) {
 		p.advance()
 		x2, err := p.parseOr()
 		if err != nil {
@@ -3052,19 +3113,31 @@ func (p *Parser) parseAtCommand() (ast.Statement, error) {
 		if err != nil {
 			return nil, err
 		}
+		// `@ x,y MSGET cVar := expr When ...`: a variável do GET é uma
+		// atribuição (o Protheus compila); o alvo continua sendo cVar e o
+		// valor mostrado é o da expressão, já gravado em cVar.
+		getAlvo := mainVal
+		if p.peek().Type == lexer.TOKEN_ASSIGN && p.peek().Value == ":=" && (verb == "GET" || verb == "MSGET") {
+			atTok := p.advance()
+			val, err := p.parseOr()
+			if err != nil {
+				return nil, err
+			}
+			mainVal = &ast.AssignExpr{Loc: p.posFromToken(atTok), Target: getAlvo, Value: val}
+		}
 		// `@ x,y GET var` precisa do NOME da variável para o diálogo web
 		// escrever o valor digitado de volta (via FunctionInfo.LocalNames);
 		// vai como string antes do valor: AT_GET(x, y, "cNome", cNome, ...)
 		var setter ast.Expression
 		if verb == "GET" || verb == "MSGET" {
 			name := ""
-			if ident, ok := mainVal.(*ast.Ident); ok {
+			if ident, ok := getAlvo.(*ast.Ident); ok {
 				name = ident.Name
-			} else if name = getTargetSrc(mainVal); name != "" {
+			} else if name = getTargetSrc(getAlvo); name != "" {
 				// alvo que não é variável (M->CAMPO, ALIAS->CAMPO, aCols[n][2]):
 				// o diálogo grava de volta por um bloco {|x| alvo := x}
 				setter = &ast.CodeBlock{Loc: p.posFromToken(tok), Params: []string{"__DLGX"},
-					Expr: &ast.AssignExpr{Loc: p.posFromToken(tok), Target: mainVal, Value: &ast.Ident{Loc: p.posFromToken(tok), Name: "__DLGX"}}}
+					Expr: &ast.AssignExpr{Loc: p.posFromToken(tok), Target: getAlvo, Value: &ast.Ident{Loc: p.posFromToken(tok), Name: "__DLGX"}}}
 			}
 			args = append(args, &ast.StringLit{Loc: p.posFromToken(tok), Value: name})
 		}
@@ -3454,7 +3527,7 @@ func (p *Parser) parseExprStatement() (ast.Statement, error) {
 		if next.Type == lexer.TOKEN_ASSIGN {
 			opTok := p.advance()
 			p.advance()
-			val, err := p.parseExpression()
+			val, err := p.parseAssignRHS()
 			if err != nil {
 				return nil, err
 			}
@@ -3711,6 +3784,14 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 
 	for {
 		tok := p.peek()
+		// `obj::Metodo()` (dois pontos duplos depois de um objeto, na mesma
+		// linha e seguido de nome): o compilador do Protheus aceita; lido
+		// como `obj:Metodo()`.
+		if tok.Type == lexer.TOKEN_DOUBLECOLON && p.pos > 0 && p.tokens[p.pos-1].Line == tok.Line &&
+			(p.peekAt(1).Type == lexer.TOKEN_IDENT || p.peekAt(1).Type == lexer.TOKEN_KEYWORD) &&
+			p.peekAt(1).Line == tok.Line {
+			tok.Type, tok.Value = lexer.TOKEN_COLON, ":"
+		}
 		switch tok.Type {
 		case lexer.TOKEN_COLON:
 			p.advance()
@@ -3732,6 +3813,13 @@ func (p *Parser) parsePostfix() (ast.Expression, error) {
 			}
 		case lexer.TOKEN_LBRACKET:
 			p.advance()
+			// `a[][17]`: subscrito vazio seguido de outro subscrito é aceito
+			// pelo compilador do Protheus; o índice vazio vira NIL.
+			if p.peek().Type == lexer.TOKEN_RBRACKET && p.peekAt(1).Type == lexer.TOKEN_LBRACKET {
+				p.advance()
+				expr = &ast.ArrayAccess{Loc: p.posFromToken(tok), Array: expr, Index: &ast.NilLit{Loc: p.posFromToken(tok)}}
+				continue
+			}
 			// parseAssignRHS (não parseExpression) — `arr[nAux+=1]` (índice
 			// que também incrementa um contador via `+=`, idioma real comum
 			// em codeblocks `{|x| ...}` de iteração paralela) deixava o
@@ -3963,7 +4051,7 @@ func (p *Parser) parseAssignableExpr() (ast.Expression, error) {
 	}
 	if p.peek().Type == lexer.TOKEN_ASSIGN {
 		p.advance()
-		val, err := p.parseExpression()
+		val, err := p.parseAssignRHS()
 		if err != nil {
 			return nil, err
 		}
@@ -3974,7 +4062,7 @@ func (p *Parser) parseAssignableExpr() (ast.Expression, error) {
 		p.peekAt(1).Type == lexer.TOKEN_ASSIGN {
 		opTok := p.advance()
 		p.advance()
-		val, err := p.parseExpression()
+		val, err := p.parseAssignRHS()
 		if err != nil {
 			return nil, err
 		}

@@ -31,6 +31,9 @@
     - 4.13 [TMailMessage (E-mail SMTP)](#413-tmailmessage-e-mail-smtp)
     - 4.14 [MCPServer (Model Context Protocol)](#414-mcpserver-model-context-protocol)
     - 4.15 [WSRestServer (REST API)](#415-wsrestserver-rest-api)
+    - 4.16 [Diretivas `#pragma` de compatibilidade](#416-diretivas-pragma-de-compatibilidade)
+    - 4.17 [RPC entre servidores](#417-rpc-entre-servidores)
+    - 4.18 [Ponte de funções com o Protheus](#418-ponte-de-funções-com-o-protheus)
 5. [Framework MVC](#5-framework-mvc)
 6. [UI Desktop (Fyne)](#6-ui-desktop-fyne)
 7. [UI Web (X-Polio)](#7-ui-web-x-polio)
@@ -919,7 +922,8 @@ Arquivo: `pkg/vm/macro.go`
 
 | Função | Descrição |
 |--------|-----------|
-| `evalMacroString(src string)` | Pipeline completo: lex → parse → compile → executa string como expressão X-Polio em frame isolado. Variáveis dynEnv (Private/Public) são compartilhadas com caller. Retornar valor da expressão após restore do frame. |
+| `evalMacroString(src string)` | Pipeline completo: lex → parse → compile → executa string como expressão X-Polio em frame isolado. Variáveis dynEnv (Private/Public) são compartilhadas com caller. Retornar valor da expressão após restore do frame. Não enxerga `Local` (é o caminho de `Type` e das avaliações internas). |
+| `evalMacroLocais(src, caller)` | O operador `&`: as `Local` do frame de quem executa entram como parâmetros por referência da função que a macro compila, então a macro lê e grava nelas, como no Protheus. Variáveis capturadas por codeblock (upvalues) não entram. |
 
 Suporte: `&ident`, `&(expression)`, `K2&cSuf` (macro-computed variable names).
 
@@ -1268,6 +1272,27 @@ advplc rpc fonte.prw --allow U_MINHAFUNC,U_OUTRA [--addr 127.0.0.1] [--port 1234
 ```
 
 Só as funções de `--allow` (ou `ADVPP_RPC_ALLOW`) são chamáveis; sem lista o servidor não sobe. O padrão é ouvir só em `127.0.0.1`; para outra máquina use `--addr 0.0.0.0`, de preferência com TLS e usuário/senha. Não se fala o protocolo binário do AppServer: um Protheus é alcançado pela ponte. Detalhes e limitações em `CHANGELOG.md` (leva 6).
+
+### 4.18 Ponte de funções com o Protheus
+
+Função que o X-Polio não tem (regra de negócio do ERP: `MaFisRet`,
+`NxtSX5Nota`, ...) é executada no Protheus pelo serviço REST
+`tools/protheus-ponte/XPOLIOPONTE.tlpp`, compilado no RPO do cliente. As
+funções liberadas ficam na chave `XPOLIOPONTE` da seção do ambiente no
+`appserver.ini` (`XPOLIOPONTE=U_MINHA,MAFISRET`).
+
+| Variável | Uso |
+|----------|-----|
+| `ADVPP_PROTHEUS_REST` | URL base do REST do Protheus (`http://host:porta/rest`); sem ela a função inexistente dá erro, como antes |
+| `ADVPP_PROTHEUS_USER` / `ADVPP_PROTHEUS_PASS` | Basic auth do REST |
+
+Vão na chamada: os argumentos (número, texto, lógico, data, array), a
+empresa e a filial, as variáveis `Private`/`Public` visíveis desses mesmos
+tipos (por exemplo `aCols`, `aHeader`, `nTotal`) e a área corrente (alias e
+registro). No Protheus elas viram `Private` da função; o que ela alterar
+volta para as variáveis que já existiam no X-Polio, e o registro final da
+área volta também. Bloco de código e objeto não atravessam. Erro no
+Protheus vira erro AdvPL capturável no X-Polio (`Protheus: <mensagem>`).
 
 ## 5. Framework MVC
 

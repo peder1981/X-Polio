@@ -30,8 +30,28 @@ var l6Code128 = [107]string{
 // número par; devolve os valores dos símbolos incluindo início, verificador
 // e parada.
 func l6Code128Valores(s string) ([]int, error) {
+	return l7Code128Valores(s, 0)
+}
+
+// l7Code128Valores: modo 0 escolhe sozinho (C se só dígitos pares, senão B);
+// 'B' e 'C' forçam o subconjunto. No C, número ímpar de dígitos ganha um
+// zero à esquerda; caractere não numérico é erro.
+func l7Code128Valores(s string, modo byte) ([]int, error) {
 	var vals []int
+	if modo == 'C' {
+		if len(s)%2 == 1 {
+			s = "0" + s
+		}
+		for _, r := range s {
+			if r < '0' || r > '9' {
+				return nil, fmt.Errorf("Code128C: caractere %q não numérico", r)
+			}
+		}
+	}
 	somenteDigitos := len(s) > 0 && len(s)%2 == 0
+	if modo == 'B' {
+		somenteDigitos = false
+	}
 	for _, r := range s {
 		if r < '0' || r > '9' {
 			somenteDigitos = false

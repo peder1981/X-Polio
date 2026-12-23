@@ -194,11 +194,12 @@ func (v *VM) tcField(alias, field string, x advplrt.Value) (advplrt.Value, error
 
 // Tradução do ChangeQuery: os fontes Protheus escrevem em T-SQL; cada banco
 // recebe os nomes de função dele. Só fora dos literais '...'.
-// ponytail: troca de nomes de função e do WITH (NOLOCK); concatenação com
-// "+" (que no Oracle/Postgres é "||") não é traduzida — ambígua com soma.
+// Troca nomes de função, tira WITH (NOLOCK) e traduz a concatenação de texto
+// com "+" (cqConcat: só os casos inequívocos, nunca soma numérica).
 var cqRules = map[string][][2]string{
 	"ORACLE":   {{`ISNULL\s*\(`, "NVL("}, {`SUBSTRING\s*\(`, "SUBSTR("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "SYSDATE"}},
 	"POSTGRES": {{`ISNULL\s*\(`, "COALESCE("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "CURRENT_TIMESTAMP"}},
+	"MYSQL":    {{`ISNULL\s*\(`, "IFNULL("}, {`LEN\s*\(`, "CHAR_LENGTH("}, {`GETDATE\s*\(\s*\)`, "NOW()"}},
 	"SQLITE":   {{`ISNULL\s*\(`, "IFNULL("}, {`SUBSTRING\s*\(`, "SUBSTR("}, {`LEN\s*\(`, "LENGTH("}, {`GETDATE\s*\(\s*\)`, "CURRENT_TIMESTAMP"}},
 }
 
@@ -218,15 +219,19 @@ func init() {
 
 func changeQuery(q, db string) string {
 	db = strings.ToUpper(db)
-	for _, k := range []string{"ORACLE", "POSTGRES", "SQLITE"} {
+	for _, k := range []string{"ORACLE", "POSTGRES", "SQLITE", "MYSQL", "MARIADB"} {
 		if strings.Contains(db, k) {
 			db = k
 		}
+	}
+	if db == "MARIADB" {
+		db = "MYSQL"
 	}
 	rs, ok := cqCompiled[db]
 	if !ok {
 		return q // MSSQL ou banco desconhecido: T-SQL já é o dialeto
 	}
+	q = cqConcat(q, db)
 	conv := func(seg string) string {
 		seg = cqNolock.ReplaceAllString(seg, "")
 		for i, re := range rs {

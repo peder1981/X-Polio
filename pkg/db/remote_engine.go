@@ -87,6 +87,7 @@ type RemoteSQLEngine struct {
 	columns      []columnInfo
 	records      []map[string]advplrt.Value
 	current      int
+	bof          bool // Skip(-n) passou do 1º registro (ponteiro no 1º, Bof()=.T.)
 	isLocked     bool
 	recordsMutex sync.RWMutex
 	driver       string     // origem, para Clone(); vazio = engine montado à mão
@@ -144,6 +145,7 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 	e.alias = novo
 	if s := e.areas.take(novo, cached); s != nil {
 		e.columns, e.records, e.current, e.isLocked = s.columns, s.records, s.current, s.locked
+		e.bof = false
 		e.recordsMutex.Unlock()
 		return nil
 	}
@@ -203,6 +205,7 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 	}
 	sortByKey(e.records, e.areas.customKey(e.alias), -1)
 	e.current = e.areas.restore(e.alias, e.records)
+	e.bof = false
 	return rows.Err()
 }
 
@@ -222,6 +225,7 @@ func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
 		e.recordsMutex.Lock()
 		idx, found, _ := seekIndexed(e.records, parts, key)
 		e.current = idx
+		e.bof = false
 		e.recordsMutex.Unlock()
 		return found, nil
 	}
@@ -229,6 +233,7 @@ func (e *RemoteSQLEngine) Seek(key string) (bool, error) {
 		for _, val := range record {
 			if fmt.Sprintf("%v", val) == key {
 				e.current = i
+				e.bof = false
 				return true, nil
 			}
 		}
@@ -242,9 +247,13 @@ func (e *RemoteSQLEngine) Skip(count int) error {
 	if len(e.records) == 0 {
 		return nil
 	}
+	if count != 0 {
+		e.bof = false
+	}
 	e.current += count
 	if e.current < 0 {
 		e.current = 0
+		e.bof = true // Skip(-n) além do 1º registro: BOF, o ponteiro fica no 1º
 	}
 	if e.current > len(e.records) {
 		e.current = len(e.records)
@@ -256,6 +265,7 @@ func (e *RemoteSQLEngine) GoTop() error {
 	e.recordsMutex.Lock()
 	defer e.recordsMutex.Unlock()
 	e.current = 0
+	e.bof = false
 	return nil
 }
 
@@ -264,6 +274,7 @@ func (e *RemoteSQLEngine) GoBottom() error {
 	defer e.recordsMutex.Unlock()
 	if len(e.records) > 0 {
 		e.current = len(e.records) - 1
+		e.bof = false
 	}
 	return nil
 }
@@ -277,7 +288,7 @@ func (e *RemoteSQLEngine) EOF() bool {
 func (e *RemoteSQLEngine) BOF() bool {
 	e.recordsMutex.RLock()
 	defer e.recordsMutex.RUnlock()
-	return e.current < 0
+	return e.current < 0 || e.bof
 }
 
 func (e *RemoteSQLEngine) FieldGet(field string) (advplrt.Value, error) {
@@ -477,6 +488,7 @@ func (e *RemoteSQLEngine) Append() error {
 	defer e.recordsMutex.Unlock()
 	e.records = append(e.records, blank)
 	e.current = len(e.records) - 1
+	e.bof = false
 	return nil
 }
 
@@ -756,4 +768,12 @@ func (e *RemoteSQLEngine) SetOrder(ordem string) {
 // (índice de tabela temporária, IndRegua); parts nil apaga as da área.
 func (e *RemoteSQLEngine) SetOrderKey(ordem string, parts []string) {
 	e.areas.setKey(e.alias, ordem, parts)
+}
+
+// SetBOF marca BOF com o ponteiro no registro corrente (usado pelo filtro de
+// navegação da VM ao recuar além do primeiro registro visível).
+func (e *RemoteSQLEngine) SetBOF() {
+	e.recordsMutex.Lock()
+	defer e.recordsMutex.Unlock()
+	e.bof = true
 }

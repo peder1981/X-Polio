@@ -159,6 +159,22 @@ func (l *Lexer) lastTokenIsNewlineOrEOF() bool {
 	return last.Type == TOKEN_NEWLINE || last.Type == TOKEN_EOF || last.Type == TOKEN_SEMICOLON
 }
 
+// lastTokenIsBlockCloser: o token anterior é EndIf/EndDo/EndCase/End/Next.
+func (l *Lexer) lastTokenIsBlockCloser() bool {
+	if len(l.tokens) == 0 {
+		return false
+	}
+	last := l.tokens[len(l.tokens)-1]
+	if last.Type != TOKEN_KEYWORD {
+		return false
+	}
+	switch strings.ToUpper(last.Value) {
+	case "ENDIF", "ENDDO", "ENDCASE", "END", "NEXT":
+		return true
+	}
+	return false
+}
+
 // lastTokenEndsOperand reports whether the previous meaningful token can
 // end an operand — used to disambiguate `[` (array indexing) from `[texto]`
 // (Clipper bracket string literal). A newline between counts as a break.
@@ -234,6 +250,14 @@ func (l *Lexer) Tokenize() ([]Token, error) {
 			continue
 		}
 		if ch == '*' && l.lastTokenIsNewlineOrEOF() {
+			l.skipLineComment()
+			continue
+		}
+		// `Endif*` / `endif*/`: asterisco colado depois de um fechamento de
+		// bloco — o Protheus compila e ignora o resto da linha (resíduo de
+		// comentário). Só vale logo após o fechamento, onde `*` nunca é
+		// multiplicação.
+		if ch == '*' && l.lastTokenIsBlockCloser() {
 			l.skipLineComment()
 			continue
 		}
@@ -700,6 +724,22 @@ func (l *Lexer) tokenizeOperator(line, col int) error {
 			l.advance()
 			l.tokens = append(l.tokens, Token{Type: TOKEN_ASSIGN, Value: ":=", Line: line, Col: col, FileName: l.fileName})
 			return nil
+		}
+		// `x : = v` / `x:\t= v`: espaço entre ':' e '=' — o compilador do
+		// Protheus lê como ':='. Só vale se o '=' não for o início de '=='.
+		for k := 1; ; k++ {
+			c := l.peekAt(k)
+			if c == ' ' || c == '\t' || c == '`' {
+				continue
+			}
+			if c == '=' && l.peekAt(k+1) != '=' {
+				for i := 0; i <= k; i++ {
+					l.advance()
+				}
+				l.tokens = append(l.tokens, Token{Type: TOKEN_ASSIGN, Value: ":=", Line: line, Col: col, FileName: l.fileName})
+				return nil
+			}
+			break
 		}
 		l.advance()
 		l.tokens = append(l.tokens, Token{Type: TOKEN_COLON, Value: ":", Line: line, Col: col, FileName: l.fileName})

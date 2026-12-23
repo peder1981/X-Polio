@@ -18,8 +18,11 @@ import (
 // verdade, pelo serviço REST XPOLIOPONTE (tools/protheus-ponte). Liga com
 // ADVPP_PROTHEUS_REST=<url base do REST, ex. http://srv:8080/rest>; usuário
 // e senha do REST em ADVPP_PROTHEUS_USER / ADVPP_PROTHEUS_PASS.
-// Os dados ficam no mesmo banco (DBAccess); a área de trabalho e as
-// variáveis Private do X-Polio NÃO vão junto — só os argumentos.
+// Os dados ficam no mesmo banco (DBAccess). Vão junto as variáveis
+// Private/Public visíveis que atravessam a ponte (número, texto, lógico,
+// data, array; bloco e objeto ficam de fora) e a área corrente (alias e
+// registro); o que a função no Protheus alterar volta para as variáveis
+// que já existiam aqui, e o registro da área corrente acompanha.
 
 var ponteHTTP = &http.Client{Timeout: 120 * time.Second}
 
@@ -52,6 +55,20 @@ func (v *VM) chamaProtheus(name string, argCount int) error {
 			req["filial"] = strings.TrimSpace(advplrt.ToString(f))
 		}
 	}
+	privs := map[string]any{}
+	for k, x := range v.dynEnv {
+		if r, ok := x.(*advplrt.RefValue); ok {
+			x = r.Get()
+		}
+		if y, err := ponteEnc(x); err == nil {
+			privs[k] = y
+		}
+	}
+	req["privados"] = privs
+	alias, recno := v.ponteArea()
+	if alias != "" {
+		req["area"] = map[string]any{"alias": alias, "recno": recno}
+	}
 	body, _ := json.Marshal(req)
 	hr, err := http.NewRequest(http.MethodPost, ponteURL()+"/xpolio/chamada", bytes.NewReader(body))
 	if err != nil {
@@ -74,9 +91,14 @@ func (v *VM) chamaProtheus(name string, argCount int) error {
 		return advplrt.NewError(fmt.Sprintf("Protheus: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw))))
 	}
 	var out struct {
-		Ok   bool            `json:"ok"`
-		Ret  json.RawMessage `json:"ret"`
-		Erro string          `json:"erro"`
+		Ok       bool                       `json:"ok"`
+		Ret      json.RawMessage            `json:"ret"`
+		Erro     string                     `json:"erro"`
+		Privados map[string]json.RawMessage `json:"privados"`
+		Area     *struct {
+			Alias string  `json:"alias"`
+			Recno float64 `json:"recno"`
+		} `json:"area"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return advplrt.NewError("Protheus: resposta inválida: " + err.Error())
@@ -94,8 +116,54 @@ func (v *VM) chamaProtheus(name string, argCount int) error {
 	if err != nil {
 		return advplrt.NewError("Protheus: " + err.Error())
 	}
+	for k, raw := range out.Privados {
+		k = strings.ToUpper(k)
+		atual, existe := v.dynEnv[k]
+		if !existe { // só volta para o que já existia aqui
+			continue
+		}
+		var y any
+		if json.Unmarshal(raw, &y) != nil {
+			continue
+		}
+		nv, err := ponteDec(y)
+		if err != nil {
+			continue
+		}
+		if r, ok := atual.(*advplrt.RefValue); ok {
+			r.Set(nv)
+		} else {
+			v.dynEnv[k] = nv
+		}
+	}
+	if out.Area != nil && out.Area.Recno > 0 && strings.EqualFold(out.Area.Alias, alias) && out.Area.Recno != recno {
+		if _, err := v.callNat("DBGOTO", advplrt.NewNumber(out.Area.Recno)); err != nil {
+			return advplrt.NewError("Protheus: reposicionando " + alias + ": " + err.Error())
+		}
+	}
 	v.push(val)
 	return nil
+}
+
+// ponteArea devolve o alias e o registro da área corrente ("" sem área).
+func (v *VM) ponteArea() (string, float64) {
+	a, err := v.callNat("ALIAS")
+	if err != nil {
+		return "", 0
+	}
+	alias := strings.TrimSpace(advplrt.ToString(a))
+	if alias == "" {
+		return "", 0
+	}
+	r, err := v.callNat("RECNO")
+	if err != nil {
+		return "", 0
+	}
+	n, ok := advplrt.Deref(r).(*advplrt.NumberValue)
+	if !ok {
+		return "", 0
+	}
+	return alias, n.Val
 }
 
 // Formato na ponte: número, texto, lógico e Nil viram JSON direto; data é

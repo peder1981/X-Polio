@@ -25,10 +25,11 @@ type l6LayEnt struct {
 }
 
 type l6Cache struct {
-	stamp  string
-	modos  map[string]l6ModoEnt
-	layout map[string]l6LayEnt
-	tamFil int
+	stamp    string
+	modos    map[string]l6ModoEnt
+	layout   map[string]l6LayEnt
+	tamFil   int
+	feriados *l7Feriados // SX5 tabela 63 (DataValida); nil = ainda não lido
 }
 
 func (v *VM) l6Cache() *l6Cache {
@@ -48,7 +49,7 @@ func (v *VM) l6CacheLimpaArea() {
 		return
 	}
 	switch strings.ToUpper(strings.TrimSpace(v.physAlias(v.currentAlias))) {
-	case "SX2", "SX3", "SM0", "SYS_COMPANY":
+	case "SX2", "SX3", "SM0", "SYS_COMPANY", "SX5":
 		v.l6cache = nil
 	}
 }

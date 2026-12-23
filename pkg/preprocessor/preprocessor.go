@@ -358,6 +358,8 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 			continue
 		}
 
+		line = expSolto(line)
+
 		// Junta a linha lógica: um ';' no fim da linha física é continuação
 		// em AdvPL, e o casamento de #command precisa da linha inteira
 		// (`Store COLS ... ;` + `While ...`). Preserva a contagem de linhas
@@ -987,4 +989,39 @@ func (p *Preprocessor) GetDefines() map[string]string {
 		out[k] = v.body
 	}
 	return out
+}
+
+// expSolto troca `%exp:X%` fora de BeginSql por `(X)`: medido no Protheus,
+// `"x" + %exp:cB% + "y"` vale "x" + cB + "y". Texto entre aspas fica como
+// está.
+func expSolto(line string) string {
+	if !strings.Contains(strings.ToLower(line), "%exp:") {
+		return line
+	}
+	var b strings.Builder
+	var aspa byte
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if aspa != 0 {
+			if c == aspa {
+				aspa = 0
+			}
+			b.WriteByte(c)
+			continue
+		}
+		if c == '"' || c == '\'' {
+			aspa = c
+			b.WriteByte(c)
+			continue
+		}
+		if c == '%' && i+5 <= len(line) && strings.EqualFold(line[i:i+5], "%exp:") {
+			if fim := strings.IndexByte(line[i+5:], '%'); fim >= 0 {
+				b.WriteString("(" + line[i+5:i+5+fim] + ")")
+				i += 5 + fim
+				continue
+			}
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }

@@ -2,6 +2,90 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.5.0] — 2026-12-22
+
+### Leva 7 — Motor
+- **A ponte com o Protheus leva o contexto de quem chama:** as variáveis
+  `Private`/`Public` visíveis que atravessam a ponte (número, texto, lógico,
+  data, array, como `aCols` e `aHeader`) viram `Private` na função chamada,
+  e o que ela alterar volta para as variáveis do X-Polio. A área corrente
+  vai junto (alias e registro) e o registro final volta. Bloco, objeto,
+  variáveis do ambiente (`cEmpAnt`, `cFilAnt`...) e nomes que colidem com a
+  própria ponte ficam de fora. Exige o `XPOLIOPONTE.tlpp` desta versão
+  compilado no Protheus. Verificado contra o AppServer do Docker.
+- **O operador `&` enxerga as `Local` de quem o executa**, como no Protheus
+  (medido): `&("nLoc")` lê, `&("nLoc := 5")` grava, `&("FreeObj(oLoc)")`
+  limpa e o bloco criado pela macro também as vê. `Type("nLoc")` continua
+  `U`. As variáveis de fora capturadas por um codeblock não entram.
+
+### Leva 7 — Funções
+- **`IsMoney`, `FWCutOff`, `GetFilRecnos` e `SQLToTrb`**, com o
+  comportamento medido no Protheus: `IsMoney` compara com o símbolo das
+  moedas (`MV_SIMB1` a `MV_SIMB5`; só `R$` foi medido); `FWCutOff` tira CR,
+  LF e TAB sem cortar tamanho; `GetFilRecnos` devolve `{filial, recno do
+  SM0}` da faixa; `SQLToTrb` acrescenta as linhas da consulta no alias já
+  aberto, convertendo pelo tipo de `aStru`.
+- Continuam pela ponte (regras do ERP): `NxtSX5Nota`, `MPUserAccount`,
+  `FWTableAtt`, `WriteNewProf`, `X31UpdTable`, `ConPad1`, `FWCalcStruct`,
+  `FWExecModalView`, `Condicao`, `GetUsrCode`, `GetUserFor`, `FWAuthAdmin`.
+
+### Leva 7 — Sintaxe
+- Passam a compilar construções que o Protheus aceita (medido no compilador
+  dele): atribuição composta encadeada (`a += b += c`), `@` com coluna
+  composta e com 4 coordenadas e `BOX`, `: =` com espaço, `MSGET` com
+  atribuição, `PARAMTYPE` com vários tipos, `*` colado num fechamento de
+  bloco (`EndIf*`), `SET COLOR TO W+/R` sem aspas, `a[][n]`, `o::Metodo()`,
+  `@ x,y PSAY` depois de `Return` e opcionais dentro de grupo no
+  `#command`.
+- `%exp:x%` fora de `BeginSql` vale `x` (medido) e `--n += 2` faz o
+  pré-decremento e descarta o `+=` (medido: 10 vira 9).
+- No corpus de 24.381 fontes reais, as recusas de fontes que o Protheus
+  compila caíram de 20 para 1 (falhas totais de 132 para 98, nenhuma nova).
+
+### Leva 7 — Limitações conhecidas
+- `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...` (números soltos depois
+  do `HEADER`) continua recusado: compila no Protheus, mas não casa com os
+  `#xcommand` de `LISTBOX` dele e o que ele gera não foi visto.
+- `a += b += c` associa pela direita e `o::Metodo()`/`a[][n]` executam como
+  `o:Metodo()`/`a[Nil][n]`: aceitos porque o Protheus compila; o que ele
+  faz em execução não foi medido.
+- Unidades de `nLarg`/`nAlt` dos códigos de barras nas impressoras não
+  medidas. `Bof` da área remota do DBAccess e `DescribeTable` testados só
+  com motor falso.
+
+### Leva 7 — Dados
+- **`Soma1`** como no Protheus (medido no 7.00.210324P): só dígitos soma em
+  decimal na mesma largura (espaço vale zero); com letra, ou só noves, soma
+  em base 36 (0-9, A-Z) com vai-um; estouro dá `nTam` zeros (seis sem
+  `nTam`); `Soma1(Nil)` dá erro. `z` minúsculo com vai-um não foi medido
+  (tratado como `Z`).
+- **`DataValida`** pula também os feriados da tabela 63 do SX5 (`DD/MM`
+  anual ou `DD/MM/AA` num ano só), lidos uma vez por empresa/filial. Sem
+  SX5, só fim de semana.
+- **`Bof()`** fica `.T.` depois de `DbSkip(-1)` no primeiro registro (o
+  `Recno()` não muda), em SQLite, motores remotos, bridge DBAccess (modo
+  memória) e com filtro. Na área remota do DBAccess vale o `Bof` do servidor.
+- **`ChangeQuery`** traduz concatenação de texto com `+`: `||` no Oracle,
+  Postgres e SQLite, `CONCAT(...)` no MySQL; MSSQL fica como está. Só os
+  casos inequívocos (um operando é literal, função de texto, `CAST` para
+  caractere); soma numérica e literais não mudam. MySQL ganha também
+  `ISNULL`, `LEN` e `GETDATE()`.
+- **`DBSTRUCT`/`TCSTRUCT`** leem a estrutura pelo DBAccess (metadados da
+  consulta da bridge: nome, tipo, tamanho, decimais). No `TCSTRUCT` via
+  DBAccess a coluna "nulo" vem sempre `.T.` (a bridge não informa).
+
+### Leva 7 — Impressão
+- **`SayBitmap` desenha no PDF** (TMSPrinter/FWMsPrinter): PNG, JPEG e BMP
+  embutidos como imagem, em pixels de 300 dpi como `Say`/`Box`; sem
+  largura/altura usa o tamanho nativo. Arquivo inexistente ou ilegível não
+  desenha e não gera erro.
+- **Código de barras nas impressoras:** `Code128`, `Code128B`, `Code128C` (com
+  dígito verificador) e `Int25` (para boleto) desenham as barras no PDF;
+  `nLarg`/`nAlt` em cm (módulo 0,025 e altura 1,0 por padrão), `lLegenda` e
+  fonte imprimem o texto abaixo. Unidades de `nLarg`/`nAlt` não medidas no
+  Protheus.
+- `QRCode` continua sem desenhar (não há codificador de QR no projeto).
+
 ## [6.4.0] — 2026-12-22
 
 ### Added
@@ -547,15 +631,10 @@ Compatibilidade Protheus, pela ordem de uso nos fontes dos projetos.
   gravavam as variáveis locais e perdiam o erro.
 
 ### Limitações conhecidas
-- `SayBitmap` e código de barras nas impressoras não desenham nada.
-- `DataValida` pula só fim de semana (sem feriados).
-- `Soma1` aceita só sequência numérica.
+- `QRCode` e `FWMsBar` nas impressoras não desenham nada (`SayBitmap`, `Code128*` e `Int25` desenham).
 - `TestMVCIntegracao` não rodou contra Postgres, MSSQL e Oracle reais.
-- `DBSTRUCT`/`TCSTRUCT` ainda não leem a estrutura via DBAccess.
-- `ChangeQuery` não traduz concatenação com `+` (no Oracle/Postgres é `||`).
 - `%Exp:x%` com `x` entre `%...%` entra como trecho SQL, como no Protheus:
   valor digitado pelo usuário não deve chegar assim.
-- `Bof()` não fica verdadeiro depois de `DbSkip(-1)` no primeiro registro.
 
 ## [6.1.3] - 2026-12-13
 
