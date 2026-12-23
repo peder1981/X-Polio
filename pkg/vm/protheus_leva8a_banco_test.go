@@ -362,7 +362,8 @@ Return
 // Todo nome que o parser sintetiza para banco e ambiente tem implementação na VM.
 func TestLeva8aTodosOsNomesTemImplementacao(t *testing.T) {
 	v := NewVM(compilarPrg(t, "User Function T()\nReturn\n"), false)
-	for _, nome := range append(append([]string{}, parser.NomesComandosBanco...), parser.NomesSetBanco...) {
+	todos := append(append([]string{}, parser.NomesComandosBanco...), parser.NomesSetBanco...)
+	for _, nome := range append(todos, parser.NomesComandosStd...) {
 		if _, ok := v.natives[nome]; !ok {
 			t.Errorf("o parser gera %s, mas a VM não tem a função", nome)
 		}

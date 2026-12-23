@@ -2165,6 +2165,7 @@ func (v *VM) registerNatives() {
 	v.registerLeva6Stubs(natives)
 	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
 	v.registerLeva10eNatives(natives)
+	v.registerLeva8a2Natives(natives) // por último: embrulha a navegação com SET RELATION
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}
