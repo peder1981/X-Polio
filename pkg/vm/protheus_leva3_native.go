@@ -34,7 +34,7 @@ import (
 // Try/Catch no início (um erro capturado fora dele desfaz a transação).
 type tranEntry struct {
 	depth, tries int
-	own          bool         // abriu a transação no banco (o Begin mais externo)
+	own          bool        // abriu a transação no banco (o Begin mais externo)
 	tx           mvcTxEngine // motor em que a transação foi aberta
 }
 
