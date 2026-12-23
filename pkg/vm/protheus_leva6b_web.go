@@ -124,13 +124,15 @@ func l6bWFNextProc() uint64 {
 	return cur
 }
 
-// l6bWFToken é o sufixo do ID devolvido por Start: seis dígitos hexadecimais
-// (ano em 3, mês em 1, dia em 2: medido "7eac10" em dezembro de 2026; o par
-// "10" não bate com o dia 22 e a origem dele não foi identificada) e os
-// segundos do dia em hexadecimal (medido: 41783 s = "a337").
+// l6bWFToken é o sufixo do ID devolvido por Start: ano em 3 dígitos
+// hexadecimais, mês em 1, o par fixo "10" e os segundos do dia em
+// hexadecimal (medido: 41783 s = "a337"). O par "10" não é o dia: o
+// Protheus devolveu "7eac10" nos dias 22 e 23/12/2026 (dia 23 daria "17").
+// ponytail: só dezembro de 2026 foi medido; se o par variar com outra coisa
+// (mês, ano), só uma nova medição em outra data mostra.
 func l6bWFToken(t time.Time) string {
 	sec := t.Hour()*3600 + t.Minute()*60 + t.Second()
-	return fmt.Sprintf("%03x%x%02x%04x", t.Year(), int(t.Month()), t.Day(), sec)
+	return fmt.Sprintf("%03x%x10%04x", t.Year(), int(t.Month()), sec)
 }
 
 // l6bWFProc é o TWFProcess com o ID no formato do Protheus: o processo ganha

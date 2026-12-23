@@ -346,6 +346,8 @@ func (v *VM) callPrinterMethod(obj *advplrt.ObjectValue, method string, args []a
 		if err := p.codigoBarras(method, args); err != nil {
 			return advplrt.NewError(err.Error())
 		}
+	case "QRCODE":
+		p.qrCode(args)
 	case "NHORZRES", "NVERTRES":
 		w, h := p.pageSize()
 		if method == "NHORZRES" {

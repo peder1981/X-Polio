@@ -159,7 +159,8 @@ func somaProtheus(s string, tam int) string {
 	b := []byte(s)
 	soDig, todos9 := true, true
 	for i, c := range b {
-		if c == ' ' {
+		// medido: "A-9" vira "A0A"; todo caractere fora de [0-9A-Za-z] zera
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
 			b[i] = '0'
 			c = '0'
 		}
