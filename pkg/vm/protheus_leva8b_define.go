@@ -16,6 +16,7 @@ import (
 // l8Wizard é o estado do APWizard (assistente).
 type l8Wizard struct {
 	paineis []*l8WPainel
+	fim     bool // SetFinish: conclui pelo FINISH do próprio assistente
 }
 
 type l8WPainel struct {
@@ -101,6 +102,7 @@ func (v *VM) registerLeva8bDefine(n map[string]nativeFn) {
 	}
 
 	v.registerLeva8bWizard(n)
+	v.registerFWWizard(n)
 	v.registerLeva8bRelatorio(n)
 }
 
@@ -112,17 +114,64 @@ func (w *l8Wizard) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method stri
 		return advplrt.NewString(obj.ClassName), nil
 	case "NEWPANEL":
 		// NewPanel(chTitle, chMsg, bBack, bNext, bFinish, lPanel, bExecute)
-		w.paineis = append(w.paineis, &l8WPainel{cab: getArg(args, 0), msg: getArg(args, 1),
+		w.addPainel(obj, &l8WPainel{cab: getArg(args, 0), msg: getArg(args, 1),
 			back: getArg(args, 2), next: getArg(args, 3), finish: getArg(args, 4),
 			painel: advplrt.ToBool(getArg(args, 5)), exec: getArg(args, 6)})
-		obj.SetProp("NPANELS", advplrt.NewNumber(float64(len(w.paineis))))
 		return advplrt.Nil, nil
+	case "NEW":
+		// New(chTitle, chMsg, cTitle, cText, bNext, bFinish, lPanel, cResHead, bExecute, lNoFirst, aCoord)
+		w.inicia(obj, getArg(args, 0), getArg(args, 1), getArg(args, 2), getArg(args, 3), getArg(args, 4),
+			getArg(args, 5), advplrt.ToBool(getArg(args, 6)), advplrt.ToBool(getArg(args, 9)), getArg(args, 10),
+			getArg(args, 8))
+		return obj, nil
 	case "ACTIVATE":
 		return w.ativa(v, obj, args)
+	case "SETFINISH":
+		w.fim = true
+		return advplrt.Nil, nil
 	case "GETPANEL", "SETPANEL":
 		return advplrt.Nil, nil
 	}
-	return advplrt.Nil, nil
+	return advplrt.Nil, errSemMetodo(obj, method)
+}
+
+// inicia guarda os dados do assistente; o primeiro painel é o do próprio
+// New/DEFINE (cabeçalho, mensagem, NEXT e FINISH dele), salvo lNoFirst.
+func (w *l8Wizard) inicia(o *advplrt.ObjectValue, cab, msg, titulo, texto, next, finish advplrt.Value,
+	painel, semPrimeiro bool, coords, exec advplrt.Value) {
+	o.SetProp("CHTITLE", cab)
+	o.SetProp("CHMSG", msg)
+	o.SetProp("CTITLE", titulo)
+	o.SetProp("CTEXT", texto)
+	o.SetProp("BNEXT", next)
+	o.SetProp("BFINISH", finish)
+	o.SetProp("LPANEL", advplrt.NewBool(painel))
+	o.SetProp("LNOFIRST", advplrt.NewBool(semPrimeiro))
+	o.SetProp("ACOORS", coords)
+	o.SetProp("LFINISHED", advplrt.False)
+	// o que os fontes leem do assistente: painéis, painel corrente, botões e janela
+	// ponytail: a janela é um TPanel (aceita End/Refresh); MSDIALOG se algum fonte precisar dela.
+	o.SetProp("OMPANEL", advplrt.NewArray(nil))
+	o.SetProp("NPANEL", advplrt.NewNumber(1))
+	for _, b := range []string{"OBACK", "ONEXT", "OFINISH", "OCANCEL"} {
+		o.SetProp(b, l8Novo("SButton"))
+	}
+	o.SetProp("ODLG", l8Novo("TPanel"))
+	o.SetProp("OWND", o.Props["ODLG"])
+	w.paineis = nil
+	o.SetProp("NPANELS", advplrt.NewNumber(0))
+	if !semPrimeiro {
+		w.addPainel(o, &l8WPainel{cab: cab, msg: msg, next: next, finish: finish, painel: painel, exec: exec})
+	}
+}
+
+// addPainel guarda o painel e o TPanel dele em oMPanel.
+func (w *l8Wizard) addPainel(o *advplrt.ObjectValue, p *l8WPainel) {
+	w.paineis = append(w.paineis, p)
+	pn := l8Itens(o.Props["OMPANEL"])
+	pn.Elements = append(pn.Elements, l8Novo("TPanel"))
+	o.SetProp("OMPANEL", pn)
+	o.SetProp("NPANELS", advplrt.NewNumber(float64(len(w.paineis))))
 }
 
 // ativa: sem tela para o usuário avançar, percorre os painéis como se ele
@@ -146,7 +195,8 @@ func (w *l8Wizard) ativa(v *VM, obj *advplrt.ObjectValue, args []advplrt.Value) 
 		return advplrt.False, err
 	}
 	concluiu := true
-	for _, p := range w.paineis {
+	for i, p := range w.paineis {
+		obj.SetProp("NPANEL", advplrt.NewNumber(float64(i+1)))
 		if _, err := roda(p.exec, obj); err != nil {
 			return advplrt.False, err
 		}
@@ -159,11 +209,17 @@ func (w *l8Wizard) ativa(v *VM, obj *advplrt.ObjectValue, args []advplrt.Value) 
 			break
 		}
 	}
-	if concluiu && len(w.paineis) > 0 {
-		last := w.paineis[len(w.paineis)-1]
-		if r, err := roda(last.finish); err != nil {
+	var fim advplrt.Value = advplrt.Nil
+	if w.fim {
+		fim = orNil(obj.Props["BFINISH"])
+	}
+	if len(w.paineis) > 0 && isBlock(w.paineis[len(w.paineis)-1].finish) {
+		fim = w.paineis[len(w.paineis)-1].finish
+	}
+	if concluiu {
+		if r, err := roda(fim); err != nil {
 			return advplrt.False, err
-		} else if isBlock(last.finish) && !advplrt.ToBool(r) {
+		} else if isBlock(fim) && !advplrt.ToBool(r) {
 			concluiu = false
 		}
 	}
@@ -190,30 +246,14 @@ func (v *VM) registerLeva8bWizard(n map[string]nativeFn) {
 	n["WIZARD"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		p := v.l8Pares(args, 5)
 		o := novo()
-		w := o.Native.(*l8Wizard)
 		titulo := p["TITLE"]
 		if titulo == nil {
 			titulo = getArg(args, 4)
 		}
-		o.SetProp("CHTITLE", orNil(p["HEADER"]))
-		o.SetProp("CHMSG", orNil(p["MESSAGE"]))
-		o.SetProp("CTITLE", orNil(titulo))
-		o.SetProp("CTEXT", orNil(p["TEXT"]))
-		o.SetProp("BNEXT", orNil(p["NEXT"]))
-		o.SetProp("BFINISH", orNil(p["FINISH"]))
 		_, painel := p["PANEL"]
 		_, semPrimeiro := p["NOFIRSTPANEL"]
-		o.SetProp("LPANEL", advplrt.NewBool(painel))
-		o.SetProp("LNOFIRST", advplrt.NewBool(semPrimeiro))
-		o.SetProp("ACOORS", orNil(p["SIZE"]))
-		o.SetProp("LFINISHED", advplrt.False)
-		o.SetProp("NPANELS", advplrt.NewNumber(0))
-		// o primeiro painel é o do próprio DEFINE (header/mensagem/NEXT/FINISH dele)
-		if !semPrimeiro {
-			w.paineis = append(w.paineis, &l8WPainel{cab: orNil(p["HEADER"]), msg: orNil(p["MESSAGE"]),
-				next: orNil(p["NEXT"]), finish: orNil(p["FINISH"]), painel: painel})
-			o.SetProp("NPANELS", advplrt.NewNumber(1))
-		}
+		o.Native.(*l8Wizard).inicia(o, orNil(p["HEADER"]), orNil(p["MESSAGE"]), orNil(titulo), orNil(p["TEXT"]),
+			orNil(p["NEXT"]), orNil(p["FINISH"]), painel, semPrimeiro, orNil(p["SIZE"]), advplrt.Nil)
 		return o, nil
 	}
 	// CREATE PANEL oW HEADER .. MESSAGE .. BACK .. NEXT .. FINISH .. [PANEL] [EXEC ..]

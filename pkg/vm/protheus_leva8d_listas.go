@@ -23,8 +23,9 @@ var (
 	tNewProcSemEfeito = metodos("SETREGUA1", "SETREGUA2", "INCREGUA1", "INCREGUA2", "SAVELOG")
 
 	// TMSPrinter/FWMsPrinter: configuração da impressora e códigos que o PDF
-	// do X-Polio não desenha (QRCode, DataMatrix, EAN13: sem codificador).
-	printerSemEfeito = metodos("SETRESOLUTION", "SETMARGIN", "QRCODE", "DATAMATRIX", "EAN13", "FWMSBAR",
+	// do X-Polio não desenha (DataMatrix, EAN13: sem codificador; QRCode tem
+	// case próprio em protheus_print_native.go).
+	printerSemEfeito = metodos("SETRESOLUTION", "SETMARGIN", "DATAMATRIX", "EAN13", "FWMSBAR",
 		"END", "DESTROY", "DEACTIVATE", "SETPARM", "SETVIEWPDF", "SETCOPIES", "CANCEL", "SETDEVICE",
 		"SETFONT", "SETPAGE", "SETSIZE", "SETLOMETRICMODE", "SETPIXELMODE", "SETFILE", "RESETPRINTER",
 		"SAVEALLASJPEG", "SAVEASHTML")
