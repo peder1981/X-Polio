@@ -490,9 +490,9 @@ func (c *dbapiBridgeClient) queryOp(op byte, fields []dbapiField) (int, []dbapiC
 				dc, _ := strconv.Atoi(dbapiFieldStr(fs[base+3]))
 				fl, _ := strconv.Atoi(dbapiFieldStr(fs[base+4]))
 				cols = append(cols, dbapiColMeta{
-					name:  strings.ToUpper(dbapiFieldStr(fs[base])),
-					typ:   strings.ToUpper(dbapiFieldStr(fs[base+1])),
-					size:  sz, dec: dc, flags: fl,
+					name: strings.ToUpper(dbapiFieldStr(fs[base])),
+					typ:  strings.ToUpper(dbapiFieldStr(fs[base+1])),
+					size: sz, dec: dc, flags: fl,
 				})
 			}
 		}
@@ -679,13 +679,13 @@ type DbapiSQLEngine struct {
 	// modo workarea remota: waRemote > 0 quando SelectArea abriu a
 	// tabela via OpenFile do dbapi (navegação sob demanda, sem carregar
 	// tudo em memória). waCols/waIdx descrevem os campos para FieldGet.
-	waRemote  int
-	waSeek    int // workarea extra p/ Seek2 — SetKey muda a ordem de
+	waRemote int
+	waSeek   int // workarea extra p/ Seek2 — SetKey muda a ordem de
 	//            navegação, então seek usa wa separada e devolve o
 	//            recno para a wa principal (GoTo), sem poluir a ordem
-	waCols    []dbapiColMeta
-	waIdx     map[string]int
-	waRecCount int // -1 = ainda não consultado (ver RecCount)
+	waCols      []dbapiColMeta
+	waIdx       map[string]int
+	waRecCount  int  // -1 = ainda não consultado (ver RecCount)
 	waAppending bool // Append() posicionou além do fim; MsUnlock faz Write
 	noBind      bool // driver do dbaccess sem SqlPrepare (ex.: Postgres)
 
@@ -760,9 +760,9 @@ func NewDbapiEngineFrom(cfg ConnConfig) (*DbapiSQLEngine, error) {
 		return nil, fmt.Errorf("DBACCESS connect: %v", err)
 	}
 	return &DbapiSQLEngine{
-		client:  client,
-		connID:  connID,
-		cfg:     cfg,
+		client:     client,
+		connID:     connID,
+		cfg:        cfg,
 		driver:     "DBACCESS",
 		current:    -1,
 		waRecCount: -1,
