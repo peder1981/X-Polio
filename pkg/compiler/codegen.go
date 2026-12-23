@@ -1098,7 +1098,7 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		// descarta o resultado (medido: n = 10 vira 9).
 		c.emit(OP_POP, 0, 0, "", line)
 	case *ast.SelfRef:
-		c.emit(OP_LOAD_SELF, 0, 0, "", line)
+		c.emitLoadSelf(line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)
 	case *ast.FieldAccess:
 		// M->X / MEMVAR->X: variável de memória (Private/Public), não campo.
@@ -1605,12 +1605,12 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_GET_PROP, 0, 0, e.Property, e.Loc.Line)
 	case *ast.SelfRef:
-		c.emit(OP_LOAD_SELF, 0, 0, "", e.Loc.Line)
+		c.emitLoadSelf(e.Loc.Line)
 		if e.Property != "" {
 			c.emit(OP_GET_PROP, 0, 0, e.Property, e.Loc.Line)
 		}
 	case *ast.SelfMethodCall:
-		c.emit(OP_LOAD_SELF, 0, 0, "", e.Loc.Line)
+		c.emitLoadSelf(e.Loc.Line)
 		if err := c.compileArgs(e.Args); err != nil { // via compileArgs p/ tratar NamedParam como nos demais calls
 			return err
 		}
@@ -1829,6 +1829,9 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 	// medido). Compila como x := __L6ACLIBERA(<nome>, x), valendo Nil.
 	if lib := freeObjAuto(e); lib != nil {
 		return c.compileExpr(lib)
+	}
+	if b := c.bSetGetBloco(e); b != nil {
+		return c.compileExpr(b)
 	}
 
 	// Static Function do arquivo em compilação (CompileProject): resolve
