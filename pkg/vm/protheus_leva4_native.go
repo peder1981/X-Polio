@@ -766,6 +766,7 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 	v.registerLeva4bNatives(n)
 	v.registerLeva4cNatives(n)
 	v.registerLeva7Natives(n)
+	v.registerLeva8aNatives(n)
 	n["FWSX3UTIL"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewObject("FWSX3Util", nil), nil
 	}

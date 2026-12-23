@@ -95,6 +95,8 @@ import (
 
 type dbGenState struct {
 	mu sync.Mutex
+	// xb: estado dos comandos de banco (LOCATE/CONTINUE...), leva 8.
+	xb xbEstado
 	// defaultRDD é a RDD padrão da sessão (DBSetDriver). Default DBFCDX.
 	defaultRDD string
 	// orders: alias -> lista de ordens de índice abertas (DBSetIndex/DBOrderInfo).
