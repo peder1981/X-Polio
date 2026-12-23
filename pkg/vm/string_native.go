@@ -842,4 +842,3 @@ func wrapCount(s string, width int, lQuebra bool) int {
 	}
 	return count
 }
-

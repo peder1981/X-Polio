@@ -145,7 +145,7 @@ func TestPutGlbVarsAndGetGlbVars(t *testing.T) {
 	result, err := v.natives["GETGLBVARS"].Fn([]advplrt.Value{
 		advplrt.NewString(cGlbName),
 		advplrt.NewArray([]advplrt.Value{}), // placeholder (not used due to limitation)
-		advplrt.NewNumber(0),               // placeholder (not used due to limitation)
+		advplrt.NewNumber(0),                // placeholder (not used due to limitation)
 	})
 	if err != nil {
 		t.Fatalf("GetGlbVars failed: %v", err)

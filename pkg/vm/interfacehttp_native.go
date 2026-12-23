@@ -41,36 +41,36 @@ func (v *VM) registerInterfacehttpNatives(natives map[string]func(args []advplrt
 	// HTTPGet(cUrl, [cGetParms], [nTimeOut], [aHeadStr], [@cHeaderGet], [lFollowRedirect]) -> cRet
 	natives["HTTPGET"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return v.legacyHTTPRequest(legacyReqOpts{
-			method:  "GET",
-			args:    args,
-			url:     0, get: 1, timeout: 2, head: 3, follow: 5,
+			method: "GET",
+			args:   args,
+			url:    0, get: 1, timeout: 2, head: 3, follow: 5,
 		})
 	}
 
 	// HTTPPost(cUrl, [cGetParms], [cPostParms], [nTimeOut], [aHeadStr], [@cHeaderGet]) -> cRet
 	natives["HTTPPOST"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return v.legacyHTTPRequest(legacyReqOpts{
-			method:  "POST",
-			args:    args,
-			url:     0, get: 1, post: 2, timeout: 3, head: 4,
+			method: "POST",
+			args:   args,
+			url:    0, get: 1, post: 2, timeout: 3, head: 4,
 		})
 	}
 
 	// HTTPCGet(cUrl, [cGetParms], [nTimeOut], [aHeadStr], [@cHeaderGet]) -> cRet
 	natives["HTTPCGET"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return v.legacyHTTPRequest(legacyReqOpts{
-			method:  "GET",
-			args:    args,
-			url:     0, get: 1, timeout: 2, head: 3,
+			method: "GET",
+			args:   args,
+			url:    0, get: 1, timeout: 2, head: 3,
 		})
 	}
 
 	// HTTPCPost(cUrl, cPostParms, [nTimeOut], [aHeadStr], [@cHeaderGet]) -> cRet
 	natives["HTTPCPOST"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return v.legacyHTTPRequest(legacyReqOpts{
-			method:  "POST",
-			args:    args,
-			url:     0, post: 1, timeout: 2, head: 3,
+			method: "POST",
+			args:   args,
+			url:    0, post: 1, timeout: 2, head: 3,
 		})
 	}
 
@@ -153,18 +153,18 @@ func (v *VM) registerInterfacehttpNatives(natives map[string]func(args []advplrt
 // presente no layout". isHTTPS indica que o certificado/chave/senha (índices
 // cert/key/pass) devem ser carregados e o TLS configurado.
 type legacyReqOpts struct {
-	method   string
-	args     []advplrt.Value
-	isHTTPS  bool
-	url      int
-	cert     int
-	key      int
-	pass     int
-	get      int
-	post     int
-	timeout  int
-	head     int
-	follow   int
+	method  string
+	args    []advplrt.Value
+	isHTTPS bool
+	url     int
+	cert    int
+	key     int
+	pass    int
+	get     int
+	post    int
+	timeout int
+	head    int
+	follow  int
 }
 
 // legacyHTTPRequest executa uma requisição HTTP/HTTPS da família TDN antiga.

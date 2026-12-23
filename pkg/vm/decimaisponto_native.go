@@ -43,8 +43,8 @@ import (
 // todos os exemplos TDN desta categoria.
 type decState struct {
 	val   *big.Rat // valor exato, sempre quantizado a `scale` casas decimais
-	prec  int       // precisão: quantidade total de dígitos (1..63)
-	scale int       // escala: quantidade de casas decimais (0..prec-1)
+	prec  int      // precisão: quantidade total de dígitos (1..63)
+	scale int      // escala: quantidade de casas decimais (0..prec-1)
 }
 
 // decClampPrecScale aplica limites defensivos de segurança (evita pânico em

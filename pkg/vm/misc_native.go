@@ -347,7 +347,6 @@ var (
 	miscNextDLL    int64
 )
 
-
 // shellOpenCommand devolve o comando de "abrir com a associação padrão" do SO.
 // openArgv: comando que abre o arquivo/URL pelo programa padrão do SO. No
 // Windows o rundll32 precisa do ponto de entrada url.dll,FileProtocolHandler.
