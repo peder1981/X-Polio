@@ -320,3 +320,30 @@ func TestLeva10eUtilitariosMedidos(t *testing.T) {
 `)
 	l10eConfere(t, got, "\\a\\b\\|a.bak|20261231", ".T..F..F..T..T..F.", ".T..F..T.", "4||c|2|.T.", "2|98|99")
 }
+
+// FWUUIDV1 em sequência rápida nunca repete (o relógio do Windows tem
+// resolução grossa; antes duas chamadas no mesmo tique davam o mesmo valor).
+func TestLeva10eUUIDV1NaoRepete(t *testing.T) {
+	got := l10eRoda(t, `
+    Local oVistos := JsonObject():New(), nI, nRep := 0, c
+    For nI := 1 To 1000
+        c := FWUUIDV1()
+        If oVistos[c] != Nil
+            nRep++
+        EndIf
+        oVistos[c] := .T.
+    Next
+    ConOut("rep=" + cValToChar(nRep))
+`)
+	l10eConfere(t, got, "rep=0")
+}
+
+func TestLeva10eUUIDV1MesmoTique(t *testing.T) {
+	a, b := l10eTempoV1(1000), l10eTempoV1(1000)
+	if a == b {
+		t.Fatalf("mesmo tique deu o mesmo tempo: %d", a)
+	}
+	if c := l10eTempoV1(5); c <= b {
+		t.Fatalf("relógio voltando não pode repetir nem diminuir: %d <= %d", c, b)
+	}
+}

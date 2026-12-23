@@ -11,6 +11,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -294,7 +295,7 @@ func (v *VM) registerLeva10eNatives(n map[string]nativeFn) {
 	// primeiros crescem, os demais ficam por processo).
 	node := l10eHexAleat(12)
 	n["FWUUIDV1"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return str(fmt.Sprintf("%08x", uint32(time.Now().UnixMicro())) + node), nil
+		return str(fmt.Sprintf("%08x", l10eTempoV1(uint32(time.Now().UnixMicro()))) + node), nil
 	}
 
 	n["GETSRVVERSION"] = func(args []advplrt.Value) (advplrt.Value, error) { return str("20.3.2.14"), nil }
@@ -314,6 +315,26 @@ func (v *VM) registerLeva10eNatives(n map[string]nativeFn) {
 	v.registerLeva10eX31(n)
 	v.registerLeva10eMisc(n)
 	v.registerLeva10eLastQuery(n)
+}
+
+// l10eUltimoV1: último tempo entregue pelo FWUUIDV1 no processo.
+var l10eUltimoV1 atomic.Uint32
+
+// l10eTempoV1 devolve agora, ou o último + 1 quando o relógio não avançou
+// (resolução grossa no Windows) ou voltou: o FWUUIDV1 nunca se repete.
+// ponytail: o tempo é uint32 de microssegundos e dá a volta a cada ~71 min;
+// depois da volta segue último+1 (único, mas não acompanha o relógio).
+func l10eTempoV1(agora uint32) uint32 {
+	for {
+		ult := l10eUltimoV1.Load()
+		t := agora
+		if t <= ult {
+			t = ult + 1
+		}
+		if l10eUltimoV1.CompareAndSwap(ult, t) {
+			return t
+		}
+	}
 }
 
 func l10eDeref(args []advplrt.Value, i int) advplrt.Value { return advplrt.Deref(getArg(args, i)) }
