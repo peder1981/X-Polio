@@ -134,6 +134,7 @@ type VM struct {
 	areaStack             []string                                // áreas a restaurar ao sair de ALIAS->(expr)
 	macroFora             [][]*CallFrame                          // pilhas de frames do chamador guardadas pelas macros em curso (ProcName)
 	dataFmt               string                                  // Set(_SET_DATEFORMAT); "" = padrão do X-Polio (l6acFmtPadrao)
+	l10e2Pic              string                                  // __SetPicture
 	dataSecDesl           bool                                    // __SetCentury() desligado (padrão ligado)
 	opsProtheus           bool                                    // aritmética do Protheus (ambiente aberto por RpcSetEnv(cEmp, cFil))
 	dataEpoca             int                                     // Set(_SET_EPOCH); 0 = 1950

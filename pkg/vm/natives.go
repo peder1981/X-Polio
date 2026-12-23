@@ -2163,6 +2163,7 @@ func (v *VM) registerNatives() {
 	v.registerLeva3Natives(natives)
 	v.registerLeva6Stubs(natives)
 	v.registerLeva10e2Format(natives) // antes do Acab: ele embrulha Transform/cValToChar para data
+	v.registerLeva10e2FW(natives)
 	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
 	v.registerLeva10eNatives(natives)
 
