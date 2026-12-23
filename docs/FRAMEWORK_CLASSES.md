@@ -2,189 +2,38 @@
 
 ## Visão Geral
 
-O X-Polio implementa estruturas de dados para classes complexas do framework, permitindo que código utilize estas classes para definir interfaces de usuário e fluxos de trabalho.
+Classes do framework com execução real no X-Polio, sem tela (headless). Para
+controles de tela (`TListBox`, `TFolder`, `TPanel`...) e relatórios
+(`TReport`), ver o CHANGELOG (levas 8–12) e o
+[Guia do Desenvolvedor](GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md), seção 4.19.
 
 ## Classes Implementadas
 
 ### FWWizardControl
 
-Classe para criação de wizards passo-a-passo.
+Assistente por passos (`pkg/vm/protheus_fwwizard.go`). Métodos tirados do uso
+real em fontes de cliente:
 
-**Estrutura:**
-```go
-type FWWizardControl struct {
-    Name         string
-    Title        string
-    Steps        []*WizardStep
-    CurrentStep  int
-    Width        int
-    Height       int
-    ShowCancel   bool
-    ShowHelp     bool
-    FinishAction string
-    CancelAction string
-    HelpAction   string
-}
-```
+- `New(oOwner, aSize)`, `ActiveUISteps()`, `Activate()`, `Destroy()`
+- `AddStep(cId, [bConstruction])` devolve o passo (`FWWizardStep`), que aceita
+  `SetStepDescription`, `SetConstruction`, `SetNextAction`, `SetPrevAction`,
+  `SetCancelAction`, `SetNextWhen`, `SetPrevWhen` e `SetCancelWhen`.
 
-**Métodos:**
-- `AddStep(step *WizardStep)` - Adiciona um passo ao wizard
-- `GetCurrentStep() *WizardStep` - Retorna o passo atual
-- `NextStep() bool` - Avança para o próximo passo
-- `PreviousStep() bool` - Volta ao passo anterior
-- `CanMoveNext() bool` - Verifica se pode avançar
-- `CanMovePrevious() bool` - Verifica se pode voltar
-- `IsFirstStep() bool` - Verifica se é o primeiro passo
-- `IsLastStep() bool` - Verifica se é o último passo
-- `SetStep(stepIndex int) error` - Define o passo atual
-- `GetStepCount() int` - Retorna total de passos
-- `ValidateCurrentStep() error` - Valida o passo atual
+Sem tela, `Activate()` percorre os passos como se o usuário avançasse em cada
+um: chama o bloco de construção com um `TPanel` e depois `SetNextWhen` e
+`SetNextAction`; um deles devolvendo `.F.` segura o assistente naquele passo.
+Esse percurso não foi medido no Protheus (é a mesma regra do `APWizard`).
+Método inexistente dá o erro medido (GenCode 13).
 
-**Exemplo de Uso:**
-```xbase
-oWizard := FWWizardControl()
-oWizard:NAME := "WizardCliente"
-oWizard:TIX-PolioE := "Cadastro de Cliente"
-```
+### APWizard
 
-### FWDynDialog
-
-Classe para criação de diálogos dinâmicos.
-
-**Estrutura:**
-```go
-type FWDynDialog struct {
-    Name       string
-    Title      string
-    Width      int
-    Height     int
-    Components []*Component
-    Buttons    []*Component
-    Modal      bool
-    Resizable  bool
-    Position   string // "CENTER", "TOP", "BOTTOM", etc.
-}
-```
-
-**Métodos:**
-- `AddComponent(comp *Component)` - Adiciona componente ao diálogo
-- `AddButton(button *Component)` - Adiciona botão ao diálogo
-
-### FWPanel
-
-Classe para container de componentes.
-
-**Estrutura:**
-```go
-type FWPanel struct {
-    Name        string
-    Components  []*Component
-    Width       int
-    Height      int
-    BackColor   string
-    BorderStyle string
-}
-```
-
-**Métodos:**
-- `AddComponent(comp *Component)` - Adiciona componente ao painel
-
-### FWGroupBox
-
-Classe para grupo de componentes com título.
-
-**Estrutura:**
-```go
-type FWGroupBox struct {
-    Name       string
-    Title      string
-    Components []*Component
-    Width      int
-    Height     int
-    BackColor  string
-}
-```
-
-**Métodos:**
-- `AddComponent(comp *Component)` - Adiciona componente ao group box
-
-### FWTabs
-
-Classe para controle de abas.
-
-**Estrutura:**
-```go
-type FWTabs struct {
-    Name      string
-    TabPages  []*TabPage
-    ActiveTab int
-    Width     int
-    Height    int
-    Position  string // "TOP", "BOTTOM", "LEFT", "RIGHT"
-}
-```
-
-**Métodos:**
-- `AddTabPage(tab *TabPage)` - Adiciona página de aba
-- `GetActiveTab() *TabPage` - Retorna aba ativa
-- `SetActiveTab(tabIndex int) error` - Define aba ativa
-
-### FWSplitter
-
-Classe para divisor de painéis.
-
-**Estrutura:**
-```go
-type FWSplitter struct {
-    Name        string
-    Orientation string // "HORIZONTAL", "VERTICAL"
-    Panel1      *FWPanel
-    Panel2      *FWPanel
-    SplitterPos int
-    Width       int
-    Height      int
-    Resizable   bool
-}
-```
-
-### FWTreeView
-
-Classe para visualização em árvore.
-
-**Estrutura:**
-```go
-type FWTreeView struct {
-    Name        string
-    Nodes       []*TreeNode
-    Width       int
-    Height      int
-    ShowLines   bool
-    ShowButtons bool
-}
-```
-
-**Métodos:**
-- `AddNode(node *TreeNode)` - Adiciona nó à árvore
-
-### FWListView
-
-Classe para visualização em lista.
-
-**Estrutura:**
-```go
-type FWListView struct {
-    Name      string
-    Columns   []*ListViewColumn
-    Items     []*ListViewItem
-    Width     int
-    Height    int
-    ViewStyle string // "REPORT", "ICON", "SMALLICON", "LIST"
-}
-```
-
-**Métodos:**
-- `AddColumn(column *ListViewColumn)` - Adiciona coluna
-- `AddItem(item *ListViewItem)` - Adiciona item
+Assistente clássico (`DEFINE WIZARD`/`CREATE PANEL`/`ACTIVATE WIZARD` ou
+`APWizard():New(...)`, em `pkg/vm/protheus_leva8b_define.go`). Expõe
+`oMPanel` (um `TPanel` por painel), `nPanel` (painel corrente), `oFinish`,
+`oCancel`, `oBack`, `oNext`, `oDlg`/`oWnd`, e aceita `NewPanel`, `GetPanel`,
+`SetPanel`, `SetFinish` e `Activate`. Sem tela, `Activate()` roda o EXEC e o
+NEXT de cada painel e, no fim, o FINISH (o do último painel, ou o do próprio
+assistente depois de `SetFinish()`); devolve `.T.` se concluiu.
 
 ### FWGridProcess
 
@@ -206,58 +55,10 @@ estado no campo `Native` do `ObjectValue`.
 **Limitação:** a interface gráfica de configuração não é
 reproduzida (runtime headless). Teste: `tests/grid_process_test.prw`.
 
-## Registro no VM
+## Classes sem implementação
 
-As classes complexas foram registradas na VM para permitir instanciação:
-
-```go
-case "FWWIZARDCONTROL":
-    obj := advplrt.NewObject("FWWizardControl", cls)
-    obj.Props["NAME"] = advplrt.NewString("")
-    obj.Props["TIX-PolioE"] = advplrt.NewString("")
-    obj.Props["CURRENTSTEP"] = advplrt.NewNumber(0)
-    v.push(obj)
-    return nil
-```
-
-Classes registradas:
-- FWWizardControl
-- FWDynDialog
-- FWPanel
-- FWGroupBox
-- FWTabs
-- FWSplitter
-- FWTreeView
-- FWListView
-
-## Limitações Atuais
-
-1. **Renderização Visual**: As classes são estruturas de dados e não possuem renderização visual automática
-2. **Integração UI**: Para renderização completa, é necessário integrar com Fyne ou outro framework de UI
-3. **Eventos**: Manipuladores de eventos não estão conectados automaticamente
-4. **Validação**: Validação de campos requer implementação adicional
-
-## Próximos Passos
-
-1. Implementar renderização Fyne para classes complexas
-2. Conectar manipuladores de eventos
-3. Implementar validação de campos
-4. Adicionar suporte para estilos e temas
-5. Implementar persistência de estado
-
-## Exemplo de Teste
-
-Veja `tests/framework_classes_test.prw` para um exemplo de uso das classes do framework.
-
-## Compatibilidade
-
-| Classe | Status | Notas |
-|--------|--------|-------|
-| FWWizardControl | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWDynDialog | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWPanel | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWGroupBox | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWTabs | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWSplitter | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWTreeView | ✅ Estrutura de dados | Implementada, aguarda renderização |
-| FWListView | ✅ Estrutura de dados | Implementada, aguarda renderização |
+`FWDynDialog`, `FWPanel`, `FWGroupBox`, `FWTabs`, `FWSplitter`, `FWTreeView` e
+`FWListView` não são instanciáveis (`FWTreeView()` dá "cannot find function").
+Não aparecem em nenhum fonte dos corpora medidos, e a decisão de 2026-07-11 foi
+não implementá-las sem uso real. O teste `tests/framework_classes_test.prw`
+cobre só `FWFormModel` e `FWFormView`.

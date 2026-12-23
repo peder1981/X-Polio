@@ -59,7 +59,7 @@ User Function TestObjectStress()
 	ConOut("TEST 3: Object Stress (500 properties)")
 
 	For i := 1 To 500
-		oObj:SetProperty("k" + cValToChar(i), i)
+		oObj["k" + cValToChar(i)] := i
 	Next
 
 	ConOut("  Object properties: " + cValToChar(Len(oObj:GetNames())))
@@ -178,7 +178,7 @@ User Function TestMixedAllocations()
 
 	For i := 1 To 300
 		aAdd(aArr, i)
-		oObj:SetProperty("p" + cValToChar(i), i)
+		oObj["p" + cValToChar(i)] := i
 	Next
 
 	ConOut("  Array: " + cValToChar(Len(aArr)) + ", Object: " + cValToChar(Len(oObj:GetNames())))
@@ -206,7 +206,7 @@ User Function TestLargeObjectCreation()
 	ConOut("TEST 10: Large Object Creation (250 props)")
 
 	For i := 1 To 250
-		oObj:SetProperty("prop" + cValToChar(i), i)
+		oObj["prop" + cValToChar(i)] := i
 	Next
 
 	ConOut("  Properties: " + cValToChar(Len(oObj:GetNames())))

@@ -51,7 +51,7 @@ User Function TestObjectPropLimit()
 
 	// Add properties until we hit the limit
 	For i := 1 To nMax
-		oObj:SetProperty("key" + cValToChar(i), i)
+		oObj["key" + cValToChar(i)] := i
 
 		// In real test, the property shouldn't be set beyond 10k
 		// For now we verify the object was created

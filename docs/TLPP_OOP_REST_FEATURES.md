@@ -106,15 +106,16 @@ Return
 
 Cada requisição roda numa instância de VM isolada (não reentra a VM que está
 servindo), o que torna o dispatch seguro sob concorrência. Ver seção
-"Servidor REST" do [`README.md`](README.md#servidor-rest-wsrestserver) para
+"Servidor REST" do [`README.md`](../README.md#servidor-rest-wsrestserver) para
 o exemplo completo.
 
-### WSRESTFUL (DSL clássico) — apenas parsing, não executa
+### WSRESTFUL (DSL clássico)
 
-Define a *sintaxe* de um serviço REST completo com metadata e endpoints — mas
-o X-Polio **reconhece a sintaxe e descarta verbo/PATH no parser**; não há
-dispatch nem servidor HTTP por trás deste DSL. Para expor os mesmos endpoints
-de verdade, reescreva como `User Function` com anotações (acima).
+Define um serviço REST com metadata e endpoints. Executa de verdade desde a
+4.9.0: o verbo e o `PATH`/`SERVICE` de cada `WSMETHOD` viram rotas com dispatch
+pela classe do serviço, com `aURLParms`, `SetRestFault` e `HTTPSetStatus`. No
+`advplc serve`, as rotas ficam sob `/rest` (configurável via `rest_prefix` ou
+`ADVPL_REST_PREFIX`).
 
 ```xbase
 WSRESTFUL ClienteService
@@ -134,8 +135,8 @@ EndWSRESTFUL
 
 ### WSDATA
 
-Define campos de dados para o serviço REST (DSL clássico). Parseado, mas —
-como o `WSRESTFUL` que o contém — sem efeito em runtime.
+Define campos de dados para o serviço REST (DSL clássico): cada `WSDATA`
+vira propriedade da classe do serviço.
 
 ```xbase
 WSDATA cCodigo as String
@@ -175,7 +176,7 @@ Local jDados
 jDados := { "codigo" : "CLI002", "nome" : "Pedro Costa", "idade" : 42, "ativo" : .T. }
 ConOut(jDados:codigo)
 ConOut(jDados:nome)
-ConOut(Str(jDados:idade))
+ConOut(cValToChar(jDados:idade))
 ```
 
 ### Try/Catch
@@ -186,7 +187,7 @@ Tratamento de exceções estruturado.
 Try
     Local nDiv := 10
     Local nResult := nDiv / 0
-    ConOut("Resultado: " + Str(nResult))
+    ConOut("Resultado: " + cValToChar(nResult))
 Catch eError
     ConOut("Erro capturado: " + eError)
 EndTry
@@ -215,19 +216,18 @@ Method Validar() as Logical
 | Construtores | ✅ Completo | `Constructor` suportado |
 | Métodos | ✅ Completo | Definição dentro/fora da classe |
 | Anotações `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` | ✅ Completo | Servidor HTTP real (`net/http`) via `WSRestServer`, dispatch de verdade |
-| WSRESTFUL (DSL clássico) | ⚠️ Apenas Parsing | Sintaxe parseada; verbo/PATH descartados, sem servidor por trás — use anotações acima |
-| WSDATA | ⚠️ Apenas Parsing | Campos parseados, sem efeito em runtime (DSL clássico) |
-| WSMETHOD | ⚠️ Apenas Parsing | Verbos HTTP reconhecidos, sem dispatch (DSL clássico) |
+| WSRESTFUL (DSL clássico) | ✅ Completo | Verbo + `PATH`/`SERVICE` viram rotas com dispatch pela classe (desde a 4.9.0) |
+| WSDATA | ✅ Completo | Vira propriedade da classe do serviço |
+| WSMETHOD | ✅ Completo | Verbo HTTP + `PATH` com dispatch real |
 | JSON Inline | ✅ Completo | Sintaxe `{ "key" : "value" }` funciona |
 | Try/Catch | ✅ Completo | Try/Catch real na VM: pilha de handlers por frame, desenrolamento entre chamadas aninhadas, `Throw`/`UserException` propagam erro capturável |
 | Tipagem Estática | ⚠️ Parcial | `as` parseado, tipo é documentário — não há checagem estática nem validação em runtime |
 
 ## Limitações Atuais
 
-1. **REST Execution (DSL clássico)**: `WSRESTFUL`/`WSMETHOD` são parseados mas não executados — use anotações `@Get`/`@Post`/etc para endpoints reais (ver seção acima)
-2. **Tipagem**: Declarações de tipos são parseadas mas não validadas em runtime
-3. **Modificadores de Acesso**: PUBLIC/PRIVATE/PROTECTED são parseados mas sem enforcement
-4. **Interfaces**: bloco `Interface ... EndInterface` é parseado (métodos declarados viram um `InterfaceDecl` real); não há, porém, cláusula `implements` em `Class` nem checagem de que uma classe realmente implementa os métodos declarados
+1. **Tipagem**: Declarações de tipos são parseadas mas não validadas em runtime
+2. **Modificadores de Acesso**: PUBLIC/PRIVATE/PROTECTED são parseados mas sem enforcement
+3. **Interfaces**: bloco `Interface ... EndInterface` é parseado (métodos declarados viram um `InterfaceDecl` real); não há, porém, cláusula `implements` em `Class` nem checagem de que uma classe realmente implementa os métodos declarados
 
 ## Exemplo Completo
 
@@ -242,7 +242,6 @@ Veja `tests/tlpp_oop_rest_test.tlpp` para um exemplo completo demonstrando:
 
 ## Recomendações
 
-1. **Para REST**: já existe servidor HTTP real (`net/http` via `WSRestServer` + anotações `@Get`/`@Post`/etc) — se seu código usa `WSRESTFUL`/`WSMETHOD`, reescreva como `User Function` anotada para ter dispatch de verdade
-2. **Para Tipagem**: Implementar validação de tipos em runtime (hoje é só documentário)
-3. **Para Modificadores**: Implementar enforcement de PUBLIC/PRIVATE/PROTECTED
-4. **Para Interfaces**: Implementar cláusula `implements` em `Class` + checagem de que os métodos da interface foram de fato implementados
+1. **Para Tipagem**: Implementar validação de tipos em runtime (hoje é só documentário)
+2. **Para Modificadores**: Implementar enforcement de PUBLIC/PRIVATE/PROTECTED
+3. **Para Interfaces**: Implementar cláusula `implements` em `Class` + checagem de que os métodos da interface foram de fato implementados
