@@ -301,10 +301,10 @@ func (p *Parser) parseComandoBanco(tok lexer.Token) (ast.Statement, bool, error)
 		return n.Type == lexer.TOKEN_EOF || n.Line != tok.Line || n.Type == lexer.TOKEN_SEMICOLON
 	}
 	switch {
-	case p.isWord(tok, "CONTINUE") && proximaLinha():
+	case p.isAbrev(tok, "CONTINUE") && proximaLinha():
 		p.advance()
 		return &ast.ExprStmt{Loc: loc, Expr: &ast.CallExpr{Loc: loc, Name: "CONTINUE_RECORD"}}, true, nil
-	case p.isWord(tok, "RECALL"):
+	case p.isAbrev(tok, "RECALL") && p.usoComoComando(tok):
 		n := p.peekAt(1)
 		escopo := n.Line == tok.Line && (p.isWord(n, "ALL") || p.isWord(n, "REST") || p.isWord(n, "NEXT") ||
 			p.isWord(n, "RECORD") || p.isWord(n, "FOR") || p.isWord(n, "WHILE"))
@@ -344,7 +344,7 @@ func (p *Parser) parseComandoBanco(tok lexer.Token) (ast.Statement, bool, error)
 		st, err := p.parseUse()
 		return st, true, err
 	}
-	return nil, false, nil
+	return p.parseComandoStd(tok)
 }
 
 // useCommand: `USE` abre/fecha área quando sozinho na linha ou seguido de um

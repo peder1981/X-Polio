@@ -1,6 +1,10 @@
 package db
 
-import advplrt "github.com/advpl/compiler/pkg/runtime"
+import (
+	"strconv"
+
+	advplrt "github.com/advpl/compiler/pkg/runtime"
+)
 
 // IsRecLocked informa se a área já tem o registro travado (RecLock), para os
 // comandos que gravam (REPLACE, DELETE...) só travarem quando o programa não
@@ -35,11 +39,16 @@ func (e *RemoteSQLEngine) GoTo(nRec int) error {
 	return nil
 }
 
-// GoTo (DbGoTo) no DbapiSQLEngine sem área de trabalho remota; com área
-// remota o ponteiro é do servidor e o movimento não é feito aqui.
+// GoTo (DbGoTo) no DbapiSQLEngine. Com área de trabalho remota o ponteiro é
+// do servidor: o movimento é o "goto" da workarea (o mesmo que o Seek usa para
+// voltar ao recno achado; não medido contra um DBAccess real).
 func (e *DbapiSQLEngine) GoTo(nRec int) error {
 	if e.waRemote > 0 {
-		return nil
+		if nRec < 1 {
+			return nil
+		}
+		_, err := e.waNav("goto", strconv.Itoa(nRec))
+		return err
 	}
 	e.recordsMutex.Lock()
 	defer e.recordsMutex.Unlock()

@@ -94,6 +94,10 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	if p.isKeyword(tok, "DO") && p.isKeyword(p.peekAt(1), "CASE") {
 		return p.parseDoCase()
 	}
+	if p.isWord(tok, "SET") && p.isWord(p.peekAt(1), "RELATION") &&
+		(p.isKeyword(p.peekAt(2), "TO") || p.isWord(p.peekAt(2), "ADDITIVE") || p.peekAt(2).Line != tok.Line) {
+		return p.parseSetRelation()
+	}
 	if p.isWord(tok, "SET") && (p.peekAt(1).Type == lexer.TOKEN_IDENT || p.peekAt(1).Type == lexer.TOKEN_KEYWORD) &&
 		(p.isKeyword(p.peekAt(2), "TO") || p.isWord(p.peekAt(2), "ON") || p.isWord(p.peekAt(2), "OFF") || p.isWord(p.peekAt(2), "OF")) {
 		return p.parseSetCommand()
@@ -333,12 +337,12 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// `Delete File <expr>` — apaga um arquivo do disco (comando Clipper,
 	// diferente de `Delete [For expr] [While expr]` que marca registros do
 	// alias atual para deleção); ambos parseados e descartados.
-	if p.isWord(tok, "DELETE") {
+	if p.isWord(tok, "DELETE") || (p.isAbrev(tok, "DELETE") && p.usoComoComando(tok)) {
 		return p.parseDeleteCommand()
 	}
 	// `Locate For <expr> [While <expr>]` — posiciona no primeiro registro do
 	// alias atual que satisfaz a condição (Found() reflete o resultado).
-	if p.isWord(tok, "LOCATE") {
+	if p.isWord(tok, "LOCATE") || (p.isAbrev(tok, "LOCATE") && p.usoComoComando(tok)) {
 		return p.parseLocateCommand()
 	}
 	// `WEB EXTENDED INIT <var> START <expr>` / `WEB EXTENDED END` —
@@ -370,7 +374,7 @@ func (p *Parser) parseStatement() (ast.Statement, error) {
 	// identificador solto — por isso o gate escaneia adiante pela mesma
 	// linha em vez de fixar WITH no 3º token. `Replace(` (a função nativa
 	// de string) nunca chega aqui: RPAREN logo após o nome descarta.
-	if p.isWord(tok, "REPLACE") && p.peekAt(1).Type != lexer.TOKEN_LPAREN && p.isReplaceCommand() {
+	if p.isAbrev(tok, "REPLACE") && p.peekAt(1).Type != lexer.TOKEN_LPAREN && p.isReplaceCommand() {
 		return p.parseReplaceCmd()
 	}
 	// `Store Header/Cols ... TO ... [FROM ...] [FOR ...] [WHILE ...]
@@ -866,7 +870,8 @@ func (p *Parser) parseVarDecl() (ast.Statement, error) {
 // solto (por isso não dá pra checar um índice fixo tipo peekAt(2)).
 func (p *Parser) isReplaceCommand() bool {
 	startLine := p.peekAt(1).Line
-	for i := 1; i < 12; i++ {
+	// o alvo pode ser longo (`SX2->&(aStru[nY][1]) With ...`): varre a linha
+	for i := 1; i < 80; i++ {
 		tok := p.peekAt(i)
 		if tok.Type == lexer.TOKEN_EOF || tok.Line != startLine {
 			return false
@@ -3362,6 +3367,12 @@ func (p *Parser) parseExprStatement() (ast.Statement, error) {
 		}
 	}
 
+	// Palavra de comando do std.ch sozinha: comando não reconhecido nesta
+	// forma. Avisa em vez de ignorar em silêncio.
+	if id, ok := expr.(*ast.Ident); ok && verbosStdCh[strings.ToUpper(id.Name)] {
+		p.avisos = append(p.avisos, Aviso{Line: tok.Line, Col: tok.Col,
+			Message: "comando " + strings.ToUpper(id.Name) + " não reconhecido nesta forma (ignorado)"})
+	}
 	return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: expr}, nil
 }
 

@@ -18,6 +18,11 @@ type xbEstado struct {
 	mu      sync.Mutex
 	locate  map[string]*xbLocate
 	escopos map[string]advplrt.Value
+	// rel: relações SET RELATION por área pai (alias em maiúsculas), leva 8 A2.
+	rel      map[string][]xbRelacao
+	relNivel int
+	// chaveIdx: texto da chave do último INDEX ON de cada área (DbSeek LAST).
+	chaveIdx map[string]string
 }
 
 // xbLocate: o LOCATE vigente da área, para o CONTINUE.
