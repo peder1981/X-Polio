@@ -488,10 +488,14 @@ func (v *VM) registerLeva10e3Dic(n map[string]nativeFn) {
 		return str(rowGet(r, "X2_MODO"))
 	}
 	// FWCalcStruct(oModelCalc): estrutura de view com os campos do AddCalc.
+	n["FWLOADBYALIAS"] = func(args []advplrt.Value) (advplrt.Value, error) { return v.l10e3LoadByAlias(args) }
 	n["FWCALCSTRUCT"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		o, ok := l10eDeref(args, 0).(*advplrt.ObjectValue)
 		if !ok {
 			return advplrt.Nil, l10eFrameErr(0, "oModelCalc", "O", l10eDeref(args, 0))
+		}
+		if s, ok := o.Native.(*mvcSub); !ok || len(s.Calc) == 0 {
+			return advplrt.Nil, l10eErr("argumento #0, parâmetrooModelCalcerro, classe prevista FWFORMCALC", 56)
 		}
 		st := &mvcStruct{Kind: 2}
 		if s, ok := o.Native.(*mvcSub); ok && s.St != nil {
@@ -499,4 +503,72 @@ func (v *VM) registerLeva10e3Dic(n map[string]nativeFn) {
 		}
 		return newMvcStructObject(st), nil
 	}
+}
+
+// l10e3LoadByAlias: FwLoadByAlias(oModel, cAlias, cAliasReal, cCampoRecno,
+// lCopia, lTodos). Lê o alias aberto (consulta) do registro corrente ao fim,
+// pegando os campos da estrutura do submodelo pelo nome (campo ausente fica em
+// branco). Grid: {{nRecno, {valores}}, ...}; formulário: {{valores}, nRecno}
+// do primeiro registro. Sem cCampoRecno, o Recno() do alias (medido em
+// consulta de dois registros com R_E_C_N_O_ 1 e 2).
+func (v *VM) l10e3LoadByAlias(args []advplrt.Value) (advplrt.Value, error) {
+	o, ok := l10eDeref(args, 0).(*advplrt.ObjectValue)
+	if !ok {
+		return advplrt.Nil, l10eFrameErr(0, "oObj", "O", l10eDeref(args, 0))
+	}
+	vazio := advplrt.NewArray([]advplrt.Value{})
+	sub, _ := o.Native.(*mvcSub)
+	alias, ok := l10e3Str(args, 1)
+	if sub == nil || sub.St == nil || !ok || strings.TrimSpace(alias) == "" {
+		return vazio, nil
+	}
+	ant, _ := v.callNat("SELECT")
+	if _, err := v.callNat("DBSELECTAREA", advplrt.NewString(alias)); err != nil {
+		return advplrt.Nil, err
+	}
+	defer func() { _, _ = v.callNat("DBSELECTAREA", ant) }()
+	pos := func(campo string) int {
+		r, _ := v.callNat("FIELDPOS", advplrt.NewString(campo))
+		return int(advplrt.ToFloat(r))
+	}
+	posRec := 0
+	if c, _ := l10e3Str(args, 3); strings.TrimSpace(c) != "" {
+		posRec = pos(strings.TrimSpace(c))
+	}
+	ps := make([]int, len(sub.St.Fields))
+	for i, f := range sub.St.Fields {
+		ps[i] = pos(f.ID)
+	}
+	var out []advplrt.Value
+	for i := 0; i < 1<<24; i++ {
+		e, err := v.callNat("EOF")
+		if err != nil || advplrt.ToBool(e) {
+			break
+		}
+		vals := make([]advplrt.Value, len(ps))
+		for k, p := range ps {
+			if p > 0 {
+				vals[k], _ = v.callNat("FIELDGET", advplrt.NewNumber(float64(p)))
+			} else {
+				vals[k] = mvcBlank(sub.St.Fields[k])
+			}
+		}
+		var rec advplrt.Value
+		if posRec > 0 {
+			rec, _ = v.callNat("FIELDGET", advplrt.NewNumber(float64(posRec)))
+		} else {
+			rec, _ = v.callNat("RECNO")
+		}
+		if !sub.Grid {
+			return advplrt.NewArray([]advplrt.Value{advplrt.NewArray(vals), rec}), nil
+		}
+		out = append(out, advplrt.NewArray([]advplrt.Value{rec, advplrt.NewArray(vals)}))
+		if _, err := v.callNat("DBSKIP"); err != nil {
+			return advplrt.Nil, err
+		}
+	}
+	if out == nil {
+		return vazio, nil
+	}
+	return advplrt.NewArray(out), nil
 }

@@ -2,7 +2,8 @@ package vm
 
 // Estado das funções da leva 10, frente E3 (um por VM, criado sob demanda).
 type l10e3Estado struct {
-	dic *l10e3DicEstado
+	dic  *l10e3DicEstado
+	misc *l10e3MiscEstado
 }
 
 func (v *VM) l10e3E() *l10e3Estado {
@@ -16,4 +17,5 @@ func (v *VM) l10e3E() *l10e3Estado {
 func (v *VM) registerLeva10e3(n map[string]nativeFn) {
 	v.registerLeva10e3Texto(n)
 	v.registerLeva10e3Dic(n)
+	v.registerLeva10e3Misc(n)
 }

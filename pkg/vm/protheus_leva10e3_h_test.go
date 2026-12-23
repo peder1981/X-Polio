@@ -71,6 +71,7 @@ Return c
 // l10e3P roda as linhas P(...) do corpo e devolve as linhas ">>".
 func l10e3P(t *testing.T, corpo string, extra ...string) []string {
 	t.Helper()
+	t.Chdir(t.TempDir()) // as sondas gravam "\\x*.txt" relativos à pasta corrente
 	out := rodaComBanco(t, "User Function T()\n"+corpo+"\nReturn\n"+l10e3H+strings.Join(extra, "\n"))
 	var r []string
 	for _, l := range strings.Split(out, "\n") {

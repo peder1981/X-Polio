@@ -691,9 +691,8 @@ func (v *VM) registerLeva10e3Texto(n map[string]nativeFn) {
 		if !ok {
 			return advplrt.Nil, l10eErr("variable does not exist NSEQ", 14)
 		}
-		r := advplrt.NewNumber(advplrt.ToFloat(x) + 1)
-		v.dynEnv["NSEQ"] = r
-		return r, nil
+		// medido: {Incremental(), nSeq} = {2, 1}; não grava nSeq
+		return advplrt.NewNumber(advplrt.ToFloat(x) + 1), nil
 	}
 	n["ISNUMDOT"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		s, ok := l10e3Str(args, 0)
@@ -803,13 +802,16 @@ func (v *VM) registerLeva10e3Texto(n map[string]nativeFn) {
 		if !ok {
 			return advplrt.Nil, l10e3ErrLen()
 		}
-		return v.l10e3QryArray(q)
+		return v.l10e3QryArray(strings.ToUpper(q)) // medido: 'a' volta 'A'
 	}
 	// MsWrite(nHandle, cTexto): só em handle de MSOpenPort.
 	n["MSWRITE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		h, ok := l10eDeref(args, 0).(*advplrt.NumberValue)
+		if !ok && !advplrt.IsNil(l10eDeref(args, 0)) {
+			return advplrt.Nil, l10eArgErr(0, "N", l10eDeref(args, 0), "str")
+		}
 		if !ok {
-			return advplrt.Nil, l10eArgErr(0, "N", getArg(args, 0), "str")
+			return advplrt.Nil, l10eErr("array out of bounds [1] of [0] ", 2)
 		}
 		if _, ok := v.fileHandles[int(h.Val)]; !ok {
 			return advplrt.Nil, l10eErr("array out of bounds [1] of [0] ", 2)
