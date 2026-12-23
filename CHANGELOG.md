@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.5.0] — 2026-12-22
 
 ### Leva 7 — Motor
 - **A ponte com o Protheus leva o contexto de quem chama:** as variáveis
