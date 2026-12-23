@@ -1235,12 +1235,6 @@ func (v *VM) registerNatives() {
 			}
 			return advplrt.Nil, nil
 		},
-		"DBSETFILTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
-		},
-		"DBCLEARFILTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
-		},
 		"DBAPPEND": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
 				return advplrt.Nil, v.dbEngine.Append()

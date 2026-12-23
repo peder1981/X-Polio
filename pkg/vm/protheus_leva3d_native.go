@@ -407,6 +407,7 @@ func (v *VM) registerLeva3dNatives(n map[string]nativeFn) {
 		s := v.dbGenStateFor()
 		s.mu.Lock()
 		s.filters[v.dbGenAlias()] = expr
+		s.filterCBs[v.dbGenAlias()] = b
 		s.mu.Unlock()
 		return advplrt.Nil, nil
 	}
@@ -415,6 +416,7 @@ func (v *VM) registerLeva3dNatives(n map[string]nativeFn) {
 		s := v.dbGenStateFor()
 		s.mu.Lock()
 		delete(s.filters, v.dbGenAlias())
+		delete(s.filterCBs, v.dbGenAlias())
 		s.mu.Unlock()
 		return advplrt.Nil, nil
 	}
