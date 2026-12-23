@@ -145,7 +145,9 @@ anexados de verdade, não só que o workflow terminou verde. **Baixar e
 abrir** pelo menos um pacote (`gh release download vX.Y.Z -p
 'x-polio-cli-*linux-amd64*'` + `tar xzf` + `./advplc --version`) e rodar o
 `install.sh` com `ADVPP_INSTALL_DIR` apontando pra um diretório temporário
-— até a v4.7.0 a release saiu verde com tar.gz corrompido.
+— até a v4.7.0 a release saiu verde com tar.gz corrompido. O `install.sh`
+fica na raiz do repositório, não dentro dos pacotes: ele baixa a release
+mais recente, então testa também se a tag nova virou a "latest".
 
 ## 9. Extensão VS Code (sempre — mesma versão, mesmo run)
 
@@ -167,15 +169,19 @@ O Marketplace leva alguns minutos para mostrar a versão nova (`vsce show`).
 
 ## 10. Deploy nas máquinas reais (só se o usuário pedir)
 
-Ordem já usada: `lab-local` (local) → `homelab` (Proxmox) →
-`lxc101`. Por máquina: backup do binário anterior
-(`cp advplc advplc.bak-<data>`), copiar o novo, validar com execução
-real (`advplc run <algo>.prw`, nunca só `--version`).
+Seguir a skill `x-polio-deploy`: laptop, host Proxmox e os CTs do
+inventário, com backup `.bak-<data>`, troca `.new` + `mv`, sha256 de cada
+caminho contra a release, reinício dos serviços e execução real
+(`advplc run <algo>.prw`, nunca só `--version`) em cada máquina. Antes do
+merge da release, rodar a suíte do GEBAN no CT106 e os testes dos
+derivados com o binário candidato (seção 5 daquela skill): mudança de
+comportamento medida no Protheus costuma quebrar código dos derivados.
 
-## 11. Persistir na memória cross-agent (mem0)
+## 11. Persistir na memória cross-agent (Joplin)
 
-Buscar antes (`mem0_search`, anti-duplicação). Depois `mem0_add` com o
-resultado final: versão, data, o que mudou de essencial, bug real
+Desde 2026-10-03 a memória cross-agent é o Joplin (`Agentes > _Mem0 >
+[categoria]`), não mais o mem0. Buscar antes (anti-duplicação) e criar a
+nota com o resultado final: versão, data, o que mudou de essencial, bug real
 achado no processo (se houve) — pra nenhum outro agente do ecossistema
 refazer essa investigação.
 

@@ -80,9 +80,9 @@ done   # .new + mv: o xotvs do usuário roda o advplc (ETXTBSY num cp direto)
 systemctl --user restart xotvs xotvs-carteira
 ```
 
-O `/usr/bin` do laptop tem o .deb antigo `advpp` 4.10.3 (troca exige sudo
-do operador; o .deb `x-polio` não declara `Replaces: advpp`). O PATH usa
-`~/.local/bin` primeiro.
+O `/usr/bin/advplc` do laptop é do .deb `x-polio` 6.1.3 (conferido em
+2026-12-23 com `dpkg -s x-polio`); trocar exige sudo do operador, então fica
+de fora. O PATH usa `~/.local/bin` primeiro.
 
 ### homelab (Proxmox host)
 
@@ -144,7 +144,10 @@ Serviços que rodam `advplc serve/run` mantêm o inode antigo — **reiniciar**:
 | `geban.service` (GEBTUI :8082) | 106 | `curl -k https://localhost:8082/` → 200 (TLS) |
 | `gebweb.service` (GEBWEB :8090) | 106 | `curl :8090/api/health` → JSON ok; `/`→404 é normal |
 
-Só esses rodam o advplc. No CT106, `geban-proxy` (:8081, binário próprio),
+Só esses rodam o advplc como serviço contínuo. `geban-schedule.service`
+(CT106) também roda `/usr/local/bin/advplc`, mas é oneshot disparado por
+`geban-schedule.timer`: não reiniciar; a próxima execução já pega o binário
+novo. No CT106, `geban-proxy` (:8081, binário próprio),
 `geban-periferico`, `geban-emu-*` (python) e `gebansocat` não precisam de
 restart — `curl :8081/` → 200 serve só de conferência do conjunto.
 geban-periferico (:9100) responde 426 — protocolo, não erro.
@@ -181,8 +184,11 @@ Após cada release, auditar em `~/Projetos`:
   `/opt/gescon` é checkout git → `git fetch && git merge --ff-only
   origin/master`.
 - **monitor**: `ADVPP_VERSION` (o `release.yml` lê dele e compila advplc do
-  fonte; `ADVPP_SRC` env mantido). Testes: `advplc run tests/*_test.prw`
-  (cada um termina com `<NOME>_FIM`; a linha `testeJsonD3_motivo=falha de
+  fonte; `ADVPP_SRC` env mantido). Testes: de **dentro** de `tests/`,
+  `advplc run <nome>_test.prw --include ../src` (as fixtures são lidas por
+  caminho relativo: rodado de outra pasta, o parse volta vazio em qualquer
+  versão). Para comparar versões, rodar o teste do `master` na versão
+  anterior e o do PR na nova e comparar a saída (cada um termina com `<NOME>_FIM`; a linha `testeJsonD3_motivo=falha de
   rede` é saída esperada). Sem CI em PR.
 - **shortcoder**: `ref: vX.Y.Z` no checkout do `release.yml` (2 jobs).
   Testes: `advplc build shortcoder.prw -o <tmp>/shortcoder` e
@@ -195,7 +201,16 @@ Após cada release, auditar em `~/Projetos`:
   (UNIDADE-OK e SERVE-OK); `make teste` sobe ISO com Nix/QEMU. Sem CI em
   PR. `ADVPP_APPS_DIR` ainda é a env reconhecida pelo compilador.
 - **laya**: só docs; labels `"runtime"` ilustrativos.
-- **geban-erp**: `--advplc <path>` — agnóstico de versão.
+- **geban-erp** (produção no CT106, `/opt/geban`, checkout git de
+  `origin/main`) e **GEBAN** (`peder1981/geban`, branch `master`): sem pin
+  de versão. Antes do deploy, rodar a suíte no CT106 contra o banco
+  `geban_test` (nunca o de produção) com a versão nova **e** com a anterior:
+  `set -a; . /etc/geban/pg.env; set +a; GEBAN_PG_DB=geban_test`, `PATH` com o
+  binário na frente, `./tests/run-all.sh` numa cópia de `/opt/geban`. A suíte
+  tem falhas que não vêm do X-Polio (29 em 2026-12-23, iguais na 6.5.0 e na
+  6.6.0): só a diferença entre as duas versões conta. Código corrigido entra
+  por PR nos dois repos e chega a `/opt/geban` por `git merge --ff-only`;
+  reiniciar `geban`/`gebweb` depois.
 
 Gate final, rodando cada fonte no próprio diretório:
 
