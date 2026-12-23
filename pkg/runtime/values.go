@@ -118,7 +118,8 @@ func (n *NumberValue) Equals(other Value) bool {
 		return n == other
 	}
 	if o, ok := other.(*NumberValue); ok {
-		return n.Val == o.Val
+		// tolerância de == do Protheus (1.00000005 == 1 é .T.)
+		return n.Val == o.Val || math.Abs(n.Val-o.Val) < 5.5e-8
 	}
 	return false
 }

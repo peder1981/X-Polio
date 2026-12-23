@@ -1765,7 +1765,7 @@ func (v *VM) opAdd() error {
 		v.push(advplrt.NewString(advplrt.ToString(left) + rs.Val))
 		return nil
 	}
-	v.push(advplrt.NewNumber(advplrt.ToFloat(left) + advplrt.ToFloat(right)))
+	v.push(advplrt.NewNumber(l10e2Num15(advplrt.ToFloat(left) + advplrt.ToFloat(right))))
 	return nil
 }
 
@@ -1835,7 +1835,7 @@ func (v *VM) opBinary(fn func(a, b float64) float64, operatorMethod string) erro
 		v.push(result)
 		return nil
 	}
-	v.push(advplrt.NewNumber(fn(advplrt.ToFloat(left), advplrt.ToFloat(right))))
+	v.push(advplrt.NewNumber(l10e2Num15(fn(advplrt.ToFloat(left), advplrt.ToFloat(right)))))
 	return nil
 }
 
@@ -1850,6 +1850,9 @@ func relCmp(a, b advplrt.Value) int {
 		}
 	}
 	fa, fb := advplrt.ToFloat(a), advplrt.ToFloat(b)
+	if l10e2Igual(fa, fb) {
+		return 0
+	}
 	if fa < fb {
 		return -1
 	}
@@ -1894,14 +1897,14 @@ func (v *VM) opDivide() error {
 
 	divisor := advplrt.ToFloat(right)
 
-	// Check for division by zero (CWE-369: divide by zero)
+	// Medido no Protheus: x / 0 vale 0, sem erro (10/0, 0/0, n/0).
 	if divisor == 0 {
-		errVal := advplrt.NewError("division by zero")
-		return errVal
+		v.push(advplrt.NewNumber(0))
+		return nil
 	}
 
 	dividend := advplrt.ToFloat(left)
-	v.push(advplrt.NewNumber(dividend / divisor))
+	v.push(advplrt.NewNumber(l10e2Num15(dividend / divisor)))
 	return nil
 }
 
@@ -1916,17 +1919,16 @@ func (v *VM) opModulo() error {
 		return nil
 	}
 
-	divisor := int64(advplrt.ToFloat(right))
+	divisor := advplrt.ToFloat(right)
 
-	// Check for modulo by zero (CWE-369: modulo by zero)
+	// Medido: x % 0 é "Division By Zero"; o resto é o fmod (7.5 % 2 = 1.5) e
+	// um resto que é o próprio divisor (0.3 % 0.1) vale 0.
 	if divisor == 0 {
-		errVal := advplrt.NewError("modulo by zero")
+		errVal := advplrt.NewError("Division By Zero")
 		return errVal
 	}
 
-	dividend := int64(advplrt.ToFloat(left))
-	result := dividend % divisor
-	v.push(advplrt.NewNumber(float64(result)))
+	v.push(advplrt.NewNumber(l10e2Resto(advplrt.ToFloat(left), divisor)))
 	return nil
 }
 
