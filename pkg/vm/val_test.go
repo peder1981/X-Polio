@@ -27,6 +27,8 @@ import (
 // Val lê o número do INÍCIO do texto, como no Protheus/Clipper: espaços à
 // esquerda, sinal, dígitos e um ponto decimal; para no primeiro caractere
 // inválido; sem número, 0. Não aceita expoente, NaN, Inf, hexadecimal.
+// Notação científica e hexadecimal medidas no Protheus (leva 10e2): Val("1e3")
+// = 1000, Val("0x10") = 16.
 func TestValLeNumeroDoInicio(t *testing.T) {
 	val := NewVM(&compiler.Bytecode{}, false).natives["VAL"].Fn
 	casos := []struct {
@@ -37,7 +39,7 @@ func TestValLeNumeroDoInicio(t *testing.T) {
 		{"2.88 3.11 2.92", 2.88},         // /proc/loadavg
 		{"       36676076 kB", 36676076}, // /proc/meminfo
 		{"12abc", 12}, {"1,5", 1}, {".5", 0.5}, {"-.5", -0.5}, {"5.", 5},
-		{"1e5", 1}, {"NaN", 0}, {"Inf", 0}, {"0x10", 0}, {"abc", 0}, {"", 0}, {"-", 0}, {".", 0},
+		{"1e5", 100000}, {"NaN", 0}, {"Inf", 0}, {"0x10", 16}, {"abc", 0}, {"", 0}, {"-", 0}, {".", 0},
 		{"1.2.3", 1.2}, {"\t9", 9},
 	}
 	for _, c := range casos {
