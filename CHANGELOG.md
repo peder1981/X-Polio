@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.6.0] — 2026-12-23
 
 Levas 8 a 12 de compatibilidade com o Protheus, a partir de um levantamento
 sobre 24.596 fontes reais. No corpus, as falhas do `advplc check` caíram de
