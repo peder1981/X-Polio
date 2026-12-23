@@ -15,10 +15,10 @@ User Function WorkareaTest()
     MsUnlock()
 
     Local aConfere := TCSqlQuery("SELECT WA_CODIGO, WA_VALOR FROM WA_TEST")
-    ConOut("qtd=" + Str(Len(aConfere)))
+    ConOut("qtd=" + cValToChar(Len(aConfere)))
     ConOut("codigo=" + aConfere[1]:WA_CODIGO)
     ConOut("valor=" + aConfere[1]:WA_VALOR)
 
     Local nPos := FieldPos("WA_CODIGO")
-    ConOut("fieldpos=" + Str(nPos))
+    ConOut("fieldpos=" + cValToChar(nPos))
 Return

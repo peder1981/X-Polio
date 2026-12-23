@@ -6,7 +6,7 @@
 User Function MenuTest()
     Local aOpcoes := {"Unidades", "Condôminos", "Sair"}
     Local nEscolha := FWMenuSelect(aOpcoes, "Menu de teste")
-    ConOut("escolha=" + Str(nEscolha))
+    ConOut("escolha=" + cValToChar(nEscolha))
 
     Local cTexto := FWGetText("Competência?", "2026-08")
     ConOut("texto=" + cTexto)

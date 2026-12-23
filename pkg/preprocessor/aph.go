@@ -84,8 +84,18 @@ func APHToAdvPL(src, name string) string {
 
 		var parts []string
 		var html strings.Builder
+		// Medido no Protheus: toda linha de HTML termina em CRLF; linha só com
+		// código (e espaços) não gera saída; texto antes de um <% %> fecha a
+		// linha de saída ali mesmo. <%= %> não quebra.
+		iniEmCodigo := inCode || inExpr
+		temTexto, temCodigo := false, false
+		var idxHTML []int
 		flushHTML := func() {
 			if html.Len() > 0 {
+				if strings.TrimSpace(html.String()) != "" {
+					temTexto = true
+				}
+				idxHTML = append(idxHTML, len(parts))
 				parts = append(parts, aphAcc+" += "+aphLiteral(html.String()))
 				html.Reset()
 			}
@@ -113,6 +123,11 @@ func APHToAdvPL(src, name string) string {
 				} else if strings.TrimSpace(rest[:fim]) != "" {
 					parts = append(parts, rest[:fim])
 				}
+				if inCode {
+					temCodigo = true
+				} else {
+					temTexto = true
+				}
 				inCode = false
 				rest = rest[fim+2:]
 				continue
@@ -123,6 +138,9 @@ func APHToAdvPL(src, name string) string {
 				break
 			}
 			html.WriteString(rest[:ini])
+			if !strings.HasPrefix(rest[ini+2:], "=") && !strings.HasPrefix(rest[ini+2:], "%") && html.Len() > 0 {
+				html.WriteString("\r\n")
+			}
 			flushHTML()
 			rest = rest[ini+2:]
 			if strings.HasPrefix(rest, "=") {
@@ -135,8 +153,16 @@ func APHToAdvPL(src, name string) string {
 		}
 		// quebra de linha em modo HTML faz parte do texto
 		if !inCode && !inExpr {
-			html.WriteString(nl)
+			if nl != "" || line != "" {
+				html.WriteString("\r\n")
+			}
 			flushHTML()
+		}
+		if temCodigo && !temTexto && !iniEmCodigo {
+			// linha só de código: o HTML (espaços) e o fim de linha somem
+			for _, i := range idxHTML {
+				parts[i] = aphAcc + ` += ""`
+			}
 		}
 		text := strings.Join(parts, " ; ")
 		if !headerDone && !strings.HasPrefix(strings.TrimSpace(text), "#") {

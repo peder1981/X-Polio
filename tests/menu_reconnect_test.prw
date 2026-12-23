@@ -8,8 +8,8 @@ User Function MenuReconnectTest()
     Local nEscolha
 
     nEscolha := FWMenuSelect(aOpcoes, "Menu 1")
-    ConOut("primeira=" + Str(nEscolha))
+    ConOut("primeira=" + cValToChar(nEscolha))
 
     nEscolha := FWMenuSelect(aOpcoes, "Menu 2")
-    ConOut("segunda=" + Str(nEscolha))
+    ConOut("segunda=" + cValToChar(nEscolha))
 Return

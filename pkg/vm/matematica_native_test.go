@@ -18,6 +18,7 @@ package vm
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/advpl/compiler/pkg/compiler"
@@ -197,15 +198,12 @@ func TestMod_Exact(t *testing.T) {
 	}
 }
 
+// Medido no Protheus (20.3.2.14): Mod(5, 0) aborta com "Division by zero".
 func TestMod_DivideByZero(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
-	got, err := v.natives["MOD"].Fn([]advplrt.Value{advplrt.NewNumber(5), advplrt.NewNumber(0)})
-	if err != nil {
-		t.Fatalf("Mod retornou erro: %v", err)
-	}
-	num, ok := got.(*advplrt.NumberValue)
-	if !ok || num.Val != 0 {
-		t.Errorf("Mod(5, 0) = %v, quer 0", got)
+	_, err := v.natives["MOD"].Fn([]advplrt.Value{advplrt.NewNumber(5), advplrt.NewNumber(0)})
+	if err == nil || !strings.Contains(err.Error(), "Division by zero") {
+		t.Fatalf("Mod(5, 0): erro = %v, quer \"Division by zero\"", err)
 	}
 }
 
