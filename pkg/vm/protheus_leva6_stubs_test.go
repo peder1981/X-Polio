@@ -380,3 +380,21 @@ Static Function Helper()
 		t.Fatalf("ProcName = %q, quer HELPER", got)
 	}
 }
+
+// Sem SX2 (aplicação nativa do X-Polio, como o GEBAN) e sem filial ativa,
+// FWxFilial segue a regra do próprio X-Polio, como até a 6.2.0: a filial em
+// 6 posições (X2_FILIAL_COMPART), 6 brancos sem filial. A 6.3.0 passou a
+// devolver brancos do tamanho de FWSizeFilial e o GEBAN deixou de achar as
+// linhas gravadas com 6 brancos. xFilial fica com o tamanho da filial.
+func TestL6stXFilialSemDicionarioSemFilial(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+    TCSqlExec("CREATE TABLE GF3 (GF3_FILIAL TEXT)")
+    ConOut("[" + FWxFilial("GF3") + "][" + xFilial("GF3") + "][" + FWxFilial() + "]")
+Return
+`)
+	want := "[      ][  ][      ]"
+	if out != want {
+		t.Fatalf("saida:\n%s\nquer:\n%s", out, want)
+	}
+}

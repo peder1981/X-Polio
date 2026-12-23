@@ -2,6 +2,39 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.6.1] — 2026-12-23
+
+### Avisos
+- O `advplc check` avisa da potência sem parênteses onde a ordem do Protheus
+  muda o valor em relação à conta da matemática e ao X-Polio até a 6.5.0:
+  `*`, `/`, `%` ou outra potência antes do `^`/`**`, ou menos no início
+  (`8/2^2` dá 16, `2^3^2` dá 64, `-2^2` dá -4). `2^3*2` e `16/(2^n)` não
+  avisam. A precedência da 6.6.0 é mudança de comportamento e faltou na
+  lista dessa versão: na rede XOTVS, `XO_RECOMPENSA / 2 ^ nEra` passou a
+  dar 1 fatia de recompensa, e o fonte foi corrigido com parênteses.
+
+### Correções
+- Erros e avisos de um fonte com `#define`, `#undef`, `#ifdef`/`#else`/
+  `#endif` ou `#xcommand`/`#command` mostram a linha certa. Cada linha de
+  diretiva saía da contagem: no `advplc check`, um erro na linha 8 depois de
+  três `#define` aparecia na linha 5. Um include (`.ch`) continua ocupando só
+  a linha do `#include`.
+- `FWxFilial` sem SX2 volta à regra do próprio X-Polio, como até a 6.2.0:
+  a filial em 6 posições pelo `X2_FILIAL_COMPART`, ou 6 brancos sem filial
+  ativa. Desde a 6.3.0, numa base sem dicionário e sem filial ativa, ela
+  devolvia brancos do tamanho de `FWSizeFilial` (2). Uma aplicação nativa
+  que grava a filial com 6 brancos deixava de achar as próprias linhas: no
+  GEBAN, 27 testes passaram a falhar (apuração do Simples, contábil, fiscal,
+  derivados). Com SX2 nada muda: vale o modo da tabela, como no Protheus.
+  `xFilial` sem SX2 segue com o tamanho da filial.
+
+### Observação para quem migra da 6.1.3 ou anterior
+- Desde a 6.2.0, `DbAppend()` e `RecLock(cAlias, .T.)` incluem um registro
+  cada, como no Protheus. Código que chamava `DbAppend()` antes do
+  `RecLock(.T.)` (necessário até a 6.1.3, quando o `RecLock(.T.)` sozinho
+  abortava em tabela vazia) passa a gravar dois registros, um vazio. Tire o
+  `DbAppend()`.
+
 ## [6.6.0] — 2026-12-23
 
 Levas 8 a 12 de compatibilidade com o Protheus, a partir de um levantamento

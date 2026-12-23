@@ -17,6 +17,8 @@
 package parser
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/advpl/compiler/pkg/lexer"
@@ -55,5 +57,36 @@ func TestBlocoFechadoNaoGeraAviso(t *testing.T) {
 	}
 	if len(p.Avisos()) != 0 {
 		t.Errorf("sem órfãos, sem avisos: %+v", p.Avisos())
+	}
+}
+
+// ^ no mesmo nível de * e /, da esquerda para a direita (medido no Protheus):
+// onde isso muda o valor em relação à conta da matemática (e ao X-Polio até a
+// 6.5.0), o check avisa. Com parênteses, ou com ^ antes do * /, não avisa.
+func TestAvisoPotenciaSemParenteses(t *testing.T) {
+	src := "User Function A()\n" +
+		"\tLocal n := 0\n" +
+		"\tn := 5000 / 2 ^ n\n" + // 3: avisa
+		"\tn := 2 * 3 ** 2\n" + // 4: avisa
+		"\tn := 2 ^ 3 ^ 2\n" + // 5: avisa
+		"\tn := -2 ^ 2\n" + // 6: avisa
+		"\tn := 16 / (2 ^ n)\n" + // 7: não avisa
+		"\tn := 2 ^ 3 * 2 + 10 % 3\n" + // 8: não avisa
+		"\tn := 2 * -3 ^ 2\n" + // 9: avisa
+		"Return n\n"
+	toks, _ := lexer.Tokenize(src, "t.prw")
+	p := NewParser(toks, "t.prw", nil)
+	if _, err := p.Parse(); err != nil {
+		t.Fatal(err)
+	}
+	var linhas []int
+	for _, a := range p.Avisos() {
+		if !strings.Contains(a.Message, "parênteses") {
+			t.Errorf("mensagem sem a sugestão de parênteses: %q", a.Message)
+		}
+		linhas = append(linhas, a.Line)
+	}
+	if fmt.Sprint(linhas) != "[3 4 5 6 9]" {
+		t.Errorf("avisos nas linhas %v, esperava [3 4 5 6 9]: %+v", linhas, p.Avisos())
 	}
 }

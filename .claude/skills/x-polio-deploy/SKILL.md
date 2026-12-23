@@ -160,6 +160,17 @@ não atribuir ao deploy uma falha que já existia.
 true`): o `/peers` dele devolve vazio de propósito. Conferir convergência
 pela altura em `/root/xotvs/ct1NN.log` ("rede comunidade-1, altura N")
 igual entre os nós; os nós privados listam os peers em `:18801/peers`.
+Os nós rodam regra de consenso (`nucleo.prw`): mudança de semântica do
+X-Polio (operador, formatação, arredondamento) pode mudar a recompensa ou a
+prova de esforço sem erro nenhum. **Antes** do deploy, rodar `sh
+testes/rodar.sh` do repo `charcutaria-xotvs/xotvs` com o binário novo e com
+o anterior (os dois devem passar). **Depois**, conferir em
+`https://xotvs.itmix.com.br/status` que `recompensa` segue a da era (era 0:
+5000000000) e que `/supply/maximo` é `52559949.94218400`. Em 2026-12-23 a
+precedência de `^` da 6.6.0 passou a dar recompensa de 1 fatia; foi
+preciso parar os 7 nós, corrigir o fonte com parênteses e voltar a cadeia
+ao último bloco válido (`U_XoReconstroi` sobre a ponta, com backup do
+banco de cada nó).
 
 Validar em **toda** máquina com execução real (nunca só `--version`):
 
@@ -206,11 +217,18 @@ Após cada release, auditar em `~/Projetos`:
   de versão. Antes do deploy, rodar a suíte no CT106 contra o banco
   `geban_test` (nunca o de produção) com a versão nova **e** com a anterior:
   `set -a; . /etc/geban/pg.env; set +a; GEBAN_PG_DB=geban_test`, `PATH` com o
-  binário na frente, `./tests/run-all.sh` numa cópia de `/opt/geban`. A suíte
-  tem falhas que não vêm do X-Polio (29 em 2026-12-23, iguais na 6.5.0 e na
-  6.6.0): só a diferença entre as duas versões conta. Código corrigido entra
-  por PR nos dois repos e chega a `/opt/geban` por `git merge --ff-only`;
-  reiniciar `geban`/`gebweb` depois.
+  binário na frente, `./tests/run-all.sh` numa cópia de `/opt/geban`. Num
+  banco limpo a suíte passa inteira (só `T_GEBAN_DEMO` pula, sem a carga de
+  demonstração); `geban_test` acumula estado, então compare as duas versões
+  e investigue cada diferença, e também falha que se repete nas duas: em
+  2026-12-23 as 29 "antigas" eram regressões do X-Polio (`FWxFilial` sem
+  SX2 na 6.3.0; `DbAppend` + `RecLock(.T.)` gravando dois registros desde a
+  6.2.0). Banco limpo se faz num cluster descartável **fora do CT106**: o
+  disco dele tem 3,9 GB e um cluster de teste em `/tmp` já o encheu (no
+  laptop: `/usr/lib/postgresql/16/bin/initdb` no scratchpad, porta própria,
+  `GEBAN_PG_HOST/PORT/DB/USER/PASSWORD`). Código corrigido entra por PR nos
+  dois repos e chega a `/opt/geban` por `git merge --ff-only`; reiniciar
+  `geban`/`gebweb` depois.
 
 Gate final, rodando cada fonte no próprio diretório:
 

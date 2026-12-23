@@ -165,7 +165,10 @@ func (v *VM) l6stXFilial(args []advplrt.Value, fw bool) (advplrt.Value, error) {
 		}
 	}
 	if !existe {
-		if !dic && v.filialAtiva != "" {
+		// Sem SX2, FWxFilial segue a regra do X-Polio (X2_FILIAL_COMPART, 6
+		// posições, 6 brancos sem filial ativa), como até a 6.2.0: aplicação
+		// nativa (GEBAN) grava e consulta assim. xFilial só com filial ativa.
+		if !dic && (fw || v.filialAtiva != "") {
 			sqlEng, _ := v.dbEngine.(SQLEngine)
 			return advplrt.NewString(v.resolveFilial(sqlEng, alias)), nil
 		}
