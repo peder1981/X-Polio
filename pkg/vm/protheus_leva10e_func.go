@@ -308,7 +308,11 @@ func (v *VM) registerLeva10eNatives(n map[string]nativeFn) {
 	}
 	n["VTSAVE"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewArray(nil), nil }
 
+	n["FWQRCODE"] = func(args []advplrt.Value) (advplrt.Value, error) { return l10eNewQR(), nil }
+
 	v.registerLeva10eDic(n)
+	v.registerLeva10eX31(n)
+	v.registerLeva10eMisc(n)
 	v.registerLeva10eLastQuery(n)
 }
 

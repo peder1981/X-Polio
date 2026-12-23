@@ -1,6 +1,8 @@
 package vm
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -245,4 +247,76 @@ func TestLeva10eSubStrInicioNegativo(t *testing.T) {
     ConOut(SubStr("abcdef", -2, 2) + "|" + SubStr("abcdef", -2) + "|[" + SubStr("abcdef", -10, 2) + "]|" + SubStr("abcdef", -1, 5) + "|" + SubStr("abcdef", 0, 2) + "|" + SubStr("abcdef", 0))
 `)
 	l10eConfere(t, got, "ef|ef|[]|f|ab|abcdef")
+}
+
+func TestLeva10eX31UpdTableEFWTableAtt(t *testing.T) {
+	got := l10eRoda(t, `
+    Local oT := FWTableAtt():New()
+    TCSqlExec("CREATE TABLE SX2 (X2_CHAVE TEXT, X2_NOME TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("CREATE TABLE SX3 (X3_ARQUIVO TEXT, X3_CAMPO TEXT, X3_TIPO TEXT, X3_TAMANHO INTEGER, X3_DECIMAL INTEGER, X3_ORDEM TEXT, X3_CONTEXT TEXT, X3_DESCRIC TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SX2 (X2_CHAVE, X2_NOME) VALUES ('ZXA', 'Teste')")
+    TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO, X3_CAMPO, X3_TIPO, X3_TAMANHO, X3_DECIMAL, X3_ORDEM, X3_CONTEXT) VALUES ('ZXA', 'ZXA_COD', 'C', 6, 0, '01', 'R'), ('ZXA', 'ZXA_VAL', 'N', 10, 2, '02', 'R'), ('ZXA', 'ZXA_VIR', 'C', 5, 0, '03', 'V')")
+    ConOut(ValType(X31UpdTable("ZZZ")) + "|" + ValType(X31UpdTable("ZXA")))
+    TCSqlExec("INSERT INTO ZXA (ZXA_COD, ZXA_VAL) VALUES ('A', 1.5)")
+    DbUseArea(.T., "TOPCONN", TCGenQry(, , "SELECT ZXA_COD, ZXA_VAL, D_E_L_E_T_, R_E_C_D_E_L_ FROM ZXA"), "QXA", .F., .T.)
+    ConOut(QXA->ZXA_COD + "|" + cValToChar(QXA->ZXA_VAL) + "|[" + QXA->D_E_L_E_T_ + "]|" + cValToChar(QXA->R_E_C_D_E_L_))
+    QXA->(DbCloseArea())
+    TCSqlExec("INSERT INTO SX3 (X3_ARQUIVO, X3_CAMPO, X3_TIPO, X3_TAMANHO, X3_DECIMAL, X3_ORDEM, X3_CONTEXT) VALUES ('ZXA', 'ZXA_DT', 'D', 8, 0, '04', 'R')")
+    X31UpdTable("ZXA")
+    X31UpdTable("ZXA")
+    DbUseArea(.T., "TOPCONN", TCGenQry(, , "SELECT ZXA_COD, ZXA_DT FROM ZXA"), "QXB", .F., .T.)
+    ConOut(QXB->ZXA_COD + "|" + cValToChar(QXB->(RecCount())))
+    QXB->(DbCloseArea())
+    ConOut(ValType(X31UpdHlp("P.ZXA", {"a"}, {"b"}, {"c"}, .T.)))
+    ConOut(ValType(oT) + "|" + oT:cAlias + "|" + cValToChar(Len(oT:aViews)) + "|" + cValToChar(Len(oT:aCharts)))
+    oT:SetAlias("SA1")
+    oT:AddView("v1")
+    oT:AddView({"a", "b"})
+    oT:AddChart("c1")
+    ConOut(oT:cAlias + "|" + cValToChar(Len(oT:aViews)) + "|" + oT:aViews[1] + "|" + cValToChar(Len(oT:aCharts)))
+`)
+	l10eConfere(t, got, "U|U", "A|1.5|[ ]|0", "A|1", "U", "O||0|0", "SA1|2|v1|1")
+}
+
+func TestLeva10eQRCodeNaImpressora(t *testing.T) {
+	got := l10eRoda(t, `
+    Local oP := FWMsPrinter():New("xpqr", 6, .F., , .T.)
+    oP:StartPage()
+    oP:QRCode(100, 100, "https://exemplo.com/a", 200)
+    oP:EndPage()
+    ConOut(ValType(FWQRCode()) + "|" + ValType(FWQRCode():New({25, 25, 200, 200}, Nil, "abc")))
+`)
+	l10eConfere(t, got, "O|O")
+}
+
+// Code128C com 4 argumentos: o 4º é a altura em pixels (TDN e fontes reais).
+func TestLeva10eCode128CAlturaEmPixels(t *testing.T) {
+	pdf := rodaImpr(t, `    oPrn:Code128C(100, 100, "12345678", 50)`)
+	ms := reRetCheio.FindAllStringSubmatch(pdf, -1)
+	if len(ms) == 0 {
+		t.Fatal("nenhuma barra desenhada")
+	}
+	h, _ := strconv.ParseFloat(ms[0][4], 64)
+	if want := 50.0 * 72 / 300; math.Abs(h-want) > 0.01 {
+		t.Errorf("altura %.2f pt, quero %.2f", h, want)
+	}
+	w, _ := strconv.ParseFloat(ms[0][3], 64)
+	if want := 0.025 * 72 / 2.54 * 2; math.Abs(w-want) > 0.05 { // 1ª barra do Code128C tem 2 módulos
+		t.Errorf("largura da 1ª barra %.3f pt, quero %.3f", w, want)
+	}
+}
+
+func TestLeva10eUtilitariosMedidos(t *testing.T) {
+	got := l10eRoda(t, `
+    Local aS := Str2Arr("a;b;;c", ";")
+    ConOut(ExtractPath("\a\b\c.txt") + "|" + ChgFileExt("a.txt", ".bak") + "|" + DToS(LastYDate(SToD("20261223"))))
+    ConOut(cValToChar(FWIsNumeric("12")) + cValToChar(FWIsNumeric("1a")) + cValToChar(FWIsNumeric("a")) + cValToChar(LetterOrNum("a")) + cValToChar(LetterOrNum("1")) + cValToChar(LetterOrNum("-")))
+    ConOut(cValToChar(ArrayCompare({1, 2}, {1, 2})) + cValToChar(ArrayCompare({1, 2}, {1, 3})) + cValToChar(ArrayCompare({1, {2}}, {1, {2}})))
+    ConOut(cValToChar(Len(aS)) + "|" + aS[3] + "|" + aS[4] + "|" + cValToChar(Len(Str2Arr("a b"))) + "|" + cValToChar(HelpLog()))
+    TCSqlExec("CREATE TABLE SM0 (M0_CODIGO TEXT, M0_CODFIL TEXT, D_E_L_E_T_ TEXT DEFAULT ' ', R_E_C_N_O_ INTEGER PRIMARY KEY)")
+    TCSqlExec("INSERT INTO SM0 (M0_CODIGO, M0_CODFIL) VALUES ('99','01'), ('99','02'), ('98','01')")
+    aS := FWAllGrpCompany()
+    ConOut(cValToChar(Len(aS)) + "|" + aS[1] + "|" + aS[2])
+`)
+	l10eConfere(t, got, "\\a\\b\\|a.bak|20261231", ".T..F..F..T..T..F.", ".T..F..T.", "4||c|2|.T.", "2|98|99")
 }
