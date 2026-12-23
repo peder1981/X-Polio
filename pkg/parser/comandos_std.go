@@ -19,6 +19,8 @@ import (
 var NomesComandosStd = []string{
 	"SET_RELATION", "SEEK_RECORD", "CMD_NAO_SUPORTADO", "CMD_SEM_EFEITO", "CLEAR_ALL", "CLEAR_MEMORY",
 	"QOUT", "QQOUT", "INPUT_VAR", "SAVE_MEMORY", "RESTORE_MEMORY", "TYPE_FILE",
+	"__DBSORT", "__DBTOTAL", "__DBUPDATE", "__DBJOIN", "__DBCOPYSTRUCT", "__DBCOPYXSTRUCT",
+	"__DBCREATE", "__DBLIST", "READ_GETS",
 }
 
 // verbosStdCh: palavras de comando do std.ch. Uma delas sozinha como
@@ -313,20 +315,13 @@ func (p *Parser) parseComandoStd(tok lexer.Token) (ast.Statement, bool, error) {
 	case (p.isWord(tok, "SAVE") && p.isWord(n, "TO")) || (p.isAbrev(tok, "RESTORE") && p.isWord(n, "FROM")):
 		return p.parseMemoriaCmd(tok)
 
-	case p.isWord(tok, "SORT") && p.isWord(n, "TO"),
-		p.isWord(tok, "TOTAL") && p.isWord(n, "ON"),
-		p.isWord(tok, "UPDATE") && p.isWord(n, "FROM"),
-		p.isWord(tok, "JOIN") && p.isWord(n, "WITH"),
-		p.isWord(tok, "COPY") && p.isWord(n, "STRUCTURE"),
-		p.isWord(tok, "CREATE") && linha && p.toOuFromAdiante(tok, "FROM"),
-		p.isWord(tok, "LABEL") && p.isWord(n, "FORM"),
+	// LABEL FORM e REPORT FORM não estão no std.ch do Protheus (os
+	// geradores .lbl/.frm são do Clipper): erro explícito na execução.
+	case p.isWord(tok, "LABEL") && p.isWord(n, "FORM"),
 		p.isWord(tok, "REPORT") && p.isWord(n, "FORM"):
 		return p.naoSuportado(tok, strings.ToUpper(tok.Value)), true, nil
-
-	case p.isAbrev(tok, "DISPLAY") || p.isWord(tok, "LIST"):
-		return p.naoSuportado(tok, strings.ToUpper(tok.Value)), true, nil
 	}
-	return nil, false, nil
+	return p.parseComandoStdA3(tok)
 }
 
 // toOuFromAdiante: a palavra aparece na linha do verbo.
@@ -432,7 +427,7 @@ func (p *Parser) parseCloseCmd(tok lexer.Token) (ast.Statement, bool, error) {
 		return p.chamada(loc, "DBCLEARINDEX"), true, nil
 	case p.isAbrev(w, "ALTERNATE"):
 		p.advance()
-		return p.chamada(loc, "SET_ALTERNATE", &ast.BoolLit{Loc: loc, Value: false}), true, nil
+		return p.chamada(loc, "SET_ALTERNATE"), true, nil // Set(_SET_ALTFILE, "")
 	case p.isAbrev(w, "FORMAT") || p.isAbrev(w, "PROCEDURE"):
 		p.advance()
 		return p.chamada(loc, "CMD_SEM_EFEITO", &ast.StringLit{Loc: loc, Value: "CLOSE " + strings.ToUpper(w.Value)}), true, nil

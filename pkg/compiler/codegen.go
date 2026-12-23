@@ -1101,6 +1101,9 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		c.emitLoadSelf(line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)
 	case *ast.FieldAccess:
+		if target.FieldExpr != nil {
+			return c.compileFieldMacro(target, true, line)
+		}
 		// M->X / MEMVAR->X: variável de memória (Private/Public), não campo.
 		if isMemVarAlias(target.Alias) {
 			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Field), line)
@@ -1119,9 +1122,12 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		// interna é o alvo, resolvido com a área do alias selecionada.
 		return c.compileAreaStore(target, line)
 	case *ast.MacroExp:
-		// Macro/dynamic assignment (&cVar := x) has no addressable storage
-		// in this VM yet — drop the value rather than fail compilation.
-		c.emit(OP_POP, 0, 0, "", line)
+		// `&cVar := x` / `&(cAlias + "->" + cCampo) := x`: o texto da macro é
+		// o alvo; a VM o compila como atribuição e grava o valor (Arg 1).
+		if err := c.compileExpr(target.Expr); err != nil {
+			return err
+		}
+		c.emit(OP_MACRO, 1, 0, "", line)
 	case *ast.CallExpr, *ast.MethodCall:
 		// Clipper permite atribuição em resultado de chamada com semântica
 		// de referência (`ATail(arr) := valor`, `oObj:Metodo() := x`). O VM
@@ -1616,6 +1622,9 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_CALL_METHOD, 0, len(e.Args), e.Method, e.Loc.Line)
 	case *ast.FieldAccess:
+		if e.FieldExpr != nil {
+			return c.compileFieldMacro(e, false, e.Loc.Line)
+		}
 		if isMemVarAlias(e.Alias) {
 			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Field), e.Loc.Line)
 			break
@@ -2166,6 +2175,37 @@ func (c *Compiler) Compile(source string) (*Bytecode, error) {
 	}
 
 	return c.bc, nil
+}
+
+// compileFieldMacro: `ALIAS->&(expr)` / `M->&(expr)` com o nome calculado em
+// execução. Empilha o nome (e o alias, se for expressão) e emite a mesma
+// instrução do campo fixo com o bit 2 em Arg: nome na pilha, abaixo do alias.
+// Na gravação o valor já está no topo da pilha antes do nome.
+func (c *Compiler) compileFieldMacro(f *ast.FieldAccess, grava bool, line int) error {
+	if err := c.compileExpr(f.FieldExpr); err != nil {
+		return err
+	}
+	op := OP_FIELD_GET
+	if grava {
+		op = OP_FIELD_PUT
+	}
+	if isMemVarAlias(f.Alias) {
+		if grava {
+			c.emit(OP_STORE_DYN, 2, 0, "", line)
+		} else {
+			c.emit(OP_LOAD_DYN, 2, 0, "", line)
+		}
+		return nil
+	}
+	if f.AliasExpr != nil {
+		if err := c.compileExpr(f.AliasExpr); err != nil {
+			return err
+		}
+		c.emit(op, 3, 0, "", line)
+		return nil
+	}
+	c.emit(op, 2, 0, f.Alias, line)
+	return nil
 }
 
 // isMemVarAlias: M-> e MEMVAR-> qualificam variável de memória (AdvPL não

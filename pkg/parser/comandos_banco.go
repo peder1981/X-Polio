@@ -127,6 +127,9 @@ func (p *Parser) parseEscopoTodo() (*escopoDB, error) {
 // nomeOuExpr: o argumento "<(x)>" do std.ch — nome solto vira texto, texto
 // entre aspas, parênteses ou macro valem como expressão.
 func (p *Parser) nomeOuExpr() (ast.Expression, error) {
+	if e, ok := p.macroComoTexto(); ok {
+		return e, nil
+	}
 	t := p.peek()
 	if (t.Type == lexer.TOKEN_IDENT || t.Type == lexer.TOKEN_KEYWORD) && p.peek().Line == p.tokens[p.pos-1].Line {
 		n := p.peekAt(1)
@@ -179,11 +182,19 @@ func (p *Parser) parseReplaceCmd() (ast.Statement, error) {
 			return nil, err
 		}
 		alias, campo, setter := p.nilLit(loc), "", p.nilLit(loc)
+		var campoExpr ast.Expression // `REPLACE (cAlias)->&(cCpo) WITH v`
 		switch a := alvo.(type) {
 		case *ast.Ident:
 			campo = a.Name
 		case *ast.FieldAccess:
 			switch {
+			case a.FieldExpr != nil && !isMemvarAlias(a.Alias):
+				campoExpr = a.FieldExpr
+				if a.AliasExpr != nil {
+					alias = a.AliasExpr
+				} else if a.Alias != "" {
+					alias = &ast.StringLit{Loc: loc, Value: a.Alias}
+				}
 			case isMemvarAlias(a.Alias):
 				setter = p.setterDe(alvo, loc)
 			case a.AliasExpr != nil:
@@ -197,8 +208,11 @@ func (p *Parser) parseReplaceCmd() (ast.Statement, error) {
 		default:
 			setter = p.setterDe(alvo, loc)
 		}
+		if campoExpr == nil {
+			campoExpr = &ast.StringLit{Loc: loc, Value: campo}
+		}
 		itens = append(itens, &ast.ArrayLit{Loc: loc, Elements: []ast.Expression{
-			alias, &ast.StringLit{Loc: loc, Value: campo}, p.blocoDe(val, loc), setter}})
+			alias, campoExpr, p.blocoDe(val, loc), setter}})
 		if p.peek().Type != lexer.TOKEN_COMMA {
 			break
 		}

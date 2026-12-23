@@ -14,7 +14,7 @@ func getTargetSrc(e ast.Expression) string {
 	case *ast.Ident:
 		return x.Name
 	case *ast.FieldAccess:
-		if x.Alias != "" && x.AliasExpr == nil {
+		if x.Alias != "" && x.AliasExpr == nil && x.FieldExpr == nil {
 			return x.Alias + "->" + x.Field
 		}
 	case *ast.ArrayAccess:

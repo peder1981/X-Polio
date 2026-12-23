@@ -51,10 +51,8 @@ func (v *VM) registerLeva8a2Seek(n map[string]nativeFn) {
 	}
 	base := n["DBSEEK"]
 	// seek: DbSeek(xChave, [lSoftSeek], [lLast]). eofNoMiss: busca sem
-	// sucesso e sem softseek deixa a área em EOF (comando SEEK). A função
-	// DbSeek(cChave) de um argumento mantém a posição que o motor deixa
-	// (sem índice conhecido, o motor não move o ponteiro), porque
-	// programas e testes existentes dependem disso.
+	// sucesso e sem softseek deixa a área em EOF, no comando SEEK e na
+	// função DbSeek (como o Protheus), com ou sem índice conhecido.
 	seek := func(args []advplrt.Value, eofNoMiss bool) (advplrt.Value, error) {
 		var chave []advplrt.Value
 		if len(args) > 0 {
@@ -86,7 +84,6 @@ func (v *VM) registerLeva8a2Seek(n map[string]nativeFn) {
 		}
 		return r, nil
 	}
-	n["DBSEEK"] = func(args []advplrt.Value) (advplrt.Value, error) { return seek(args, false) }
 	n["SEEK_RECORD"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		r, err := seek(args, true)
 		if err == nil && v.dbEngine != nil && !v.relSemRelacoes() {
@@ -94,6 +91,7 @@ func (v *VM) registerLeva8a2Seek(n map[string]nativeFn) {
 		}
 		return r, err
 	}
+	n["DBSEEK"] = n["SEEK_RECORD"]
 }
 
 // chaveBloco devolve o bloco {|| chave} da ordem corrente (expressão do
@@ -421,6 +419,15 @@ func relIndice(args []advplrt.Value) int {
 
 // saidaTexto escreve na saída do programa; comLinha acrescenta o fim de linha.
 func (v *VM) saidaTexto(txt string, comLinha bool) {
+	if v.a3 != nil { // SET ALTERNATE/PRINTER/EXTRA e SET CONSOLE (leva 8 A3)
+		t := txt
+		if comLinha {
+			t += "\n"
+		}
+		if !v.a3.escreve(t) {
+			return
+		}
+	}
 	fmt.Fprint(stdoutW, txt)
 	if v.outWriter != nil {
 		fmt.Fprint(v.outWriter, txt)
