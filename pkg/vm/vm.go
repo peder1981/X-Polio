@@ -168,6 +168,7 @@ type VM struct {
 	jobs                  sync.WaitGroup    // jobs em background pendentes
 	outWriter             io.Writer         // espelho opcional da saída de console (modo web)
 	curDialog             *webDialog        // MSDIALOG em construção (fase 4 do renderer web)
+	l8                    *l8Estado         // comandos de tela da leva 8B (SetKey, menu, VT)
 	poApp                 *poAppState       // PoApp corrente (componentes PO-UI, poui*.go)
 	globals               []advplrt.Value   // locais do frame principal (Run): globais do arquivo
 	debugger              *Debugger         // hook opcional (advplc debug); nil em execução normal
@@ -3242,6 +3243,7 @@ func (v *VM) callBlockSync(cb advplrt.Value, args ...advplrt.Value) (advplrt.Val
 		IP:        info.Offset,
 		Locals:    locals,
 		StackBase: len(v.stack),
+		ArgCount:  len(args), // PCount() dentro do bloco ({|u| If(PCount() > 0, x := u, x)})
 	}
 	v.frames = append(v.frames, frame)
 	v.current = frame
