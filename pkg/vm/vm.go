@@ -2618,9 +2618,16 @@ func (v *VM) callNativeMethod(obj *advplrt.ObjectValue, method string, args []ad
 // callNativeMethodOn despacha o método nativo usando `className` (a raiz
 // nativa quando o objeto é de classe de usuário que herda de nativa).
 func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method string, args []advplrt.Value) error {
+	// Parâmetros @ ficam em v.refArgs, para o método nativo gravar a saída
+	// (gravaRefArg), como nas funções nativas — ex.: Regex:replace(@cText).
+	refs := make([]*advplrt.RefValue, len(args))
 	for i, a := range args {
+		refs[i], _ = a.(*advplrt.RefValue)
 		args[i] = advplrt.Deref(a)
 	}
+	prevRefs := v.refArgs
+	v.refArgs = refs
+	defer func() { v.refArgs = prevRefs }()
 	upperMethod := strings.ToUpper(method)
 	// Objeto de serviço WSRESTFUL clássico (obj.Native = *wsRestReq): os
 	// métodos SetResponse/SetHeader/GetContent/... são nativos do dispatch
