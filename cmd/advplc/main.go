@@ -297,6 +297,7 @@ func main() {
 }
 
 type Options struct {
+	aphMain   bool // run de .aph: chama H_<Nome>() e imprime o HTML
 	includes  []string
 	defines   map[string]string
 	uiEnabled bool
@@ -492,6 +493,14 @@ func parseFonteComAvisos(sourceFile string, includes []string, opts *Options) (*
 
 	// Detect and convert CP1252 encoding to UTF-8 if needed
 	sourceStr := preprocessor.SourceToUTF8(source)
+	if preprocessor.IsAPH(sourceFile) {
+		// AdvPL ASP: vira a função H_<Nome>() antes do preprocessador (mesmas linhas).
+		sourceStr = preprocessor.APHToAdvPL(sourceStr, sourceFile)
+		if opts.aphMain {
+			// `run`: imprime o HTML que a função devolve
+			sourceStr += "User Function AphRun()\nConOutRaw(" + preprocessor.APHFuncName(sourceFile) + "())\nReturn\n"
+		}
+	}
 
 	// Preprocess
 	pp := preprocessor.NewPreprocessor(includes)
@@ -551,7 +560,7 @@ func compilaComAvisos(sourceFile string, opts *Options) (*compiler.Bytecode, []p
 // extFonteProjeto: extensões que compilaDiretorio carrega num repositório.
 func extFonteProjeto(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".prw", ".prx", ".tlpp":
+	case ".prw", ".prx", ".tlpp", ".aph":
 		return true
 	}
 	return false
@@ -584,7 +593,7 @@ func compilaDiretorioDeps(dir string, opts *Options) (*compiler.Bytecode, []stri
 	}
 	sort.Strings(files)
 	if len(files) == 0 {
-		return nil, nil, fmt.Errorf("no .prw/.prx/.tlpp sources in %s", dir)
+		return nil, nil, fmt.Errorf("no .prw/.prx/.tlpp/.aph sources in %s", dir)
 	}
 
 	includes := append([]string{}, opts.includes...)
@@ -703,6 +712,11 @@ func compilaAlvoDeps(sourceFile string, opts *Options) (*compiler.Bytecode, []st
 }
 
 func runFile(sourceFile string, opts *Options) error {
+	if preprocessor.IsAPH(sourceFile) {
+		o := *opts
+		o.aphMain = true
+		opts = &o
+	}
 	bc, err := loadAndCompile(sourceFile, opts)
 	if err != nil {
 		return err
@@ -1290,7 +1304,7 @@ Commands:
   check     Validate syntax without executing (accepts multiple files)
   serve     Run the program with the UI rendered in the browser (web mode);
             accepts a source file or a directory — a directory loads every
-            .prw/.prx/.tlpp in it as one project (a repository), with
+            .prw/.prx/.tlpp/.aph in it as one project (a repository), with
             cross-file classes/functions and per-file Static Function
   build     Compile to a standalone desktop executable (Fyne) with embedded
             bytecode (use -o for output; run from within the repo or set
