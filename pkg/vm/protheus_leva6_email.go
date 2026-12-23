@@ -522,6 +522,12 @@ func (v *VM) registerLeva6FTP(n map[string]nativeFn) {
 		}
 		return b(os.WriteFile(normPath(getArgString(args, 0, "")), data, 0o644) == nil), nil
 	}
+	v.registerLeva10e3FTP(n, func() *ftpState {
+		if conectado() {
+			return f.st
+		}
+		return nil
+	}, &f.mu)
 }
 
 func l6ReadAllClose(c net.Conn) ([]byte, error) {

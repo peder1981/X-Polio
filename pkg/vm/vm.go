@@ -154,7 +154,8 @@ type VM struct {
 	ownedConns            []int    // conexões desta VM, fechadas em CloseOwnedConnections
 	currentAlias          string   // último alias passado para DbSelectArea, para GetArea()/RestArea()
 	uiProvider            UIProvider
-	sourceDir             string // diretório do fonte em execução (busca de apps PO-UI do FwCallApp)
+	l10e3                 *l10e3Estado // estado das funções da leva 10, frente E3
+	sourceDir             string       // diretório do fonte em execução (busca de apps PO-UI do FwCallApp)
 	output                strings.Builder
 	namedArgs             []namedArgInfo // tracks named parameter info for current call
 	argCounter            int            // counts args pushed for current call
