@@ -298,7 +298,7 @@ func (v *VM) registerLeva8bRelatorio(n map[string]nativeFn) {
 		return cria("TRCELL", p["OF"], p["NAME"], p["ALIAS"], titulo, p["PICTURE"], p["SIZE"], flag(p, "PIXEL"),
 			p["BLOCK"], p["ALIGN"])
 	}
-	n["BREAK"] = func(args []advplrt.Value) (advplrt.Value, error) {
+	n["DEFINE_BREAK"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		p := v.l8Pares(args, 5)
 		titulo := p["TITLE"]
 		if titulo == nil {

@@ -2366,7 +2366,11 @@ done:
 		defCls = append([]atClause{{"WIZARD", []ast.Expression{target}}}, defCls...)
 	}
 	args = append(args, tagClauses(p.posFromToken(tok), defCls)...)
-	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: kind, Args: args}
+	callName := kind
+	if kind == "BREAK" { // `Break()` é função do usuário (Begin Sequence): não pode ser sombreada
+		callName = "DEFINE_BREAK"
+	}
+	call := &ast.CallExpr{Loc: p.posFromToken(tok), Name: callName, Args: args}
 	if target == nil {
 		return &ast.ExprStmt{Loc: p.posFromToken(tok), Expr: call}, nil
 	}
