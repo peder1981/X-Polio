@@ -31,6 +31,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/advpl/compiler/pkg/db"
 	"github.com/advpl/compiler/pkg/mvc"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 	"github.com/mattn/go-colorable"
@@ -229,7 +230,14 @@ func (v *VM) registerNatives() {
 			s := advplrt.ToString(getArg(args, 0))
 			start := int(advplrt.ToFloat(getArg(args, 1)))
 
-			// Bounds checking: clamp negative start to 1 (AdvPL behavior)
+			// Medido no Protheus: início negativo conta do fim (SubStr("abcdef",-2,2)
+			// = "ef"); antes do começo da string, vazio; 0 vale 1.
+			if start < 0 {
+				start = len(s) + start + 1
+				if start < 1 {
+					return advplrt.NewString(""), nil
+				}
+			}
 			if start < 1 {
 				start = 1
 			}
@@ -1066,11 +1074,11 @@ func (v *VM) registerNatives() {
 		// VALTOSQL(x): literal SQL — strings entre aspas simples com '' de
 		// escape; números e lógicos saem sem aspas (como no Protheus).
 		"VALTOSQL": func(args []advplrt.Value) (advplrt.Value, error) {
-			v := advplrt.Deref(getArg(args, 0))
-			if s, ok := v.(*advplrt.StringValue); ok {
-				return advplrt.NewString("'" + strings.ReplaceAll(s.Val, "'", "''") + "'"), nil
+			arg := advplrt.Deref(getArg(args, 0))
+			if s, ok := arg.(*advplrt.StringValue); ok {
+				return advplrt.NewString(db.SQLString(s.Val, v.sqlBackslash())), nil
 			}
-			return advplrt.NewString(advplrt.ToString(v)), nil
+			return advplrt.NewString(advplrt.ToString(arg)), nil
 		},
 		"GETENV": func(args []advplrt.Value) (advplrt.Value, error) {
 			// Variável inexistente devolve "" (como no Protheus), ou o 2º
@@ -1225,12 +1233,6 @@ func (v *VM) registerNatives() {
 			if eng, ok := v.dbEngine.(interface{ SetOrder(string) }); ok {
 				eng.SetOrder(ordem)
 			}
-			return advplrt.Nil, nil
-		},
-		"DBSETFILTER": func(args []advplrt.Value) (advplrt.Value, error) {
-			return advplrt.Nil, nil
-		},
-		"DBCLEARFILTER": func(args []advplrt.Value) (advplrt.Value, error) {
 			return advplrt.Nil, nil
 		},
 		"DBAPPEND": func(args []advplrt.Value) (advplrt.Value, error) {
@@ -2155,7 +2157,13 @@ func (v *VM) registerNatives() {
 	v.registerMvcViewNatives(natives)
 	v.registerLeva3Natives(natives)
 	v.registerLeva6Stubs(natives)
+	v.registerLeva10e2Format(natives) // antes do Acab: ele embrulha Transform/cValToChar para data
+	v.registerLeva10e2FW(natives)
 	v.registerLeva6Acab(natives) // depois dos stubs: estado de datas e FreeObj sem @
+	v.registerLeva10eNatives(natives)
+	v.registerLeva10e3(natives)
+	v.registerLeva8a2Natives(natives) // por último: embrulha a navegação com SET RELATION
+	v.registerLeva8a3Natives(natives) // depois da 8a2: DbSeek, Set() e AT_GET
 
 	for name, fn := range natives {
 		v.natives[name] = &advplrt.FunctionValue{Name: name, Fn: fn}

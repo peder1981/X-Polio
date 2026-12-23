@@ -35,7 +35,7 @@ import (
 // é populado de volta — arrays são tipo referência neste VM (igual ao AdvPL
 // real), então a mutação in-place funciona (mesmo mecanismo de HMGet/HMList).
 // Valores escalares retornados por `@xValor` (N/C/D/L) não são escritos de
-// volta na variável do chamador (ver docs/tdn-known-limitations.md); o valor
+// volta na variável do chamador (ver docs/_archive/tdn-known-limitations.md); o valor
 // de retorno lógico (.T./.F.) permanece correto e é a forma suportada de
 // checar sucesso/falha. O conteúdo armazenado pode ser recuperado pelas
 // listagens VarGetXA/VarGetAA/VarGet_A.

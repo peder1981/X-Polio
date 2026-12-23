@@ -11,7 +11,7 @@ User Function TCSqlTest()
 
     aRows := TCSqlQuery("SELECT T1_CODIGO, T1_VALOR FROM TCSQL_TEST ORDER BY T1_CODIGO")
 
-    ConOut("linhas=" + Str(Len(aRows)))
+    ConOut("linhas=" + cValToChar(Len(aRows)))
     ConOut("linha1_codigo=" + aRows[1]:T1_CODIGO)
     ConOut("linha1_valor=" + aRows[1]:T1_VALOR)
     ConOut("linha2_codigo=" + aRows[2]:T1_CODIGO)

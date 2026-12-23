@@ -108,6 +108,9 @@ func (v *VM) mvcVldGrid(m *mvcModel, s *mvcSub) (bool, error) {
 		if err := v.mvcFollow(s, false); err != nil {
 			return false, err
 		}
+		if msg := s.l8dLinhaRepetida(i); msg != "" { // SetUniqueLine
+			return m.fail(s.ID, msg), nil
+		}
 		n := advplrt.NewNumber(float64(i + 1))
 		ok, err := v.runVld(s.bLinePost, s.obj, n)
 		if err == nil && ok {
@@ -162,7 +165,7 @@ func (v *VM) fwFormCommit(m *mvcModel) (bool, error) {
 	}
 	var err error
 	for _, s := range m.Subs {
-		if s.St.Alias == "" || s.OnlyView {
+		if s.St.Alias == "" || s.OnlyView || s.l8d.onlyQuery {
 			continue
 		}
 		ins := advplrt.NewBool(m.Op == mvcOpInsert)

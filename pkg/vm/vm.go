@@ -134,6 +134,7 @@ type VM struct {
 	areaStack             []string                                // áreas a restaurar ao sair de ALIAS->(expr)
 	macroFora             [][]*CallFrame                          // pilhas de frames do chamador guardadas pelas macros em curso (ProcName)
 	dataFmt               string                                  // Set(_SET_DATEFORMAT); "" = padrão do X-Polio (l6acFmtPadrao)
+	l10e2Pic              string                                  // __SetPicture
 	dataSecDesl           bool                                    // __SetCentury() desligado (padrão ligado)
 	opsProtheus           bool                                    // aritmética do Protheus (ambiente aberto por RpcSetEnv(cEmp, cFil))
 	dataEpoca             int                                     // Set(_SET_EPOCH); 0 = 1950
@@ -153,7 +154,8 @@ type VM struct {
 	ownedConns            []int    // conexões desta VM, fechadas em CloseOwnedConnections
 	currentAlias          string   // último alias passado para DbSelectArea, para GetArea()/RestArea()
 	uiProvider            UIProvider
-	sourceDir             string // diretório do fonte em execução (busca de apps PO-UI do FwCallApp)
+	l10e3                 *l10e3Estado // estado das funções da leva 10, frente E3
+	sourceDir             string       // diretório do fonte em execução (busca de apps PO-UI do FwCallApp)
 	output                strings.Builder
 	namedArgs             []namedArgInfo // tracks named parameter info for current call
 	argCounter            int            // counts args pushed for current call
@@ -168,6 +170,8 @@ type VM struct {
 	jobs                  sync.WaitGroup    // jobs em background pendentes
 	outWriter             io.Writer         // espelho opcional da saída de console (modo web)
 	curDialog             *webDialog        // MSDIALOG em construção (fase 4 do renderer web)
+	a3                    *a3Estado         // leva 8 A3: GETs do READ e saída de SET ALTERNATE/PRINTER
+	l8                    *l8Estado         // comandos de tela da leva 8B (SetKey, menu, VT)
 	poApp                 *poAppState       // PoApp corrente (componentes PO-UI, poui*.go)
 	globals               []advplrt.Value   // locais do frame principal (Run): globais do arquivo
 	debugger              *Debugger         // hook opcional (advplc debug); nil em execução normal
@@ -194,6 +198,7 @@ type VM struct {
 	leva4                 *leva4State       // estado das funções da leva 4 (PswSeek...)
 	leva5Impr             *imprEstado       // impressão MSCB/OLE da leva 5
 	nomes10               map[string]string // nativos pelos 10 primeiros caracteres (leva 6)
+	lastQuery             *l10eLast         // última consulta de BeginSql (GetLastQuery, leva 10)
 	errorBlock            advplrt.Value     // ErrorBlock() desta VM (cada sessão tem o seu)
 	emErrorBlock          bool
 	l6cache               *l6Cache                      // cache do dicionário (SX2/SM0/SX3) de xFilial e afins; ver protheus_leva6_cache.go
@@ -1206,6 +1211,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 				v.push(advplrt.Nil)
 				break
 			}
+			if advplrt.IsNil(idx) {
+				// Medido no Protheus: subscrito NIL (inclusive o vazio de a[][2]).
+				return &advplrt.ErrorValue{Description: "type mismatch in array subscriptor - expected N->U", GenCode: 33, Severity: "ERROR", ClassName: "ErrorClass"}
+			}
 			i := int(advplrt.ToFloat(idx))
 			// Bounds checking: arrays are 1-based in AdvPL
 			// Negative index, zero, or out-of-bounds returns nil
@@ -1280,6 +1289,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if o, ok := obj.(*advplrt.ObjectValue); ok {
 			if val, exists := o.Props[chaveProp(o, propName)]; exists {
 				v.push(val)
+			} else if err := v.propInexistente(o, propName); err != nil {
+				return err
 			} else {
 				v.push(advplrt.Nil)
 			}
@@ -1289,6 +1300,8 @@ func (v *VM) execute(instr compiler.Instruction) error {
 				v.push(advplrt.NewString(e.Description))
 			case "GENCODE":
 				v.push(advplrt.NewNumber(float64(e.GenCode)))
+			case "SUBCODE":
+				v.push(advplrt.NewNumber(float64(e.SubCode)))
 			case "SEVERITY":
 				v.push(advplrt.NewString(e.Severity))
 			default:
@@ -1302,13 +1315,21 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		obj := v.pop()
 		val := v.pop()
 		if o, ok := obj.(*advplrt.ObjectValue); ok {
-			o.SetProp(chaveProp(o, propName), val)
+			k := chaveProp(o, propName)
+			if _, exists := o.Props[k]; !exists {
+				if err := v.propInexistente(o, propName); err != nil {
+					return err
+				}
+			}
+			o.SetProp(k, val)
 		} else if e, ok := obj.(*advplrt.ErrorValue); ok {
 			switch strings.ToUpper(propName) {
 			case "DESCRIPTION":
 				e.Description = advplrt.ToString(val)
 			case "GENCODE":
 				e.GenCode = int(advplrt.ToFloat(val))
+			case "SUBCODE":
+				e.SubCode = int(advplrt.ToFloat(val))
 			case "SEVERITY":
 				e.Severity = advplrt.ToString(val)
 			}
@@ -1461,14 +1482,17 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 	case compiler.OP_FIELD_GET:
 		dynAlias := ""
-		if instr.Arg == 1 {
+		if instr.Arg&1 != 0 {
 			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
 		}
+		alias, field := splitFieldRef(instr.Str)
+		if instr.Arg&2 != 0 { // ALIAS->&(expr): nome do campo calculado
+			alias, field = campoDeMacro(instr.Str, v.pop())
+		}
+		if instr.Arg&1 != 0 {
+			alias = dynAlias
+		}
 		if v.dbEngine != nil {
-			alias, field := splitFieldRef(instr.Str)
-			if instr.Arg == 1 {
-				alias = dynAlias
-			}
 			var val advplrt.Value
 			if err := v.withArea(alias, func() (err error) {
 				val, err = v.dbEngine.FieldGet(field)
@@ -1486,15 +1510,18 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 	case compiler.OP_FIELD_PUT:
 		dynAlias := ""
-		if instr.Arg == 1 {
+		if instr.Arg&1 != 0 {
 			dynAlias = strings.TrimSpace(advplrt.ToString(v.pop()))
+		}
+		alias, field := splitFieldRef(instr.Str)
+		if instr.Arg&2 != 0 { // ALIAS->&(expr) := v
+			alias, field = campoDeMacro(instr.Str, v.pop())
+		}
+		if instr.Arg&1 != 0 {
+			alias = dynAlias
 		}
 		val := v.pop()
 		if v.dbEngine != nil {
-			alias, field := splitFieldRef(instr.Str)
-			if instr.Arg == 1 {
-				alias = dynAlias
-			}
 			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
 			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
 				return err
@@ -1642,6 +1669,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			}
 		}
 	case compiler.OP_LOAD_DYN:
+		if instr.Arg == 2 { // M->&(expr): nome da variável calculado
+			v.push(v.dynEnv[nomeMemvarDeMacro(v.pop())])
+			break
+		}
 		if val, ok := v.dynEnv[instr.Str]; ok {
 			v.push(val)
 		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
@@ -1659,6 +1690,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_STORE_DYN:
+		if instr.Arg == 2 { // M->&(expr) := v
+			nome := nomeMemvarDeMacro(v.pop())
+			v.dynEnv[nome] = v.pop()
+			break
+		}
 		v.dynEnv[instr.Str] = v.pop()
 	case compiler.OP_DECL_DYN:
 		if instr.Arg == 1 { // Public: global, nasce .F., redeclarar mantém o valor
@@ -1673,6 +1709,13 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		}
 		v.dynEnv[instr.Str] = advplrt.Nil
 	case compiler.OP_MACRO:
+		if instr.Arg == 1 { // &cAlvo := valor
+			src := advplrt.ToString(v.pop())
+			if err := v.macroGrava(src, v.pop()); err != nil {
+				return err
+			}
+			break
+		}
 		src := advplrt.ToString(v.pop())
 		result, err := v.evalMacroLocais(src, v.current)
 		if ev, ok := err.(*advplrt.ErrorValue); ok {
@@ -1759,7 +1802,7 @@ func (v *VM) opAdd() error {
 		v.push(advplrt.NewString(advplrt.ToString(left) + rs.Val))
 		return nil
 	}
-	v.push(advplrt.NewNumber(advplrt.ToFloat(left) + advplrt.ToFloat(right)))
+	v.push(advplrt.NewNumber(l10e2Num15(advplrt.ToFloat(left) + advplrt.ToFloat(right))))
 	return nil
 }
 
@@ -1829,7 +1872,7 @@ func (v *VM) opBinary(fn func(a, b float64) float64, operatorMethod string) erro
 		v.push(result)
 		return nil
 	}
-	v.push(advplrt.NewNumber(fn(advplrt.ToFloat(left), advplrt.ToFloat(right))))
+	v.push(advplrt.NewNumber(l10e2Num15(fn(advplrt.ToFloat(left), advplrt.ToFloat(right)))))
 	return nil
 }
 
@@ -1844,6 +1887,9 @@ func relCmp(a, b advplrt.Value) int {
 		}
 	}
 	fa, fb := advplrt.ToFloat(a), advplrt.ToFloat(b)
+	if l10e2Igual(fa, fb) {
+		return 0
+	}
 	if fa < fb {
 		return -1
 	}
@@ -1888,14 +1934,14 @@ func (v *VM) opDivide() error {
 
 	divisor := advplrt.ToFloat(right)
 
-	// Check for division by zero (CWE-369: divide by zero)
+	// Medido no Protheus: x / 0 vale 0, sem erro (10/0, 0/0, n/0).
 	if divisor == 0 {
-		errVal := advplrt.NewError("division by zero")
-		return errVal
+		v.push(advplrt.NewNumber(0))
+		return nil
 	}
 
 	dividend := advplrt.ToFloat(left)
-	v.push(advplrt.NewNumber(dividend / divisor))
+	v.push(advplrt.NewNumber(l10e2Num15(dividend / divisor)))
 	return nil
 }
 
@@ -1910,17 +1956,16 @@ func (v *VM) opModulo() error {
 		return nil
 	}
 
-	divisor := int64(advplrt.ToFloat(right))
+	divisor := advplrt.ToFloat(right)
 
-	// Check for modulo by zero (CWE-369: modulo by zero)
+	// Medido: x % 0 é "Division By Zero"; o resto é o fmod (7.5 % 2 = 1.5) e
+	// um resto que é o próprio divisor (0.3 % 0.1) vale 0.
 	if divisor == 0 {
-		errVal := advplrt.NewError("modulo by zero")
+		errVal := advplrt.NewError("Division By Zero")
 		return errVal
 	}
 
-	dividend := int64(advplrt.ToFloat(left))
-	result := dividend % divisor
-	v.push(advplrt.NewNumber(float64(result)))
+	v.push(advplrt.NewNumber(l10e2Resto(advplrt.ToFloat(left), divisor)))
 	return nil
 }
 
@@ -2612,15 +2657,22 @@ func (v *VM) callNativeMethod(obj *advplrt.ObjectValue, method string, args []ad
 			className = root
 		}
 	}
-	return v.callNativeMethodOn(obj, className, method, args)
+	return v.l8dClassName(obj, method, v.callNativeMethodOn(obj, className, method, args))
 }
 
 // callNativeMethodOn despacha o método nativo usando `className` (a raiz
 // nativa quando o objeto é de classe de usuário que herda de nativa).
 func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method string, args []advplrt.Value) error {
+	// Parâmetros @ ficam em v.refArgs, para o método nativo gravar a saída
+	// (gravaRefArg), como nas funções nativas — ex.: Regex:replace(@cText).
+	refs := make([]*advplrt.RefValue, len(args))
 	for i, a := range args {
+		refs[i], _ = a.(*advplrt.RefValue)
 		args[i] = advplrt.Deref(a)
 	}
+	prevRefs := v.refArgs
+	v.refArgs = refs
+	defer func() { v.refArgs = prevRefs }()
 	upperMethod := strings.ToUpper(method)
 	// Objeto de serviço WSRESTFUL clássico (obj.Native = *wsRestReq): os
 	// métodos SetResponse/SetHeader/GetContent/... são nativos do dispatch
@@ -2685,9 +2737,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callSM0UtilMethod(obj, upperMethod, args)
 	case "MsSelect":
 		return v.callMsSelectMethod(obj, upperMethod, args)
-	case "MsSelectBrowse":
-		v.push(advplrt.Nil) // Refresh, SetFocus...: a grade recarrega a cada tela
-		return nil
+	case "MsSelectBrowse": // Refresh, SetFocus...: a grade recarrega a cada tela
+		return v.semEfeito(obj, upperMethod, msSelectBrowseSemEfeito)
 	case "FWMarkBrowse", "FWBrowse":
 		return v.callFWBrowseMethod(obj, upperMethod, args)
 	case "FWBrwColumn":
@@ -2756,7 +2807,7 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 			v.push(res)
 			return nil
 		}
-		return fmt.Errorf("unknown method %s on object %s", method, className)
+		return errSemMetodo(obj, method)
 	}
 }
 
@@ -2769,7 +2820,7 @@ func (v *VM) callErrorClassMethod(obj *advplrt.ObjectValue, method string, _ []a
 		v.push(obj)
 		return nil
 	default:
-		return fmt.Errorf("unknown method %s on ErrorClass", method)
+		return errSemMetodo(obj, method)
 	}
 }
 
@@ -2900,7 +2951,7 @@ func (v *VM) callJsonObjectMethod(obj *advplrt.ObjectValue, method string, args 
 		v.push(obj)
 		return nil
 	default:
-		return fmt.Errorf("unknown method %s on JsonObject", method)
+		return v.l8dJsonObject(obj, method, args)
 	}
 }
 
@@ -3242,6 +3293,7 @@ func (v *VM) callBlockSync(cb advplrt.Value, args ...advplrt.Value) (advplrt.Val
 		IP:        info.Offset,
 		Locals:    locals,
 		StackBase: len(v.stack),
+		ArgCount:  len(args), // PCount() dentro do bloco ({|u| If(PCount() > 0, x := u, x)})
 	}
 	v.frames = append(v.frames, frame)
 	v.current = frame

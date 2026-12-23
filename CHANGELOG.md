@@ -2,6 +2,165 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.6.0] — 2026-12-23
+
+Levas 8 a 12 de compatibilidade com o Protheus, a partir de um levantamento
+sobre 24.596 fontes reais. No corpus, as falhas do `advplc check` caíram de
+185 para 94, sem nenhuma falha nova. As limitações que restam estão em
+`docs/LIMITACOES.md`.
+
+### Mudanças de comportamento (podem alterar a saída de programas existentes)
+- **Método inexistente dá erro**, como no Protheus: `Cannot find method
+  CLASSE:METODO`, GenCode 13, SubCode 0. Vale para classes do usuário,
+  classes nativas, JsonObject e controles de tela. O erro pode ser capturado
+  por ErrorBlock, `Begin Sequence` e `Try/Catch`. Antes, objeto nativo
+  ignorava o método e devolvia Nil, e classe do usuário abortava o programa
+  sem passar pelo ErrorBlock. Cada classe nativa tem a lista explícita dos
+  métodos legítimos sem efeito fora da tela.
+- **Atributo inexistente dá erro** em classe do usuário e em JsonObject via
+  `:`, na leitura e na gravação: `invalid property NOME`, GenCode 14.
+  `oJson["chave"]` não mudou. Gravar chave nova com `oJson:chave := x` passa
+  a falhar; use `oJson["chave"] := x`.
+- **Formatação numérica do Protheus**, medida em 942 casos: `Str`,
+  `StrZero`, `Transform` (máscaras `@E @R @Z @( @) @! @S`), `PadL/R/C`,
+  `cValToChar`, `Val`, `Int`, `Round`, `NoRound`, `Mod` e `Sqrt`.
+  - `Str(n)` sem tamanho põe 14 espaços antes de número positivo e 13 antes
+    de zero ou negativo (`Str(5)` = 14 espaços + `"5"`). `Str(1.33,12,2)` dá
+    `"        1.33"`, e o estouro sai com `*`.
+  - `cValToChar` de número não inteiro mostra até 8 casas.
+  - `Val("1e3")` = 1000 e `Val("0x10")` = 16.
+  - Contas com número não inteiro arredondam a 15 dígitos (`0.1+0.2` = 0.3),
+    e a comparação tem tolerância de cerca de 5.5e-8.
+  - `x/0` dá 0 sem erro, e `x%0` dá erro.
+  - Para texto sem alinhamento, use `cValToChar` ou `AllTrim(Str(n))`.
+- **Precedência de `^`/`**`**, medida: mesmo nível de `*`, `/` e `%`, da
+  esquerda para a direita (`2*3^2` = 36, `2^3^2` = 64). O menos no início do
+  termo nega a cadeia inteira (`-2^2` = -4, `-2*3^2` = -36).
+- **`DbSeek` sem achar a chave** deixa a área em EOF (`Found()` .F.),
+  como o comando `SEEK`, em todos os motores.
+- **`a[][n]`** dá o erro medido `type mismatch in array subscriptor`
+  (GenCode 33), em vez de ler `a[Nil][n]`.
+- **`SubStr` com início negativo** conta a partir do fim
+  (`SubStr("abcdef",-2,2)` = `"ef"`).
+- **`Soma1`** com caractere não alfanumérico segue o Protheus
+  (`Soma1("A-9")` = `"A0A"`).
+- **Saída do `.aph`** termina cada linha em CRLF.
+
+### Comandos xBase (leva 8A)
+- **Comandos de banco que passavam no `check` e quebravam na execução**
+  agora funcionam em SQLite, no motor remoto e no bridge DBAccess:
+  - `REPLACE`, `COUNT/SUM/AVERAGE TO`, `DELETE`/`RECALL` e `LOCATE`/`CONTINUE`,
+    com as cláusulas `FOR/WHILE/NEXT/RECORD/REST/ALL`;
+  - `SET FILTER`, `SET DELETED`, `SET INDEX` e `SET ORDER`;
+  - `USE ... ALIAS/NEW/SHARED/EXCLUSIVE/VIA/INDEX`, `INDEX ON ... TO/TAG`;
+  - `APPEND FROM` e `COPY TO` (tabela, SDF e DELIMITED), `COPY TO MEMORY`;
+  - `STORE`, `RELEASE`, `PARAMTYPE`, `COPY FILE`, `ERASE`, `RENAME`,
+    `RESET ENVIRONMENT`, além dos `SET` de ambiente.
+  - `REPLACE` grava pela trava do programa ou trava e grava sozinho.
+- **Comandos do std.ch que eram ignorados em silêncio** passam a executar:
+  - navegação e área: `GO TOP/BOTTOM/n`, `GOTO`, `SKIP`, `SEEK`/`FIND`,
+    `SELECT`, `APPEND BLANK`, `PACK`, `ZAP`, `COMMIT`, `UNLOCK`, `CLOSE ...`,
+    `REINDEX`, `TCQUERY`;
+  - console e programa: `CLEAR`, `WAIT`, `INPUT`, `DO ... WITH`, `RUN`,
+    `TYPE`, `SAVE TO`/`RESTORE FROM`, `?`/`??`;
+  - as abreviações de 4 letras (`REPL`, `DELE`, `SELE`...).
+  - Comando do std.ch em forma que não é reconhecida gera aviso no `check`.
+- `SORT`, `TOTAL`, `UPDATE`, `JOIN`, `COPY STRUCTURE [EXTENDED]`,
+  `CREATE [FROM]` e `LIST/DISPLAY` chamam as funções que o std.ch manda
+  (`__dbSort`, `__dbTotal`...).
+- `SET RELATION TO ... INTO ... [ADDITIVE]`, `DbSetRelation`,
+  `DbClearRelation`, `DbRelation` e `DbRSelect`, com relações em cascata.
+- `SET ALTERNATE/PRINTER/EXTRA TO arq`, `SET CONSOLE` e `CLOSE ALTERNATE`
+  gravam a saída de `?`, `QOut`, `LIST` e `TYPE`. `READ` ativa os `@ GET`.
+- **Campo com nome em macro** (`ALIAS->&(cCampo)`, `(cAlias)->&cVar.`,
+  `M->&(x)`) e atribuição a macro (`&cVar := x`, `&(cAlias+"->"+cCampo) := x`)
+  eram descartados em silêncio. Agora leem e gravam.
+- DSL de XML e portal: `CREATE ... XMLSTRING/XMLFILE`, `SAVE ... XMLSTRING/
+  XMLFILE`, `DELETENODE`, `XMLError()`, `WEB EXTENDED INIT ... END`,
+  `DBADDTREE`/`DBADDITEM`/`DBENDTREE`.
+- `__DbZap`/`__DbPack` recarregam a área, e `RecCount()` fica certo logo
+  depois. `DbGoTo` posiciona no motor remoto e no bridge. `DbFilterCB()`
+  devolve o bloco do `DbSetFilter`.
+
+### Comandos de tela e relatório (leva 8B)
+- `@ l,c LISTBOX/CHECKBOX/COMBOBOX/RADIO/GROUP/BMPBUTTON/BITMAP/FOLDER/
+  MSPANEL/SCROLLBOX/BTNBMP/METER/MSGRAPHIC`, além de `DEFINE WIZARD/TIMER/
+  BUTTONBAR/BUTTON/CURSOR/PAGES/MSGITEM/WINDOW/DIALOG`. Também `DEFINE
+  REPORT/SECTION/CELL/BREAK/FUNCTION` sobre o `TReport`, `SET KEY` real e
+  `MENUITEM`. Esses comandos davam "cannot find function AT_LISTBOX" e agora
+  criam os objetos com os argumentos dos `#xcommand` oficiais.
+- Classes novas: `TListBox`, `TCheckBox`, `TComboBox`, `TRadMenu`, `TGroup`,
+  `TBitmap`, `TBmpRep`, `TFolder`, `TTabs`, `TPanel`, `TScrollBox`, `TTimer`,
+  `TBar`, `TBtnBmp`, `SButton`, `TMsgBar`, `TMsgItem`, `TPages` e `APWizard`.
+- `LISTBOX ... FIELDS HEADER "a","b" 50,40` é aceito; os números são as
+  larguras das colunas.
+- `PCount()` dentro de bloco chamado pela VM passa a contar os argumentos.
+- **Assistentes:** `FWWizardControl`/`FWWizardStep` passam a existir (fonte
+  de cliente dava "cannot find function"). `APWizard():New(...)` devolvia Nil
+  e agora devolve o assistente. O `APWizard` ganhou `oMPanel`, `nPanel`,
+  `oFinish`, `oCancel`, `oBack`, `oNext`, `oDlg`/`oWnd` e `SetFinish()`, que
+  conclui pelo FINISH do próprio assistente. Sem tela, `Activate()` percorre
+  os passos como se o usuário avançasse (não medido no Protheus).
+
+### TLPP (leva 9)
+- **Chamada qualificada por namespace** (`ns.U_Func()`, `ns.Func()`)
+  funciona no mesmo fonte e entre arquivos do projeto (`advplc serve` de um
+  diretório). Combina com `using
+  namespace` e aceita a mesma função ou classe em namespaces diferentes.
+- `bSETGET(x)` é intrínseco do compilador: Local, Private, campo, elemento
+  de array e `::prop`. `::prop` dentro de bloco criado em método usa o Self
+  do método.
+- `tlpp.ffunc`, `tlpp.call`, a classe `tlpp.regex.Regex` e o catálogo
+  inteiro de asserts do ProBat (`tlpp.probat.assert*`). Parâmetros `@`
+  funcionam em método nativo.
+
+### Métodos e funções de framework (leva 10)
+- Métodos que faltavam: TReport/TRSection/TRCell/TRBreak (`SetTotalInLine`,
+  `SetPageBreak`, `SetHeaderPage`, `OnPrintLine`...), grid MVC
+  (`SetUniqueLine`, `SetMaxLine`, `SetOnlyQuery`, `ClearData`...), `FWBulk`,
+  `TXMLManager`, `JsonObject:GetJsonValue/GetJsonObject`, `FWSX1Util`,
+  `FWSM0Util`, impressora e browses.
+- Cerca de 300 funções de framework, implementadas com o comportamento
+  medido:
+  - texto e data: `Replace`, `StripTags`, `RetSem`, `CapitalAce`...;
+  - dicionário: `X31UpdTable`, `X3Combo`, `TableIndic`, `FWX2Nome`...;
+  - usuário e sessão sobre `SYS_USR`/`SYS_GRP_GROUP`;
+  - interface fora da tela, com o retorno do Protheus em job;
+  - terminal VT no console, HTTP/FTP, workflow/EAI e impressão.
+  - A classificação dos 875 nomes que faltavam separou framework (implementado)
+    de regra de módulo do ERP (ponte).
+- Impressão: codificador de QR Code próprio (versões 1–40, quatro níveis),
+  `QRCode` na impressora, `FWQRCode`. `Code128C` com 4 argumentos usa a
+  altura em pixels.
+- `TWFProcess:Start`: o ID segue o formato medido.
+
+### AdvPL ASP (leva 11)
+- **`.aph` compila como `H_Nome()`** em `run`, `check`, `compile`, `deploy`
+  e no `advplc serve` de um diretório. `<% código %>` executa e
+  `<%= expr %>` usa a regra de `cValToChar`. `H_Nome` aceita parâmetros. A
+  saída sai em CRLF, e linha só de código não gera saída. Os 86 `.aph` do
+  corpus passam no `check`.
+
+### Bancos de dados (leva 12)
+- **Motor MySQL/MariaDB** (`DbConnection`/`DBSetDriver` com `MYSQL` ou
+  `MARIADB`), com o mesmo contrato dos outros motores.
+- **Integração real** com Postgres, SQL Server, Oracle e MySQL. `tests/db/up.sh`
+  e `down.sh` sobem os bancos em Docker, e `tests/db/run.sh` roda a bateria
+  (8 programas `.prw` com saída idêntica nos 5 motores, mais MVC). O job
+  `db-integration` do CI roda a mesma bateria com os 4 bancos.
+- Defeitos corrigidos:
+  - **Postgres:** tabela ausente dentro de transação abortava a transação.
+  - **Postgres, SQL Server e MySQL:** decimais vinham com zeros à direita
+    (`"65.00"`).
+  - **Motores remotos:**
+    - `DbCreate` usava DDL de SQLite e falhava em silêncio;
+    - BeginSql, TCQuery, MPSysOpenQuery e `FWExecStatement:OpenAlias`
+      falhavam com conexão remota;
+    - `TCGenQry` vinha em ordem alfabética.
+  - **MySQL (injeção):** `\` no valor abria brecha em
+    `FWPreparedStatement`/`%Exp%`. Agora a conexão usa `NO_BACKSLASH_ESCAPES`
+    e a VM dobra a `\` quando o servidor a trata como escape.
+
 ## [6.5.0] — 2026-12-22
 
 ### Leva 7 — Motor
@@ -43,9 +202,8 @@ Todas as mudanças relevantes no projeto X-Polio.
   compila caíram de 20 para 1 (falhas totais de 132 para 98, nenhuma nova).
 
 ### Leva 7 — Limitações conhecidas
-- `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...` (números soltos depois
-  do `HEADER`) continua recusado: compila no Protheus, mas não casa com os
-  `#xcommand` de `LISTBOX` dele e o que ele gera não foi visto.
+- (resolvido na leva 8B) `LISTBOX ... FIELDS HEADER "a","b" 50,40 SIZE ...`
+  (números soltos depois do `HEADER`) era recusado; agora vale como larguras.
 - `a += b += c` associa pela direita e `o::Metodo()`/`a[][n]` executam como
   `o:Metodo()`/`a[Nil][n]`: aceitos porque o Protheus compila; o que ele
   faz em execução não foi medido.

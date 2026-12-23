@@ -70,7 +70,7 @@ func (v *VM) callMvcEventMethod(obj *advplrt.ObjectValue, method string) error {
 	case mvcEventVoid[method]:
 		return v.push(advplrt.Nil)
 	}
-	return fmt.Errorf("unknown method %s on object FWModelEvent", method)
+	return errSemMetodoEm("FWModelEvent", method)
 }
 
 // callMethodSync chama o método AdvPL do objeto (procurado na hierarquia

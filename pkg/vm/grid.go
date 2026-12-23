@@ -18,7 +18,6 @@ package vm
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -272,7 +271,7 @@ func (v *VM) callGridProcessMethod(obj *advplrt.ObjectValue, method string, args
 		v.push(advplrt.Nil)
 
 	default:
-		return fmt.Errorf("unknown method %s on FWGridProcess", strings.ToLower(method))
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

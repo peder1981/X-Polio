@@ -117,6 +117,8 @@ func (l6TrPos) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string, 
 		return advplrt.NewString("TRPOSITION"), nil
 	case "EXECUTE":
 		return advplrt.Nil, v.l6ImprExecPos(obj)
+	default:
+		return semEfeitoVal(obj, method, trPosSemEfeito)
 	}
 	return advplrt.Nil, nil
 }
@@ -180,5 +182,5 @@ func (l6PrnXlsx) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 	case "GETSTATUSPRINTER":
 		return advplrt.NewNumber(0), nil
 	}
-	return advplrt.Nil, nil
+	return semEfeitoVal(obj, method, prnXlsxSemEfeito)
 }

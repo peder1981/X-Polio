@@ -1,0 +1,3 @@
+commit=1
+rollback=1|ok
+dup=1|.F.

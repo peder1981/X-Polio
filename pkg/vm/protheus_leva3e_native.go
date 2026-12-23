@@ -213,6 +213,8 @@ func (v *VM) callTButtonMethod(obj *advplrt.ObjectValue, method string, args []a
 		v.push(obj)
 		return nil
 	}
-	v.push(advplrt.Nil)
-	return nil
+	if obj.ClassName == "TBrush" {
+		return v.semEfeito(obj, method, tBrushSemEfeito)
+	}
+	return v.semEfeito(obj, method, tButtonSemEfeito)
 }

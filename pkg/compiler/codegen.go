@@ -80,6 +80,8 @@ type projectState struct {
 	classFiles  map[string]string // chave de classe em maiúsculas -> arquivo de origem
 	methodFiles map[string]string // "CLASSE::METODO" em maiúsculas -> arquivo
 	current     *projectProgram   // programa cujas funções estão sendo compiladas
+	funcCurtos  aliasNS           // nome curto das funções de namespace
+	classCurtos aliasNS           // nome curto das classes de namespace
 }
 
 // progFileName: nome do arquivo-fonte do programa, com fallback para a
@@ -318,15 +320,11 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		fullName := fn.Name
 		if prog.Namespace != "" {
 			fullName = prog.Namespace + "." + fn.Name
+		} else {
+			ps.funcCurtos.cedeAoGlobal(c.bc.Functions, fn.Name)
 		}
-		keys := []string{fullName}
-		if fn.Name != fullName {
-			keys = append(keys, fn.Name)
-		}
-		for _, k := range keys {
-			if prev, dup := ps.funcFiles[strings.ToUpper(k)]; dup {
-				return nil, fmt.Errorf("função %s duplicada: declarada em %s e %s", fn.Name, prev, file)
-			}
+		if prev, dup := ps.funcFiles[strings.ToUpper(fullName)]; dup {
+			return nil, fmt.Errorf("função %s duplicada: declarada em %s e %s", fn.Name, prev, file)
 		}
 		info := &FunctionInfo{
 			Name:       fullName,
@@ -341,9 +339,10 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		for _, ann := range fn.Annotations {
 			info.Annotations = append(info.Annotations, AnnotationInfo{Name: ann.Name, Value: ann.Value})
 		}
-		for _, k := range keys {
-			c.bc.Functions[k] = info
-			ps.funcFiles[strings.ToUpper(k)] = file
+		c.bc.Functions[fullName] = info
+		ps.funcFiles[strings.ToUpper(fullName)] = file
+		if fullName != fn.Name {
+			ps.funcCurtos.registra(c.bc.Functions, ps.funcFiles, fn.Name, info)
 		}
 	}
 
@@ -352,15 +351,11 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		fullName := cls.Name
 		if prog.Namespace != "" {
 			fullName = prog.Namespace + "." + cls.Name
+		} else {
+			ps.classCurtos.cedeAoGlobal(c.bc.Classes, cls.Name)
 		}
-		keys := []string{fullName}
-		if cls.Name != fullName {
-			keys = append(keys, cls.Name)
-		}
-		for _, k := range keys {
-			if prev, dup := ps.classFiles[strings.ToUpper(k)]; dup {
-				return nil, fmt.Errorf("classe %s duplicada: declarada em %s e %s", cls.Name, prev, file)
-			}
+		if prev, dup := ps.classFiles[strings.ToUpper(fullName)]; dup {
+			return nil, fmt.Errorf("classe %s duplicada: declarada em %s e %s", cls.Name, prev, file)
 		}
 		info := &ClassInfo{
 			Name:       fullName,
@@ -374,9 +369,10 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		for _, ann := range cls.Annotations {
 			info.Annotations = append(info.Annotations, AnnotationInfo{Name: ann.Name, Value: ann.Value})
 		}
-		for _, k := range keys {
-			c.bc.Classes[k] = info
-			ps.classFiles[strings.ToUpper(k)] = file
+		c.bc.Classes[fullName] = info
+		ps.classFiles[strings.ToUpper(fullName)] = file
+		if fullName != cls.Name {
+			ps.classCurtos.registra(c.bc.Classes, ps.classFiles, cls.Name, info)
 		}
 		c.collectMethodDeclAnns(cls, prog.Namespace)
 	}
@@ -385,7 +381,7 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 	// duplicata entre arquivos sobrescreveria silenciosamente em
 	// compileMethod — detecta aqui, antes de emitir código.
 	for _, m := range prog.Methods {
-		key := strings.ToUpper(m.ClassName + "::" + m.Name)
+		key := strings.ToUpper(nsQualifica(prog.Namespace, m.ClassName) + "::" + m.Name)
 		if prev, dup := ps.methodFiles[key]; dup {
 			return nil, fmt.Errorf("método %s::%s duplicado: declarado em %s e %s",
 				m.ClassName, m.Name, prev, file)
@@ -507,6 +503,9 @@ func (c *Compiler) compileProjectProgram(pp *projectProgram) error {
 func (c *Compiler) functionKey(fn *ast.FunctionDecl) string {
 	if c.proj != nil && c.proj.current != nil && fn.IsStatic {
 		return staticFuncKey(c.proj.current.fileTag, strings.ToUpper(fn.Name))
+	}
+	if c.namespace != "" {
+		return c.namespace + "." + fn.Name
 	}
 	return fn.Name
 }
@@ -689,7 +688,9 @@ func (c *Compiler) compileMethod(m *ast.MethodImpl) error {
 	// canônica — o OP_NEW_INSTANCE carrega o nome que a VM encontra em
 	// bc.Classes e o _Super: (ctx.className) aponta para a classe real.
 	className := m.ClassName
-	if key, ok := c.classKey(m.ClassName); ok {
+	if key, ok := c.classKey(nsQualifica(c.namespace, m.ClassName)); ok {
+		className = key
+	} else if key, ok := c.classKey(m.ClassName); ok {
 		className = key
 	}
 	funcName := className + "::" + m.Name
@@ -1097,9 +1098,12 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		// descarta o resultado (medido: n = 10 vira 9).
 		c.emit(OP_POP, 0, 0, "", line)
 	case *ast.SelfRef:
-		c.emit(OP_LOAD_SELF, 0, 0, "", line)
+		c.emitLoadSelf(line)
 		c.emit(OP_SET_PROP, 0, 0, target.Property, line)
 	case *ast.FieldAccess:
+		if target.FieldExpr != nil {
+			return c.compileFieldMacro(target, true, line)
+		}
 		// M->X / MEMVAR->X: variável de memória (Private/Public), não campo.
 		if isMemVarAlias(target.Alias) {
 			c.emit(OP_STORE_DYN, 0, 0, strings.ToUpper(target.Field), line)
@@ -1118,9 +1122,12 @@ func (c *Compiler) compileStoreTarget(target ast.Expression, line int) error {
 		// interna é o alvo, resolvido com a área do alias selecionada.
 		return c.compileAreaStore(target, line)
 	case *ast.MacroExp:
-		// Macro/dynamic assignment (&cVar := x) has no addressable storage
-		// in this VM yet — drop the value rather than fail compilation.
-		c.emit(OP_POP, 0, 0, "", line)
+		// `&cVar := x` / `&(cAlias + "->" + cCampo) := x`: o texto da macro é
+		// o alvo; a VM o compila como atribuição e grava o valor (Arg 1).
+		if err := c.compileExpr(target.Expr); err != nil {
+			return err
+		}
+		c.emit(OP_MACRO, 1, 0, "", line)
 	case *ast.CallExpr, *ast.MethodCall:
 		// Clipper permite atribuição em resultado de chamada com semântica
 		// de referência (`ATail(arr) := valor`, `oObj:Metodo() := x`). O VM
@@ -1604,17 +1611,20 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_GET_PROP, 0, 0, e.Property, e.Loc.Line)
 	case *ast.SelfRef:
-		c.emit(OP_LOAD_SELF, 0, 0, "", e.Loc.Line)
+		c.emitLoadSelf(e.Loc.Line)
 		if e.Property != "" {
 			c.emit(OP_GET_PROP, 0, 0, e.Property, e.Loc.Line)
 		}
 	case *ast.SelfMethodCall:
-		c.emit(OP_LOAD_SELF, 0, 0, "", e.Loc.Line)
+		c.emitLoadSelf(e.Loc.Line)
 		if err := c.compileArgs(e.Args); err != nil { // via compileArgs p/ tratar NamedParam como nos demais calls
 			return err
 		}
 		c.emit(OP_CALL_METHOD, 0, len(e.Args), e.Method, e.Loc.Line)
 	case *ast.FieldAccess:
+		if e.FieldExpr != nil {
+			return c.compileFieldMacro(e, false, e.Loc.Line)
+		}
 		if isMemVarAlias(e.Alias) {
 			c.emit(OP_LOAD_DYN, 0, 0, strings.ToUpper(e.Field), e.Loc.Line)
 			break
@@ -1829,6 +1839,9 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 	if lib := freeObjAuto(e); lib != nil {
 		return c.compileExpr(lib)
 	}
+	if b := c.bSetGetBloco(e); b != nil {
+		return c.compileExpr(b)
+	}
 
 	// Static Function do arquivo em compilação (CompileProject): resolve
 	// para a chave qualificada "STATIC:<ARQUIVO>:<NOME>". Vem antes das
@@ -1836,13 +1849,18 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 	// arquivo — mesmo motivo pelo qual hasFunction faz PoUI ceder a uma
 	// função do programa.
 	if c.proj != nil && c.proj.current != nil {
-		if key, ok := c.proj.current.statics[strings.ToUpper(e.Name)]; ok {
+		if key, ok := c.proj.current.statics[strings.ToUpper(c.semProprioNS(e.Name))]; ok {
 			if err := c.compileArgs(e.Args); err != nil {
 				return err
 			}
 			c.emit(OP_CALL_FUNC, 0, len(e.Args), key, e.Loc.Line)
 			return nil
 		}
+	}
+	// Nome curto com namespace próprio ou using namespace (TLPP): a função
+	// ou classe do namespace vence; ambígua, segue como chamada não achada.
+	if handled, err := c.compileCallNS(e); handled || err != nil {
+		return err
 	}
 	// Check if this is a class constructor call (e.g., Calculator():New()).
 	// classKey resolve a caixa divergente (`REPO():New()` acha `Class Repo`).
@@ -2157,6 +2175,37 @@ func (c *Compiler) Compile(source string) (*Bytecode, error) {
 	}
 
 	return c.bc, nil
+}
+
+// compileFieldMacro: `ALIAS->&(expr)` / `M->&(expr)` com o nome calculado em
+// execução. Empilha o nome (e o alias, se for expressão) e emite a mesma
+// instrução do campo fixo com o bit 2 em Arg: nome na pilha, abaixo do alias.
+// Na gravação o valor já está no topo da pilha antes do nome.
+func (c *Compiler) compileFieldMacro(f *ast.FieldAccess, grava bool, line int) error {
+	if err := c.compileExpr(f.FieldExpr); err != nil {
+		return err
+	}
+	op := OP_FIELD_GET
+	if grava {
+		op = OP_FIELD_PUT
+	}
+	if isMemVarAlias(f.Alias) {
+		if grava {
+			c.emit(OP_STORE_DYN, 2, 0, "", line)
+		} else {
+			c.emit(OP_LOAD_DYN, 2, 0, "", line)
+		}
+		return nil
+	}
+	if f.AliasExpr != nil {
+		if err := c.compileExpr(f.AliasExpr); err != nil {
+			return err
+		}
+		c.emit(op, 3, 0, "", line)
+		return nil
+	}
+	c.emit(op, 2, 0, f.Alias, line)
+	return nil
 }
 
 // isMemVarAlias: M-> e MEMVAR-> qualificam variável de memória (AdvPL não

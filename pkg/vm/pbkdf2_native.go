@@ -199,6 +199,6 @@ func (v *VM) callTPBKDF2Method(obj *advplrt.ObjectValue, method string, args []a
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tPBKDF2", method)
+		return errSemMetodo(obj, method)
 	}
 }

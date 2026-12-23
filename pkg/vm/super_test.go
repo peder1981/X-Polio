@@ -18,6 +18,9 @@ package vm
 
 import (
 	"fmt"
+	"go/ast"
+	goparser "go/parser"
+	"go/token"
 	"strings"
 	"testing"
 
@@ -58,6 +61,7 @@ func erroDeCompilacao(src string) error {
 
 const srcSuperDoisNiveis = `
 Class Base
+	Data cX
 	Method New()
 EndClass
 Method New() Class Base
@@ -65,6 +69,7 @@ Method New() Class Base
 	Return Self
 
 Class Filho From Base
+	Data cY
 	Method New()
 EndClass
 Method New() Class Filho
@@ -89,6 +94,8 @@ func TestSuperChamaMetodoDoPai(t *testing.T) {
 func TestSuperComArgs(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseA
+	Data cA
+	Data nB
 	Method New(cA, nB)
 EndClass
 Method New(cA, nB) Class BaseA
@@ -97,6 +104,7 @@ Method New(cA, nB) Class BaseA
 	Return Self
 
 Class FilhoA From BaseA
+	Data cY
 	Method New(cA, nB)
 EndClass
 Method New(cA, nB) Class FilhoA
@@ -199,6 +207,8 @@ Return
 func TestSuperComArgsNomeados(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseN
+	Data cA
+	Data nB
 	Method Conf(cA, nB)
 EndClass
 Method Conf(cA, nB) Class BaseN
@@ -419,6 +429,7 @@ Return
 func TestMetodoNamedArgParametroPosterior(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseP
+	Data r
 	Method Conf(a, b, c)
 EndClass
 Method Conf(a, b, c) Class BaseP
@@ -440,6 +451,7 @@ Return
 func TestSuperNamedArgParametroPosterior(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseP2
+	Data r
 	Method Conf(a, b, c)
 EndClass
 Method Conf(a, b, c) Class BaseP2
@@ -465,10 +477,11 @@ Return
 
 // Todo nome canônico de nativeHeritageNames precisa ter case real no
 // switch de callNativeMethodOn: método inexistente tem que cair num
-// handler próprio ("unknown method ... on <Classe>"), nunca no default
-// ("unknown method ... on object ...").
+// handler próprio, nunca no default. Como os dois dão hoje o mesmo erro
+// medido ("Cannot find method CLASSE:METODO"), o case é conferido no fonte.
 func TestNativeHeritageNamesBatemComDispatch(t *testing.T) {
 	v := NewVM(&compiler.Bytecode{}, false)
+	cases := casesDeCallNativeMethodOn(t)
 	for upper, canon := range nativeHeritageNames {
 		obj := advplrt.NewObject(canon, nil)
 		err := v.callNativeMethodOn(obj, canon, "METODO_INEXISTENTE_QQ", nil)
@@ -476,10 +489,42 @@ func TestNativeHeritageNamesBatemComDispatch(t *testing.T) {
 			t.Errorf("%s (%s): esperava erro para método inexistente", upper, canon)
 			continue
 		}
-		if strings.Contains(err.Error(), "on object") {
-			t.Errorf("%s -> %s: caiu no default de callNativeMethodOn (sem case real)", upper, canon)
+		if !cases[canon] {
+			t.Errorf("%s -> %s: sem case real no switch de callNativeMethodOn", upper, canon)
 		}
 	}
+}
+
+// casesDeCallNativeMethodOn: os textos dos case do switch de
+// callNativeMethodOn em vm.go.
+func casesDeCallNativeMethodOn(t *testing.T) map[string]bool {
+	t.Helper()
+	fs := token.NewFileSet()
+	f, err := goparser.ParseFile(fs, "vm.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]bool{}
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "callNativeMethodOn" {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if cc, ok := n.(*ast.CaseClause); ok {
+				for _, e := range cc.List {
+					if lit, ok := e.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+						out[strings.Trim(lit.Value, `"`)] = true
+					}
+				}
+			}
+			return true
+		})
+	}
+	if len(out) == 0 {
+		t.Fatal("switch de callNativeMethodOn não encontrado em vm.go")
+	}
+	return out
 }
 
 // Classe de usuário herdando de built-in STATEFUL (FWMBrowse cria

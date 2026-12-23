@@ -432,7 +432,7 @@ func (st *apiManagerState) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, met
 		return apiToExecAuto(args), nil
 
 	default:
-		return advplrt.Nil, fmt.Errorf("FwApiManager: método desconhecido %q", method)
+		return advplrt.Nil, errSemMetodo(obj, method)
 	}
 }
 

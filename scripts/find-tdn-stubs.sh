@@ -20,7 +20,7 @@
 # como stub genuíno do TDN (sem Sintaxe/Parâmetros/Retorno reais).
 set -euo pipefail
 MIRROR="$HOME/tdn-advpl-mirror"
-OUT="docs/tdn-gap-stubs.md"
+OUT="docs/_archive/tdn-gap-stubs.md"
 
 echo "# TDN — Gaps sem especificação real" > "$OUT"
 echo "" >> "$OUT"

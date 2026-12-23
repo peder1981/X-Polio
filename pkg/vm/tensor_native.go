@@ -394,7 +394,7 @@ func (v *VM) callTensorMethod(obj *advplrt.ObjectValue, method string, args []ad
 		v.push(wrapTensor(r))
 
 	default:
-		return advplrt.NewError("Tensor: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

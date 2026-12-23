@@ -139,7 +139,7 @@ func (v *VM) callLLMMethod(obj *advplrt.ObjectValue, method string, args []advpl
 		v.push(advplrt.Nil)
 
 	default:
-		return fmt.Errorf("LLM: método desconhecido %q", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

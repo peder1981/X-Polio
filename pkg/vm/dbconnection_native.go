@@ -125,7 +125,7 @@ func (v *VM) callDbConnectionMethod(obj *advplrt.ObjectValue, method string, arg
 	case "GETERROR":
 		v.push(advplrt.NewString(st.lastError))
 	default:
-		return advplrt.NewError("DbConnection: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

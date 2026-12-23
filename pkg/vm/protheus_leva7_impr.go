@@ -2,8 +2,7 @@ package vm
 
 // Leva 7 — saída PDF das impressoras gráficas (TMSPrinter/FWMsPrinter):
 // SayBitmap embute a imagem e Code128/Code128B/Code128C/Int25 desenham as
-// barras como retângulos. QRCode não é desenhado (o projeto não tem
-// codificador de QR); continua sem efeito.
+// barras como retângulos; o QRCode (leva 10) usa o codificador próprio.
 
 import (
 	"fmt"
@@ -71,7 +70,7 @@ func l7Int25Larguras(s string) ([]int, error) {
 // codigoBarras: (nLin, nCol, cCodigo, nLarg, nAlt, lLegenda, oFonte). Linha e
 // coluna em pixels de 300 dpi; nLarg é a largura do módulo e nAlt a altura da
 // barra, ambos em cm (padrões 0,025 e 1,0, como o MsBar).
-// ponytail: unidades de nLarg/nAlt não medidas no Protheus.
+// ponytail: unidades de nLarg/nAlt não medidas no Protheus (ver abaixo o caso de 4 argumentos).
 func (p *printer) codigoBarras(method string, args []advplrt.Value) error {
 	codigo := getArgString(args, 2, "")
 	var w []int
@@ -103,6 +102,16 @@ func (p *printer) codigoBarras(method string, args []advplrt.Value) error {
 	}
 	if x := advplrt.ToFloat(getArg(args, 4)); x > 0 {
 		altura = x * cm
+	}
+	// Code128/B/C com 4 argumentos (nLin, nCol, cCodigo, nAlt): o 4º é a altura
+	// em pixels, como no exemplo do TDN (Code128c(200, 10, '1234567', 50)) e
+	// nos fontes do corpus (valores 15 a 50). Com 5 ou mais, ficam módulo e
+	// altura em cm.
+	// ponytail: não medido no Protheus (o Docker não tem o gerador de PDF).
+	if len(args) == 4 && method != "INT25" {
+		if x := advplrt.ToFloat(getArg(args, 3)); x > 0 {
+			mod, altura = 0.025*cm, px(getArg(args, 3))
+		}
 	}
 	x, y := px(getArg(args, 1)), px(getArg(args, 0))
 	l6BarraDesenha(p, w, x, y, altura, mod)

@@ -522,6 +522,12 @@ func (v *VM) registerLeva6FTP(n map[string]nativeFn) {
 		}
 		return b(os.WriteFile(normPath(getArgString(args, 0, "")), data, 0o644) == nil), nil
 	}
+	v.registerLeva10e3FTP(n, func() *ftpState {
+		if conectado() {
+			return f.st
+		}
+		return nil
+	}, &f.mu)
 }
 
 func l6ReadAllClose(c net.Conn) ([]byte, error) {
@@ -603,7 +609,7 @@ func (h *wfHtml) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 	case "RENDER":
 		return advplrt.NewString(h.render(v)), nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWFHtml: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 var wfFieldRe = regexp.MustCompile(`%([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)?)%`)
@@ -759,7 +765,7 @@ func (p *wfProc) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 		}
 		return advplrt.NewString(id), nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWFProcess: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 // l6SendConfigured envia pelo servidor configurado nos parâmetros MV_RELSERV,
@@ -821,7 +827,7 @@ func (p *wfNewProc) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method str
 	case "ACTIVATE":
 		return advplrt.Nil, nil
 	}
-	return advplrt.Nil, nil
+	return semEfeitoVal(obj, method, tNewProcSemEfeito)
 }
 
 func (v *VM) registerLeva6WF(n map[string]nativeFn, s *l6MailSess) {

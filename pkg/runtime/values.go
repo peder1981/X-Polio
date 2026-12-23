@@ -118,7 +118,8 @@ func (n *NumberValue) Equals(other Value) bool {
 		return n == other
 	}
 	if o, ok := other.(*NumberValue); ok {
-		return n.Val == o.Val
+		// tolerância de == do Protheus (1.00000005 == 1 é .T.)
+		return n.Val == o.Val || math.Abs(n.Val-o.Val) < 5.5e-8
 	}
 	return false
 }
@@ -542,6 +543,7 @@ type ErrorValue struct {
 	Stack       string
 	ClassName   string
 	GenCode     int
+	SubCode     int
 	// Break(x): x vai para o Recover Using (IsBreak distingue Break(Nil)).
 	Payload Value
 	IsBreak bool

@@ -26,7 +26,7 @@ import (
 
 // registerControleimpressaoNatives registra as funções de Controle de
 // impressão. Das 19 funções da categoria, 18 são stubs genuínos do TDN
-// (páginas com corpo vazio — ver docs/tdn-gap-stubs.md): __Eject, _PCol,
+// (páginas com corpo vazio — ver docs/_archive/tdn-gap-stubs.md): __Eject, _PCol,
 // _PRow, DevOut, DevOutPict, DevPos, FechaRel, GetConnStatus, GetImpInf,
 // InitPrint, PreparePrint, PrintOut, PrnFlush, QOut, QQOut, RmvToken,
 // SetPrc, SndToPrnWin. A única com spec real é GetPortActive.

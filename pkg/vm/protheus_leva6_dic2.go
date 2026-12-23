@@ -349,7 +349,7 @@ func (l6Sx2Util) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 		}
 		return advplrt.NewArray(out), nil
 	}
-	return advplrt.Nil, l4Err("Cannot find method FWSX2UTIL:%s", method)
+	return advplrt.Nil, errSemMetodoEm("FWSX2Util", method)
 }
 
 // --- FWSX6Util ---
@@ -358,7 +358,7 @@ type l6Sx6Util struct{}
 
 func (l6Sx6Util) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string, args []advplrt.Value) (advplrt.Value, error) {
 	if method != "EXISTSPARAM" {
-		return advplrt.Nil, l4Err("Cannot find method FWSX6UTIL:%s", method)
+		return advplrt.Nil, errSemMetodoEm("FWSX6Util", method)
 	}
 	p := l6Arg(args, 0)
 	if !l6IsStr(p) {
@@ -427,5 +427,8 @@ func (u *l6Sx1Util) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method str
 		}
 		return advplrt.NewArray([]advplrt.Value{advplrt.NewString(g), advplrt.NewArray(perg)}), nil
 	}
-	return advplrt.Nil, l4Err("Cannot find method FWSX1UTIL:%s", method)
+	if method == "EXISTPERGUNTE" {
+		return v.l8dExistPergunte(args)
+	}
+	return advplrt.Nil, errSemMetodoEm("FWSX1Util", method)
 }

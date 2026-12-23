@@ -490,9 +490,9 @@ func (c *dbapiBridgeClient) queryOp(op byte, fields []dbapiField) (int, []dbapiC
 				dc, _ := strconv.Atoi(dbapiFieldStr(fs[base+3]))
 				fl, _ := strconv.Atoi(dbapiFieldStr(fs[base+4]))
 				cols = append(cols, dbapiColMeta{
-					name:  strings.ToUpper(dbapiFieldStr(fs[base])),
-					typ:   strings.ToUpper(dbapiFieldStr(fs[base+1])),
-					size:  sz, dec: dc, flags: fl,
+					name: strings.ToUpper(dbapiFieldStr(fs[base])),
+					typ:  strings.ToUpper(dbapiFieldStr(fs[base+1])),
+					size: sz, dec: dc, flags: fl,
 				})
 			}
 		}
@@ -679,13 +679,13 @@ type DbapiSQLEngine struct {
 	// modo workarea remota: waRemote > 0 quando SelectArea abriu a
 	// tabela via OpenFile do dbapi (navegação sob demanda, sem carregar
 	// tudo em memória). waCols/waIdx descrevem os campos para FieldGet.
-	waRemote  int
-	waSeek    int // workarea extra p/ Seek2 — SetKey muda a ordem de
+	waRemote int
+	waSeek   int // workarea extra p/ Seek2 — SetKey muda a ordem de
 	//            navegação, então seek usa wa separada e devolve o
 	//            recno para a wa principal (GoTo), sem poluir a ordem
-	waCols    []dbapiColMeta
-	waIdx     map[string]int
-	waRecCount int // -1 = ainda não consultado (ver RecCount)
+	waCols      []dbapiColMeta
+	waIdx       map[string]int
+	waRecCount  int  // -1 = ainda não consultado (ver RecCount)
 	waAppending bool // Append() posicionou além do fim; MsUnlock faz Write
 	noBind      bool // driver do dbaccess sem SqlPrepare (ex.: Postgres)
 
@@ -760,9 +760,9 @@ func NewDbapiEngineFrom(cfg ConnConfig) (*DbapiSQLEngine, error) {
 		return nil, fmt.Errorf("DBACCESS connect: %v", err)
 	}
 	return &DbapiSQLEngine{
-		client:  client,
-		connID:  connID,
-		cfg:     cfg,
+		client:     client,
+		connID:     connID,
+		cfg:        cfg,
 		driver:     "DBACCESS",
 		current:    -1,
 		waRecCount: -1,
@@ -1036,7 +1036,7 @@ func (e *DbapiSQLEngine) openQuery(query string, args []any) (int, []dbapiColMet
 			e.noBind = true // driver sem prepare: não tenta de novo nesta conexão
 		}
 	}
-	q, err := dbapiInlineArgs(query, args)
+	q, err := dbapiInlineArgsBS(query, args, e.BackslashEscapes())
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1046,7 +1046,7 @@ func (e *DbapiSQLEngine) openQuery(query string, args []any) (int, []dbapiColMet
 // Exec implementa SQLEngine: SQLExec no dbaccess64 (args viram
 // literais escapados — SqlBind do dbapi é só para SELECT).
 func (e *DbapiSQLEngine) Exec(query string, args ...any) error {
-	q, err := dbapiInlineArgs(query, args)
+	q, err := dbapiInlineArgsBS(query, args, e.BackslashEscapes())
 	if err != nil {
 		return err
 	}
@@ -1774,4 +1774,14 @@ func (e *DbapiSQLEngine) DescribeTable(table string) ([]FieldDesc, error) {
 		out[i] = FieldDesc{Name: strings.ToUpper(strings.TrimSpace(c.name)), Type: strings.ToUpper(strings.TrimSpace(c.typ)), Size: c.size, Dec: c.dec}
 	}
 	return out, nil
+}
+
+// BackslashEscapes: o ambiente DBAccess aponta para MySQL/MariaDB ("MYSQL/env"),
+// onde a barra invertida escapa dentro de literal (padrão do servidor). O
+// DBAccess repassa o texto SQL sem reescrever literais — NÃO MEDIDO contra um
+// DBAccess com MySQL real; na dúvida a barra é dobrada (injeção é pior que
+// um dado com barra a mais).
+func (e *DbapiSQLEngine) BackslashEscapes() bool {
+	env := strings.ToUpper(e.cfg.Service)
+	return strings.HasPrefix(env, "MYSQL/") || strings.HasPrefix(env, "MARIADB/")
 }

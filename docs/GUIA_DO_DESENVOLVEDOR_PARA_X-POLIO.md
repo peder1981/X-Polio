@@ -18,7 +18,7 @@
     - 4.1 [Tipos de Valor (`pkg/runtime/values.go`)](#41-tipos-de-valor-pkgruntimevaluesgo)
     - 4.2 [Ambiente de Variáveis (`pkg/runtime/environment.go`)](#42-ambiente-de-vari%C3%A1veis-pkgruntimeenvironmentgo)
     - 4.3 [VM Core (`pkg/vm/vm.go`)](#43-vm-core-pkgvmvmgo)
-    - 4.4 [Funções Nativas Registradas (~250+)](#44-fun%C3%A7%C3%B5es-nativas-registradas-250)
+    - 4.4 [Funções Nativas Registradas (~1.900)](#44-funções-nativas-registradas-1900)
         - 4.4.1 [TUI / Terminal (`pkg/vm/ui_render.go`)](#441-tui--terminal-pkgvmui_rendergo)
     - 4.5 [Sistema de Diálogo (MsDialog)](#45-sistema-de-di%C3%A1logo-msdialog)
     - 4.6 [Browse (FWMBrowse Auto-CRUD)](#46-browse-fwmbrowse-auto-crud)
@@ -34,6 +34,7 @@
     - 4.16 [Diretivas `#pragma` de compatibilidade](#416-diretivas-pragma-de-compatibilidade)
     - 4.17 [RPC entre servidores](#417-rpc-entre-servidores)
     - 4.18 [Ponte de funções com o Protheus](#418-ponte-de-funções-com-o-protheus)
+    - 4.19 [Erros medidos e classes nativas](#419-erros-medidos-e-classes-nativas)
 5. [Framework MVC](#5-framework-mvc)
 6. [UI Desktop (Fyne)](#6-ui-desktop-fyne)
 7. [UI Web (X-Polio)](#7-ui-web-x-polio)
@@ -72,7 +73,7 @@
                        │
           ┌────────────▼────────────┐
           │     VM Execution Engine │  Run() / RunFunction() / StartJob()
-          │   + 250+ Native Fns     │  Strings, Math, Date, Array, File, DB, UI, TUI
+          │   + ~1.900 Native Fns   │  Strings, Math, Date, Array, File, DB, UI, TUI
           └────────────┬────────────┘
                        │
          ┌─────────────┼──────────────────┐
@@ -90,25 +91,25 @@
 | `cmd/advplc` | main.go (+17 testes) | CLI principal: compile, run, serve, debug, build, check |
 | `cmd/advpp-ide` | main.go | IDE desktop completo com editor Fyne |
 | `cmd/adveditor` | main.go | Editor de código com banco SQLite |
-| `pkg/compiler` | 6 arquivos | Bytecode compiler, opcodes, standalone builder |
-| `pkg/lexer` | 2 arquivos | Tokenizer do idioma X-Polio |
-| `pkg/parser` | 2 arquivos | Parser recursivo descendente, expressions |
+| `pkg/compiler` | 11 arquivos | Bytecode compiler, opcodes, standalone builder |
+| `pkg/lexer` | 3 arquivos | Tokenizer do idioma X-Polio |
+| `pkg/parser` | 10 arquivos | Parser recursivo descendente, expressions |
 | `pkg/ast` | 1 arquivo | ~200 tipos de nós AST |
-| `pkg/preprocessor` | 2 arquivos | #include, #define, #ifdef, #xcommand, SQL blocks |
-| `pkg/runtime` | 3 arquivos | Tipos de valor dinâmico, ambiente de escopo |
-| `pkg/vm` | 15 arquivos | VM execution engine + todas as nativas |
+| `pkg/preprocessor` | 6 arquivos | #include, #define, #ifdef, #xcommand, SQL blocks |
+| `pkg/runtime` | 2 arquivos | Tipos de valor dinâmico, ambiente de escopo |
+| `pkg/vm` | 213 arquivos | VM execution engine + todas as nativas |
 | `pkg/mvc` | 4 arquivos | FWFormModel, FWFormView, FWFormBrowse |
-| `pkg/ui` | 11 arquivos | Widgets Fyne: editor, console, file tree, renderer MVC |
-| `pkg/webui` | 1 arquivo | Servidor HTTP com SSE para modo web X-Polio |
-| `pkg/db` | 6 arquivos | Motor SQLite (workarea) + drivers reais Postgres/Oracle/SQL Server (`RemoteSQLEngine`, desde v4.0.0) |
-| `pkg/dap` | 3 arquivos | Debug Adapter Protocol |
-| `pkg/mcp` | 2 arquivos | Model Context Protocol JSON-RPC |
+| `pkg/ui` | 13 arquivos | Widgets Fyne: editor, console, file tree, renderer MVC |
+| `pkg/webui` | 10 arquivos | Servidor HTTP com SSE para modo web X-Polio |
+| `pkg/db` | 16 arquivos | Motor SQLite (workarea) + drivers reais Postgres/Oracle/SQL Server (`RemoteSQLEngine`, desde v4.0.0) e MySQL/MariaDB (levas 8–12) + bridge DBAccess |
+| `pkg/dap` | 2 arquivos | Debug Adapter Protocol |
+| `pkg/mcp` | 1 arquivo | Model Context Protocol JSON-RPC |
 | `pkg/rest` | 1 arquivo | Servidor REST HTTP |
 | `pkg/tensor` | 4 arquivos | Tensor N-dimensional, linear algebra |
-| `pkg/autograd` | 5 arquivos | Reverse-mode autodiff |
-| `pkg/nn` | 2 arquivos | Camadas neurais (Linear, Embedding) |
-| `pkg/llm` | 12 arquivos | Inferência GGUF I2_S (BitNet) + Q4_K/Q6_K (MiniCPM, desde v4.0.0), tokenizers |
-| `pkg/tools/shared` | 5 arquivos | Configuração compartilhada, database, treeview |
+| `pkg/autograd` | 4 arquivos | Reverse-mode autodiff |
+| `pkg/nn` | 1 arquivo | Camadas neurais (Linear, Embedding) |
+| `pkg/llm` | 13 arquivos | Inferência GGUF I2_S (BitNet) + Q4_K/Q6_K (MiniCPM, desde v4.0.0), tokenizers |
+| `pkg/tools/shared` | 6 arquivos | Configuração compartilhada, database, treeview |
 
 ---
 
@@ -123,7 +124,8 @@
 | `exec` | Executa bytecode já compilado | `advplc exec out.abf` |
 | `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus | `advplc check a.prw b.prw c.prw` |
 | `deploy` | Roda o `check` e entrega os fontes a um compilador externo descrito num perfil | `advplc deploy a.prw b.prw --perfil xpolio-deploy.ini` |
-| `serve` | Modo web — UI no browser via X-Polio/Angular | `advplc serve programa.prw --port 9000` |
+| `serve` | Modo web — UI no browser via X-Polio/Angular; com um diretório, compila todos os fontes (`.prw`, `.prx`, `.tlpp`, `.aph`) como um projeto | `advplc serve programa.prw --port 9000` / `advplc serve ./fontes` |
+| `rpc` | Servidor RPC para `RpcConnect`/`CallProc` de outro X-Polio (seção 4.17) | `advplc rpc programa.prw --allow U_SOMA --port 1234` |
 | `debug` | DAP server para IDE debugging | `advplc debug` (pipe stdin/stdout do editor) |
 | `build` | Build executável standalone | `advplc build programa.prw -o Programa` |
 | `ast` | Imprime a estrutura AST | `advplc ast programa.prw` |
@@ -458,10 +460,12 @@ Implementa variáveis Private/Public com scoped chaining.
 | 59 | FORLOOP_CMP | Step-aware for-loop condition |
 | 60-61 | LOAD/STORE_UPVAL, LOAD/STORE_DYN, DECL_DYN | Closures & dynamic vars |
 
-### 4.4 Funções Nativas Registradas (~250+)
+### 4.4 Funções Nativas Registradas (~1.900)
 
-Todas registradas em `pkg/vm/natives.go` (e `pkg/vm/ui_render.go`, ver 4.4.1) com
-`v.natives[UPPERCASE_NAME] = fn`.
+Registradas com `v.natives[UPPERCASE_NAME] = fn`: o núcleo em `pkg/vm/natives.go`
+(e `pkg/vm/ui_render.go`, ver 4.4.1) e as de compatibilidade com o Protheus nos
+`pkg/vm/protheus_*.go`, uma família de arquivos por leva. As tabelas abaixo
+cobrem o núcleo; a lista completa sai do próprio mapa `v.natives`.
 
 #### Saída / Diálogos
 
@@ -524,10 +528,10 @@ existindo para diálogos tradicionais).
 | `LTRIM(str)` | string | string | Remove left whitespace |
 | `RTRIM(str)` | string | string | Remove right whitespace |
 | `TRIM(str)` | string | string | Alias para RTRIM |
-| `STR(num, [width], decimals)` | numeric | string | Número formatado como string |
+| `STR(num, [width], [decimals])` | numeric | string | Número formatado como no Protheus: sem `width`, 14 espaços antes de positivo (13 antes de zero/negativo); estouro sai com `*` |
 | `STRTRAN(str, search, replace)` | 3 strings | string | Substituição global |
 | `STRZERO(num, size)` | numeric, int | string | Zero-padded string |
-| `SUBSTR(str, start, [len])` | string | string | Substring (1-based) |
+| `SUBSTR(str, start, [len])` | string | string | Substring (1-based); `start` negativo conta do fim |
 | `STUFF(str, start, count, repl)` | 4 strings | string | Substitui substring |
 | `LEN(str|array)` | string or array | Number | Comprimento |
 | `AT(search, str)` | 2 strings | Number | Posição 1-based (0=não encontrado) |
@@ -925,7 +929,12 @@ Arquivo: `pkg/vm/macro.go`
 | `evalMacroString(src string)` | Pipeline completo: lex → parse → compile → executa string como expressão X-Polio em frame isolado. Variáveis dynEnv (Private/Public) são compartilhadas com caller. Retornar valor da expressão após restore do frame. Não enxerga `Local` (é o caminho de `Type` e das avaliações internas). |
 | `evalMacroLocais(src, caller)` | O operador `&`: as `Local` do frame de quem executa entram como parâmetros por referência da função que a macro compila, então a macro lê e grava nelas, como no Protheus. Variáveis capturadas por codeblock (upvalues) não entram. |
 
-Suporte: `&ident`, `&(expression)`, `K2&cSuf` (macro-computed variable names).
+Suporte: `&ident`, `&(expression)`, `K2&cSuf` (macro-computed variable names),
+atribuição a macro (`&cVar := x`, `&(cAlias+"->"+cCampo) := x`) e campo com
+nome em macro (`ALIAS->&(cCampo)`, `(cAlias)->&cVar.`, `M->&(x)`). No
+compilador, `FieldAccess.FieldExpr` leva a expressão do nome; `OP_FIELD_GET`/
+`OP_FIELD_PUT` com o bit 2 do Arg e `OP_LOAD_DYN`/`OP_STORE_DYN` com Arg 2 tiram
+o nome da pilha.
 
 ### 4.9 Debugger
 
@@ -1294,6 +1303,26 @@ volta para as variáveis que já existiam no X-Polio, e o registro final da
 área volta também. Bloco de código e objeto não atravessam. Erro no
 Protheus vira erro AdvPL capturável no X-Polio (`Protheus: <mensagem>`).
 
+### 4.19 Erros medidos e classes nativas
+
+Método ou atributo inexistente dá o erro do Protheus (medido):
+`Cannot find method CLASSE:METODO` (GenCode 13) e `invalid property NOME`
+(GenCode 14), capturáveis por ErrorBlock, `Begin Sequence` e `Try/Catch`
+(`pkg/vm/protheus_leva8d_erros.go`: `errSemMetodo`, `errSemMetodoEm`,
+`errSemPropriedade`).
+
+**Ao criar ou estender uma classe nativa:** o `NativeCallMethod` trata os
+métodos com efeito num `case` próprio; os métodos legítimos que não precisam
+de efeito fora da tela vão na lista fechada da classe em
+`pkg/vm/protheus_leva8d_listas.go` (ou em `l8SemEfeito`/`l8Tratados`, nos
+controles de `protheus_leva8b_tela.go`), e o resto cai em `errSemMetodo`.
+Nunca devolver Nil em silêncio para método desconhecido.
+
+A formatação numérica (`Str`, `StrZero`, `Transform`, `cValToChar`,
+arredondamento e comparação) segue a matriz de 942 casos medidos no Protheus
+em `pkg/vm/testdata/protheus_fmt/` (`fmtN.prw` + `fmtN.ptc`), verificada por
+`protheus_leva10e2_fmt_test.go`.
+
 ## 5. Framework MVC
 
 Arquivos: `pkg/mvc/model.go` + `view.go` + `browse.go` + `types.go`
@@ -1613,27 +1642,34 @@ Arquivo: `pkg/db/sqlite.go`
 ### 8.1 Conectividade real multi-provider (desde v4.0.0)
 
 Arquivos: `pkg/db/remote_conn.go` + `postgres.go` + `oracle.go` + `mssql.go` +
-`remote_engine.go`; classe X-Polio em `pkg/vm/dbconnection_native.go`.
+`mysql.go` + `remote_engine.go`; classe X-Polio em `pkg/vm/dbconnection_native.go`.
 
 Drivers 100% Go, sem CGO: `github.com/jackc/pgx/v5` (stdlib),
-`github.com/sijms/go-ora/v2`, `github.com/microsoft/go-mssqldb`.
+`github.com/sijms/go-ora/v2`, `github.com/microsoft/go-mssqldb`,
+`github.com/go-sql-driver/mysql`. No MySQL a conexão liga
+`NO_BACKSLASH_ESCAPES`; se o servidor ainda tratar `\` como escape, a VM
+dobra a barra nos valores (`pkg/db/sqlquote.go`).
 `RemoteSQLEngine` implementa as mesmas interfaces `DBEngine`/`SQLEngine` do
 `SQLiteEngine` acima, então `DBUseArea`/`DBSkip`/`RecLock`/`MsUnlock` etc.
 funcionam sem qualquer mudança nos pontos de chamada existentes.
 
 | Função/Método | Args | Retorno | Descrição |
 |---------------|------|---------|-----------|
-| `OpenRemote(driver, cfg)` | string, ConnConfig | (*sql.DB, Dialect, error) | Dispatcher: POSTGRES/ORACLE/MSSQL |
+| `OpenRemote(driver, cfg)` | string, ConnConfig | (*sql.DB, Dialect, error) | Dispatcher: POSTGRES/ORACLE/MSSQL/MYSQL (MARIADB) |
 | `NewRemoteSQLEngine(db, dialect)` | *sql.DB, Dialect | *RemoteSQLEngine | Engine sobre conexão já aberta |
 | `RemoteSQLEngine.SelectArea/Skip/RecLock/MsUnlock/Append/...` | — | — | Mesmo contrato do `SQLiteEngine`; `Append()` calcula `R_E_C_N_O_` no cliente (sem depender de `LastInsertId`/`RETURNING`) |
 | `DbConnection():New(cDriver, cHost, nPort, cService, cUser, cPassword)` | X-Polio | self | Credenciais explícitas, nunca hardcoded |
 | `:Connect()` | — | lógico | Abre a conexão real; `.F.` + `GetError()` em falha |
 | `DBSetDriver("TOPCONN")` | — | — | Troca `v.dbEngine` pra conexão remota ativa (swap único por VM, não por alias) |
 
-**Limitação conhecida**: introspecção de schema (`DBSTRUCT`/`TCSTRUCT`,
-`FWMBrowse` sobre uma tabela remota) ainda assume SQLite
-(`PRAGMA table_info`/`sqlite_master`) e não funciona sob `TOPCONN` — ver
-comentário de topo em `pkg/vm/dbaccess_native.go` e `dbgenericas_native.go`.
+Introspecção de schema (`DBSTRUCT`/`TCSTRUCT`, `FWMBrowse`) funciona sobre
+tabela remota: `QueryRows` intercepta `PRAGMA table_info(X)` e sintetiza a
+mesma forma por `SELECT ... WHERE 1=0` + `ColumnTypes()`.
+
+**Testes contra bancos reais:** `tests/db/up.sh` sobe Postgres, SQL Server,
+Oracle e MySQL em Docker; `tests/db/run.sh` roda os `.prw` de
+`tests/db/prw/` nos 5 motores e compara a saída; `tests/db/down.sh` remove os
+containers. O job `db-integration` do CI faz o mesmo.
 
 ---
 
@@ -1901,19 +1937,15 @@ batch/CI que não podem depender de um display disponível.
 
 ### Stubs / Não Implementados (retornem valores placeholder)
 
-| Função | Retorno Stub | Observação |
-|--------|-------------|------------|
-| `GETMV(key, default)` | `default` | Parâmetros MV não configurados |
-| `SETDATE(fmt)` | Nil | Apenas referencia |
-| `SETCENT(n)` | Nil | Apenas referencia |
-| `EMPNAME(cEmp)` | `"USER"` | Hardcoded stub |
-| `FWHASACCMODE()` | `.T.` | Hardcoded stub |
-| `FWLIBVERSION()` | `"1.0.0"` | Hardcoded version |
-| Todas funções `MP*` | Nil/Bool/String stub | Módulos MultiPrint não carregados |
-| `FWRESTAREA/FWGETAREA/etc.` | Nil/String/Array | Framework apps stubs |
-| `ChangeQuery` | String | Devolve a consulta sem tradução de dialeto |
-| Variadas funções FW* de framework | Valores placeholder | Funções de UI complexa (FWTreeView, FWTabs, etc.) |
-| `FWTreeview` | Nil (stub) | Não mapeado na VM (classe não registrada) |
+| Função | Retorno | Observação |
+|--------|---------|------------|
+| `SETDATE(fmt)` | Nil | Apenas referência |
+| `FWHASACCMODE()` | `.T.` | Fixo |
+| `FWLIBVERSION()` | `"1.0.0"` | Fixo |
+| `FWTreeView` | erro | Classe não registrada |
+
+A lista completa e atual do que falta ou difere do Protheus está em
+[`docs/LIMITACOES.md`](LIMITACOES.md).
 
 ### Observações Importantes
 

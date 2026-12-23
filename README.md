@@ -47,7 +47,7 @@ documenta o padrão e os bugs reais já encontrados nessa categoria.
 - **BLAS ternária + IA em X-Polio puro**: kernel *multiply-free* `MatVecTern` (produto matriz-vetor ternário estilo BitNet) e três modelos escritos inteiramente em X-Polio — Markov (`pt_llm`), respondedor por recuperação (`pt_chat`) e híbrido Markov+rede neural ternária (`pt_nn`); ver [Exemplos de IA em X-Polio puro](#exemplos-de-ia-em-x-polio-puro)
 - **IDE Gráfica**: Ambiente de Desenvolvimento Gráfico usando Fyne com editor de código, navegador de arquivos e compilador integrado
 - **Framework UI**: Aplicações gráficas usando Fyne (diálogos, formulários, grids, botões, menus)
-- **Banco de Dados**: Operações de banco de dados baseadas em Workarea (DbSelectArea, DbSeek, DbSkip, RecLock, etc.) sobre SQLite local; desde v4.0.0, também conectividade real a **PostgreSQL/Oracle/SQL Server** via classe `DbConnection` e `DBSetDriver("TOPCONN")` — 100% Go, sem CGO (ver [Conectividade multi-provider](#conectividade-real-multi-provider))
+- **Banco de Dados**: Operações de banco de dados baseadas em Workarea (DbSelectArea, DbSeek, DbSkip, RecLock, etc.) sobre SQLite local; desde v4.0.0, também conectividade real a **PostgreSQL/Oracle/SQL Server/MySQL** via classe `DbConnection` e `DBSetDriver("TOPCONN")` — 100% Go, sem CGO (ver [Conectividade multi-provider](#conectividade-real-multi-provider))
 - **Classes**: Sistema de classes completo com Data/Method/Constructor, herança via `from`
 - **Blocos de Código**: Blocos de código executáveis `{|| ... }`
 - **MVC**: Suporte FWFormModel, FWFormView, FWFormBrowse com validação de campos e tratamento de eventos
@@ -141,14 +141,12 @@ não registrado num path existente vira 405.
 | `AddRoute(cVerbo, cPath, cNomeFuncao)` | Registra uma rota manualmente (`cPath` aceita `{param}`) |
 | `Serve(nPorta)` | Sobe o servidor HTTP na porta indicada (bloqueia) |
 
-**Limitação conhecida**: o DSL clássico `WSRESTFUL <nome> ... WSMETHOD
-<verbo> PATH "..." ... ENDWSRESTFUL` é reconhecido pelo parser mas não
-executado — o verbo e o `PATH` são descartados ao virar AST, e a
-implementação do método é ligada a uma instância de classe (não a uma
-função top-level, que é o que o dispatch HTTP sabe chamar). Para expor
-esse serviço via HTTP hoje, reescreva no estilo anotações acima ou
-registre a rota manualmente com `AddRoute`. Detalhes em
-`docs/_archive/COMPONENT_STATUS.md`.
+**DSL clássico**: `WSRESTFUL <nome> ... WSMETHOD <verbo> PATH "..." ...
+ENDWSRESTFUL` também executa (desde a 4.9.0): verbo e `PATH`/`SERVICE` de cada
+método viram rotas com dispatch pela classe, `aURLParms`, `SetRestFault` e
+`HTTPSetStatus`. No `advplc serve`, as rotas REST do projeto ficam na mesma
+origem do modo web, sob `/rest` (configurável via `rest_prefix` ou
+`ADVPL_REST_PREFIX`).
 
 Testado de ponta a ponta com requisições HTTP reais em
 `cmd/advplc/rest_integration_test.go`.
@@ -225,8 +223,9 @@ Return
 ```
 
 Desde v4.0.0, `DbConnection` abre conexões reais a **PostgreSQL**
-(`pgx`), **Oracle** (`go-ora`) e **SQL Server** (`go-mssqldb`) — drivers
-100% Go, sem CGO, sem Oracle Instant Client. Credenciais nunca são
+(`pgx`), **Oracle** (`go-ora`) e **SQL Server** (`go-mssqldb`), e desde as
+levas 8–12 a **MySQL/MariaDB** (`go-sql-driver/mysql`, driver `MYSQL` ou
+`MARIADB`) — drivers 100% Go, sem CGO, sem Oracle Instant Client. Credenciais nunca são
 hardcoded pelo X-Polio: quem chama `New()` decide de onde vêm (`GetEnv()`,
 cofre, etc.). `TCGenQry`/`TCSqlToArr` funcionam contra o banco real assim
 que `Connect()` tem sucesso; `DBSetDriver("TOPCONN")` roteia toda a API
@@ -259,13 +258,15 @@ encontrados na sua DLL.
 - `DBSTRUCT`/`TCSTRUCT`/`FWMBrowse` funcionam sobre tabela remota: `QueryRows`
   intercepta `PRAGMA table_info(X)` e sintetiza a mesma forma usando
   introspecção genérica do `database/sql` (`SELECT ... WHERE 1=0` +
-  `ColumnTypes()`), igual para Postgres/Oracle/MSSQL — sem SQL por dialeto
+  `ColumnTypes()`), igual para Postgres/Oracle/MSSQL/MySQL — sem SQL por dialeto
 - Um único RDD remoto "ativo" por vez na sessão — não há roteamento por
   alias entre múltiplas conexões simultâneas
 
-Validado com round-trip real de CRUD contra um PostgreSQL real
-(conectar → inserir → travar → gravar → ler de volta), persistência
-confirmada fora da VM via `psql`.
+Validado contra os quatro bancos reais: `tests/db/up.sh` sobe Postgres,
+SQL Server, Oracle e MySQL em Docker, `tests/db/run.sh` roda a bateria
+(`tests/db/prw/*.prw`, saída idêntica nos 5 motores, mais o MVC) e
+`tests/db/down.sh` remove os containers. O job `db-integration` do CI roda a
+mesma bateria.
 
 ## Renderer web (`advplc serve`)
 
@@ -564,7 +565,7 @@ A IDE gráfica fornece:
 - `If()`/`IIF()` com 3 argumentos fazem curto-circuito (avaliam só o ramo escolhido)
 - `.And.`/`.Or.` com curto-circuito: o lado direito só é avaliado quando decide o resultado
 - Passagem por referência `@var` (local, Private/Public, Static, upvalue, métodos, codeblocks; nativas com parâmetro de saída)
-- `Nil` é o nulo: convertido para texto (`cValToChar`, `AllTrim`...) vira `""`; `NULL` do banco (SQLite ou Postgres/Oracle/MSSQL) chega ao `TCSqlQuery` como `""`
+- `Nil` é o nulo: convertido para texto (`cValToChar`, `AllTrim`...) vira `""`; `NULL` do banco (SQLite ou Postgres/Oracle/MSSQL/MySQL) chega ao `TCSqlQuery` como `""`
 - Aritmética de data: `data + n`/`data - n` dão data, `data - data` dá dias; comparação entre datas
 - `U_Nome()` chama a `User Function Nome` (convenção); `#include` aninhado resolve ao lado do arquivo que inclui
 - `Private`/`Public` com escopo dinâmico (visíveis às funções chamadas)
@@ -573,15 +574,15 @@ A IDE gráfica fornece:
 ### Recursos Adicionais X-Polio
 - Tipagem estática com palavra-chave `as`
 - Tratamento de erro Try/Catch/EndTry
-- Declarações de namespace
+- Declarações de namespace e chamada qualificada (`ns.U_Func()`, `ns.Func()`), no mesmo fonte e entre arquivos do projeto
 - Modificadores de acesso (Public, Private, Protected)
 - Anotações REST (@Get, @Post, @Put, @Patch, @Delete) - executadas de verdade via `WSRestServer`, ver [Servidor REST](#servidor-rest-wsrestserver)
 - Suporte JSON inline com métodos JsonObject
 - Identificadores longos (com namespace)
 - Tipos Integer, Double, Decimal, Variant, Variadic
-- Parsing de sintaxe WSRESTFUL/WSSERVICE (DSL clássico — reconhecido, execução ainda não suportada; ver limitação em [Servidor REST](#servidor-rest-wsrestserver))
+- DSL clássico `WSRESTFUL`/`WSMETHOD` executado de verdade (ver [Servidor REST](#servidor-rest-wsrestserver))
 
-**Nota**: o DSL clássico `WSRESTFUL`/`WSMETHOD`/`ENDWSRESTFUL` é parseado mas não executado (o verbo/PATH são descartados no parser e o dispatch exigiria chamar método de instância). As anotações `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` sobre `User Function`, por outro lado, sobem um servidor HTTP real via `WSRestServer`.
+**Nota**: o DSL clássico `WSRESTFUL`/`WSMETHOD ... ENDWSRESTFUL` e as anotações `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` sobre `User Function` sobem um servidor HTTP real.
 
 ## Cliente HTTP Nativo (FWHttp*)
 
@@ -1091,27 +1092,6 @@ usado para gerar/completar código a partir de um prefixo, com REPL de
 autocomplete.
 
 ## Limitações Conhecidas
-
-### REST API: Anotações vs. DSL Clássico
-
-**Status:** Anotações `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` sobre `User Function` são **totalmente suportadas** com dispatch HTTP real. O DSL clássico `WSRESTFUL <nome> ... WSMETHOD <verbo> PATH "..." ... ENDWSRESTFUL` é **apenas parseado** — reconhecido sintaticamente, mas não executado.
-
-**Motivo:** O DSL clássico liga a implementação do método a uma instância de classe (`WSSERVICE`), enquanto o dispatch HTTP via `WSRestServer:Serve()` só pode chamar funções top-level. Reescrever para ambos exigiria cirurgia de parser + mecanismo de dispatch novo sem caso de uso nos corpora validados.
-
-**Solução:** Use anotações ou registre manualmente com `AddRoute`:
-```xbase
-@Get("/clientes/{id}")
-User Function GetCliente(oParam)
-    // ...
-Return oResult
-
-User Function RestDemo()
-    Local oRest := WSRestServer():New("api", "1.0")
-    // Anotação acima auto-registra; ou registre manualmente:
-    oRest:AddRoute("GET", "/status", "GetStatus")
-    oRest:Serve(8080)
-Return
-```
 
 ### Locks de Registro (RecLock/MsUnlock)
 

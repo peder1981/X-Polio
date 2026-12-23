@@ -4,7 +4,7 @@
 User Function MenuServeTest()
     Local aOpcoes := {"Primeira Opção", "Segunda Opção"}
     Local nEscolha := FWMenuSelect(aOpcoes, "Escolha uma tela")
-    ConOut("escolhido=" + Str(nEscolha))
+    ConOut("escolhido=" + cValToChar(nEscolha))
 
     Local cCompetencia := FWGetText("Qual competência?", "0000-00")
     ConOut("competencia=" + cCompetencia)

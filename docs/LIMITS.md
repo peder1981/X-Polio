@@ -61,8 +61,8 @@ Local oObj := JsonObject():New()
 Local i := 0
 
 // Isto terá sucesso para i = 1 até 10.000
-For i := 1 To 10_050
-    oObj:SetProperty("key" + cValToChar(i), i)
+For i := 1 To 10050
+    oObj["key" + cValToChar(i)] := i
 Next
 
 ConOut("Propriedades do objeto: " + cValToChar(Len(oObj:GetNames())))  // 10.000

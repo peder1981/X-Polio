@@ -52,7 +52,7 @@ jobs:
         # analisador unsafeptr do vet não sabe distinguir "endereço C
         # legítimo" de "inteiro arbitrário" e sinaliza todo esse padrão
         # por design; documentado em pkg/vm/dyncall_native.go e
-        # docs/tdn-known-limitations.md. Todos os demais analisadores do
+        # docs/_archive/tdn-known-limitations.md. Todos os demais analisadores do
         # vet continuam ativos.
         run: go vet -unsafeptr=false ./...
       - name: go test
@@ -195,3 +195,69 @@ jobs:
             if ! diff -u "$ref" "$f"; then echo "DIVERGE: $f"; fail=1; fi
           done
           exit $fail
+
+  db-integration:
+    # Bancos reais como `services`: Postgres, SQL Server, Oracle e MySQL. Roda
+    # em paralelo aos demais jobs (sem `needs`), então não alonga o pipeline.
+    # As senhas são descartáveis (os containers só existem durante o job) e
+    # derivadas do id da execução — nada fixo no repositório. Local: tests/db/up.sh.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      XP_DB_PASS: Xp${{ github.run_id }}aB9x
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: Xp${{ github.run_id }}aB9x
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: Xp${{ github.run_id }}aB9x
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $MSSQL_SA_PASSWORD -Q 'select 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 30
+      oracle:
+        image: gvenzl/oracle-free:slim
+        env:
+          ORACLE_PASSWORD: Xp${{ github.run_id }}aB9x
+        ports: ["1521:1521"]
+        options: >-
+          --health-cmd healthcheck.sh
+          --health-interval 10s --health-timeout 5s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: Xp${{ github.run_id }}aB9x
+          MYSQL_DATABASE: xptest
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Install Fyne dependencies (Linux)
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev
+      - name: Integração com bancos reais
+        # Mesmos testes de tests/db/run.sh: abertura, contrato dos motores,
+        # MVC e a bateria de programas AdvPL nos quatro bancos (+ SQLite).
+        env:
+          ADVPP_TEST_MVC: "1"
+          ADVPP_TEST_PG_HOST: 127.0.0.1
+          ADVPP_TEST_PG_PASSWORD: ${{ env.XP_DB_PASS }}
+          ADVPP_TEST_MSSQL_HOST: 127.0.0.1
+          ADVPP_TEST_MSSQL_PASSWORD: ${{ env.XP_DB_PASS }}
+          ADVPP_TEST_ORA_HOST: 127.0.0.1
+          ADVPP_TEST_ORA_PASSWORD: ${{ env.XP_DB_PASS }}
+          ADVPP_TEST_MYSQL_HOST: 127.0.0.1
+          ADVPP_TEST_MYSQL_PASSWORD: ${{ env.XP_DB_PASS }}
+        run: ./tests/db/run.sh

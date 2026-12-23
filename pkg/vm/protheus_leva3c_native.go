@@ -156,8 +156,8 @@ func (v *VM) callMsNewProcessMethod(obj *advplrt.ObjectValue, method string, arg
 			}
 		}
 		v.push(advplrt.Nil)
-	default: // SetRegua1/2, IncRegua1/2, SaveLog: régua sem efeito fora da tela
-		v.push(advplrt.Nil)
+	default: // SetRegua1/2, IncRegua1/2: régua sem efeito fora da tela
+		return v.semEfeito(obj, method, msNewProcSemEfeito)
 	}
 	return nil
 }

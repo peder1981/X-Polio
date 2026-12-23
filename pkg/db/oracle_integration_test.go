@@ -29,7 +29,7 @@ import (
 func TestOpenOracleIntegration(t *testing.T) {
 	cfg := ConnConfig{
 		Host:     envOr("ADVPP_TEST_ORA_HOST", "localhost"),
-		Port:     1521,
+		Port:     envPortOr("ADVPP_TEST_ORA_PORT", 1521),
 		Service:  envOr("ADVPP_TEST_ORA_SERVICE", "FREEPDB1"),
 		User:     envOr("ADVPP_TEST_ORA_USER", "system"),
 		Password: os.Getenv("ADVPP_TEST_ORA_PASSWORD"),

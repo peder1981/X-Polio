@@ -31,7 +31,7 @@ import (
 // (pré-existente), SmartJob, StartJob (pré-existente), SysRefresh (stub),
 // UserException (pré-existente), WaitRun (pré-existente), iif (pré-existente).
 //
-// Stubs confirmados em docs/tdn-gap-stubs.md (sem spec implementável num
+// Stubs confirmados em docs/_archive/tdn-gap-stubs.md (sem spec implementável num
 // runtime embutido sem AppServer): KillApp, setFinishAppHandler, KillUser,
 // SysRefresh, JobInfo, ProcLine, UserException, ProcName — NÃO são
 // registrados aqui (os pré-existentes equivalentes seguem intocados).

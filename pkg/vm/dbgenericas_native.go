@@ -43,13 +43,10 @@ package vm
 //   - DBStruct mapeia tipos SQLite para AdvPL (C/N/L/D/M) com tamanhos
 //     razoáveis documentados; usada também por DBRecordInfo(3) para calcular
 //     o tamanho do registro.
-//   - Filtros (DBFilter/DBFilterCB/DBClearAllFilter): o SQLiteEngine NÃO tem
-//     filtro e os stubs DBSETFILTER/DBCLEARFILTER em natives.go são no-ops.
-//     O filtro é mantido como estado do VM (mapa alias -> expressão),
-//     populado/consultado apenas pelas natives deste arquivo (não há API
-//     AdvPL que grave no estado; DBFilter() devolve "" e DBFilterCB() NIL em
-//     uso real — limitação documentada no report da Task 33a).
-//     DBSETFILTER não grava neste estado (fica no natives.go, sem alteração).
+//   - Filtros (DBFilter/DBFilterCB/DBClearAllFilter): o filtro de navegação
+//     é aplicado pela VM (v.navFilter); DbSetFilter/DbClearFilter
+//     (protheus_leva3d_native.go) gravam e limpam aqui a expressão e o bloco,
+//     que DBFilter()/DBFilterCB() devolvem.
 //   - DBGoTo usa GoTo(nRec) do engine (extensão opcional da DBEngine, type
 //     asserted); DBInInsert usa InInsert()/SetInserting() do engine (Append
 //     marca, DBCOMMIT limpa).
@@ -95,6 +92,8 @@ import (
 
 type dbGenState struct {
 	mu sync.Mutex
+	// xb: estado dos comandos de banco (LOCATE/CONTINUE...), leva 8.
+	xb xbEstado
 	// defaultRDD é a RDD padrão da sessão (DBSetDriver). Default DBFCDX.
 	defaultRDD string
 	// orders: alias -> lista de ordens de índice abertas (DBSetIndex/DBOrderInfo).
@@ -112,12 +111,11 @@ type dbGenState struct {
 	// excl: alias lógico -> aberto em modo exclusivo (DbUseArea com lShared
 	// explicitamente .F.). Exigido por __DbZap/__DbPack.
 	excl map[string]bool
-	// filters: alias -> expressão do filtro ativo (DBFilter/DBClearAllFilter).
-	// O engine não tem filtro; DBSETFILTER em natives.go é no-op, então este
-	// estado é populado pelas natives deste arquivo.
+	// filters: alias -> expressão do filtro ativo, gravada por DbSetFilter
+	// (protheus_leva3d_native.go) e lida por DBFilter().
 	filters map[string]string
-	// filterCBs: alias -> codeblock do filtro ativo (DBFilterCB). Mantido por
-	// coerência com filters; DBSETFILTER (natives.go) não o popula.
+	// filterCBs: alias -> codeblock do filtro ativo, gravado por DbSetFilter e
+	// lido por DBFilterCB().
 	filterCBs map[string]advplrt.Value
 	// fileLocks: alias -> bloqueio de arquivo inteiro (FLock/DBInfo DBI_ISFLOCK).
 	fileLocks map[string]bool
@@ -1045,14 +1043,22 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		if !ok {
 			return advplrt.Nil, nil
 		}
-		sql := "CREATE TABLE IF NOT EXISTS " + cName +
-			" (R_E_C_N_O_ INTEGER PRIMARY KEY AUTOINCREMENT, D_E_L_E_T_ TEXT DEFAULT ' '"
-		if len(defs) > 0 {
-			sql += ", " + strings.Join(defs, ", ")
-		}
-		sql += ")"
-		if err := eng.Exec(sql); err != nil {
-			return advplrt.Nil, nil
+		if n, isNamed := eng.(interface{ DBName() string }); isNamed && n.DBName() != "" && n.DBName() != "SQLITE" {
+			// Banco remoto (Postgres, SQL Server, Oracle, MySQL): DDL em tipos
+			// portáveis (o mesmo do FWTemporaryTable), não o do SQLite.
+			if err := v.dbCreateRemote(eng, cName, aStruct, cols); err != nil {
+				return advplrt.Nil, nil
+			}
+		} else {
+			sql := "CREATE TABLE IF NOT EXISTS " + cName +
+				" (R_E_C_N_O_ INTEGER PRIMARY KEY AUTOINCREMENT, D_E_L_E_T_ TEXT DEFAULT ' '"
+			if len(defs) > 0 {
+				sql += ", " + strings.Join(defs, ", ")
+			}
+			sql += ")"
+			if err := eng.Exec(sql); err != nil {
+				return advplrt.Nil, nil
+			}
 		}
 		s := v.dbGenStateFor()
 		s.mu.Lock()
@@ -1128,7 +1134,7 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 	// DBFilter() -> cExp
 	//   Retorna a expressão do filtro ativo na área de trabalho corrente.
 	//   "" quando não há filtro ativo (spec). O filtro é estado do VM
-	//   (alias -> expressão); DBSETFILTER em natives.go não o popula.
+	//   (alias -> expressão), gravado por DbSetFilter.
 	// =========================================================================
 	natives["DBFILTER"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		s := v.dbGenStateFor()

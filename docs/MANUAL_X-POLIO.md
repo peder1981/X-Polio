@@ -611,6 +611,62 @@ No banco local, `TCGenQry` materializa o resultado numa tabela de trabalho
 continua devolvendo o array de linhas. `DbUseArea` de uma tabela que não
 existe é erro de execução.
 
+### Comandos xBase
+
+Os comandos do std.ch executam em SQLite, no motor remoto (`DbConnection`) e
+no bridge DBAccess, com as cláusulas de escopo `FOR`, `WHILE`, `NEXT n`,
+`RECORD n`, `REST` e `ALL`:
+
+```xbase
+USE SA1 ALIAS CLI NEW SHARED VIA "TOPCONN"
+SET FILTER TO A1_EST == "SP"
+REPLACE A1_NOME WITH Upper(A1_NOME) FOR !Empty(A1_NOME)
+COUNT TO nQtd
+SUM A1_SALDO TO nTotal WHILE A1_COD < "100"
+LOCATE FOR A1_COD == "050"
+SET RELATION TO A1_COD INTO SE1
+GO TOP
+SKIP 2
+SEEK "001"
+APPEND BLANK
+COPY TO cli.txt SDF
+SORT TO CLIORD ON A1_NOME
+CLOSE CLI
+```
+
+Também `INDEX ON`, `SET INDEX/ORDER`, `DELETE`/`RECALL`, `PACK`, `ZAP`,
+`APPEND FROM`, `COPY STRUCTURE`, `TOTAL`, `UPDATE`, `JOIN`, `LIST`/`DISPLAY`,
+`STORE`, `RELEASE`, `SET ALTERNATE/PRINTER TO` e as abreviações de 4 letras
+(`REPL`, `DELE`, `SELE`...). Sem `RecLock`, o `REPLACE` trava e grava
+sozinho. Campo com nome em macro (`(cAlias)->&(cCampo)`, `M->&(cVar)`) lê e
+grava normalmente. Um comando do std.ch numa forma que o compilador não
+reconhece gera aviso no `advplc check`.
+
+Bancos suportados pelo `DbConnection`/`DBSetDriver`: `POSTGRES`, `ORACLE`,
+`MSSQL` e `MYSQL` (ou `MARIADB`), além do SQLite local e do DBAccess pelo
+bridge.
+
+### Comportamento igual ao Protheus
+
+Medido no Protheus (build 7.00.210324P):
+
+- **Método ou atributo inexistente** dá erro capturável: `Cannot find method
+  CLASSE:METODO` (GenCode 13) e `invalid property NOME` (GenCode 14). Em
+  JsonObject, chave nova se grava com colchetes (`oJson["chave"] := x`);
+  `oJson:chave := x` com chave inexistente é erro.
+- **`Str(n)` sem tamanho** põe 14 espaços antes de número positivo (13 antes
+  de zero ou negativo). Para texto sem alinhamento, use `cValToChar(n)` ou
+  `AllTrim(Str(n))`. `cValToChar` mostra até 8 casas decimais.
+- **`^` e `**`** têm a precedência de `*`, `/` e `%`, da esquerda para a
+  direita: `2*3^2` = 36, `2^3^2` = 64, `-2^2` = -4. Use parênteses para a
+  ordem matemática.
+- **`DbSeek`** sem achar a chave deixa a área em EOF.
+- **`SubStr`** com início negativo conta do fim; **`Val`** entende `1e3` e
+  `0x10`.
+
+A lista completa das diferenças que restam está em
+[`docs/LIMITACOES.md`](LIMITACOES.md).
+
 ## Diretivas `#pragma` de compatibilidade
 
 Três diretivas valem do ponto em que aparecem até o fim do arquivo:
@@ -784,6 +840,42 @@ endnamespace
 
 // Uso
 local obj := MeuNamespace.MinhaClasse()
+```
+
+Funções de um namespace são chamadas pelo nome qualificado, no mesmo fonte
+ou em outro arquivo do projeto quando o `advplc serve` recebe um diretório
+(os comandos `run`, `build` e `rpc` compilam um fonte só):
+
+```xbase
+namespace minha.lib
+User Function Soma(a, b)
+Return a + b
+
+// em outro fonte
+nRet := minha.lib.U_Soma(2, 3)     // User Function
+using namespace minha.lib
+nRet := U_Soma(2, 3)                // sem qualificar, pelo using
+```
+
+`bSETGET(x)` gera o bloco `{|u| If(PCount() == 0, x, x := u)}` sobre Local,
+Private, campo, elemento de array ou `::prop`. O núcleo `tlpp.*` traz
+`tlpp.ffunc`, `tlpp.call`, a classe `tlpp.regex.Regex` e os asserts do ProBat
+(`tlpp.probat.assertEquals` e demais).
+
+### AdvPL ASP (`.aph`)
+
+Um arquivo `Nome.aph` compila como a função `H_Nome()`, que devolve o HTML.
+`<% código %>` executa AdvPL, `<%= expr %>` insere o valor (regra de
+`cValToChar`), e as variáveis `Private` de quem chama são visíveis. Cada linha
+de saída termina em CRLF. `advplc run/check/compile/deploy` aceitam `.aph`, e
+o `advplc serve` de um diretório o inclui no projeto.
+
+```html
+<html><body>
+<% For nI := 1 To Len(aItens) %>
+  <p><%= aItens[nI] %></p>
+<% Next %>
+</body></html>
 ```
 
 ### Tipagem

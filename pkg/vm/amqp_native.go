@@ -347,7 +347,7 @@ func (v *VM) callTAMQPMethod(obj *advplrt.ObjectValue, method string, args []adv
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tAMQP", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/advpl/compiler/pkg/db"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -59,14 +60,22 @@ func (v *VM) l4Rows(q string, args ...any) ([]map[string]string, error) {
 // l4Query/l4Exec trocam cada ? por literal escapado: o DBAccess não aceita
 // parâmetros, e o literal funciona nos quatro bancos.
 func l4Query(eng SQLEngine, q string, args ...any) ([]map[string]string, error) {
-	return eng.QueryRows(inlineArgs(q, args))
+	return eng.QueryRows(inlineArgsBS(q, args, engBackslash(eng)))
 }
 
 func l4Exec(eng SQLEngine, q string, args ...any) error {
-	return eng.Exec(inlineArgs(q, args))
+	return eng.Exec(inlineArgsBS(q, args, engBackslash(eng)))
 }
 
-func inlineArgs(q string, args []any) string {
+// engBackslash: o servidor do motor trata "\\" como escape em literal?
+func engBackslash(eng SQLEngine) bool {
+	b, ok := eng.(db.BackslashEscaper)
+	return ok && b.BackslashEscapes()
+}
+
+func inlineArgs(q string, args []any) string { return inlineArgsBS(q, args, false) }
+
+func inlineArgsBS(q string, args []any, backslash bool) string {
 	if len(args) == 0 {
 		return q
 	}
@@ -74,7 +83,7 @@ func inlineArgs(q string, args []any) string {
 	i := 0
 	for _, r := range q {
 		if r == '?' && i < len(args) {
-			b.WriteString(sqlLit(args[i]))
+			b.WriteString(sqlLit(args[i], backslash))
 			i++
 			continue
 		}
@@ -83,7 +92,7 @@ func inlineArgs(q string, args []any) string {
 	return b.String()
 }
 
-func sqlLit(x any) string {
+func sqlLit(x any, backslash bool) string {
 	switch t := x.(type) {
 	case int:
 		return strconv.Itoa(t)
@@ -92,7 +101,7 @@ func sqlLit(x any) string {
 	case float64:
 		return strconv.FormatFloat(t, 'f', -1, 64)
 	}
-	return "'" + strings.ReplaceAll(fmt.Sprint(x), "'", "''") + "'"
+	return db.SQLString(fmt.Sprint(x), backslash)
 }
 
 // sqlEqTrim compara campo CHAR do Protheus (gravado com espaços à direita)
@@ -637,7 +646,7 @@ func (v *VM) callFileReaderMethod(obj *advplrt.ObjectValue, method string, args 
 		e.SetProp("MESSAGE", advplrt.NewString(fr.err))
 		r = e
 	default:
-		return l4Err("unknown method %s on FWFileReader", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(r)
 	return nil
@@ -686,7 +695,7 @@ func (v *VM) callSX3UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		}
 		r = advplrt.NewArray(out)
 	default:
-		return l4Err("unknown method %s on FWSX3Util", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(r)
 	return nil
@@ -766,6 +775,8 @@ func (v *VM) registerLeva4Natives(n map[string]nativeFn) {
 	v.registerLeva4bNatives(n)
 	v.registerLeva4cNatives(n)
 	v.registerLeva7Natives(n)
+	v.registerLeva8cNatives(n)
+	v.registerLeva8aNatives(n)
 	n["FWSX3UTIL"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewObject("FWSX3Util", nil), nil
 	}

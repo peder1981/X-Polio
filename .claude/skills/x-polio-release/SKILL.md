@@ -45,17 +45,29 @@ Fechar a seção `[Não lançado]` (se houver) como
 `## [X.Y.Z] — AAAA-MM-DD`, bullets técnicos do que mudou de verdade —
 sem prosa de marketing, sem inflar.
 
-## 3. Documentação afetada
+## 3. Documentação afetada (TODA — o operador cobra isso)
 
-Atualizar só o que a mudança realmente toca, entre:
-`README.md`, `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`,
-`docs/COMPONENT_STATUS.md`, `docs/PROTHEUS_COMPATIBILITY.md`,
-`docs/MANUAL_X-POLIO.md`, `docs/tdn-known-limitations.md`,
-`docs/tdn-pendencias.md`, `ROADMAP.md` (fechar item se a release
-resolveu algo que estava lá).
+Não basta CHANGELOG e Guia. Para CADA recurso, função, comando ou
+limitação que a release tocou:
 
-Conferir: tudo em pt_BR, sem link quebrado pra arquivo que tenha sido
-movido/renomeado.
+1. `git grep -n -i '<nome>' -- '*.md' '.claude/skills' 'pkg' 'cmd'` e
+   corrigir toda afirmação que ficou velha — "não implementado" do que
+   agora existe, exemplo que mudou de comportamento, comentário de código
+   que contradiz o código (ex.: "DBSETFILTER é no-op").
+2. Documentos ativos a revisar sempre: `README.md`,
+   `docs/GUIA_DO_DESENVOLVEDOR_PARA_X-POLIO.md`, `docs/MANUAL_X-POLIO.md`,
+   **`docs/LIMITACOES.md`** (fonte única das limitações ATUAIS: tirar o
+   que foi resolvido, pôr o que ficou), `docs/FRAMEWORK_CLASSES.md`,
+   `docs/TLPP_OOP_REST_FEATURES.md`, `docs/LIMITS.md`, `ROADMAP.md`,
+   `docs/GUIA_INSTALACAO.md` e as skills `.claude/skills/x-polio-*`.
+   O CHANGELOG guarda as limitações de cada versão como história: a
+   situação atual vive em `docs/LIMITACOES.md`.
+3. Links: nenhum `docs/*.md` citado fora de `docs/_archive/` pode
+   apontar para arquivo inexistente:
+   `git grep -n -oE 'docs/[A-Za-z0-9_./-]+\.md' -- ':!docs/_archive' ':!CHANGELOG.md'`
+   e conferir cada um com `[ -e ]`.
+4. Tudo em pt_BR. Ao reportar, listar arquivo por arquivo o que foi
+   revisado e o que mudou.
 
 ## 4. PDFs
 

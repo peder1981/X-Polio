@@ -56,7 +56,7 @@ const sftpDialTimeout = 30 * time.Second
 // vez de ignorá-la — ver sftpHostKeyCallback. O default (variável não definida)
 // permanece inalterado.
 //
-// LIMITAÇÃO CONHECIDA (ver docs/tdn-known-limitations.md): o parâmetro final de todas
+// LIMITAÇÃO CONHECIDA (ver docs/_archive/tdn-known-limitations.md): o parâmetro final de todas
 // as cinco funções é "por referência" (@sError/@cError) e deveria devolver ao chamador
 // uma mensagem de erro detalhada. O VM do AdvPP não tem mecanismo para nativas
 // mutarem uma variável do chamador passada com @ (mesma limitação documentada para

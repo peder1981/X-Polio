@@ -486,7 +486,7 @@ Function TestObjectHugePropertyCount()
 
 	// Try to add many properties (limit is 10k)
 	For i := 1 To 100
-		oObj:SetProperty("key" + cValToChar(i), i)
+		oObj["key" + cValToChar(i)] := i
 	Next
 
 	lLimitEnforced := (Len(GetNames(oObj)) == 100)

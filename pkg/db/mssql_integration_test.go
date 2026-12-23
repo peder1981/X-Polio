@@ -28,7 +28,7 @@ import (
 func TestOpenMSSQLIntegration(t *testing.T) {
 	cfg := ConnConfig{
 		Host:     envOr("ADVPP_TEST_MSSQL_HOST", "localhost"),
-		Port:     1433,
+		Port:     envPortOr("ADVPP_TEST_MSSQL_PORT", 1433),
 		Service:  envOr("ADVPP_TEST_MSSQL_DB", "master"),
 		User:     envOr("ADVPP_TEST_MSSQL_USER", "sa"),
 		Password: os.Getenv("ADVPP_TEST_MSSQL_PASSWORD"),

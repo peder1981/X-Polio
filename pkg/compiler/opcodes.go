@@ -310,7 +310,8 @@ func (bc *Bytecode) ResolveFunc(name string) (string, bool) {
 	// Protheus: U_XP6NOMELOXX chama a User Function XP6NOMELONGO). User
 	// Function só é alcançada com U_. Com mais de uma candidata, a menor
 	// em ordem alfabética, para ser determinístico.
-	if len(upper) < 10 {
+	// Nome qualificado por namespace é TLPP: nome longo, sem o corte.
+	if len(upper) < 10 || strings.Contains(upper, ".") {
 		return "", false
 	}
 	comU := strings.HasPrefix(upper, "U_")
@@ -344,11 +345,23 @@ func (bc *Bytecode) ResolveFuncExato(name string) (string, bool) {
 			}
 		}
 	}
-	if _, ok := bc.Functions[name]; ok {
+	// TLPP "ns.U_Func": a User Function Func do namespace ns.
+	if i := strings.LastIndex(upper, "."); i > 0 && strings.HasPrefix(upper[i+1:], "U_") {
+		alvo := upper[:i+1] + upper[i+3:]
+		for k, fi := range bc.Functions {
+			if fi.IsUser && strings.ToUpper(k) == alvo {
+				return k, true
+			}
+		}
+	}
+	// Qualificado sem U_ não alcança User Function: no TLPP ela só existe
+	// como "ns.U_Func".
+	qualif := strings.Contains(upper, ".")
+	if fi, ok := bc.Functions[name]; ok && !(qualif && fi.IsUser) {
 		return name, true
 	}
-	for k := range bc.Functions {
-		if strings.ToUpper(k) == upper {
+	for k, fi := range bc.Functions {
+		if strings.ToUpper(k) == upper && !(qualif && fi.IsUser) {
 			return k, true
 		}
 	}

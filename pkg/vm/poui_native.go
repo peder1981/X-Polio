@@ -67,11 +67,11 @@ var poClasses = map[string]struct{ class, typ string }{
 	"PODATETIMEPICKER":  {"PoDatetimepicker", "datetimepicker"},
 	"POTIMEPICKER":      {"PoTimepicker", "timepicker"},
 	// onda 3a.3: texto especializado
-	"POEMAIL":   {"PoEmail", "email"},
-	"POURL":     {"PoUrl", "url"},
-	"PODECIMAL": {"PoDecimal", "decimal"},
+	"POEMAIL":    {"PoEmail", "email"},
+	"POURL":      {"PoUrl", "url"},
+	"PODECIMAL":  {"PoDecimal", "decimal"},
 	"PORICHTEXT": {"PoRichText", "richtext"},
-	"POSEARCH":  {"PoSearch", "search"},
+	"POSEARCH":   {"PoSearch", "search"},
 	// onda 3a.4: upload
 	"POUPLOAD": {"PoUpload", "upload"},
 	// onda 3a.5: templates estáticos (páginas filhas do PoApp)
@@ -84,12 +84,12 @@ var poClasses = map[string]struct{ class, typ string }{
 	"POPAGEDYNAMICDETAIL": {"PoPageDynamicDetail", "dyndetail"},
 	"POPAGEDYNAMICSEARCH": {"PoPageDynamicSearch", "dynsearch"},
 	// onda 3b.1: agrupamento e sobreposição
-	"POACCORDION":      {"PoAccordion", "accordion"},
-	"POACCORDIONITEM":  {"PoAccordionItem", "accordionitem"},
-	"POMODAL":          {"PoModal", "modal"},
-	"POSTEPPER":        {"PoStepper", "stepper"},
-	"POSTEP":           {"PoStep", "step"},
-	"POSLIDE":          {"PoSlide", "slide"},
+	"POACCORDION":     {"PoAccordion", "accordion"},
+	"POACCORDIONITEM": {"PoAccordionItem", "accordionitem"},
+	"POMODAL":         {"PoModal", "modal"},
+	"POSTEPPER":       {"PoStepper", "stepper"},
+	"POSTEP":          {"PoStep", "step"},
+	"POSLIDE":         {"PoSlide", "slide"},
 	// onda 3b.2: ações
 	"POBUTTONGROUP": {"PoButtonGroup", "buttongroup"},
 	"PODROPDOWN":    {"PoDropdown", "dropdown"},
@@ -106,15 +106,15 @@ var poClasses = map[string]struct{ class, typ string }{
 	"POHEADER":    {"PoHeader", "header"},
 	"POMENUPANEL": {"PoMenuPanel", "menupanel"},
 	// onda 3b.4: exibição
-	"POAVATAR":         {"PoAvatar", "avatar"},
-	"POBADGE":          {"PoBadge", "badge"},
-	"POIMAGE":          {"PoImage", "image"},
-	"POSKELETON":       {"PoSkeleton", "skeleton"},
-	"POHELPER":         {"PoHelper", "helper"},
-	"POCALENDAR":       {"PoCalendar", "calendar"},
-	"PODYNAMICVIEW":    {"PoDynamicView", "dynamicview"},
+	"POAVATAR":          {"PoAvatar", "avatar"},
+	"POBADGE":           {"PoBadge", "badge"},
+	"POIMAGE":           {"PoImage", "image"},
+	"POSKELETON":        {"PoSkeleton", "skeleton"},
+	"POHELPER":          {"PoHelper", "helper"},
+	"POCALENDAR":        {"PoCalendar", "calendar"},
+	"PODYNAMICVIEW":     {"PoDynamicView", "dynamicview"},
 	"PODISCLAIMERGROUP": {"PoDisclaimerGroup", "disclaimergroup"},
-	"POFILTERCHIP":     {"PoFilterChip", "filterchip"},
+	"POFILTERCHIP":      {"PoFilterChip", "filterchip"},
 	// onda 3b.5: páginas especiais
 	"POPAGELOGIN":          {"PoPageLogin", "pagelogin"},
 	"POPAGECHANGEPASSWORD": {"PoPageChangePassword", "pagechangepassword"},
@@ -316,7 +316,7 @@ func (v *VM) callPoAppMethod(obj *advplrt.ObjectValue, method string, args []adv
 		}
 		a.addOp(op)
 	default:
-		return fmt.Errorf("unknown method %s on PoApp", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(advplrt.Nil)
 	return nil
@@ -1006,7 +1006,7 @@ func (v *VM) callPoCompMethod(c *poComp, method string, args []advplrt.Value) er
 		}
 		a.setProp(c, "items", items)
 	default:
-		return fmt.Errorf("unknown method %s on %s", method, c.obj.ClassName)
+		return errSemMetodo(c.obj, method)
 	}
 	v.push(ret)
 	return nil

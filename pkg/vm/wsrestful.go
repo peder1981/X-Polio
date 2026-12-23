@@ -373,7 +373,7 @@ func (v *VM) callWSRestReqMethod(obj *advplrt.ObjectValue, req *wsRestReq, metho
 	case "GETCONTENT":
 		v.push(advplrt.NewString(string(req.http.Body)))
 	default:
-		return fmt.Errorf("WSRESTFUL: método %s não suportado em %s", method, obj.ClassName)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

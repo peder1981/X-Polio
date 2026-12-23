@@ -657,7 +657,7 @@ func (v *VM) callTJWTMethod(obj *advplrt.ObjectValue, method string, args []advp
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tJWT", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

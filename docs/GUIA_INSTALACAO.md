@@ -150,11 +150,11 @@ cd ~/advpp/bin
 
 # Baixar o pacote da sua plataforma em:
 #   https://github.com/peder1981/X-Polio/releases
-# Linux:   advpp-<versão>-linux-amd64.tar.gz   (suite completa)
-# Windows: advpp-<versão>-windows-amd64.zip
-# macOS:   advpp-<versão>-darwin-arm64.tar.gz (Apple Silicon)
+# Linux:   x-polio-<versão>-linux-amd64.tar.gz (suite completa)
+# Windows: x-polio-<versão>-windows-amd64.zip (ou X-Polio-Setup-<versão>.exe)
+# macOS:   x-polio-<versão>-darwin-arm64.tar.gz (Apple Silicon)
 # Somente CLI (todas as plataformas): x-polio-cli-<versão>-*.tar.gz/.zip
-tar xzf advpp-*.tar.gz
+tar xzf x-polio-*.tar.gz
 ```
 
 #### Passo 2: Tornar Executáveis

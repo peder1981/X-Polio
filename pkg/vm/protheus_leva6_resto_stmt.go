@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/advpl/compiler/pkg/db"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -31,11 +32,11 @@ func newFWPreparedStatementObject() *advplrt.ObjectValue {
 
 // l6Quote devolve o literal SQL de um texto: vazio vira um espaço, como no
 // Protheus (campo CHAR nunca é nulo).
-func l6Quote(s string) string {
+func l6Quote(s string, backslash bool) string {
 	if s == "" {
 		s = " "
 	}
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+	return db.SQLString(s, backslash)
 }
 
 func l6FmtNum(f float64) string {
@@ -88,7 +89,7 @@ func (v *VM) callL6StmtMethod(obj *advplrt.ObjectValue, method string, args []ad
 		if err != nil {
 			return err
 		}
-		st.params[n] = l6Quote(advplrt.ToString(getArg(args, 1)))
+		st.params[n] = l6Quote(advplrt.ToString(getArg(args, 1)), v.sqlBackslash())
 		v.push(advplrt.Nil)
 	case "SETNUMERIC":
 		n, err := pos()
@@ -126,7 +127,7 @@ func (v *VM) callL6StmtMethod(obj *advplrt.ObjectValue, method string, args []ad
 			if _, isStr := e.(*advplrt.StringValue); !isStr {
 				return advplrt.NewError("argument error in function Len() on PROTECSQLSTRING")
 			}
-			parts = append(parts, l6Quote(advplrt.ToString(e)))
+			parts = append(parts, l6Quote(advplrt.ToString(e), v.sqlBackslash()))
 		}
 		st.params[n] = strings.Join(parts, ",")
 		v.push(advplrt.Nil)
@@ -155,7 +156,7 @@ func (v *VM) callL6StmtMethod(obj *advplrt.ObjectValue, method string, args []ad
 		st.params = map[int]string{}
 		v.push(advplrt.Nil)
 	default:
-		return advplrt.NewError("unknown method " + method + " on " + obj.ClassName)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

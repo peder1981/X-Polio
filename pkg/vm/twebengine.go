@@ -17,8 +17,6 @@
 package vm
 
 import (
-	"fmt"
-
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -104,7 +102,7 @@ func (st *tWebChannelState) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, me
 		obj.SetProp("LCONNECTED", advplrt.NewBool(false))
 		return advplrt.Nil, nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWebChannel: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 // tWebEngineState é o estado nativo do TWebEngine. Os dados públicos
@@ -156,5 +154,5 @@ func (st *tWebEngineState) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, met
 	case "GOBACK", "GOFORWARD", "SETASMAIN", "CLEARCACHE", "RELOAD":
 		return obj, nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWebEngine: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }

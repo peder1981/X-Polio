@@ -31,7 +31,7 @@ import (
 // GetSrcArray, RetImgType, Resource2File, GetPatchFile,
 // SRCheckSourceSignature.
 //
-// Nota arquitetural (ver docs/tdn-known-limitations.md): o Protheus real
+// Nota arquitetural (ver docs/_archive/tdn-known-limitations.md): o Protheus real
 // compila fontes AdvPL para um repositório binário próprio (formato proprietário
 // Aquele-Que-Não-Deve-Ser-Nomeado), que retém um índice físico de fontes, patches aplicados e
 // resources embutidos. AdvPP compila para o seu próprio bytecode Go
@@ -86,7 +86,7 @@ func (v *VM) registerManipulacaoRepositorioNatives(natives map[string]func(args 
 	// Protheus. O próprio exemplo do TDN, GetAPOInfo("ExemplosTDN.prw")
 	// (nome de arquivo sem path), só encontra o arquivo se ele estiver no
 	// cwd do processo AdvPP — caso contrário devolve array vazio em
-	// silêncio. Ver docs/tdn-known-limitations.md.
+	// silêncio. Ver docs/_archive/tdn-known-limitations.md.
 	natives["GETAPOINFO"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		cFonte := strings.Trim(getArgString(args, 0, ""), " ")
 		if cFonte == "" {
@@ -120,7 +120,7 @@ func (v *VM) registerManipulacaoRepositorioNatives(natives map[string]func(args 
 	// validação de argumento real e devolve "" (conservador e honesto),
 	// em vez de reinterpretar cRes como um caminho de disco arbitrário —
 	// isso responderia a uma pergunta diferente da que o TDN especifica.
-	// Ver docs/tdn-known-limitations.md.
+	// Ver docs/_archive/tdn-known-limitations.md.
 	natives["GETAPORES"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		cRes := strings.Trim(getArgString(args, 0, ""), " ")
 		if cRes == "" {
@@ -137,7 +137,7 @@ func (v *VM) registerManipulacaoRepositorioNatives(natives map[string]func(args 
 	// bytecode compilado (FunctionInfo não associa função a arquivo de
 	// origem nem retém a lista de chamadas de primeiro nível de cada
 	// função). Reconstruir isso exigiria reanalisar o AST do parser por
-	// fonte, fora do escopo desta task (ver docs/tdn-known-limitations.md).
+	// fonte, fora do escopo desta task (ver docs/_archive/tdn-known-limitations.md).
 	// Faz a validação de argumento real e devolve array vazio (retorno
 	// estruturalmente válido, mas sem dependências reportadas).
 	natives["GETDEPENDENCY"] = func(args []advplrt.Value) (advplrt.Value, error) {
@@ -161,9 +161,9 @@ func (v *VM) registerManipulacaoRepositorioNatives(natives map[string]func(args 
 	// CONOUT, MSGALERT) que, no Protheus real, ficam compiladas dentro do
 	// binário do AppServer — nunca dentro do repositório. AdvPP não tem fronteira
 	// engine/user-function equivalente, então essas nativas também casam
-	// com a máscara aqui. Ver docs/tdn-known-limitations.md.
+	// com a máscara aqui. Ver docs/_archive/tdn-known-limitations.md.
 	//
-	// Limitação conhecida (ver docs/tdn-known-limitations.md, seção
+	// Limitação conhecida (ver docs/_archive/tdn-known-limitations.md, seção
 	// "Parâmetros por referência"): os parâmetros opcionais por referência
 	// @aTipo/@aArquivo/@aLinha/@aData/@aHora não são populados — não há,
 	// em nenhum lugar do VM, mecanismo para uma native mutar uma variável

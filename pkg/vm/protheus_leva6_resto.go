@@ -129,6 +129,11 @@ func (v *VM) l6Truncate(filtro, op string) error {
 	if err := eng.Exec(q); err != nil {
 		return catchable(err)
 	}
+	// os registros já carregados na área ficaram para trás: recarrega, para
+	// RecCount()/Eof() refletirem o ZAP/PACK sem precisar de novo DbSelectArea
+	if v.dbEngine != nil {
+		return v.dbEngine.SelectArea(tab)
+	}
 	return nil
 }
 

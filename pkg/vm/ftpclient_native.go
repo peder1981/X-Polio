@@ -227,7 +227,7 @@ func (v *VM) callTFtpClientMethod(obj *advplrt.ObjectValue, method string, args 
 		// GetCurDir( < @cDir > ) -> nRet
 		// LIMITAÇÃO CONHECIDA (@var): @cDir é escalar e não é populado
 		// neste VM (mesma limitação arquitetural documentada em
-		// docs/tdn-known-limitations.md); o diretório atual real fica em
+		// docs/_archive/tdn-known-limitations.md); o diretório atual real fica em
 		// GetLastResponse() após a chamada (resposta bruta do comando
 		// PWD).
 		code := st.ftpCmd("PWD")
@@ -457,7 +457,7 @@ func (v *VM) callTFtpClientMethod(obj *advplrt.ObjectValue, method string, args 
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on TFtpClient", method)
+		return errSemMetodo(obj, method)
 	}
 }
 

@@ -63,7 +63,7 @@ func (v *VM) callTJsonParserMethod(obj *advplrt.ObjectValue, method string, args
 	case "JSON_HASH":
 		// Json_Hash( < cJson >, < nLen >, < @aJsonfields >, < @nRetParser >, < @oJHM > ) -> lRet
 		//
-		// LIMITAÇÃO CONHECIDA (docs/tdn-known-limitations.md, "Parâmetros
+		// LIMITAÇÃO CONHECIDA (docs/_archive/tdn-known-limitations.md, "Parâmetros
 		// por referência (@var) em natives"): @nRetParser é escalar
 		// numérico e nunca é populado neste VM. @aJsonfields É populado
 		// quando o chamador passa um array de verdade (arrays são tipo
@@ -145,6 +145,6 @@ func (v *VM) callTJsonParserMethod(obj *advplrt.ObjectValue, method string, args
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on TJsonParser", method)
+		return errSemMetodo(obj, method)
 	}
 }

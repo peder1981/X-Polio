@@ -155,7 +155,7 @@ func (v *VM) callVariableMethod(obj *advplrt.ObjectValue, method string, args []
 		v.push(wrapVariable(r))
 
 	default:
-		return advplrt.NewError("Variable: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }
@@ -205,7 +205,7 @@ func (v *VM) callSGDMethod(obj *advplrt.ObjectValue, method string, args []advpl
 		}
 		v.push(obj)
 	default:
-		return advplrt.NewError("SGD: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }
@@ -253,7 +253,7 @@ func (v *VM) callAdamMethod(obj *advplrt.ObjectValue, method string, args []advp
 		}
 		v.push(obj)
 	default:
-		return advplrt.NewError("Adam: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }
@@ -308,7 +308,7 @@ func (v *VM) callLinearMethod(obj *advplrt.ObjectValue, method string, args []ad
 	case "PARAMS":
 		v.push(paramsArray(st.m.Params()))
 	default:
-		return advplrt.NewError("Linear: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }
@@ -345,7 +345,7 @@ func (v *VM) callEmbeddingMethod(obj *advplrt.ObjectValue, method string, args [
 	case "PARAMS":
 		v.push(paramsArray(st.m.Params()))
 	default:
-		return advplrt.NewError("Embedding: método desconhecido " + method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }
