@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/advpl/compiler/pkg/db"
 	advplrt "github.com/advpl/compiler/pkg/runtime"
 )
 
@@ -31,18 +32,36 @@ import (
 // pré-processador (renderSqlBlock).
 
 // sqlQuote: literal SQL entre aspas simples, com a aspa interna dobrada.
-func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+func sqlQuote(s string) string { return db.SQLString(s, false) }
+
+// sqlBackslash diz se o servidor conectado trata "\" como escape em literal
+// (MySQL sem NO_BACKSLASH_ESCAPES): então o texto vindo do programa precisa
+// ter a barra dobrada, além da aspa.
+func (v *VM) sqlBackslash() bool {
+	if eng, ok := v.tcSQLEngine(); ok {
+		if b, ok := eng.(db.BackslashEscaper); ok {
+			return b.BackslashEscapes()
+		}
+	}
+	return false
+}
+
+// sqlQuote do servidor conectado.
+func (v *VM) sqlQuote(s string) string { return db.SQLString(s, v.sqlBackslash()) }
 
 // sqlExp: %Exp:x% — caractere entra entre aspas (o "%...%" em volta marca
 // trecho SQL literal), data como 'AAAAMMDD', lógico 'T'/'F', array como
 // lista separada por vírgula.
-func sqlExp(x advplrt.Value) string {
+func sqlExp(x advplrt.Value) string { return sqlExpQ(x, sqlQuote) }
+
+// sqlExpQ é o sqlExp com o quoter do servidor conectado (ver VM.sqlQuote).
+func sqlExpQ(x advplrt.Value, quote func(string) string) string {
 	switch val := x.(type) {
 	case *advplrt.StringValue:
 		if s := val.Val; len(s) >= 2 && strings.HasPrefix(s, "%") && strings.HasSuffix(s, "%") {
 			return s[1 : len(s)-1]
 		}
-		return sqlQuote(val.Val)
+		return quote(val.Val)
 	case *advplrt.NumberValue:
 		return strconv.FormatFloat(val.Val, 'f', -1, 64)
 	case *advplrt.DateValue:
@@ -58,13 +77,13 @@ func sqlExp(x advplrt.Value) string {
 	case *advplrt.ArrayValue:
 		var p []string
 		for _, e := range val.Elements {
-			p = append(p, sqlExp(e))
+			p = append(p, sqlExpQ(e, quote))
 		}
 		return strings.Join(p, ", ")
 	case *advplrt.NilValue:
 		return "NULL"
 	}
-	return sqlQuote(advplrt.ToString(x))
+	return quote(advplrt.ToString(x))
 }
 
 func (v *VM) registerBeginSqlNatives(n map[string]nativeFn) {
@@ -73,14 +92,14 @@ func (v *VM) registerBeginSqlNatives(n map[string]nativeFn) {
 		return advplrt.NewString(changeQuery(getArgString(args, 0, ""), v.dbName())), nil
 	}
 	n["__SQLEXP"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return advplrt.NewString(sqlExp(getArg(args, 0))), nil
+		return advplrt.NewString(sqlExpQ(getArg(args, 0), v.sqlQuote)), nil
 	}
 	n["__SQLFIL"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		f, err := n["XFILIAL"](args) // %xFilial% é o xFilial() do programa
 		if err != nil {
 			return advplrt.Nil, err
 		}
-		return advplrt.NewString(sqlQuote(advplrt.ToString(f))), nil
+		return advplrt.NewString(v.sqlQuote(advplrt.ToString(f))), nil
 	}
 	n["__SQLNOLOCK"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		db, err := n["TCGETDB"](nil)

@@ -36,7 +36,7 @@ type ConnConfig struct {
 	Password string
 }
 
-// Dialect isola a única diferença de SQL entre os 3 drivers remotos: a
+// Dialect isola a única diferença de SQL entre os drivers remotos: a
 // sintaxe de placeholder de parâmetro. Tudo o mais (paginação, locking)
 // não existe — RemoteSQLEngine carrega os registros em memória e navega
 // em Go, igual ao SQLiteEngine.
@@ -60,6 +60,11 @@ type mssqlDialect struct{}
 func (mssqlDialect) Name() string               { return "MSSQL" }
 func (mssqlDialect) Placeholder(pos int) string { return fmt.Sprintf("@p%d", pos) }
 
+type mysqlDialect struct{}
+
+func (mysqlDialect) Name() string           { return "MYSQL" }
+func (mysqlDialect) Placeholder(int) string { return "?" }
+
 func dialectFor(driver string) (Dialect, bool) {
 	switch strings.ToUpper(strings.TrimSpace(driver)) {
 	case "POSTGRES", "POSTGRESQL":
@@ -68,6 +73,8 @@ func dialectFor(driver string) (Dialect, bool) {
 		return oracleDialect{}, true
 	case "MSSQL", "SQLSERVER":
 		return mssqlDialect{}, true
+	case "MYSQL", "MARIADB":
+		return mysqlDialect{}, true
 	}
 	return nil, false
 }
@@ -120,7 +127,7 @@ func pinPool(sqlDB *sql.DB) {
 }
 
 // OpenRemote abre uma conexão real de banco externo pelo nome do driver
-// declarado em DbConnection:New()/TCLINK ("POSTGRES", "ORACLE", "MSSQL"),
+// declarado em DbConnection:New()/TCLINK ("POSTGRES", "ORACLE", "MSSQL", "MYSQL"),
 // presa a uma conexão física (pinPool) e contada no limite do processo —
 // quem abre devolve a vaga com releaseRemoteSlot ao fechar (RemoteSQLEngine.Close).
 func OpenRemote(driver string, cfg ConnConfig) (*sql.DB, Dialect, error) {
@@ -139,8 +146,10 @@ func OpenRemote(driver string, cfg ConnConfig) (*sql.DB, Dialect, error) {
 		sqlDB, dialect, err = openOracle(cfg)
 	case "MSSQL", "SQLSERVER":
 		sqlDB, dialect, err = openMSSQL(cfg)
+	case "MYSQL", "MARIADB":
+		sqlDB, dialect, err = openMySQL(cfg)
 	default:
-		err = fmt.Errorf("OpenRemote: driver desconhecido %q (use POSTGRES, ORACLE ou MSSQL)", driver)
+		err = fmt.Errorf("OpenRemote: driver desconhecido %q (use POSTGRES, ORACLE, MSSQL ou MYSQL)", driver)
 	}
 	if err != nil {
 		releaseRemoteSlot()

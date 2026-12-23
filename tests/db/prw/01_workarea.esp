@@ -1,0 +1,9 @@
+reccount=3
+000001:Item 1:1.5;000002:Item 2:3;000003:Item 3:4.5;
+seek=.T.|Item 2|2
+seek2=.F.|.T.
+lido=Editado|99.25
+filtro=000002,000003,
+deleted=.T.
+sql=2|1
+nome=Editado
