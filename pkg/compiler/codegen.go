@@ -80,6 +80,8 @@ type projectState struct {
 	classFiles  map[string]string // chave de classe em maiúsculas -> arquivo de origem
 	methodFiles map[string]string // "CLASSE::METODO" em maiúsculas -> arquivo
 	current     *projectProgram   // programa cujas funções estão sendo compiladas
+	funcCurtos  aliasNS           // nome curto das funções de namespace
+	classCurtos aliasNS           // nome curto das classes de namespace
 }
 
 // progFileName: nome do arquivo-fonte do programa, com fallback para a
@@ -318,15 +320,11 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		fullName := fn.Name
 		if prog.Namespace != "" {
 			fullName = prog.Namespace + "." + fn.Name
+		} else {
+			ps.funcCurtos.cedeAoGlobal(c.bc.Functions, fn.Name)
 		}
-		keys := []string{fullName}
-		if fn.Name != fullName {
-			keys = append(keys, fn.Name)
-		}
-		for _, k := range keys {
-			if prev, dup := ps.funcFiles[strings.ToUpper(k)]; dup {
-				return nil, fmt.Errorf("função %s duplicada: declarada em %s e %s", fn.Name, prev, file)
-			}
+		if prev, dup := ps.funcFiles[strings.ToUpper(fullName)]; dup {
+			return nil, fmt.Errorf("função %s duplicada: declarada em %s e %s", fn.Name, prev, file)
 		}
 		info := &FunctionInfo{
 			Name:       fullName,
@@ -341,9 +339,10 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		for _, ann := range fn.Annotations {
 			info.Annotations = append(info.Annotations, AnnotationInfo{Name: ann.Name, Value: ann.Value})
 		}
-		for _, k := range keys {
-			c.bc.Functions[k] = info
-			ps.funcFiles[strings.ToUpper(k)] = file
+		c.bc.Functions[fullName] = info
+		ps.funcFiles[strings.ToUpper(fullName)] = file
+		if fullName != fn.Name {
+			ps.funcCurtos.registra(c.bc.Functions, ps.funcFiles, fn.Name, info)
 		}
 	}
 
@@ -352,15 +351,11 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		fullName := cls.Name
 		if prog.Namespace != "" {
 			fullName = prog.Namespace + "." + cls.Name
+		} else {
+			ps.classCurtos.cedeAoGlobal(c.bc.Classes, cls.Name)
 		}
-		keys := []string{fullName}
-		if cls.Name != fullName {
-			keys = append(keys, cls.Name)
-		}
-		for _, k := range keys {
-			if prev, dup := ps.classFiles[strings.ToUpper(k)]; dup {
-				return nil, fmt.Errorf("classe %s duplicada: declarada em %s e %s", cls.Name, prev, file)
-			}
+		if prev, dup := ps.classFiles[strings.ToUpper(fullName)]; dup {
+			return nil, fmt.Errorf("classe %s duplicada: declarada em %s e %s", cls.Name, prev, file)
 		}
 		info := &ClassInfo{
 			Name:       fullName,
@@ -374,9 +369,10 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 		for _, ann := range cls.Annotations {
 			info.Annotations = append(info.Annotations, AnnotationInfo{Name: ann.Name, Value: ann.Value})
 		}
-		for _, k := range keys {
-			c.bc.Classes[k] = info
-			ps.classFiles[strings.ToUpper(k)] = file
+		c.bc.Classes[fullName] = info
+		ps.classFiles[strings.ToUpper(fullName)] = file
+		if fullName != cls.Name {
+			ps.classCurtos.registra(c.bc.Classes, ps.classFiles, cls.Name, info)
 		}
 		c.collectMethodDeclAnns(cls, prog.Namespace)
 	}
@@ -385,7 +381,7 @@ func (c *Compiler) registerProjectProgram(prog *ast.Program, ps *projectState) (
 	// duplicata entre arquivos sobrescreveria silenciosamente em
 	// compileMethod — detecta aqui, antes de emitir código.
 	for _, m := range prog.Methods {
-		key := strings.ToUpper(m.ClassName + "::" + m.Name)
+		key := strings.ToUpper(nsQualifica(prog.Namespace, m.ClassName) + "::" + m.Name)
 		if prev, dup := ps.methodFiles[key]; dup {
 			return nil, fmt.Errorf("método %s::%s duplicado: declarado em %s e %s",
 				m.ClassName, m.Name, prev, file)
@@ -507,6 +503,9 @@ func (c *Compiler) compileProjectProgram(pp *projectProgram) error {
 func (c *Compiler) functionKey(fn *ast.FunctionDecl) string {
 	if c.proj != nil && c.proj.current != nil && fn.IsStatic {
 		return staticFuncKey(c.proj.current.fileTag, strings.ToUpper(fn.Name))
+	}
+	if c.namespace != "" {
+		return c.namespace + "." + fn.Name
 	}
 	return fn.Name
 }
@@ -689,7 +688,9 @@ func (c *Compiler) compileMethod(m *ast.MethodImpl) error {
 	// canônica — o OP_NEW_INSTANCE carrega o nome que a VM encontra em
 	// bc.Classes e o _Super: (ctx.className) aponta para a classe real.
 	className := m.ClassName
-	if key, ok := c.classKey(m.ClassName); ok {
+	if key, ok := c.classKey(nsQualifica(c.namespace, m.ClassName)); ok {
+		className = key
+	} else if key, ok := c.classKey(m.ClassName); ok {
 		className = key
 	}
 	funcName := className + "::" + m.Name
@@ -1836,13 +1837,18 @@ func (c *Compiler) compileCallExpr(e *ast.CallExpr) error {
 	// arquivo — mesmo motivo pelo qual hasFunction faz PoUI ceder a uma
 	// função do programa.
 	if c.proj != nil && c.proj.current != nil {
-		if key, ok := c.proj.current.statics[strings.ToUpper(e.Name)]; ok {
+		if key, ok := c.proj.current.statics[strings.ToUpper(c.semProprioNS(e.Name))]; ok {
 			if err := c.compileArgs(e.Args); err != nil {
 				return err
 			}
 			c.emit(OP_CALL_FUNC, 0, len(e.Args), key, e.Loc.Line)
 			return nil
 		}
+	}
+	// Nome curto com namespace próprio ou using namespace (TLPP): a função
+	// ou classe do namespace vence; ambígua, segue como chamada não achada.
+	if handled, err := c.compileCallNS(e); handled || err != nil {
+		return err
 	}
 	// Check if this is a class constructor call (e.g., Calculator():New()).
 	// classKey resolve a caixa divergente (`REPO():New()` acha `Class Repo`).
