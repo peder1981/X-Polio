@@ -134,7 +134,7 @@ func (v *VM) callWSRestServerMethod(obj *advplrt.ObjectValue, method string, arg
 		v.push(advplrt.Nil)
 
 	default:
-		return fmt.Errorf("WSRestServer: método desconhecido %q", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

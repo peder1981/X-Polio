@@ -603,7 +603,7 @@ func (h *wfHtml) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 	case "RENDER":
 		return advplrt.NewString(h.render(v)), nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWFHtml: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 var wfFieldRe = regexp.MustCompile(`%([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)?)%`)
@@ -759,7 +759,7 @@ func (p *wfProc) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 		}
 		return advplrt.NewString(id), nil
 	}
-	return advplrt.Nil, fmt.Errorf("TWFProcess: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 // l6SendConfigured envia pelo servidor configurado nos parâmetros MV_RELSERV,

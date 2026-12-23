@@ -6,8 +6,8 @@
 User Function ApiMgrList(oParam)
 	Local oQ := oRest:getQueryRequest()
 	Local aQS := {}
-	aQS := {{"filter", oQ:FILTER}, {"page", oQ:PAGE}, {"pageSize", oQ:PAGESIZE},;
-		{"order", oQ:ORDER}, {"fields", oQ:FIELDS}}
+	aQS := {{"filter", oQ["filter"]}, {"page", oQ["page"]}, {"pageSize", oQ["pageSize"]},;
+		{"order", oQ["order"]}, {"fields", oQ["fields"]}}
 	Local oApi := FwApiManager():New("est", "v1")
 	oApi:SetApiAlias("NNR")
 	oApi:SetApiMap({{"codigo", "NNR_CODIGO"}, {"descri", "NNR_DESCRI"},;

@@ -768,7 +768,7 @@ func (*l6bTimer) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string
 		dif := dias*86400 + l6bSeconds(now) - ini.Val
 		return advplrt.NewNumber(math.Round(dif*1000) / 1000), nil
 	}
-	return advplrt.Nil, fmt.Errorf("FWMarkTimer: método desconhecido %q", method)
+	return advplrt.Nil, errSemMetodo(obj, method)
 }
 
 // l6bEvento é um registro do Event Viewer.

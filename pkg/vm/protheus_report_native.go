@@ -177,6 +177,7 @@ type trReport struct {
 	out                     repOut
 	cancel, landscape       bool
 	format                  string
+	l8d                     trReportL8d // leva 8d: SetTotalInLine, SetColSpace...
 }
 
 type trSection struct {
@@ -192,6 +193,7 @@ type trSection struct {
 	headerOn, printed bool
 	totalText         string
 	posicoes          []*advplrt.ObjectValue // TRPosition da seção, na ordem de criação
+	l8d               trSectionL8d           // leva 8d: SetPageBreak, SetHeaderPage...
 }
 
 type trCell struct {
@@ -202,7 +204,8 @@ type trCell struct {
 	size                       int
 	block, value, fieldBlock   advplrt.Value
 	hasValue, hidden, headerOn bool
-	numeric                    bool // último valor numérico: alinha à direita
+	numeric                    bool      // último valor numérico: alinha à direita
+	l8d                        trCellL8d // leva 8d: SetHeaderAlign, SetCanPrint...
 }
 
 func (c *trCell) right() bool { return c.align == "RIGHT" || (c.align == "" && c.numeric) }
@@ -216,6 +219,7 @@ type trFunc struct {
 	formula             advplrt.Value
 	endSection, endRep  bool
 	secAcc, brkAcc, rep trAcc
+	l8d                 trFuncL8d // leva 8d: PageValue, GetLastValue...
 }
 
 type trBreak struct {
@@ -226,6 +230,7 @@ type trBreak struct {
 	title   string
 	last    string
 	started bool
+	l8d     trBreakL8d // leva 8d: OnBreak, SetPageBreak...
 }
 
 func newTRObj(class string, state any) *advplrt.ObjectValue {
@@ -313,14 +318,19 @@ func (v *VM) callTRMethod(obj *advplrt.ObjectValue, method string, args []advplr
 				}
 			}
 			st.title = advplrt.ToString(getArg(args, 2))
+			l8dTRBreakNew(st, args)
 			st.sec.breaks = append(st.sec.breaks, st)
 			ret = obj
 		} else if method == "SETTITLE" {
 			st.title = advplrt.ToString(getArg(args, 0))
+		} else {
+			ret, err = v.l8dTRBreak(st, method, args)
 		}
 	default:
 		if method == "NEW" {
 			ret = obj
+		} else {
+			ret, err = l8dTRSemEstado(obj, method, args)
 		}
 	}
 	if err != nil {
@@ -399,9 +409,11 @@ func (v *VM) trReportMethod(r *trReport, method string, args []advplrt.Value) (a
 			return advplrt.NewNumber(2), nil
 		}
 		return advplrt.NewNumber(1), nil
+	default:
+		// SetTotalInLine, GetFunction...; aparência sem efeito ou erro de
+		// método inexistente — ver protheus_leva8d_report.go.
+		return v.l8dTReport(r, method, args)
 	}
-	// SetMeter, IncMeter, SetTotalInLine, ShowHeader, HideParamPage e as
-	// demais opções de aparência: sem efeito na saída de colunas fixas.
 	return advplrt.Nil, nil
 }
 
@@ -538,12 +550,13 @@ func (s *trSection) header() {
 			if c.headerOn && l < len(parts[i]) {
 				t = strings.TrimSpace(parts[i][l])
 			}
-			row = append(row, fit(t, c.width(), c.right()))
+			row = append(row, c.fitHeader(t))
 			cellVals = append(cellVals, advplrt.NewString(t))
 		}
-		s.rep.out.add(repLine{text: strings.Join(row, " "), cells: cellVals})
+		s.rep.out.add(repLine{text: strings.Join(row, s.sep()), cells: cellVals})
 	}
 	s.rep.out.add(repLine{rule: true})
+	s.l8d.headerPg = len(s.rep.out.pages)
 }
 
 func (v *VM) cellValue(c *trCell) (advplrt.Value, error) {
@@ -578,6 +591,9 @@ func (v *VM) trPrintLine(s *trSection) error {
 	if err := v.l6ImprApplyPositions(s); err != nil {
 		return err
 	}
+	if ok, err := v.l8dLinhaImprime(s); err != nil || !ok {
+		return err
+	}
 	vals := make([]advplrt.Value, len(s.cells))
 	for i, c := range s.cells {
 		x, err := v.cellValue(c)
@@ -587,25 +603,20 @@ func (v *VM) trPrintLine(s *trSection) error {
 		vals[i] = x
 		_, c.numeric = x.(*advplrt.NumberValue)
 	}
-	if !s.printed {
-		s.printed = true
-		if s.headerOn {
-			s.header()
-		}
-	}
 	if err := v.trCheckBreaks(s, vals); err != nil {
 		return err
 	}
-	var row []string
-	var cellVals []advplrt.Value
-	for i, c := range s.cells {
-		if c.hidden {
-			continue
+	if !s.printed {
+		s.printed = true
+		if s.headerOn && !s.l8d.lineStyle {
+			s.header()
 		}
-		row = append(row, fit(v.formatValue(vals[i], c.pic), c.width(), c.right()))
-		cellVals = append(cellVals, vals[i])
+	} else if s.l8d.headerPage && s.headerOn && !s.l8d.lineStyle && s.l8d.headerPg != len(s.rep.out.pages) {
+		s.header() // SetHeaderPage: cabeçalho da seção em cada página
 	}
-	s.rep.out.add(repLine{text: strings.Join(row, " "), cells: cellVals})
+	if err := v.l8dImprimeCelulas(s, vals); err != nil {
+		return err
+	}
 	for _, f := range s.funcs {
 		x := 0.0
 		for i, c := range s.cells {
@@ -616,6 +627,7 @@ func (v *VM) trPrintLine(s *trSection) error {
 		f.secAcc.add(x)
 		f.brkAcc.add(x)
 		f.rep.add(x)
+		f.l8d.pageAdd(x, len(s.rep.out.pages))
 	}
 	return nil
 }
@@ -642,9 +654,16 @@ func (v *VM) trCheckBreaks(s *trSection, vals []advplrt.Value) error {
 			return err
 		}
 		if b.started && k != b.last {
+			if err := v.l8dOnBreak(b, k); err != nil {
+				return err
+			}
 			v.trBreakTotal(s, b)
+			if err := v.l8dDepoisDaQuebra(s, b); err != nil {
+				return err
+			}
 		}
 		b.last, b.started = k, true
+		b.l8d.lastVal = v.l8dValorQuebra(b, s, vals)
 	}
 	return nil
 }
@@ -657,19 +676,29 @@ func (v *VM) trBreakTotal(s *trSection, b *trBreak) {
 		}
 	}
 	if len(fs) > 0 {
-		t := strings.TrimSpace(b.title)
+		t := strings.TrimSpace(b.l8d.totalText)
+		if t == "" {
+			t = strings.TrimSpace(b.title)
+		}
 		if t == "" {
 			t = "Total " + b.last
 		}
 		s.rep.out.add(repLine{text: t})
+		s.l8d.brk = b
 		v.trTotalLine(s, fs, func(f *trFunc) *trAcc { return &f.brkAcc })
+		s.l8d.brk = nil
 	}
 	for _, f := range fs {
+		f.l8d.last, f.l8d.hasLast = f.brkAcc.result(f.fn), true
 		f.brkAcc = trAcc{}
 	}
 }
 
 func (v *VM) trTotalLine(s *trSection, fs []*trFunc, acc func(*trFunc) *trAcc) {
+	if !s.totalInLine() {
+		v.l8dTotalEmColuna(s, fs, acc)
+		return
+	}
 	var row []string
 	var cellVals []advplrt.Value
 	for _, c := range s.visible() {
@@ -693,7 +722,7 @@ func (v *VM) trTotalLine(s *trSection, fs []*trFunc, acc func(*trFunc) *trAcc) {
 		row = append(row, fit(txt, c.width(), true))
 		cellVals = append(cellVals, val)
 	}
-	s.rep.out.add(repLine{text: strings.Join(row, " "), cells: cellVals})
+	s.rep.out.add(repLine{text: strings.Join(row, s.sep()), cells: cellVals})
 }
 
 // trFinish fecha a seção: totais das quebras abertas e da seção.
@@ -722,16 +751,25 @@ func (v *VM) trFinish(s *trSection) error {
 		v.trTotalLine(s, fs, func(f *trFunc) *trAcc { return &f.secAcc })
 	}
 	for _, f := range s.funcs {
+		if f.secAcc.n > 0 {
+			f.l8d.last, f.l8d.hasLast = f.secAcc.result(f.fn), true
+		}
 		f.secAcc = trAcc{}
 	}
 	s.printed = false
 	s.rep.out.add(repLine{})
+	if s.l8d.pageBreak {
+		s.rep.out.newPage() // SetPageBreak: salta página ao fim da seção
+	}
 	return nil
 }
 
 // trPrintSection: Print() da seção — percorre a área da seção (query do
 // BEGIN REPORT QUERY ou primeira tabela) do início ao fim.
 func (v *VM) trPrintSection(s *trSection) error {
+	if s.l8d.parentQuery && s.parent != nil {
+		return v.l8dPrintFilha(s)
+	}
 	alias := s.alias
 	if alias == "" && len(s.tables) > 0 {
 		alias = s.tables[0]
@@ -748,6 +786,13 @@ func (v *VM) trPrintSection(s *trSection) error {
 	for v.dbEngine != nil && !v.dbEngine.EOF() && !s.rep.cancel {
 		if err := v.trPrintLine(s); err != nil {
 			return err
+		}
+		consumiu, err := v.l8dFilhas(s, alias) // SetParentQuery/SetParentFilter
+		if err != nil {
+			return err
+		}
+		if consumiu {
+			continue
 		}
 		if _, err := v.callNat("DBSELECTAREA", advplrt.NewString(alias)); err != nil {
 			return err
@@ -829,6 +874,8 @@ func (v *VM) trSectionMethod(s *trSection, method string, args []advplrt.Value) 
 		return advplrt.NewNumber(1), nil
 	case "OREPORT":
 		return s.rep.obj, nil
+	default:
+		return v.l8dTRSection(s, method, args)
 	}
 	return advplrt.Nil, nil
 }
@@ -884,6 +931,8 @@ func (v *VM) trCellMethod(c *trCell, method string, args []advplrt.Value) (advpl
 		c.headerOn = false
 	case "SHOWHEADER":
 		c.headerOn = true
+	default:
+		return v.l8dTRCell(c, method, args)
 	}
 	return advplrt.Nil, nil
 }
@@ -917,6 +966,8 @@ func (v *VM) trFuncMethod(f *trFunc, method string, args []advplrt.Value) (advpl
 		f.endSection = optBool(args, 0, true)
 	case "SETENDREPORT":
 		f.endRep = optBool(args, 0, true)
+	default:
+		return v.l8dTRFunc(f, method, args)
 	}
 	return advplrt.Nil, nil
 }

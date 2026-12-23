@@ -514,6 +514,6 @@ func (v *VM) callTGrpcMethod(obj *advplrt.ObjectValue, method string, args []adv
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tGrpc", method)
+		return errSemMetodo(obj, method)
 	}
 }

@@ -145,6 +145,6 @@ func (v *VM) callTJsonParserMethod(obj *advplrt.ObjectValue, method string, args
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on TJsonParser", method)
+		return errSemMetodo(obj, method)
 	}
 }

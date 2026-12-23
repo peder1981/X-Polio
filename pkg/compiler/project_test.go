@@ -104,6 +104,7 @@ User Function FB()
 func TestProjetoHerancaEntreArquivos(t *testing.T) {
 	base := parseProjeto(t, "base.tlpp", `
 Class Base
+	Data cBase
 	Method New()
 EndClass
 Method New() Class Base
@@ -112,6 +113,7 @@ Method New() Class Base
 `)
 	repo := parseProjeto(t, "repo.tlpp", `
 Class Repo From Base
+	Data cRepo
 	Method New()
 EndClass
 Method New() Class Repo
@@ -396,6 +398,7 @@ User Function Faz()
 `)
 	decl := parseProjeto(t, "decl.tlpp", `
 Class Repo
+	Data cX
 	Method New()
 EndClass
 `)

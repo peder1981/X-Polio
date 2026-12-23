@@ -487,5 +487,5 @@ func (v *VM) callMsExcelMethod(obj *advplrt.ObjectValue, method string, args []a
 		v.push(advplrt.Nil)
 		return nil
 	}
-	return fmt.Errorf("MsExcel: método %s não suportado", method)
+	return errSemMetodo(obj, method)
 }

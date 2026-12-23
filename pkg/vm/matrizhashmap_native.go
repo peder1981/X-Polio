@@ -441,6 +441,6 @@ func (v *VM) callTHashMapMethod(obj *advplrt.ObjectValue, method string, args []
 		return nil
 
 	default:
-		return fmt.Errorf("unknown method %s on tHashMap", method)
+		return errSemMetodo(obj, method)
 	}
 }

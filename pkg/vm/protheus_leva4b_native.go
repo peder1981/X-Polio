@@ -37,7 +37,7 @@ func (v *VM) callSM0UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		return nil
 	case "GETSM0DATA":
 	default:
-		return l4Err("unknown method %s on FWSM0Util", method)
+		return errSemMetodo(obj, method)
 	}
 	// GetSM0Data([cEmp], [cFil], aCampos) -> {{campo, valor}, ...}
 	fis := v.sm0Phys()

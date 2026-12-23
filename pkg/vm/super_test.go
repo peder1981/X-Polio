@@ -58,6 +58,7 @@ func erroDeCompilacao(src string) error {
 
 const srcSuperDoisNiveis = `
 Class Base
+	Data cX
 	Method New()
 EndClass
 Method New() Class Base
@@ -65,6 +66,7 @@ Method New() Class Base
 	Return Self
 
 Class Filho From Base
+	Data cY
 	Method New()
 EndClass
 Method New() Class Filho
@@ -89,6 +91,8 @@ func TestSuperChamaMetodoDoPai(t *testing.T) {
 func TestSuperComArgs(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseA
+	Data cA
+	Data nB
 	Method New(cA, nB)
 EndClass
 Method New(cA, nB) Class BaseA
@@ -97,6 +101,7 @@ Method New(cA, nB) Class BaseA
 	Return Self
 
 Class FilhoA From BaseA
+	Data cY
 	Method New(cA, nB)
 EndClass
 Method New(cA, nB) Class FilhoA
@@ -199,6 +204,8 @@ Return
 func TestSuperComArgsNomeados(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseN
+	Data cA
+	Data nB
 	Method Conf(cA, nB)
 EndClass
 Method Conf(cA, nB) Class BaseN
@@ -419,6 +426,7 @@ Return
 func TestMetodoNamedArgParametroPosterior(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseP
+	Data r
 	Method Conf(a, b, c)
 EndClass
 Method Conf(a, b, c) Class BaseP
@@ -440,6 +448,7 @@ Return
 func TestSuperNamedArgParametroPosterior(t *testing.T) {
 	out := saidaDe(t, `
 Class BaseP2
+	Data r
 	Method Conf(a, b, c)
 EndClass
 Method Conf(a, b, c) Class BaseP2

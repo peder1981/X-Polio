@@ -225,6 +225,7 @@ func (v *VM) mvcQueryLines(s *mvcSub, pl *mvcLine) ([]*mvcLine, error) {
 	for _, c := range cols {
 		q += " AND " + c + " = ?"
 	}
+	q += s.l8dFiltroCarga() // SetLoadFilter
 	if ob := mvcOrderBy(s.St, s.Order); ob != "" {
 		q += " ORDER BY " + ob
 	} else {

@@ -248,7 +248,7 @@ func (v *VM) callTmpTableMethod(obj *advplrt.ObjectValue, method string, args []
 	case "GETREALNAME", "GETTABLENAMEFORQUERY", "GETTABLENAMEFORTCFUNCTIONS":
 		ret = advplrt.NewString(t.real)
 	default:
-		return fmt.Errorf("FWTemporaryTable: método %s não suportado", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(ret)
 	return nil

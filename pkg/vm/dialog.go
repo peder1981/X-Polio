@@ -202,7 +202,7 @@ func (v *VM) callMsDialogMethod(obj *advplrt.ObjectValue, method string, _ []adv
 	case "END", "CLOSE", "DEACTIVATE", "NEW":
 		v.push(advplrt.Nil)
 	default:
-		return fmt.Errorf("unknown method %s on MsDialog", method)
+		return errSemMetodo(obj, method)
 	}
 	return nil
 }

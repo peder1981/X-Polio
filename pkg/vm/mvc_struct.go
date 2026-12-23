@@ -630,7 +630,7 @@ func (v *VM) callMvcStructMethod(st *mvcStruct, obj *advplrt.ObjectValue, method
 		// R_E_C_N_O_ e a relação do modelo
 		return v.push(advplrt.Nil)
 	}
-	return fmt.Errorf("unknown method %s on object %s", method, st.className())
+	return errSemMetodoEm(st.className(), method)
 }
 
 // rowGet lê a coluna da linha sem depender da caixa da chave devolvida pelo engine.

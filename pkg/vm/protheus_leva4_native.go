@@ -637,7 +637,7 @@ func (v *VM) callFileReaderMethod(obj *advplrt.ObjectValue, method string, args 
 		e.SetProp("MESSAGE", advplrt.NewString(fr.err))
 		r = e
 	default:
-		return l4Err("unknown method %s on FWFileReader", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(r)
 	return nil
@@ -686,7 +686,7 @@ func (v *VM) callSX3UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		}
 		r = advplrt.NewArray(out)
 	default:
-		return l4Err("unknown method %s on FWSX3Util", method)
+		return errSemMetodo(obj, method)
 	}
 	v.push(r)
 	return nil
