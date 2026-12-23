@@ -122,7 +122,7 @@
 | `run` | Compila e executa um fonte X-Polio | `advplc run programa.prw` |
 | `compile` | Compila para bytecode (.abf JSON) | `advplc compile programa.prw -o out.abf` |
 | `exec` | Executa bytecode já compilado | `advplc exec out.abf` |
-| `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus | `advplc check a.prw b.prw c.prw` |
+| `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus; avisa de potência sem parênteses que muda o valor (`8/2^2`) | `advplc check a.prw b.prw c.prw` |
 | `deploy` | Roda o `check` e entrega os fontes a um compilador externo descrito num perfil | `advplc deploy a.prw b.prw --perfil xpolio-deploy.ini` |
 | `serve` | Modo web — UI no browser via X-Polio/Angular; com um diretório, compila todos os fontes (`.prw`, `.prx`, `.tlpp`, `.aph`) como um projeto | `advplc serve programa.prw --port 9000` / `advplc serve ./fontes` |
 | `rpc` | Servidor RPC para `RpcConnect`/`CallProc` de outro X-Polio (seção 4.17) | `advplc rpc programa.prw --allow U_SOMA --port 1234` |
@@ -1953,7 +1953,7 @@ A lista completa e atual do que falta ou difere do Protheus está em
 
 2. **D_E_L_E_T_ = ' ':** Todas as queries de leitura filtram soft-delete implicitamente (via `DBCLOSEAREA` e browse engine).
 
-3. **Filial:** `xFilial`/`FWxFilial` devolvem a filial pelo tamanho do SM0 e o modo do SX2 (leva 6). Em base SQLite gravada com versão anterior, regrave o campo de filial (ver `CHANGELOG.md`, leva 6, mudanças de comportamento).
+3. **Filial:** `xFilial`/`FWxFilial` devolvem a filial pelo tamanho do SM0 e o modo do SX2 (leva 6). Sem SX2, `FWxFilial` segue a regra do X-Polio: a filial em 6 posições pelo `X2_FILIAL_COMPART`, ou 6 brancos sem filial ativa (6.6.1). Em base SQLite gravada com versão anterior, regrave o campo de filial (ver `CHANGELOG.md`, leva 6, mudanças de comportamento).
 
 4. **Thread safety:** VMs de diferentes jobs são totalmente isoladas (nenhum estado compartilhado). O mesmo banco SQLite é aberto por múltiplas conexões (WAL mode).
 

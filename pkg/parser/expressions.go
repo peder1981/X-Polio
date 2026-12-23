@@ -3506,10 +3506,21 @@ func (p *Parser) parseMultiplication() (ast.Expression, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Onde a ordem do Protheus muda o valor em relação à conta da matemática
+	// (e ao X-Polio até a 6.5.0): `*`, `/`, `%` ou outro `^` antes do `^`, ou
+	// menos no início da cadeia. `2 ^ 3 * 2` dá o mesmo nos dois e não avisa.
+	ambiguo := negTok != nil
 	for {
 		tt := p.peek().Type
 		if tt == lexer.TOKEN_CARET {
 			tok := p.advance()
+			if ambiguo {
+				p.avisos = append(p.avisos, Aviso{Line: tok.Line, Col: tok.Col,
+					Message: "potência sem parênteses junto de *, /, %, outra potência ou menos inicial: " +
+						"aqui, como no Protheus, ela tem o nível de * e / e vai da esquerda para a direita " +
+						"(2*3^2 = 36, 8/2^2 = 16, -2^2 = -4); use parênteses para fixar a ordem"})
+			}
+			ambiguo = true
 			right, err := p.parseUnary()
 			if err != nil {
 				return nil, err
@@ -3519,6 +3530,7 @@ func (p *Parser) parseMultiplication() (ast.Expression, error) {
 		}
 		if (tt == lexer.TOKEN_STAR || tt == lexer.TOKEN_SLASH || tt == lexer.TOKEN_PERCENT) && p.peekAt(1).Type != lexer.TOKEN_ASSIGN {
 			tok := p.advance()
+			ambiguo = true
 			right, err := p.parseUnary()
 			if err != nil {
 				return nil, err

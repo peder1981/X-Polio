@@ -658,8 +658,9 @@ Medido no Protheus (build 7.00.210324P):
   de zero ou negativo). Para texto sem alinhamento, use `cValToChar(n)` ou
   `AllTrim(Str(n))`. `cValToChar` mostra até 8 casas decimais.
 - **`^` e `**`** têm a precedência de `*`, `/` e `%`, da esquerda para a
-  direita: `2*3^2` = 36, `2^3^2` = 64, `-2^2` = -4. Use parênteses para a
-  ordem matemática.
+  direita: `2*3^2` = 36, `8/2^2` = 16, `2^3^2` = 64, `-2^2` = -4. Use
+  parênteses para a ordem matemática (`8/(2^2)`). O `advplc check` avisa onde
+  a falta deles muda o valor (desde a 6.6.1).
 - **`DbSeek`** sem achar a chave deixa a área em EOF.
 - **`SubStr`** com início negativo conta do fim; **`Val`** entende `1e3` e
   `0x10`.

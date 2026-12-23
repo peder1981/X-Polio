@@ -99,7 +99,17 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 
 	i := 0
 	inComment := false
+	// Linhas que uma diretiva consome sem gerar saída voltam como linhas em
+	// branco, para o resto do fonte manter a numeração dos erros e avisos.
+	ini, tam := 0, 0
+	completa := func() {
+		if gerou := strings.Count(output.String()[tam:], "\n"); gerou < i-ini {
+			output.WriteString(strings.Repeat("\n", i-ini-gerou))
+		}
+	}
 	for i < len(lines) {
+		completa()
+		ini, tam = i, output.Len()
 		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 		// `upper` só é usada para casar prefixos de diretiva (`#INCLUDE`,
@@ -148,7 +158,7 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 					if err != nil {
 						return "", err
 					}
-					output.WriteString(processed)
+					output.WriteString(semLinhasVazias(processed))
 					output.WriteString("\n")
 				}
 			}
@@ -272,13 +282,18 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 			// (extremely common) had its raw pattern-template text,
 			// escaped braces and all, fed straight to the lexer.
 			branch := thenLines
+			antes := 1 // a linha do #ifdef
 			if !condMatch {
 				branch = elseLines
+				antes += len(thenLines) + 1 // o ramo do #if e o #else
 			}
-			processed, err := p.processFile(strings.Join(branch, "\n"), fileName, depth+1)
-			if err == nil {
-				output.WriteString(processed)
-				output.WriteString("\n")
+			if len(branch) > 0 {
+				processed, err := p.processFile(strings.Join(branch, "\n"), fileName, depth+1)
+				if err == nil {
+					output.WriteString(strings.Repeat("\n", antes))
+					output.WriteString(strings.TrimSuffix(processed, "\n"))
+					output.WriteString("\n")
+				}
 			}
 			continue
 		}
@@ -398,7 +413,21 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 		i += 1 + extra
 	}
 
+	completa()
 	return output.String(), nil
+}
+
+// semLinhasVazias tira as linhas em branco de um include: as diretivas dele
+// viram linhas em branco, e o include inteiro ocupa só a linha do #include.
+func semLinhasVazias(s string) string {
+	var b strings.Builder
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) != "" {
+			b.WriteString(l)
+			b.WriteString("\n")
+		}
+	}
+	return strings.TrimSuffix(b.String(), "\n")
 }
 
 // scanBlockComment percorre uma linha atualizando o estado "dentro de
