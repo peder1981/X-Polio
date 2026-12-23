@@ -57,7 +57,7 @@ func (c *l6Ctl) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string,
 	case "ISENABLED", "LACTIVE":
 		return advplrt.True, nil
 	}
-	return advplrt.Nil, nil // Refresh, Hide, Show, SetFocus, Set...: sem efeito na tela web
+	return semEfeitoVal(obj, method, l6CtlSemEfeito[strings.ToUpper(c.classe)]) // Refresh, Hide, Show, SetFocus, Set...: sem efeito na tela web
 }
 
 func (v *VM) registerLeva6TelaCtl(n map[string]nativeFn) {

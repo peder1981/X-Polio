@@ -108,3 +108,54 @@ func semEfeitoVal(obj *advplrt.ObjectValue, method string, lista map[string]bool
 	}
 	return advplrt.Nil, errSemMetodo(obj, method)
 }
+
+// l8dJsonObject: métodos do JsonObject que faltavam; o resto dá o erro
+// medido (Cannot find method JSONOBJECT:X).
+func (v *VM) l8dJsonObject(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
+	switch method {
+	case "GETJSONVALUE":
+		// GetJsonValue(cChave, @xValor, @cTipo) -> lAchou (chave com caixa
+		// exata, como nos colchetes).
+		val, ok := obj.Props[getArgString(args, 0, "")]
+		if !ok {
+			v.push(advplrt.False)
+			return nil
+		}
+		tipo := "U"
+		if !advplrt.IsNil(val) {
+			if r, err := v.callNat("VALTYPE", val); err == nil {
+				tipo = advplrt.ToString(r)
+			}
+		}
+		v.gravaRefArg(1, val)
+		v.gravaRefArg(2, advplrt.NewString(tipo))
+		v.push(advplrt.True)
+		return nil
+	case "GETJSONOBJECT":
+		// GetJsonObject(cChave) -> o valor da chave (Nil quando não existe).
+		if val, ok := obj.Props[getArgString(args, 0, "")]; ok {
+			v.push(val)
+		} else {
+			v.push(advplrt.Nil)
+		}
+		return nil
+	}
+	return errSemMetodo(obj, method)
+}
+
+// l8dClassName: ClassName() dos objetos nativos (TSrvObject:ClassName na
+// documentação: oObject:ClassName() -> "TButton") quando o despachante da
+// classe não o trata.
+// ponytail: só objeto nativo; a grafia é a do nome canônico da classe, como
+// no exemplo da documentação (não medido nas demais classes).
+func (v *VM) l8dClassName(obj *advplrt.ObjectValue, method string, err error) error {
+	ev, ok := err.(*advplrt.ErrorValue)
+	if !ok || ev.GenCode != genCodeSemMetodo || !strings.EqualFold(method, "CLASSNAME") {
+		return err
+	}
+	if _, user := v.bcClassInfo(obj.ClassName); user {
+		return err
+	}
+	v.push(advplrt.NewString(obj.ClassName))
+	return nil
+}

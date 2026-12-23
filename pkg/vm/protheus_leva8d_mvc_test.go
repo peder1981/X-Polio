@@ -71,3 +71,53 @@ Return
 		t.Fatalf("saída:\n%s\nquero:\n%s", out, want)
 	}
 }
+
+// FWBulk grava em lote, preenche D_E_L_E_T_/R_E_C_N_O_ e informa o erro;
+// FWSX1Util:ExistPergunte consulta o SX1.
+func TestLeva8dBulkEPergunte(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+	Local oB, aR
+	TCSqlExec("CREATE TABLE ZB1 (ZB1_COD CHAR(3), ZB1_VAL NUMERIC(10,2), D_E_L_E_T_ CHAR(1), R_E_C_N_O_ INTEGER)")
+	TCSqlExec("CREATE TABLE SX1 (X1_GRUPO CHAR(10), X1_ORDEM CHAR(2), D_E_L_E_T_ CHAR(1))")
+	TCSqlExec("INSERT INTO SX1 VALUES ('PERGA', '01', ' ')")
+	ConOut(cValToChar(FWBulk():CanBulk()))
+	oB := FWBulk():New("ZB1", 2)
+	oB:SetFields({{"ZB1_COD", "C", 3, 0}, {"ZB1_VAL", "N", 10, 2}})
+	ConOut(cValToChar(oB:AddData({"001", 10})) + cValToChar(oB:AddData({"002", 20})) + cValToChar(oB:AddData({"003", 30})))
+	ConOut(cValToChar(oB:AddData({"004"})) + "|" + oB:GetError())
+	ConOut(cValToChar(oB:Close()))
+	oB:Destroy()
+	aR := TCSqlQuery("SELECT COUNT(*) AS N, MAX(R_E_C_N_O_) AS R, SUM(ZB1_VAL) AS S FROM ZB1 WHERE D_E_L_E_T_ = ' '")
+	ConOut(cValToChar(aR[1]:N) + "|" + cValToChar(aR[1]:R) + "|" + cValToChar(aR[1]:S))
+	oB := FWBulk():New("NAOTEM")
+	oB:SetFields({"X"})
+	oB:AddData({"1"})
+	ConOut(cValToChar(oB:Flush()) + cValToChar(!Empty(oB:GetError())))
+	ConOut(cValToChar(FWSX1Util():ExistPergunte("PERGA")) + cValToChar(FWSX1Util():ExistPergunte("NAOHA")))
+Return
+`)
+	want := ".T.\n.T..T..T.\n.F.|FWBulk: AddData com 1 valores para 2 campos\n.T.\n3|3|60\n.F..T.\n.T..F."
+	if out != want {
+		t.Fatalf("saída:\n%s\nquero:\n%s", out, want)
+	}
+}
+
+// FWSM0Util:setSM0PositionBycFilAnt posiciona o SM0 na filial corrente sem
+// trocar a área de trabalho.
+func TestLeva8dSM0PosFilAnt(t *testing.T) {
+	out := rodaComBanco(t, `
+User Function T()
+	Private cEmpAnt := "01", cFilAnt := "02"
+	TCSqlExec("CREATE TABLE SM0 (M0_CODIGO CHAR(2), M0_CODFIL CHAR(2), M0_NOME CHAR(10), D_E_L_E_T_ CHAR(1), R_E_C_N_O_ INTEGER)")
+	TCSqlExec("INSERT INTO SM0 VALUES ('01', '01', 'MATRIZ', ' ', 1)")
+	TCSqlExec("INSERT INTO SM0 VALUES ('01', '02', 'FILIAL', ' ', 2)")
+	TCSqlExec("CREATE TABLE ZZ9 (ZZ9_COD CHAR(2), D_E_L_E_T_ CHAR(1), R_E_C_N_O_ INTEGER)")
+	DbSelectArea("ZZ9")
+	ConOut(cValToChar(FWSM0Util():setSM0PositionBycFilAnt()) + Alias() + "|" + AllTrim(SM0->M0_NOME))
+Return
+`)
+	if out != ".T.ZZ9|FILIAL" {
+		t.Fatalf("saída %q", out)
+	}
+}

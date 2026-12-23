@@ -463,9 +463,7 @@ func (v *VM) callFWExcelMethod(obj *advplrt.ObjectValue, method string, args []a
 		ret = advplrt.True
 	default:
 		// Set*: estilo (fonte, cor, negrito) — o XML sai com o estilo padrão.
-		if !strings.HasPrefix(method, "SET") {
-			return fmt.Errorf("FWMsExcel: método %s não suportado", method)
-		}
+		return v.semEfeito(obj, method, fwExcelSemEfeito)
 	}
 	v.push(ret)
 	return nil

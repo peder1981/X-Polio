@@ -65,6 +65,9 @@ var (
 		"SetParam", "NoUserFilter", "SetRow", "SetFile", "End", "SetPageFooter",
 		"Char2Pix", "SetPaperSize", "SetMargin", "SetCopies", "SetViewPDF", "SetDynamic",
 		"SetXlsxRowSize", "SetEmail", "SetClassifFields", "SetColPos", "PageBreak",
+		// grafia da própria TOTVS, em uso em centenas de fontes
+		"DisableOrietation", "SetTotalText", "Preview", "Setup", "Init", "Finish",
+		"SetSize", "Hide", "SetResolution", "SetFont", "SetOrientation", "SetStartPage",
 	)
 	trSectionSemEfeito = metodos(
 		"SetLineBreak", "SetLeftMargin", "SetCharSeparator", "Printing", "SetPercentage",
@@ -73,13 +76,21 @@ var (
 		"SetCols", "SetFilter", "SetLinesBefore", "CloseQuery", "SetCellBorder",
 		"SetUseQuery", "SetLineConditional", "SetClrBack", "SetClrFore", "PageBreak",
 		"SetOrder", "SetIdxOrder", "SetTotalPrint", "SetRelation",
+		"SetLineHeight", "PrintHeader", "NoUserFilter",
 	)
 	trCellSemEfeito = metodos(
 		"SetCellBreak", "SetLineBreak", "SetAutoSize", "ColPos", "Execute", "SetBorder",
 		"SetClrBack", "SetClrFore", "SetBold", "SetColSpace", "SetEdit",
 	)
+	// ponytail: TRFunction aceita também os métodos de aparência do TRCell
+	// (inferido do uso: os mesmos Set* chamados nos dois); não medido.
 	trFuncSemEfeito = metodos(
-		"HideHeader", "ShowHeader", "SetTotalInLine", "SetTitle",
+		"HideHeader", "ShowHeader", "SetTotalInLine", "SetTitle", "SetAlign",
+		"SetCellBreak", "SetHeaderAlign", "SetNegative", "SetHeaderPage", "SetHeaderSection",
+		"SetHeaderBreak", "SetPageBreak", "SetLineStyle", "SetLinesBefore", "SetPercentage",
+		"SetAutoSize", "ResetCellPos", "SetCols", "SetColSpace", "SetLineHeight",
+		"SetTotalText", "SetCondition", "SetCellBorder", "SetCharSeparator",
+		"SetCellBreak", "SetLineBreak", "SetBorder", "SetClrBack", "SetClrFore", "SetBold", "SetEdit",
 	)
 	trBreakSemEfeito = metodos("HideHeader", "ShowHeader", "Execute")
 	trPageSemEfeito  = metodos("PageHeight", "PageWidth", "IsLandscape", "SetPageNumber")
@@ -92,6 +103,10 @@ func (v *VM) l8dTReport(r *trReport, method string, args []advplrt.Value) (advpl
 		// seções que não definiram o próprio.
 		r.l8d.totalInLine, r.l8d.tilSet = optBool(args, 0, true), true
 		return advplrt.Nil, nil
+	case "CANCELED": // sem tela de impressão não há cancelamento
+		return advplrt.False, nil
+	case "GETORDER":
+		return advplrt.NewNumber(1), nil
 	case "SETCOLSPACE":
 		r.l8d.colSpace, r.l8d.colSet = int(advplrt.ToFloat(getArg(args, 0))), true
 		return advplrt.Nil, nil
@@ -111,6 +126,8 @@ func (v *VM) l8dTReport(r *trReport, method string, args []advplrt.Value) (advpl
 
 func (v *VM) l8dTRSection(s *trSection, method string, args []advplrt.Value) (advplrt.Value, error) {
 	switch method {
+	case "CANCEL": // o cancelamento é do relatório (TReport:Cancel)
+		return advplrt.NewBool(s.rep != nil && s.rep.cancel), nil
 	case "SETTOTALINLINE":
 		s.l8d.totalInLine, s.l8d.tilSet = optBool(args, 0, true), true
 	case "SETPAGEBREAK":
@@ -225,6 +242,10 @@ func (v *VM) l8dTRFunc(f *trFunc, method string, args []advplrt.Value) (advplrt.
 		f.l8d.disabled = true
 	case "ENABLE":
 		f.l8d.disabled = false
+	case "SETPICTURE":
+		f.pic = advplrt.ToString(getArg(args, 0))
+	case "SETFORMULA":
+		f.formula = getArg(args, 0)
 	default:
 		return semEfeitoVal(f.obj, method, trFuncSemEfeito)
 	}

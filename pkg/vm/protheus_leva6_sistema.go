@@ -947,7 +947,7 @@ func (m *l6xState) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method stri
 		}
 		return advplrt.True, nil
 	}
-	return advplrt.Nil, errSemMetodo(obj, method)
+	return m.l8dXML(obj, method, args)
 }
 
 func (m *l6xState) filhosArr(n *l6xNode) advplrt.Value {

@@ -2624,15 +2624,21 @@ func (v *VM) callNativeMethod(obj *advplrt.ObjectValue, method string, args []ad
 			className = root
 		}
 	}
-	return v.callNativeMethodOn(obj, className, method, args)
+	return v.l8dClassName(obj, method, v.callNativeMethodOn(obj, className, method, args))
 }
 
 // callNativeMethodOn despacha o método nativo usando `className` (a raiz
 // nativa quando o objeto é de classe de usuário que herda de nativa).
 func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method string, args []advplrt.Value) error {
+	refs := make([]*advplrt.RefValue, len(args))
 	for i, a := range args {
+		refs[i], _ = a.(*advplrt.RefValue)
 		args[i] = advplrt.Deref(a)
 	}
+	// parâmetros @ do método nativo (gravaRefArg), como nas funções nativas
+	prevRefs := v.refArgs
+	v.refArgs = refs
+	defer func() { v.refArgs = prevRefs }()
 	upperMethod := strings.ToUpper(method)
 	// Objeto de serviço WSRESTFUL clássico (obj.Native = *wsRestReq): os
 	// métodos SetResponse/SetHeader/GetContent/... são nativos do dispatch
@@ -2697,9 +2703,8 @@ func (v *VM) callNativeMethodOn(obj *advplrt.ObjectValue, className, method stri
 		return v.callSM0UtilMethod(obj, upperMethod, args)
 	case "MsSelect":
 		return v.callMsSelectMethod(obj, upperMethod, args)
-	case "MsSelectBrowse":
-		v.push(advplrt.Nil) // Refresh, SetFocus...: a grade recarrega a cada tela
-		return nil
+	case "MsSelectBrowse": // Refresh, SetFocus...: a grade recarrega a cada tela
+		return v.semEfeito(obj, upperMethod, msSelectBrowseSemEfeito)
 	case "FWMarkBrowse", "FWBrowse":
 		return v.callFWBrowseMethod(obj, upperMethod, args)
 	case "FWBrwColumn":
@@ -2912,7 +2917,7 @@ func (v *VM) callJsonObjectMethod(obj *advplrt.ObjectValue, method string, args 
 		v.push(obj)
 		return nil
 	default:
-		return errSemMetodo(obj, method)
+		return v.l8dJsonObject(obj, method, args)
 	}
 }
 

@@ -821,7 +821,7 @@ func (p *wfNewProc) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method str
 	case "ACTIVATE":
 		return advplrt.Nil, nil
 	}
-	return advplrt.Nil, nil
+	return semEfeitoVal(obj, method, tNewProcSemEfeito)
 }
 
 func (v *VM) registerLeva6WF(n map[string]nativeFn, s *l6MailSess) {

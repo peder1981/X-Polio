@@ -36,6 +36,8 @@ func (v *VM) callSM0UtilMethod(obj *advplrt.ObjectValue, method string, args []a
 		v.push(obj)
 		return nil
 	case "GETSM0DATA":
+	case "SETSM0POSITIONBYCFILANT":
+		return v.l8dSM0PosFilAnt()
 	default:
 		return errSemMetodo(obj, method)
 	}

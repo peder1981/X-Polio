@@ -1,6 +1,7 @@
 package vm
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -309,5 +310,134 @@ Return
 	if ana < 0 || bia < 0 || strings.Count(txt, "P1") != 2 || strings.Count(txt, "P2") != 1 ||
 		strings.Index(txt, "P2") > bia || strings.LastIndex(txt, "P1") < bia {
 		t.Errorf("relatório:\n%s", txt)
+	}
+}
+
+// JsonObject:GetJsonValue(cChave, @xValor, @cTipo): .T. e o valor/tipo
+// quando a chave existe; .F. quando não.
+func TestLeva8dJsonGetJsonValue(t *testing.T) {
+	out := leva8dRoda(t, `
+User Function T()
+	Local oJ := JsonObject():New()
+	Local xV := "antes", cT := "", lOk
+	oJ:FromJson('{"nome":"Ana","idade":30,"sub":{"a":1},"lista":[1,2],"nulo":null,"ok":true}')
+	lOk := oJ:GetJsonValue("nome", @xV, @cT)
+	ConOut(cValToChar(lOk) + xV + cT)
+	oJ:GetJsonValue("idade", @xV, @cT)
+	ConOut(cValToChar(xV) + cT)
+	oJ:GetJsonValue("sub", @xV, @cT)
+	ConOut(cT + cValToChar(xV["a"]))
+	oJ:GetJsonValue("lista", @xV, @cT)
+	ConOut(cT + cValToChar(Len(xV)))
+	oJ:GetJsonValue("ok", @xV, @cT)
+	ConOut(cT)
+	lOk := oJ:GetJsonValue("naotem", @xV, @cT)
+	ConOut(cValToChar(lOk))
+Return
+`)
+	want := ".T.AnaC\n30N\nJ1\nA2\nL\n.F."
+	if out != want {
+		t.Fatalf("obtido %q\nquero  %q", out, want)
+	}
+}
+
+// Despachantes nativos que engoliam qualquer método: os legítimos sem efeito
+// seguem aceitos, os inexistentes dão o erro medido.
+func TestLeva8dNativosListaExplicita(t *testing.T) {
+	out := leva8dRoda(t, `
+User Function T()
+	Local aObj := {}, nI, oErr, cS := ""
+	Local oFont := TFont():New("Arial", , 10)
+	Local oPrn := FWMsPrinter():New("teste")
+	Local oProc := MsNewProcess():New({|| .T.}, "t", "m")
+	Local oXls := FWMsExcel():New()
+	Local oBrw := FWBrowse():New()
+	Local oMark := FWMarkBrowse():New()
+	Local oCol := FWBrwColumn():New()
+	Local oLay := FWLayer():New()
+	Local oMod := FWDialogModal():New()
+	oFont:End()
+	oPrn:SetResolution(72)
+	oPrn:SetMargin(60, 60, 60, 60)
+	oProc:SetRegua1(10)
+	oProc:IncRegua2("x")
+	oXls:SetFontSize(12)
+	oXls:SetTitleBold(.T.)
+	oBrw:SetTemporary(.T.)
+	oBrw:DisableReport()
+	oMark:SetWalkThru(.F.)
+	oCol:SetAlign(1)
+	oCol:SetReadVar("X")
+	oLay:AddLine("L1", 100, .F.)
+	oMod:SetEscClose(.T.)
+	oMod:SetBackground(.T.)
+	oMod:EnableFormBar(.T.)
+	oMod:CreateFormBar()
+	aObj := {oFont, oPrn, oProc, oXls, oBrw, oMark, oCol, oLay, oMod}
+	For nI := 1 To Len(aObj)
+		Try
+			aObj[nI]:MetodoInventado()
+			cS += "silencio;"
+		Catch oErr
+			cS += oErr:Description + "|" + cValToChar(oErr:GenCode) + ";"
+		EndTry
+	Next
+	ConOut(cS)
+Return
+`)
+	want := "Cannot find method TFONT:METODOINVENTADO|13;Cannot find method FWMSPRINTER:METODOINVENTADO|13;" +
+		"Cannot find method MSNEWPROCESS:METODOINVENTADO|13;Cannot find method FWMSEXCEL:METODOINVENTADO|13;" +
+		"Cannot find method FWBROWSE:METODOINVENTADO|13;Cannot find method FWMARKBROWSE:METODOINVENTADO|13;" +
+		"Cannot find method FWBRWCOLUMN:METODOINVENTADO|13;Cannot find method FWLAYER:METODOINVENTADO|13;" +
+		"Cannot find method FWDIALOGMODAL:METODOINVENTADO|13;"
+	if out != want {
+		t.Fatalf("obtido %q\nquero  %q", out, want)
+	}
+}
+
+// TXMLManager: Save2File, ResetErrors, XPathAddAttArray, XPathAddNs e
+// XPathDelAllAtt (retornos dos exemplos da documentação da classe).
+func TestLeva8dTXMLManager(t *testing.T) {
+	arq := filepath.Join(t.TempDir(), "x.xml")
+	out := leva8dRoda(t, `
+User Function T()
+	Local oX := TXMLManager():New()
+	oX:Parse('<book isNew="true"><title>A</title></book>')
+	ConOut(cValToChar(oX:XPathAddAttArray("/book", {{"hardcover", "no"}})) + cValToChar(Len(oX:XPathGetAttArray("/book"))))
+	ConOut(cValToChar(oX:XPathDelAllAtt("/book/title")) + cValToChar(oX:XPathDelAllAtt("/book")) + cValToChar(Len(oX:XPathGetAttArray("/book"))))
+	ConOut(cValToChar(oX:XPathAddNs("/book", "", "u")) + cValToChar(oX:XPathAddNs("/book", "ns1", "http://u")))
+	ConOut(cValToChar(oX:Save2File("`+arq+`")))
+	ConOut(MemoRead("`+arq+`"))
+	oX:Parse("<a>")
+	oX:ResetErrors()
+	ConOut("[" + oX:Error() + "]")
+Return
+`)
+	want := ".T.2\n.F..T.0\n.F..T.\n.T.\n<?xml version=\"1.0\"?>\n<book xmlns:ns1=\"http://u\"><title>A</title></book>\n\n[]"
+	if out != want {
+		t.Fatalf("obtido %q\nquero  %q", out, want)
+	}
+}
+
+// Utilitários de framework sem estado e ClassName() dos objetos nativos.
+func TestLeva8dUtilEClassName(t *testing.T) {
+	out := leva8dRoda(t, `
+User Function T()
+	Local jF := FwXlsxPrinterConfig():MakeFormat(), oErr
+	jF["hor_align"] := "center"
+	ConOut(ValType(jF) + jF["hor_align"] + ValType(FwXlsxPrinterConfig():MakeFont()))
+	ConOut(cValToChar(FwCustomMetrics():setAverageMetric("a", "b", 1)))
+	ConOut(cValToChar(FwProtectedDataUtil():IsFieldInList("RA_NOME")) + cValToChar(Len(FwProtectedDataUtil():UsrNoAccessFieldsInList({"RA_NOME"}))))
+	ConOut(TXMLManager():New():ClassName() + "|" + FWBulk():New("X"):ClassName())
+	Try
+		FwCustomMetrics():Inventado()
+	Catch oErr
+		ConOut(oErr:Description)
+	EndTry
+Return
+`)
+	want := "JcenterJ\n.T.\n.F.0\nTXMLManager|FWBulk\nCannot find method FWCUSTOMMETRICS:INVENTADO"
+	if out != want {
+		t.Fatalf("obtido %q\nquero  %q", out, want)
 	}
 }
