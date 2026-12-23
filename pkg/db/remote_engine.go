@@ -152,15 +152,8 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 	e.isLocked = false
 	e.recordsMutex.Unlock()
 
-	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", e.alias))
-	if err != nil {
-		return fmt.Errorf("table %s not found: %v", e.alias, err)
-	}
-	cols, err := rows.Columns()
-	if err != nil {
-		rows.Close()
-		return err
-	}
+	// A sonda da tabela vai entre SAVEPOINTs no Postgres: tabela ausente
+	// (SX2/SX7 opcionais do MVC) não pode abortar a transação em curso.
 	// ColumnTypes() na mesma *sql.Rows: dá o nome do tipo físico
 	// (DatabaseTypeName) que cada driver de rede devolve — varia por
 	// SGBD (Postgres costuma devolver INT4/NUMERIC/TIMESTAMP, MSSQL
@@ -169,8 +162,10 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 	// pra texto), igual o SQLiteEngine já faz com PRAGMA table_info.
 	// Best-effort: se o driver não suportar bem, columnInfo.sqlType fica
 	// vazio e Append() cai no branch de texto (comportamento anterior).
-	colTypes, ctErr := rows.ColumnTypes()
-	rows.Close()
+	cols, colTypes, ctErr, err := e.probeTable(e.alias)
+	if err != nil {
+		return fmt.Errorf("table %s not found: %v", e.alias, err)
+	}
 
 	e.columns = nil
 	for i, c := range cols {
@@ -181,7 +176,7 @@ func (e *RemoteSQLEngine) selectArea(alias string, cached bool) error {
 		e.columns = append(e.columns, columnInfo{name: strings.ToUpper(c), sqlType: sqlType})
 	}
 
-	rows, err = e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
+	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s", e.alias))
 	if err != nil {
 		return err
 	}
@@ -570,6 +565,7 @@ func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string,
 	if err != nil {
 		return nil, err
 	}
+	colTypes, _ := rows.ColumnTypes()
 	var out []map[string]string
 	for rows.Next() {
 		values := make([]interface{}, len(cols))
@@ -588,7 +584,11 @@ func queryRowsMaps(r sqlRunner, query string, args ...any) ([]map[string]string,
 				row[strings.ToUpper(c)] = ""
 				continue
 			}
-			row[strings.ToUpper(c)] = convertDBValue(values[i]).String()
+			txt := convertDBValue(values[i]).String()
+			if i < len(colTypes) && isDecimalSQLType(strings.ToUpper(colTypes[i].DatabaseTypeName())) {
+				txt = trimDecimalZeros(txt)
+			}
+			row[strings.ToUpper(c)] = txt
 		}
 		out = append(out, row)
 	}
@@ -604,16 +604,10 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 	if !identRe.MatchString(table) {
 		return nil, fmt.Errorf("invalid table name: %q", table)
 	}
-	rows, err := e.tx.runner(e.db).Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
+	cols, colTypes, ctErr, err := e.probeTable(table)
 	if err != nil {
 		return nil, fmt.Errorf("table %s not found: %v", table, err)
 	}
-	defer rows.Close()
-	cols, err := rows.Columns()
-	if err != nil {
-		return nil, err
-	}
-	colTypes, ctErr := rows.ColumnTypes()
 	out := make([]map[string]string, 0, len(cols))
 	for i, c := range cols {
 		sqlType := ""
@@ -634,6 +628,26 @@ func (e *RemoteSQLEngine) pragmaTableInfo(table string) ([]map[string]string, er
 		})
 	}
 	return out, nil
+}
+
+// probeTable lê nomes e tipos das colunas pela consulta vazia
+// (SELECT ... WHERE 1=0). Vai entre SAVEPOINTs no Postgres: tabela ausente
+// (SX2/SX7 opcionais do MVC, sonda de PRAGMA) não pode abortar a transação
+// em curso.
+func (e *RemoteSQLEngine) probeTable(table string) (cols []string, colTypes []*sql.ColumnType, ctErr, err error) {
+	err = e.tx.guarded(e.db, e.isPostgres(), func(r sqlRunner) error {
+		rows, qerr := r.Query(fmt.Sprintf("SELECT * FROM %s WHERE 1=0", table))
+		if qerr != nil {
+			return qerr
+		}
+		defer rows.Close()
+		if cols, qerr = rows.Columns(); qerr != nil {
+			return qerr
+		}
+		colTypes, ctErr = rows.ColumnTypes()
+		return nil
+	})
+	return
 }
 
 func (e *RemoteSQLEngine) Exec(query string, args ...any) error {
@@ -728,6 +742,22 @@ func remoteValue(raw interface{}, sqlType string) advplrt.Value {
 		}
 	}
 	return v
+}
+
+// isDecimalSQLType: tipos exatos que os drivers entregam como texto com a
+// escala da coluna ("65.00").
+func isDecimalSQLType(sqlType string) bool {
+	return sqlType == "NUMERIC" || sqlType == "DECIMAL" || sqlType == "MONEY" || sqlType == "SMALLMONEY"
+}
+
+// trimDecimalZeros tira os zeros à direita da parte fraccionária ("65.00"
+// vira "65", "3.10" vira "3.1"), sem passar por float: não perde precisão.
+func trimDecimalZeros(s string) string {
+	if !strings.Contains(s, ".") {
+		return s
+	}
+	s = strings.TrimRight(s, "0")
+	return strings.TrimSuffix(s, ".")
 }
 
 func isRemoteNumericSQLType(sqlType string) bool {

@@ -20,6 +20,7 @@ package db
 
 import (
 	"os"
+	"strconv"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ import (
 func TestOpenPostgresIntegration(t *testing.T) {
 	cfg := ConnConfig{
 		Host:     envOr("ADVPP_TEST_PG_HOST", "localhost"),
-		Port:     5432,
+		Port:     envPortOr("ADVPP_TEST_PG_PORT", 5432),
 		Service:  envOr("ADVPP_TEST_PG_DB", "postgres"),
 		User:     envOr("ADVPP_TEST_PG_USER", "postgres"),
 		Password: os.Getenv("ADVPP_TEST_PG_PASSWORD"),
@@ -50,6 +51,15 @@ func TestOpenPostgresIntegration(t *testing.T) {
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return def
+}
+
+// envPortOr lê a porta de teste da variável de ambiente (o ambiente de
+// tests/db usa portas locais fora das padrão).
+func envPortOr(key string, def int) int {
+	if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return n
 	}
 	return def
 }

@@ -47,6 +47,10 @@ func mvcIntDBs() []mvcIntDB {
 			cfg: db.ConnConfig{Host: mvcIntEnv("ADVPP_TEST_ORA_HOST", "localhost"), Port: mvcIntPort("ADVPP_TEST_ORA_PORT", 1521),
 				Service: mvcIntEnv("ADVPP_TEST_ORA_SERVICE", "FREEPDB1"), User: mvcIntEnv("ADVPP_TEST_ORA_USER", "system"),
 				Password: os.Getenv("ADVPP_TEST_ORA_PASSWORD")}},
+		{name: "mysql", driver: "MYSQL", char: "VARCHAR(%d)", num: "DECIMAL(12,2)", intT: "INT", recno: "INT NOT NULL PRIMARY KEY",
+			cfg: db.ConnConfig{Host: mvcIntEnv("ADVPP_TEST_MYSQL_HOST", "localhost"), Port: mvcIntPort("ADVPP_TEST_MYSQL_PORT", 3306),
+				Service: mvcIntEnv("ADVPP_TEST_MYSQL_DB", "xptest"), User: mvcIntEnv("ADVPP_TEST_MYSQL_USER", "root"),
+				Password: os.Getenv("ADVPP_TEST_MYSQL_PASSWORD")}},
 	}
 }
 
@@ -64,7 +68,10 @@ func TestMVCIntegracao(t *testing.T) {
 			if err != nil {
 				t.Fatalf("conexão: %v", err)
 			}
-			defer eng.Close()
+			// o Close é registrado ANTES do DROP: t.Cleanup roda em ordem inversa, então
+			// o DROP ainda encontra a conexão aberta (com defer, ela já estava fechada
+			// e as tabelas ZZ1/ZZ2/SX3/SIX ficavam na base).
+			t.Cleanup(func() { eng.Close() })
 			for _, tb := range []string{"ZZ1", "ZZ2", "SX3", "SIX"} {
 				if _, err := eng.QueryRows("SELECT COUNT(*) AS N FROM " + tb); err == nil {
 					t.Skipf("%s: a tabela %s já existe nesta base — use uma base dedicada a testes", d.name, tb)
