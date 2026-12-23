@@ -3490,36 +3490,44 @@ func (p *Parser) parseAddition() (ast.Expression, error) {
 	return left, nil
 }
 
+// parseMultiplication: `*`, `/`, `%` e `^`/`**` no mesmo nível, da esquerda
+// para a direita, como mede o Protheus (2*3^2 = 36, 2^3^2 = 64). O menos no
+// início do termo nega a cadeia inteira (-2*3^2 = -36, -2^2 = -4); depois de
+// um operador, o menos nega só o fator (2*-3^2 = 36).
 func (p *Parser) parseMultiplication() (ast.Expression, error) {
-	left, err := p.parsePower()
-	if err != nil {
-		return nil, err
+	var negTok *lexer.Token
+	if p.peek().Type == lexer.TOKEN_MINUS {
+		t := p.advance()
+		negTok = &t
 	}
-	for (p.peek().Type == lexer.TOKEN_STAR || p.peek().Type == lexer.TOKEN_SLASH || p.peek().Type == lexer.TOKEN_PERCENT) && p.peekAt(1).Type != lexer.TOKEN_ASSIGN {
-		tok := p.advance()
-		right, err := p.parsePower()
-		if err != nil {
-			return nil, err
-		}
-		left = &ast.BinaryOp{Loc: p.posFromToken(tok), Op: tok.Value, Left: left, Right: right}
-	}
-	return left, nil
-}
-
-// parsePower trata `^` (e `**`, sinônimo Clipper) — exponenciação, acima da
-// multiplicação e associativa à direita (2^3^2 = 2^(3^2)).
-func (p *Parser) parsePower() (ast.Expression, error) {
 	left, err := p.parseUnary()
 	if err != nil {
 		return nil, err
 	}
-	if p.peek().Type == lexer.TOKEN_CARET {
-		tok := p.advance()
-		right, err := p.parsePower()
-		if err != nil {
-			return nil, err
+	for {
+		tt := p.peek().Type
+		if tt == lexer.TOKEN_CARET {
+			tok := p.advance()
+			right, err := p.parseUnary()
+			if err != nil {
+				return nil, err
+			}
+			left = &ast.BinaryOp{Loc: p.posFromToken(tok), Op: "^", Left: left, Right: right}
+			continue
 		}
-		left = &ast.BinaryOp{Loc: p.posFromToken(tok), Op: "^", Left: left, Right: right}
+		if (tt == lexer.TOKEN_STAR || tt == lexer.TOKEN_SLASH || tt == lexer.TOKEN_PERCENT) && p.peekAt(1).Type != lexer.TOKEN_ASSIGN {
+			tok := p.advance()
+			right, err := p.parseUnary()
+			if err != nil {
+				return nil, err
+			}
+			left = &ast.BinaryOp{Loc: p.posFromToken(tok), Op: tok.Value, Left: left, Right: right}
+			continue
+		}
+		break
+	}
+	if negTok != nil {
+		left = &ast.UnaryOp{Loc: p.posFromToken(*negTok), Op: "-", Operand: left}
 	}
 	return left, nil
 }
