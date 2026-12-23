@@ -154,8 +154,10 @@ func TestDadosBateria(t *testing.T) {
 					if runErr != nil {
 						t.Fatalf("erro: %v\nsaída:\n%s", runErr, got)
 					}
-					if got != strings.TrimSpace(string(want)) {
-						t.Fatalf("saída (%s):\n%s\n\nquer:\n%s", d.name, got, strings.TrimSpace(string(want)))
+					// o checkout do Windows entrega o .esp com CRLF
+					esp := strings.TrimSpace(strings.ReplaceAll(string(want), "\r\n", "\n"))
+					if got != esp {
+						t.Fatalf("saída (%s):\n%s\n\nquer:\n%s", d.name, got, esp)
 					}
 				})
 			}
