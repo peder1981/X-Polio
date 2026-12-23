@@ -55,7 +55,7 @@ import (
 // CallMethod (DLL C++) resolve o símbolo mangled Itanium (GCC/Clang —
 // Linux, macOS, MinGW) a partir de "Classe::metodo(tipos)". Mangling
 // MSVC (cl.exe, o compilador nativo mais comum em Windows) é um esquema
-// proprietário não implementado — ver docs/tdn-known-limitations.md.
+// proprietário não implementado — ver docs/_archive/tdn-known-limitations.md.
 //
 // Todo método de tRunDll, exceto New/NewPointer/NewObj/GetTimeout,
 // documenta na própria TDN "retorno: lógico (.T. sucesso / .F. erro)" —
@@ -97,7 +97,7 @@ import (
 // caminho seguro hoje: usar a letra 'P' explicitamente na assinatura e
 // passar um TRunDllPointer real (NewPointer/NewObj) como argumento —
 // funciona porque 'P' já é inequivocamente um ponteiro, sem depender de
-// '@'. Ver docs/tdn-known-limitations.md.
+// '@'. Ver docs/_archive/tdn-known-limitations.md.
 type dllState struct {
 	handle  uintptr
 	path    string
@@ -379,7 +379,7 @@ func (v *VM) callTRunDllMethod(obj *advplrt.ObjectValue, method string, args []a
 		// aqui pois este VM não escreve @var. Lê até '\0' ou nMaxSize bytes,
 		// o que vier primeiro, e RETORNA o conteúdo lido. Sem o cRet mudo do
 		// TDN original: nenhum uso real deste método existia antes desta
-		// correção (ver docs/tdn-known-limitations.md), então não há
+		// correção (ver docs/_archive/tdn-known-limitations.md), então não há
 		// contrato de posição a preservar.
 		ptr := dllPointerArg(getArg(args, 0))
 		n := int(advplrt.ToFloat(getArg(args, 1)))

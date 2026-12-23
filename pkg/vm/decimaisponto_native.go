@@ -311,7 +311,7 @@ func decPow(base *big.Rat, exp *big.Rat) *big.Rat {
 // "Decimais de Ponto Fixo": DEC_ADD, DEC_CREATE, DEC_DIV, DEC_MOD, DEC_MUL,
 // DEC_POW, DEC_RESCALE, DEC_RESIZE, DEC_ROUND, DEC_SUB.
 //
-// DEC_TO_DBL NÃO é implementada: confirmada em docs/tdn-gap-stubs.md como
+// DEC_TO_DBL NÃO é implementada: confirmada em docs/_archive/tdn-gap-stubs.md como
 // stub sem spec real na fonte TDN espelhada — pulada por instrução
 // explícita da task, não por omissão.
 func (v *VM) registerDecimaisdePontoFixoNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {

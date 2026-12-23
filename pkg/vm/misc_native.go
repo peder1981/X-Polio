@@ -48,7 +48,7 @@ import (
 //     registros simulados (Linux não tem LoadLibrary).
 //   - ExecInDLLRun/ExeDLLRun2/ExeDLLRun3 não podem chamar a função
 //     ExecInClientDLL de uma DLL real: retornam "" / 0 (a DLL não produziu
-//     saída) — ver docs/tdn-known-limitations.md.
+//     saída) — ver docs/_archive/tdn-known-limitations.md.
 //   - Saídas por referência (@lIsSSL, @lHasMPP, @cBuffer) não são graváveis
 //     nesta VM — mesma limitação arquitetural das demais categorias.
 //   - Em erro sempre é devolvido advplrt.Nil ou o código/.F. documentado
@@ -60,7 +60,7 @@ func (v *VM) registerMiscNatives(natives map[string]func(args []advplrt.Value) (
 	// COPYTOCLIPBOARD(cTexto) -> Nil — coloca texto na área de transferência.
 	// Decisão: o clipboard REAL do SO não é usado (a VM é headless e não deve
 	// depender de xclip/xsel); o roundtrip COPY/PASTE é fiel em buffer próprio
-	// do processo (documentado em docs/tdn-known-limitations.md).
+	// do processo (documentado em docs/_archive/tdn-known-limitations.md).
 	natives["COPYTOCLIPBOARD"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		miscClipboardMu.Lock()
 		miscClipboard = getArgString(args, 0, "")

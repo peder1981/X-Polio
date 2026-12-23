@@ -87,7 +87,7 @@ func (v *VM) registerInterfacehttpNatives(natives map[string]func(args []advplrt
 	// Retorna o status da última conexão HTTP/HTTPS realizada. Valores abaixo
 	// de 100 representam erro. @cError (por referência) não é gravável na VM —
 	// a descrição do erro fica disponível em v.legacyHTTPError (limitação
-	// arquitetural documentada em docs/tdn-known-limitations.md).
+	// arquitetural documentada em docs/_archive/tdn-known-limitations.md).
 	natives["HTTPGETSTATUS"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		return advplrt.NewNumber(float64(v.legacyHTTPStatus)), nil
 	}

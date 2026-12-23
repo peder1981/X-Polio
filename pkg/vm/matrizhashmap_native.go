@@ -178,7 +178,7 @@ func (h *hashMapState) get(key advplrt.Value) (advplrt.Value, bool) {
 // del remove uma entrada por chave, reconstruindo o índice (posições
 // mudam após a remoção). Usado apenas pela classe OOP tHashMap (:Del) —
 // a API funcional histórica (HM*) não implementa exclusão (ver
-// docs/tdn-gap-stubs.md, HMDel confirmado como stub sem spec real na
+// docs/_archive/tdn-gap-stubs.md, HMDel confirmado como stub sem spec real na
 // época em que essa família foi implementada).
 func (h *hashMapState) del(key advplrt.Value) bool {
 	ck := hmCanonicalKey(key)
@@ -198,11 +198,11 @@ func (h *hashMapState) del(key advplrt.Value) bool {
 // manipulação de matriz HashMap (tHashMap): AToHM, HMAdd, HMClean, HMGet,
 // HMGetN, HMKey, HMList, HMNew, HMSet, HMSetN.
 //
-// HMDel não é implementada: confirmado em docs/tdn-gap-stubs.md como
+// HMDel não é implementada: confirmado em docs/_archive/tdn-gap-stubs.md como
 // stub sem spec real na fonte TDN espelhada — pulada por instrução
 // explícita da task, não por omissão.
 //
-// LIMITAÇÃO CONHECIDA (docs/tdn-known-limitations.md, "Parâmetros por
+// LIMITAÇÃO CONHECIDA (docs/_archive/tdn-known-limitations.md, "Parâmetros por
 // referência (@var) em natives"): HMGet, HMGetN e HMList documentam
 // parâmetros de saída por referência (@aVal, @aVal, @aElem). Este VM não
 // tem mecanismo para mutar uma variável escalar do chamador passada sem
@@ -388,7 +388,7 @@ func (v *VM) callTHashMapMethod(obj *advplrt.ObjectValue, method string, args []
 
 	case "GET":
 		// Get( < yKey >, < @xVal > ) -> lRet
-		// LIMITAÇÃO CONHECIDA (docs/tdn-known-limitations.md): @xVal só é
+		// LIMITAÇÃO CONHECIDA (docs/_archive/tdn-known-limitations.md): @xVal só é
 		// populado quando o chamador passa um *advplrt.ArrayValue (arrays
 		// são tipo referência neste VM); o exemplo literal da TDN
 		// (variável escalar) não recebe o valor de volta — lRet é a forma

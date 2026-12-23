@@ -38,10 +38,10 @@ import (
 // mirror): XmlC14N, XmlC14NFile, XmlFVldSch, XmlParser, XmlParserFile. As
 // outras 8 (XmlDelNode, XmlNode2Arr, XmlSVldSch, XmlChildEx, XmlCloneNode,
 // XmlNewNode, XmlGetChild, XmlGetParent) estão no ledger de gaps
-// (docs/tdn-gap-stubs.md) — sem página com Sintaxe/Parâmetros real, não
+// (docs/_archive/tdn-gap-stubs.md) — sem página com Sintaxe/Parâmetros real, não
 // implementadas aqui.
 //
-// LIMITAÇÃO ARQUITETURAL (ver docs/tdn-known-limitations.md, seção
+// LIMITAÇÃO ARQUITETURAL (ver docs/_archive/tdn-known-limitations.md, seção
 // "Parâmetros por referência"): todas as 5 funções desta categoria têm, na
 // TDN, os últimos 1-2 parâmetros como saída por referência (@cError,
 // @cWarning). O VM do AdvPP não muta variáveis do chamador passadas com @
@@ -90,7 +90,7 @@ import (
 // com nenhum <xs:element> de topo do schema, a checagem estrutural não
 // consegue se aplicar e a função cai de volta em "apenas bem-formado" (ver
 // xsdCheckSchema) — documentado em detalhe em
-// docs/tdn-known-limitations.md.
+// docs/_archive/tdn-known-limitations.md.
 //
 // XmlParser/XmlParserFile: ver protheus_leva6_xml.go (l6xmlParse). Estrutura
 // medida no Protheus: atributos viram propriedades _NOME (TYPE "ATT"), elementos
@@ -418,7 +418,7 @@ func xmlPropName(cReplace, tag string) string {
 // por não ter formato restrito). Não implementa xs:choice/xs:all,
 // xs:pattern/xs:enumeration, tipos simples nomeados por restrição, nem
 // atributos XML — ver nota de limitação em registerTratamentodeXMLNatives e
-// em docs/tdn-known-limitations.md.
+// em docs/_archive/tdn-known-limitations.md.
 
 // xsdRawNode é uma árvore XML genérica (nome local + atributos por nome
 // local, ignorando o namespace "xs:"/"xsd:" do próprio XSD) usada só para

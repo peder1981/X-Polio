@@ -35,7 +35,7 @@ import (
 var oledateEpoch = time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
 
 // registerConversaotiposNatives registra as funções de Conversão entre tipos.
-// __HEXTODEC é stub confirmado (docs/tdn-gap-stubs.md) — não registrado.
+// __HEXTODEC é stub confirmado (docs/_archive/tdn-gap-stubs.md) — não registrado.
 // Pré-existentes (não duplicadas): CToD, cValToChar, DToC, DToS, Str,
 // StrZero, Val.
 func (v *VM) registerConversaotiposNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {

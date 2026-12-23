@@ -60,7 +60,7 @@ func (v *VM) callTUnicodeMethod(obj *advplrt.ObjectValue, method string, args []
 	case "NORMALIZE":
 		// Normalize( < sInput >, < @sConvStr >, < CONVMODE_FLAG > ) -> nRet
 		//
-		// LIMITAÇÃO CONHECIDA (docs/tdn-known-limitations.md, "Parâmetros
+		// LIMITAÇÃO CONHECIDA (docs/_archive/tdn-known-limitations.md, "Parâmetros
 		// por referência (@var) em natives"): @sConvStr é um parâmetro
 		// escalar de saída (string) e este VM não tem mecanismo para mutar
 		// uma variável escalar do chamador — diferente de HMGet/HMList

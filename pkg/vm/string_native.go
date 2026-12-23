@@ -47,7 +47,7 @@ import (
 // cópias de `[]advplrt.Value`). Nas funções cujo único canal de resultado é o
 // parâmetro `@`, o buffer/string modificado é devolvido como valor de retorno
 // (forma suportada de uso) e o gap é documentado em
-// docs/tdn-known-limitations.md.
+// docs/_archive/tdn-known-limitations.md.
 func (v *VM) registerStringNatives(natives map[string]func(args []advplrt.Value) (advplrt.Value, error)) {
 	// ANSIToOEM( < cStringAnsi > ) -> cRet
 	// Converte ANSI (Windows-1252) para OEM/MS-DOS. Usa CP850 (codepage OEM

@@ -326,7 +326,7 @@ Testes: artefato cifrado só abre com a chave certa; verify funciona sem chave d
 
 ### Task 16: documentação
 
-**Files:** `docs/pqcrypto.md` (novas seções: artefato, keystore v2, trust/CRL, xplic, compat legado), `docs/MANUAL_ADVPLC.md`, `CHANGELOG.md`. Regenerar PDFs conforme skill `docs-pdf-regen` se solicitado.
+**Files:** `docs/pqcrypto.md` (novas seções: artefato, keystore v2, trust/CRL, xplic, compat legado), `docs/MANUAL_X-POLIO.md`, `CHANGELOG.md`. Regenerar PDFs conforme skill `docs-pdf-regen` se solicitado.
 
 **Commit** — `docs: PQ security end-to-end no pqcrypto/manual/changelog`
 

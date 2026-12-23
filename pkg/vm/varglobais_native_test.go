@@ -139,7 +139,7 @@ func TestPutGlbVarsAndGetGlbVars(t *testing.T) {
 	// LIMITATION: AdvPP does not support reference parameters (@xValue1...N) for native
 	// functions, so the actual values stored in the global variable cannot be retrieved
 	// and assigned back to the caller's variables. This is an architectural VM limitation
-	// documented in pkg/vm/varglobais_native.go and docs/tdn-known-limitations.md.
+	// documented in pkg/vm/varglobais_native.go and docs/_archive/tdn-known-limitations.md.
 	// The test only verifies what is actually implemented: the boolean return value
 	// indicating whether the variable exists.
 	result, err := v.natives["GETGLBVARS"].Fn([]advplrt.Value{

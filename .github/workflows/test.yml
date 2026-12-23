@@ -52,7 +52,7 @@ jobs:
         # analisador unsafeptr do vet não sabe distinguir "endereço C
         # legítimo" de "inteiro arbitrário" e sinaliza todo esse padrão
         # por design; documentado em pkg/vm/dyncall_native.go e
-        # docs/tdn-known-limitations.md. Todos os demais analisadores do
+        # docs/_archive/tdn-known-limitations.md. Todos os demais analisadores do
         # vet continuam ativos.
         run: go vet -unsafeptr=false ./...
       - name: go test
