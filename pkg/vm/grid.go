@@ -135,13 +135,13 @@ func (v *VM) callGridProcessMethod(obj *advplrt.ObjectValue, method string, args
 		var err error
 		if g.process != nil {
 			if _, ok := g.process.(*advplrt.CodeBlockValue); ok {
-				_, err = v.evalBlock(g.process, advplrt.False)
+				_, err = v.callBlockSync(g.process, advplrt.False) // na thread da rotina: vê as Private dela
 			}
 		}
 		g.wg.Wait()
 		if g.afterExec != nil {
 			if _, ok := g.afterExec.(*advplrt.CodeBlockValue); ok {
-				_, _ = v.evalBlock(g.afterExec)
+				_, _ = v.callBlockSync(g.afterExec)
 			}
 		}
 		if err != nil {

@@ -62,19 +62,11 @@ func (v *VM) registerManipulacaodevariaveisglobaisNatives(natives map[string]fun
 			return advplrt.NewBool(false), nil
 		}
 
-		// LIMITAÇÃO: AdvPP não implementa suporte a argumentos por referência
-		// para funções nativas. A TDN especifica que GetGlbVars deve permitir
-		// recuperar até N argumentos por referência (via @xValue1...N) que seriam
-		// mutados com os valores armazenados. Isso é uma limitação arquitetural
-		// do VM que afeta potencialmente várias outras funções.
-		//
-		// Comportamento atual: a função retorna .T. corretamente (valores encontrados),
-		// mas os dados armazenados não são refletidos nas variáveis do caller.
-		// Para usar GetGlbVars corretamente nesta implementação, seria necessário
-		// repensar o mecanismo de chamada de nativas ou usar workarounds
-		// (ex.: armazenar valores em variáveis globais acessíveis, usar retorno estruturado).
-		//
-		_ = values // valores recuperados, mas não podem ser passados ao caller via @params
+		// grava nas @variáveis uma cópia (medido: alterar o array recebido
+		// não muda a global)
+		for i, val := range deepCopySlice(values) {
+			v.gravaRefArg(i+1, val)
+		}
 
 		return advplrt.NewBool(true), nil
 	}
@@ -98,9 +90,61 @@ func (v *VM) registerManipulacaodevariaveisglobaisNatives(natives map[string]fun
 		v.globalVarsMultiMu.Lock()
 		defer v.globalVarsMultiMu.Unlock()
 
-		v.globalVarsMulti[cGlbName] = values
+		v.globalVarsMulti[cGlbName] = deepCopySlice(values)
 		return advplrt.Nil, nil
 	}
+
+	// MemGlbSize() -> nBytes: memória ocupada pelas globais (aproximada:
+	// nomes e textos; demais valores contam 16 bytes).
+	natives["MEMGLBSIZE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		n := 0
+		v.globalVarsSingleMu.Lock()
+		for k, x := range v.globalVarsSingle {
+			n += len(k) + len(x)
+		}
+		v.globalVarsSingleMu.Unlock()
+		v.globalVarsMultiMu.Lock()
+		for k, xs := range v.globalVarsMulti {
+			n += len(k) + tamanhoGlb(xs)
+		}
+		v.globalVarsMultiMu.Unlock()
+		return advplrt.NewNumber(float64(n)), nil
+	}
+
+	// TimeGlbValue(cNome): -1 se a global não existe (medido).
+	// ponytail: existindo, o Protheus devolve um número negativo cujo
+	// significado não foi possível medir; aqui devolve 0.
+	natives["TIMEGLBVALUE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		nome := advplrt.ToString(getArg(args, 0))
+		v.globalVarsSingleMu.Lock()
+		_, ok := v.globalVarsSingle[nome]
+		v.globalVarsSingleMu.Unlock()
+		if !ok {
+			v.globalVarsMultiMu.Lock()
+			_, ok = v.globalVarsMulti[nome]
+			v.globalVarsMultiMu.Unlock()
+		}
+		if !ok {
+			return advplrt.NewNumber(-1), nil
+		}
+		return advplrt.NewNumber(0), nil
+	}
+}
+
+// tamanhoGlb estima os bytes de valores guardados por PutGlbVars.
+func tamanhoGlb(xs []advplrt.Value) int {
+	n := 0
+	for _, x := range xs {
+		switch t := x.(type) {
+		case *advplrt.StringValue:
+			n += len(advplrt.ToString(t))
+		case *advplrt.ArrayValue:
+			n += tamanhoGlb(t.Elements)
+		default:
+			n += 16
+		}
+	}
+	return n
 }
 
 // isCodeBlockOrObject checks if a value is a codeblock or object

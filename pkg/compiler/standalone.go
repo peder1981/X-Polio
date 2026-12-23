@@ -181,6 +181,9 @@ replace %s => %s
 	// local module cache (this compiler already depends on the same
 	// packages), so this shouldn't need network access in practice.
 	cmd.Env = ambienteDeBuild()
+	if err := checaCompiladorC(cmd.Env); err != nil {
+		return err
+	}
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("build failed: %v", err)
 	}

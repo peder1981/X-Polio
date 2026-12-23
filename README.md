@@ -500,7 +500,8 @@ externas, idêntico em Linux, Windows e macOS.
 # Executar arquivo de bytecode compilado
 ./advplc exec program.bytecode
 
-# Construir executável standalone (embute bytecode e runtime)
+# Construir executável standalone (embute bytecode e runtime; requer Go e um
+# compilador C: gcc, MinGW-w64 no Windows, Xcode CLT no macOS)
 ./advplc build program.prw -o program
 
 # Construir como app desktop (obrigatório para programas com MSDIALOG) —
@@ -1250,7 +1251,7 @@ Ultrapassar esses limites retorna erro capturável via `Try/Catch` ou falha grac
 
 **Status:** Extensão X-Polio (marketplace + `.vsix` em Releases) segue a mesma versão do compilador — confira `tools/vscode-advpl/package.json` para o número exato publicado no momento (atualizado a cada release do `advplc`, não é reafirmado aqui para não ficar desatualizado).
 
-**Incluída:** Compilador X-Polio embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64); F5 e F9 para run/debug.
+**Incluída:** Compilador X-Polio embutido (linux-x64, linux-arm64, win32-x64, darwin-arm64); F9 para run e F5 para debug.
 
 ## Licença
 

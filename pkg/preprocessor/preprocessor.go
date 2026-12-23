@@ -85,6 +85,9 @@ func NewPreprocessor(includePaths []string) *Preprocessor {
 	}
 }
 
+// Define registra um símbolo antes do Process (opção -D da linha de comando).
+func (p *Preprocessor) Define(name, value string) { p.defines[name] = value }
+
 func (p *Preprocessor) Process(source, fileName string) (string, error) {
 	return p.processFile(source, fileName, 0)
 }
@@ -152,6 +155,12 @@ func (p *Preprocessor) processFile(source, fileName string, depth int) (string, 
 					// programa existente com include morto. Antes sumia em silêncio.
 					p.avisos = append(p.avisos, Aviso{Arquivo: fileName, Linha: i + 1,
 						Mensagem: fmt.Sprintf("#include \"%s\" não encontrado (ignorado; procurado ao lado de %s e nos caminhos de include)", includeFile, fileName)})
+				}
+				if incSource == "" && incPath == "" && !isSourceInclude(includeFile) && !headersPadrao[strings.ToLower(filepath.Base(includeFile))] {
+					// Header ausente que não é padrão embutido: o Protheus recusa
+					// (Error C2090 File not found); aqui vira aviso, como o fonte acima.
+					p.avisos = append(p.avisos, Aviso{Arquivo: fileName, Linha: i + 1,
+						Mensagem: fmt.Sprintf("#include \"%s\" não encontrado (o Protheus recusa: Error C2090 File not found; procurado ao lado de %s e nos caminhos de include)", includeFile, fileName)})
 				}
 				if incSource != "" {
 					processed, err := p.processFile(incSource, incPath, depth+1)

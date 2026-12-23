@@ -19,6 +19,9 @@ fontes, mas não foi conferido no Protheus.
 | `1- -2^2` | aceito | erro de sintaxe C2003 | — |
 | `TCSqlExec` | lógico ou número, conforme o uso no fonte | número | `#pragma TCSQLEXEC NUMERIC` |
 | `CallProc` de `Len`, `SubStr`, `Upper`... | executa | `Nil` (o compilador do Protheus resolve antes) | — |
+| `#include` de header ausente (fora dos padrões TOTVS/Harbour embutidos) | aviso no `check`; o resto do fonte segue | erro `C2090 File not found` | — (o X-Polio não tem o pacote de includes do ambiente) |
+| `x :=` com o valor só na linha de baixo, sem `;` | aceito, com aviso no `check` | erro `C2003 Syntax Error` | — |
+| `TimeGlbValue` de global existente | 0 | número negativo cujo significado não foi medido | — |
 | Nome de `.aph` com `.` ou espaço | trocado por `_` (`H_PG_Y`) | mantido (`H_PG.Y`) | — |
 | `.aph` com fim de linha só LF | saída correta | perde o último caractere de cada linha | — |
 | `PlayWave` | erro capturável | derruba a thread (FATAL) | — |

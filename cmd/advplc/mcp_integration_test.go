@@ -68,10 +68,7 @@ func TestMCPServerFixture(t *testing.T) {
 		t.Fatalf("StdoutPipe: %v", err)
 	}
 	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
-	defer cmd.Process.Kill()
+	iniciaFilho(t, cmd)
 
 	reader := bufio.NewReader(stdout)
 	readResponse := func() map[string]any {

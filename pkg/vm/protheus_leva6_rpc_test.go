@@ -3,7 +3,10 @@ package vm
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/pem"
 	"io"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -222,4 +225,50 @@ func rodaComBancoErr(t *testing.T, src string) (string, error) {
 	v.SetOutputWriter(&out)
 	_, err = v.Run()
 	return strings.TrimSpace(out.String()), err
+}
+
+// `advplc rpc --tls-cert/--tls-key` com certificado próprio: RpcConnect sem
+// ADVPP_RPC_MAP percebe o servidor HTTPS e passa a usá-lo, confiando no
+// certificado de ADVPP_RPC_CA (PEM). Antes devolvia Nil.
+func TestLeva6RpcConnectTLS(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Funcao string `json:"funcao"`
+			Args   []any  `json:"args"`
+		}
+		json.NewDecoder(r.Body).Decode(&req)
+		if req.Funcao == "U_SOMA" {
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "ret": req.Args[0].(float64) + req.Args[1].(float64)})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": false})
+	}))
+	defer srv.Close()
+	ca := filepath.Join(t.TempDir(), "ca.pem")
+	pemCert := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(ca, pemCert, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ADVPP_RPC_MAP", "")
+	t.Setenv("ADVPP_RPC_CA", ca)
+	u, _ := url.Parse(srv.URL)
+	out := rodaComBanco(t, `
+User Function T()
+    Local oS := RpcConnect("`+u.Hostname()+`", `+u.Port()+`, "P12")
+    ConOut(ValType(oS) + "|" + cValToChar(oS:CallProc("U_SOMA", 20, 22)))
+Return
+`)
+	if out != "O|42" {
+		t.Fatalf("obtido %q", out)
+	}
+	// sem a CA, o certificado próprio não é aceito: Nil, como servidor inválido
+	t.Setenv("ADVPP_RPC_CA", "")
+	out = rodaComBanco(t, `
+User Function T()
+    ConOut(ValType(RpcConnect("`+u.Hostname()+`", `+u.Port()+`, "P12")))
+Return
+`)
+	if out != "U" {
+		t.Fatalf("sem CA: obtido %q", out)
+	}
 }

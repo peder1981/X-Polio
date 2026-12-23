@@ -122,12 +122,12 @@
 | `run` | Compila e executa um fonte X-Polio | `advplc run programa.prw` |
 | `compile` | Compila para bytecode (.abf JSON) | `advplc compile programa.prw -o out.abf` |
 | `exec` | Executa bytecode já compilado | `advplc exec out.abf` |
-| `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus; avisa de potência sem parênteses que muda o valor (`8/2^2`) | `advplc check a.prw b.prw c.prw` |
+| `check` | Verifica sintaxe sem executar (multi-arquivo); recusa bloco e lista de parâmetros sem fechamento, como o Protheus; avisa de potência sem parênteses que muda o valor (`8/2^2`) e de `#include` inexistente que o Protheus recusaria (C2090); `:=` sem valor é erro C2003 (valor só na linha de baixo, sem `;`, é aviso) | `advplc check a.prw b.prw c.prw` |
 | `deploy` | Roda o `check` e entrega os fontes a um compilador externo descrito num perfil | `advplc deploy a.prw b.prw --perfil xpolio-deploy.ini` |
 | `serve` | Modo web — UI no browser via X-Polio/Angular; com um diretório, compila todos os fontes (`.prw`, `.prx`, `.tlpp`, `.aph`) como um projeto | `advplc serve programa.prw --port 9000` / `advplc serve ./fontes` |
 | `rpc` | Servidor RPC para `RpcConnect`/`CallProc` de outro X-Polio (seção 4.17) | `advplc rpc programa.prw --allow U_SOMA --port 1234` |
 | `debug` | DAP server para IDE debugging | `advplc debug` (pipe stdin/stdout do editor) |
-| `build` | Build executável standalone | `advplc build programa.prw -o Programa` |
+| `build` | Build executável standalone (requer Go e compilador C: a janela Fyne usa CGO) | `advplc build programa.prw -o Programa` |
 | `ast` | Imprime a estrutura AST | `advplc ast programa.prw` |
 | `bytecode` | Imprime bytecode instructions | `advplc bytecode programa.prw` |
 | `version` / `-v` | Versão do compilador | `advplc -v` |
@@ -906,8 +906,8 @@ Arquivo: `pkg/vm/grid.go`
 | `NEW(cFunName, cTitle, cDesc, bProcess, cPerg, cGrid, lSaveLog)` | variadic | — | Constructor |
 | `SETTHREADGRID(nThreads)` | number | — | Thread pool size |
 | `SETMAXTHREADGRID(max)` | number | — | Max concurrent |
-| `ACTIVATE()` / `EXECUTE()` | — | — | Executa bProcess síncrono |
-| `CALLEXCUTE(cb)` | codeblock | — | Dispatch async worker |
+| `ACTIVATE()` / `EXECUTE()` | — | — | Executa bProcess na thread da rotina (vê as `Private` dela) e espera as threads |
+| `CALLEXECUTE(p0..p9)` | até 10 valores | bool | Despacha a função cGrid para uma thread isolada; `.F.` depois de `StopExecute()` |
 | `STOPEXECUTE()` | — | — | Stops all workers |
 | `ISFINISHED()` | — | bool | Are all done? |
 | `SETABORT(lAbort)` | bool | — | Set abort flag |
@@ -916,7 +916,7 @@ Arquivo: `pkg/vm/grid.go`
 | `SETMAXMETER(idx, max)` | 2 args | — | Meter max value |
 | `SETINCMETER(idx, inc)` | 2 args | — | Increment meter |
 | `SAVELOG()` | — | Nil | Save log |
-| `GEX-PolioASX-PolioOG()` | — | string | Last log message |
+| `GETLASTLOG()` | — | string | Last log message |
 | `SETNOPARAM()` | — | — | Disable parameters |
 | `DEACTIVATE()` | — | — | Destroy |
 
@@ -1273,6 +1273,7 @@ EndIf
 |----------|-----|
 | `ADVPP_RPC_MAP` | `host:porta=urlBase[;host:porta=urlBase]`: liga o par do `RpcConnect` à URL (por exemplo o REST do Protheus com a ponte `XPOLIOPONTE`). Sem entrada, a URL é `http://host:porta` |
 | `ADVPP_RPC_USER` / `ADVPP_RPC_PASS` | Basic auth: no cliente, enviado na chamada; no servidor `advplc rpc`, exigido de quem chama |
+| `ADVPP_RPC_CA` | Arquivo PEM com certificado a aceitar no cliente, para servidor `advplc rpc --tls-cert` com certificado próprio. O cliente percebe sozinho que o servidor fala HTTPS |
 
 Servidor X-Polio:
 

@@ -3245,8 +3245,25 @@ func (p *Parser) parseCodeBlockItem() (ast.Expression, error) {
 // parseAssignRHS parses the value side of `target := value`, recursing on
 // further ':=' so chained assignment (`a := b := expr`, seen in real code)
 // builds nested AssignExprs instead of leaving a trailing ':=' unconsumed.
+// semValorNaLinha: o token seguinte ao := já está em outra linha, sem
+// continuação (`;` no fim da linha) — o valor ficou faltando.
+func semValorNaLinha(tok lexer.Token) bool {
+	linha, _, quebra := strings.Cut(tok.Pre, "\n")
+	return quebra && !strings.HasSuffix(strings.TrimRight(linha, " \t\r"), ";")
+}
+
 func (p *Parser) parseAssignRHS() (ast.Expression, error) {
 	tok := p.peek()
+	if p.pos > 0 && p.tokens[p.pos-1].Type == lexer.TOKEN_ASSIGN && (tok.Type == lexer.TOKEN_EOF || semValorNaLinha(tok)) {
+		// medido no Protheus: `Local nX :=` sem valor é C2003 Syntax Error.
+		// Com uma expressão na linha de baixo (sem `;`) o Protheus também
+		// recusa, mas há programa X-Polio rodando assim: aviso, não erro.
+		if tok.Type == lexer.TOKEN_EOF || tok.Type == lexer.TOKEN_KEYWORD {
+			return nil, fmt.Errorf("C2003 Syntax Error: falta o valor depois de := at %s:%d:%d", p.fileName, tok.Line, tok.Col)
+		}
+		p.avisos = append(p.avisos, Aviso{Line: tok.Line, Col: tok.Col,
+			Message: "valor do := na linha de baixo sem ; no fim da linha anterior: o Protheus recusa (C2003 Syntax Error)"})
+	}
 	expr, err := p.parseExpression()
 	if err != nil {
 		return nil, err
