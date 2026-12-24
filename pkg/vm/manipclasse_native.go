@@ -36,7 +36,11 @@ func (v *VM) registerManipulacaodeclasseNatives(natives map[string]func(args []a
 		if !ok {
 			return advplrt.NewString(""), nil
 		}
-		return advplrt.NewString(o.ClassName), nil
+		// medido no Protheus: nome em maiúsculas; JsonObject (tipo J) é recusado
+		if strings.EqualFold(o.ClassName, "JsonObject") || strings.EqualFold(o.ClassName, "json") {
+			return nil, l10eErr("argument #0 error, expected O->J,  function GetClassName", 1)
+		}
+		return advplrt.NewString(strings.ToUpper(o.ClassName)), nil
 	}
 
 	// FindClass(cClassName) -> lFound

@@ -12,3 +12,6 @@ installer/*.bat text eol=crlf
 *.ch   -text
 *.CH   -text
 *.th   -text
+
+# Goldens de etiqueta (bytes capturados do Protheus): sem conversão no checkout.
+pkg/vm/testdata/mscb/** -text

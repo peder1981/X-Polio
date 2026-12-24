@@ -47,7 +47,6 @@ func (v *VM) registerVerificacaodostiposdevariaveisNatives(natives map[string]fu
 	// Returns "U" for: Local variables, Static variables, invalid expressions, function calls.
 	//
 	// LIMITATION: Not implemented per TDN spec:
-	//   - Alias-qualified field access (e.g., Type("SA1->A1_COD")) — requires macro expansion
 	//   - Arbitrary AdvPL expression evaluation (e.g., Type("1+2") → "N") — requires macro expansion
 	//   - Function-call detection (should return "UI" per spec, currently returns "U") — no access to parser
 	// These require a macro/expression evaluator not available in this native context.
@@ -72,7 +71,22 @@ func (v *VM) registerVerificacaodostiposdevariaveisNatives(natives map[string]fu
 
 		// Fall back to lookup in dynEnv (PRIVATE/PUBLIC variables)
 		name := strings.ToUpper(expr)
-		if i := strings.Index(name, "->"); i > 0 && (name[:i] == "M" || name[:i] == "MEMVAR") {
+		if i := strings.Index(name, "->"); i > 0 {
+			al := strings.TrimSpace(name[:i])
+			if al != "M" && al != "MEMVAR" {
+				// ALIAS->CAMPO: tipo do campo na área indicada; área ou campo inexistente = U
+				campo, tipo := strings.TrimSpace(name[i+2:]), "U"
+				if n, _ := v.callNat("SELECT", advplrt.NewString(al)); v.dbEngine != nil && advplrt.ToFloat(n) > 0 {
+					_ = v.withArea(al, func() error {
+						if v.dbEngine.FieldPos(campo) > 0 {
+							x, _ := v.dbEngine.FieldGet(campo)
+							tipo = advplrt.ValType(v.brancoNoEof(campo, x))
+						}
+						return nil
+					})
+				}
+				return advplrt.NewString(tipo), nil
+			}
 			name = strings.TrimSpace(name[i+2:])
 		}
 		if val, ok := v.dynEnv[name]; ok {

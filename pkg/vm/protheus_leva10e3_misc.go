@@ -3,7 +3,6 @@ package vm
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 	"time"
 
@@ -354,34 +353,6 @@ func (v *VM) registerLeva10e3Misc(n map[string]nativeFn) {
 	// InitPrint(nLado, cCabec, cTipo, l): sem spool de impressora no X-Polio,
 	// devolve -1 (o mesmo que o fonte trata como falha).
 	n["INITPRINT"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.NewNumber(-1), nil }
-	// MSCBSayMemo(nX, nY, nLarg, nLinhas, cTexto, cRot, cFonte, cTam, lRev, cAlinha):
-	// texto em bloco (^FB) na etiqueta aberta; sem etiqueta o Protheus falha assim.
-	n["MSCBSAYMEMO"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		m, err := v.mscbAberta()
-		if err != nil {
-			return advplrt.Nil, l10eErr("variable is not an object ", 57)
-		}
-		fonte := strings.ToUpper(strings.TrimSpace(getArgString(args, 6, "0")))
-		if fonte == "" {
-			fonte = "0"
-		}
-		tam := 1.0
-		if p := strings.Split(getArgString(args, 7, ""), ","); p[0] != "" {
-			tam, _ = strconv.ParseFloat(strings.TrimSpace(p[0]), 64)
-		}
-		al := strings.ToUpper(strings.TrimSpace(getArgString(args, 9, "L")))
-		if al == "" {
-			al = "L"
-		}
-		fmt.Fprintf(m.lbl, "^FO%d,%d\n", m.dots(advplrt.ToFloat(getArg(args, 0))), m.dots(advplrt.ToFloat(getArg(args, 1))))
-		fmt.Fprintf(m.lbl, "^A%s%s,%d,%d\n", fonte[:1], zplRot(getArgString(args, 5, "N")), int(math.Max(tam, 1)*10), int(math.Max(tam, 1)*10))
-		fmt.Fprintf(m.lbl, "^FB%d,%d,0,%s\n", m.dots(advplrt.ToFloat(getArg(args, 2))), max(int(advplrt.ToFloat(getArg(args, 3))), 1), al[:1])
-		if advplrt.ToBool(l10eDeref(args, 8)) {
-			m.lbl.WriteString("^FR\n")
-		}
-		fmt.Fprintf(m.lbl, "^FD%s^FS\n", zplTexto(getArgString(args, 4, "")))
-		return advplrt.Nil, nil
-	}
 
 	// --- workflow / EAI ---
 	n["WFSTART"] = falso

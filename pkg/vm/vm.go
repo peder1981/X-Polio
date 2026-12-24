@@ -227,6 +227,7 @@ type VM struct {
 	varSessionsMu         *sync.Mutex                   // proteção das operações sobre varSessions
 	qryPendente           *qryPendente                  // último TCGenQry no banco local, à espera do DbUseArea (qryarea_native.go)
 	qryTabelas            map[string]string             // alias -> tabela de trabalho XPQ_* aberta sobre query
+	varGanchos            map[string]*varGancho         // VarSetGet: memvar com bloco getter/setter
 	entryArgs             []advplrt.Value               // argumentos da função de entrada (`advplc run arq -- a b`), consumidos na 1ª chamada
 	entryIP               int                           // IP do CALL_FUNC da função de entrada no main
 }
@@ -1495,7 +1496,11 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if v.dbEngine != nil {
 			var val advplrt.Value
 			if err := v.withArea(alias, func() (err error) {
-				val, err = v.dbEngine.FieldGet(field)
+				if val, err = v.dbEngine.FieldGet(field); err == nil && advplrt.IsNil(val) {
+					if err = v.campoInvalido(alias, field); err == nil {
+						val = v.brancoNoEof(field, val)
+					}
+				}
 				return err
 			}); err != nil {
 				return err
@@ -1523,7 +1528,12 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		val := v.pop()
 		if v.dbEngine != nil {
 			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
-			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
+			if err := v.withArea(alias, func() error {
+				if err := v.campoInvalido(alias, field); err != nil {
+					return err
+				}
+				return v.dbEngine.FieldPut(field, val)
+			}); err != nil {
 				return err
 			}
 		}
@@ -1673,7 +1683,13 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(v.dynEnv[nomeMemvarDeMacro(v.pop())])
 			break
 		}
-		if val, ok := v.dynEnv[instr.Str]; ok {
+		if g := v.varGanchos[instr.Str]; g != nil && !g.soUpdate {
+			x, err := g.le(v)
+			if err != nil {
+				return err
+			}
+			v.push(x)
+		} else if val, ok := v.dynEnv[instr.Str]; ok {
 			v.push(val)
 		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
 			// nome sem declaração e sem variável: campo da área corrente
@@ -1681,18 +1697,31 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if err != nil {
 				return err
 			}
+			val = v.brancoNoEof(instr.Str, val)
 			conv, err := v.tcField("", instr.Str, val)
 			if err != nil {
 				return advplrt.NewError(err.Error())
 			}
 			v.push(conv)
 		} else {
+			// ponytail: no Protheus é "variable does not exist X" (GenCode 14,
+			// medido); aqui fica Nil porque traduções de comando do compilador
+			// (SET DEVICE TO SCREEN, VTSay ... WEB, colunas do MsGetDados)
+			// carregam nomes soltos — auditar cada uma antes de virar erro
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_STORE_DYN:
 		if instr.Arg == 2 { // M->&(expr) := v
 			nome := nomeMemvarDeMacro(v.pop())
 			v.dynEnv[nome] = v.pop()
+			break
+		}
+		if g := v.varGanchos[instr.Str]; g != nil {
+			x, err := g.grava(v, v.pop())
+			if err != nil {
+				return err
+			}
+			v.dynEnv[instr.Str] = x
 			break
 		}
 		v.dynEnv[instr.Str] = v.pop()
@@ -1708,6 +1737,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.current.dynRestore = append(v.current.dynRestore, dynBinding{name: instr.Str, had: had, prev: prev})
 		}
 		v.dynEnv[instr.Str] = advplrt.Nil
+		delete(v.varGanchos, instr.Str) // Private novo não herda o VarSetGet
 	case compiler.OP_MACRO:
 		if instr.Arg == 1 { // &cAlvo := valor
 			src := advplrt.ToString(v.pop())

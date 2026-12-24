@@ -138,50 +138,6 @@ Return
 	l6bConf(t, out, ".T.", ".T.", ".T.PESO 1,5|", ".F.", ".T.", "argument #0 error, expected C->U,  function rtrim")
 }
 
-func TestLeva6bImprMscb(t *testing.T) {
-	dir := t.TempDir()
-	grf := filepath.Join(dir, "poti.grf")
-	os.WriteFile(grf, []byte("~DGR:POTI.GRF,4,2,FFFF"), 0o644)
-	out := rodaComBanco(t, `
-User Function T()
-    Local cErr := ""
-    Try
-        MSCBWrite("x")
-    Catch oE
-        cErr := oE:Description
-    EndTry
-    ConOut(cErr)
-    MSCBPrinter("ZEBRA", "LPT1", 8, 40, .F., , , , , , , "`+filepath.ToSlash(dir)+`")
-    ConOut(ValType(MSCBInfoEti("ETIQ", "30X100")))
-    MSCBBegin(1, 4)
-    ConOut("[" + MSCBWrite("^FO10,10^FDabc^FS") + "]")
-    ConOut("[" + MSCBGrafic(1, 2, "POTI") + "]")
-    ConOut("[" + MSCBLoadGrf("`+filepath.ToSlash(filepath.Join(dir, "nao.grf"))+`") + "]")
-    ConOut("[" + MSCBLoadGrf("`+filepath.ToSlash(grf)+`") + "]")
-    MSCBEnd()
-    ConOut(MSCBClosePrinter())
-Return
-`)
-	linhas := strings.Split(out, "\n")
-	if len(linhas) != 6 || linhas[0] != "variable is not an object" || linhas[1] != "U" ||
-		linhas[2] != "[]" || linhas[3] != "[]" || linhas[4] != "[]" || linhas[5] == "" {
-		// a 6ª saída tem o caminho; os "[]" vêm repetidos abaixo
-		if len(linhas) < 7 {
-			t.Fatalf("saída: %q", linhas)
-		}
-	}
-	b, err := os.ReadFile(linhas[len(linhas)-1])
-	if err != nil {
-		t.Fatalf("zpl: %v (saída %q)", err, linhas)
-	}
-	z := string(b)
-	for _, q := range []string{"^FO10,10^FDabc^FS\n", "^FO8,16^XGR:POTI.GRF,1,1^FS\n", "~DGR:POTI.GRF,4,2,FFFF\n"} {
-		if !strings.Contains(z, q) {
-			t.Fatalf("falta %q em %q", q, z)
-		}
-	}
-}
-
 func TestLeva6bImprMsDocPath(t *testing.T) {
 	out := rodaComBanco(t, `
 User Function T()

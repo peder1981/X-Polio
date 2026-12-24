@@ -228,6 +228,23 @@ func (v *VM) callTmpTableMethod(obj *advplrt.ObjectValue, method string, args []
 		if err := v.openWork(t.alias, real, t.indexes); err != nil {
 			return fmt.Errorf("FWTemporaryTable %s: %w", t.alias, err)
 		}
+		// D e L ficam em colunas texto: o tipo declarado volta na leitura
+		// (e no branco do EOF), como no Protheus
+		for _, f := range t.fields {
+			c := arr(f)
+			tipo := strings.ToUpper(strings.TrimSpace(advplrt.ToString(at(c, 1))))
+			if tipo != "D" && tipo != "L" {
+				continue
+			}
+			al := strings.ToUpper(t.alias)
+			if v.fieldTypes == nil {
+				v.fieldTypes = map[string]map[string]dbaccessFieldType{}
+			}
+			if v.fieldTypes[al] == nil {
+				v.fieldTypes[al] = map[string]dbaccessFieldType{}
+			}
+			v.fieldTypes[al][strings.ToUpper(strings.TrimSpace(advplrt.ToString(at(c, 0))))] = dbaccessFieldType{cType: tipo, size: 8}
+		}
 	case "DELETE":
 		if t.real != "" {
 			v.closeWork(t.alias)

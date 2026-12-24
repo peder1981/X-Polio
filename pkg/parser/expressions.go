@@ -2180,7 +2180,8 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 		case p.isWord(cur, "PROMPT"):
 			name = "PROMPT"
 		case p.isWord(cur, "BOLD"), p.isWord(cur, "ITALIC"), p.isWord(cur, "UNDERLINE"):
-			p.advance() // DEFINE FONT style flags, no value
+			// DEFINE FONT: sinalizadores sem valor; a VM recebe .T.
+			defCls = append(defCls, atClause{strings.ToUpper(p.advance().Value), nil})
 			continue
 		// `DEFINE CELL ... AUTO SIZE` — coluna de relatório com largura
 		// automática (TReport): par de flags sem valor, "SIZE" aqui não é
@@ -3405,12 +3406,20 @@ func (p *Parser) parseExpression() (ast.Expression, error) {
 	return p.parseOr()
 }
 
+// opPorExtenso: OR/AND por extenso só é operador na mesma linha do token
+// anterior ou depois de continuação (;); na linha seguinte sem continuação
+// é o início de outra instrução (oR:FromJson()).
+func (p *Parser) opPorExtenso(kw string) bool {
+	t := p.peek()
+	return p.isKeyword(t, kw) && p.pos > 0 && (p.tokens[p.pos-1].Line == t.Line || strings.Contains(t.Pre, ";"))
+}
+
 func (p *Parser) parseOr() (ast.Expression, error) {
 	left, err := p.parseAnd()
 	if err != nil {
 		return nil, err
 	}
-	for p.peek().Type == lexer.TOKEN_DOT_OR || p.isKeyword(p.peek(), "OR") {
+	for p.peek().Type == lexer.TOKEN_DOT_OR || p.opPorExtenso("OR") {
 		tok := p.advance()
 		right, err := p.parseAnd()
 		if err != nil {
@@ -3426,7 +3435,7 @@ func (p *Parser) parseAnd() (ast.Expression, error) {
 	if err != nil {
 		return nil, err
 	}
-	for p.peek().Type == lexer.TOKEN_DOT_AND || p.isKeyword(p.peek(), "AND") {
+	for p.peek().Type == lexer.TOKEN_DOT_AND || p.opPorExtenso("AND") {
 		tok := p.advance()
 		right, err := p.parseNot()
 		if err != nil {

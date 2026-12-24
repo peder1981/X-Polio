@@ -660,6 +660,9 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 		elems := make([]advplrt.Value, 0, len(cols))
 		for _, c := range cols {
 			c.name = strings.ToUpper(strings.TrimSpace(c.name))
+			if v.campoOculto(c.name) {
+				continue
+			}
 			if active != nil {
 				if vis, ok := active[c.name]; ok && !vis {
 					continue // campo inativo (DBSetActFld)
@@ -799,7 +802,12 @@ func (v *VM) registerDbgenericasNatives(natives map[string]func(args []advplrt.V
 	//   Respeita a visibilidade (DBSetActFld). Sem área => 0.
 	// =========================================================================
 	natives["FCOUNT"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		cols := v.dbGenColumns(v.dbGenPhysTable())
+		var cols []string
+		for _, c := range v.dbGenColumns(v.dbGenPhysTable()) {
+			if !v.campoOculto(c) {
+				cols = append(cols, c)
+			}
+		}
 		s := v.dbGenStateFor()
 		s.mu.Lock()
 		alias := v.dbGenAlias()

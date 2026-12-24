@@ -143,6 +143,9 @@ func (v *VM) l8dJsonObject(obj *advplrt.ObjectValue, method string, args []advpl
 	return errSemMetodo(obj, method)
 }
 
+// semClassName: classes nativas medidas sem o método ClassName no Protheus.
+var semClassName = map[string]bool{"JSONOBJECT": true, "JSON": true, "TFONT": true}
+
 // l8dClassName: ClassName() dos objetos nativos (TSrvObject:ClassName na
 // documentação: oObject:ClassName() -> "TButton") quando o despachante da
 // classe não o trata.
@@ -154,6 +157,10 @@ func (v *VM) l8dClassName(obj *advplrt.ObjectValue, method string, err error) er
 		return err
 	}
 	if _, user := v.bcClassInfo(obj.ClassName); user {
+		return err
+	}
+	// medido: JsonObject e TFont não têm ClassName (Cannot find method)
+	if semClassName[strings.ToUpper(obj.ClassName)] {
 		return err
 	}
 	v.push(advplrt.NewString(obj.ClassName))

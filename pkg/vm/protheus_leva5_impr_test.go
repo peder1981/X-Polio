@@ -73,62 +73,6 @@ Return
 	}
 }
 
-func lerSpoolZPL(t *testing.T, dir string) string {
-	t.Helper()
-	fs, _ := filepath.Glob(filepath.Join(dir, "*.zpl"))
-	if len(fs) != 1 {
-		t.Fatalf("esperava 1 arquivo de spool, achei %v", fs)
-	}
-	b, _ := os.ReadFile(fs[0])
-	return string(b)
-}
-
-func TestLeva5MSCB(t *testing.T) {
-	dir := t.TempDir()
-	out, _ := rodaLeva5Impr(t, `
-User Function T()
-    MSCBPrinter("ZEBRA", "LPT1", 8, 40, .F., , , , , , , "`+dir+`")
-    ConOut(cValToChar(MSCBChkStatus(.F.)))
-    MSCBBegin(3, 4)
-    MSCBSay(10, 5, "Ola ^mundo", "N", "0", "02,02")
-    MSCBSayBar(10, 15, "123456", "N", "MB07", 10, .F., .T.)
-    MSCBBox(2, 2, 50, 30, 1)
-    MSCBLineH(2, 20, 50, 1)
-    MSCBEnd()
-    ConOut(MSCBClosePrinter())
-Return
-`)
-	if !strings.HasPrefix(out, ".T.\n"+dir) {
-		t.Fatalf("saida %q", out)
-	}
-	z := lerSpoolZPL(t, dir)
-	for _, s := range []string{"^XA", "^FO80,40", "^A0N,", "^FDOla  mundo^FS", "^BC", "^FD123456^FS", "^GB384,224,8^FS", "^FO16,160", "^PQ3", "^XZ"} {
-		if !strings.Contains(z, s) {
-			t.Errorf("falta %q em:\n%s", s, z)
-		}
-	}
-	if strings.Contains(z, "^mundo") {
-		t.Errorf("^ do texto deveria ser neutralizado:\n%s", z)
-	}
-}
-
-func TestLeva5MSCBSemBegin(t *testing.T) {
-	out, _ := rodaLeva5Impr(t, `
-User Function T()
-    Local oE
-    MSCBPrinter("ZEBRA", "LPT1")
-    Try
-        MSCBSay(1, 1, "x")
-    Catch oE
-        ConOut("capturou")
-    EndTry
-Return
-`)
-	if out != "capturou" {
-		t.Fatalf("saida %q", out)
-	}
-}
-
 func docxMinimo(t *testing.T, path, ct string) {
 	t.Helper()
 	var b bytes.Buffer
@@ -233,5 +177,44 @@ Return
 `)
 	if out != "dot\nmacro\nfalta" {
 		t.Fatalf("saida %q", out)
+	}
+}
+
+// OLE_SaveFile grava sobre o arquivo aberto (OLE_OpenFile) ou o último
+// OLE_SaveAsFile; documento novo de modelo, sem nome, dá erro (gravar sobre
+// o modelo o destruiria). OLE_Initialize não faz nada sem o Word.
+func TestOLESaveFileEInitialize(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "carta.docx")
+	mod := filepath.Join(dir, "modelo.dotx")
+	docxMinimo(t, doc, "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")
+	docxMinimo(t, mod, "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml")
+	antes, _ := os.ReadFile(mod)
+	out, _ := rodaLeva5Impr(t, `
+User Function T()
+    Local h := OLE_CreateLink(), oE
+    OLE_Initialize(h)
+    OLE_OpenFile(h, "`+doc+`")
+    OLE_SetDocumentVar(h, "cNome", "Bia")
+    OLE_UpdateFields(h)
+    OLE_SaveFile(h)
+    OLE_CloseFile(h)
+    OLE_NewFile(h, "`+mod+`")
+    Begin Sequence
+        OLE_SaveFile(h)
+    Recover Using oE
+        ConOut("E " + oE:Description)
+    End Sequence
+    OLE_CloseLink(h)
+Return
+`)
+	if !strings.Contains(lerZip(t, doc, "word/document.xml"), "Bia") {
+		t.Fatal("OLE_SaveFile não gravou sobre o arquivo aberto")
+	}
+	if depois, _ := os.ReadFile(mod); !bytes.Equal(antes, depois) {
+		t.Fatal("o modelo foi alterado")
+	}
+	if !strings.Contains(out, "E OLE_SaveFile: documento novo sem nome") {
+		t.Fatalf("saída %q", out)
 	}
 }

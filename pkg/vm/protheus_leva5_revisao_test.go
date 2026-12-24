@@ -74,25 +74,6 @@ Return
 	}
 }
 
-// Code39 com o dígito verificador no 2º campo; ^CI28 para UTF-8.
-func TestLeva5ZPLCode39EAcentos(t *testing.T) {
-	dir := t.TempDir()
-	rodaLeva5Impr(t, `
-User Function T()
-    MSCBPrinter("ZEBRA", "LPT1", 8, 40, .F., , , , , , , "`+dir+`")
-    MSCBBegin(1)
-    MSCBSay(1, 1, "AÇÚCAR", "N", "0", "02,02")
-    MSCBSayBar(1, 5, "123", "N", "MB02", 10, .F., .T.)
-    MSCBEnd()
-    MSCBClosePrinter()
-Return
-`)
-	z := lerSpoolZPL(t, dir)
-	if !strings.Contains(z, "^XA\n^CI28") || !strings.Contains(z, "^B3N,N,80,Y,N") {
-		t.Fatalf("zpl:\n%s", z)
-	}
-}
-
 // Handle do OLE é caractere (os fontes testam oWord < "0"); campo
 // DOCVARIABLE autofechado não engole o parágrafo seguinte.
 func TestLeva5OLEHandleEAutofechado(t *testing.T) {

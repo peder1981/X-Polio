@@ -262,7 +262,40 @@ func (f prnFont) pdf() string {
 func (v *VM) registerPrinterNatives(n map[string]nativeFn) {
 	// TFont():New(cNome, nLargura, nAltura, uPar4, lNegrito, ...)
 	n["TFONT"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		return newTRObj("TFont", &prnFont{size: 10}), nil
+		o := newTRObj("TFont", &prnFont{size: 10})
+		fontProps(o, nil)
+		return o, nil
+	}
+	// DEFINE FONT o NAME c SIZE w,h [BOLD] [ITALIC] [UNDERLINE] [OF dev]: o
+	// comando do Protheus chama o New com o itálico na 9ª posição, que não
+	// liga nada (medido: DEFINE FONT ... ITALIC deixa Italic .F.).
+	n["FONT"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		pares := v.l8Pares(args, 5)
+		o := newTRObj("TFont", &prnFont{size: 10})
+		nw := make([]advplrt.Value, 10)
+		for i := range nw {
+			nw[i] = advplrt.Nil
+		}
+		nw[0] = orNil(pares["NAME"])
+		if sz, ok := pares["SIZE"].(*advplrt.ArrayValue); ok && len(sz.Elements) >= 2 {
+			nw[1], nw[2] = sz.Elements[0], sz.Elements[1]
+		} else if sz := pares["SIZE"]; sz != nil {
+			nw[1] = sz
+		}
+		if hasKey(pares, "BOLD") {
+			nw[4] = advplrt.True
+		}
+		if hasKey(pares, "ITALIC") {
+			nw[8] = advplrt.True
+		}
+		if hasKey(pares, "UNDERLINE") {
+			nw[9] = advplrt.True
+		}
+		if err := v.callFontMethod(o, "NEW", nw); err != nil {
+			return advplrt.Nil, err
+		}
+		v.pop()
+		return o, nil
 	}
 	newPrn := func(class string) nativeFn {
 		return func(args []advplrt.Value) (advplrt.Value, error) {
@@ -275,6 +308,31 @@ func (v *VM) registerPrinterNatives(n map[string]nativeFn) {
 	n["FWMSPRINTER"] = newPrn("FWMsPrinter")
 }
 
+// fontProps preenche os atributos medidos do TFont (ClassDataArr no
+// Protheus: NAME, NWIDTH, NHEIGHT, BOLD, ITALIC, UNDERLINE) a partir dos
+// argumentos do New: 1 nome, 2 largura, 3 altura, 5 negrito, 10 sublinhado,
+// 11 itálico. Sem argumento: Arial, 0, -11 e lógicos .F.
+func fontProps(o *advplrt.ObjectValue, args []advplrt.Value) {
+	txt := func(i int, def string) advplrt.Value {
+		if x := getArg(args, i); advplrt.IsString(x) {
+			return x
+		}
+		return advplrt.NewString(def)
+	}
+	num := func(i int, def float64) advplrt.Value {
+		if x := getArg(args, i); advplrt.IsNumber(x) {
+			return x
+		}
+		return advplrt.NewNumber(def)
+	}
+	o.SetProp("NAME", txt(0, "Arial"))
+	o.SetProp("NWIDTH", num(1, 0))
+	o.SetProp("NHEIGHT", num(2, -11))
+	o.SetProp("BOLD", advplrt.NewBool(optBool(args, 4, false)))
+	o.SetProp("UNDERLINE", advplrt.NewBool(optBool(args, 9, false)))
+	o.SetProp("ITALIC", advplrt.NewBool(optBool(args, 10, false)))
+}
+
 func (v *VM) callFontMethod(obj *advplrt.ObjectValue, method string, args []advplrt.Value) error {
 	f, _ := obj.Native.(*prnFont)
 	if method == "NEW" && f != nil {
@@ -284,6 +342,7 @@ func (v *VM) callFontMethod(obj *advplrt.ObjectValue, method string, args []advp
 			f.size = h
 		}
 		f.bold = optBool(args, 4, false)
+		fontProps(obj, args)
 		v.push(obj)
 		return nil
 	}

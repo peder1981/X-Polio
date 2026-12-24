@@ -62,6 +62,32 @@ func xbSelecionaCampos(todos []xbCampo, lista []advplrt.Value) []xbCampo {
 	return out
 }
 
+// brancoNoEof: no EOF (registro fantasma) o Protheus devolve o branco do
+// tipo do campo — C com espaços no tamanho, N 0, D vazia, L .F. — e não
+// Nil (medido). Só consulta a estrutura quando o motor não tem o valor.
+func (v *VM) brancoNoEof(campo string, val advplrt.Value) advplrt.Value {
+	if !advplrt.IsNil(val) || v.dbEngine == nil || !v.dbEngine.EOF() {
+		return val
+	}
+	est, err := v.xbEstrutura()
+	if err != nil {
+		return val
+	}
+	campo = strings.ToUpper(strings.TrimSpace(campo))
+	for _, c := range est {
+		if c.nome != campo {
+			continue
+		}
+		// o tipo declarado (TCSetField, campos D/L da tabela temporária)
+		// vence o da coluna física
+		if ft, ok := v.fieldTypes[strings.ToUpper(strings.TrimSpace(v.currentAlias))][campo]; ok {
+			c.tipo = ft.cType
+		}
+		return xbBranco(c)
+	}
+	return val
+}
+
 // xbValorCampo lê o campo da área corrente como o programa o enxerga.
 func (v *VM) xbValorCampo(nome string) (advplrt.Value, error) {
 	val, err := v.dbEngine.FieldGet(nome)

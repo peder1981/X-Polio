@@ -14,6 +14,7 @@ package vm
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -394,6 +395,9 @@ func (c *l8Ctl) NativeCallMethod(v *VM, obj *advplrt.ObjectValue, method string,
 		switch method {
 		case "ACTIVATE":
 			obj.SetProp("LACTIVE", advplrt.True)
+			if d := v.dialogOf(obj.Props["OWND"]); d != nil && !slices.Contains(d.timers, obj) {
+				d.timers = append(d.timers, obj)
+			}
 		case "DEACTIVATE":
 			obj.SetProp("LACTIVE", advplrt.False)
 		case "SETINTERVAL":

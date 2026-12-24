@@ -2,6 +2,62 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.7.0] — 2026-12-24
+
+Leva 13 de compatibilidade. Tudo medido no AppServer 20.3.2.14 (Docker P12).
+
+### Novidades
+- **Etiquetas `MSCB*`**: motor novo para ZPL (Zebra), EPL (Eltron), PPLA
+  (Argox) e IPL (Intermec), byte a byte com o Protheus em 9 configurações de
+  modelo, densidade e velocidade (goldens em `pkg/vm/testdata/mscb`). A
+  porta do `MSCBPrinter` aceita `LPTn`/`COMn` (dispositivo no Windows,
+  arquivo `lptn`/`comn` nos demais sistemas, como o Protheus), caminho de
+  arquivo e `host:porta` (TCP, impressora de rede na 9100). Texto do PPLA em
+  CP-1252; `MSCBLoadGrf` com BMP/PCX; `MSCBSayMemo` em ZPL devolve `""`.
+- **`DEFINE FONT`** cria o `TFont` (antes: `cannot find function FONT`);
+  `TFont:New` preenche `NAME`, `NWIDTH`, `NHEIGHT`, `BOLD`, `UNDERLINE` e
+  `ITALIC`. `GetClassName` devolve o nome em maiúsculas.
+- **`TTimer`** dispara no `MSDIALOG` do `advplc serve`: os ticks vêm do
+  navegador, os `GET` são relidos depois de cada tick e `oDlg:End()` dentro
+  do timer fecha o diálogo.
+- **`VarSetGet(cVar, bBloco[, lApenasUpdate])`**: o bloco vira leitura e
+  gravação da variável Private/Public, com o número de chamadas medido
+  (leitura: 2 sem argumento; gravação: 2 sem argumento e 1 com o valor).
+  Com `lApenasUpdate` a variável zera, a leitura é direta e a gravação guarda
+  o retorno do bloco. **`VarRef(cVar, cExpr)`** devolve `.T.` e a variável
+  passa a ler `Nil`, como no Protheus fora da interface.
+- **`OLE_SaveFile`** grava sobre o arquivo do `OLE_OpenFile` ou do último
+  `OLE_SaveAsFile` (documento novo de modelo dá erro, em vez de gravar sobre
+  o modelo); **`OLE_Initialize`** é aceito.
+- **`Type("ALIAS->CAMPO")`** devolve o tipo do campo (antes sempre `"U"`).
+
+### Mudanças de comportamento (iguais ao Protheus)
+- **Campo inexistente** em `ALIAS->CAMPO` (leitura, gravação ou em EOF) dá
+  erro `invalid field name in Alias ALIAS->CAMPO` (GenCode 14). Antes
+  devolvia `Nil` em silêncio.
+- **Campo lido em EOF** devolve o branco do tipo (espaços no tamanho, `0`,
+  data vazia, `.F.`). Antes devolvia `Nil`.
+- **Colunas de controle**: `FCount`, `FieldName`, `FieldPos` e `DbStruct`
+  não enxergam `R_E_C_N_O_` nem `D_E_L_E_T_` numa tabela; num alias de query
+  `R_E_C_N_O_` aparece e `D_E_L_E_T_` não.
+- **`DbSeek(x, .T.)`** e **`SET SOFTSEEK ON`** param no registro seguinte
+  também em `FWTemporaryTable` e `IndRegua`; `DbSeek(x, .F.)` explícito vence
+  o `SET SOFTSEEK ON`.
+
+### Correções
+- `oR`, `aND` e `nOt` no início da linha eram lidos como o operador da
+  linha anterior (`nOt := 2` e, abaixo, `oR:FromJson(...)` dava erro de
+  parse). `OR`/`AND` por extenso só valem como operador na mesma linha ou
+  depois de continuação com `;`.
+
+### Limitações
+- Nome solto sem variável nem campo continua `Nil`; no Protheus é erro
+  `variable does not exist`. Traduções de comando do compilador ainda
+  carregam nomes soltos (`SET DEVICE TO SCREEN`, `VTSay ... WEB`, colunas do
+  `MsGetDados`).
+- `DbSeek(x,, .T.)` (lLast) continua aceito; no Protheus é erro.
+- `TTimer` não dispara no modo `--webapp-so` (protocolo do WebApp TOTVS).
+
 ## [6.6.2] — 2026-12-23
 
 Correções a partir da validação da 6.6.1 (deploy no RPO de um ambiente de

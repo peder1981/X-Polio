@@ -75,7 +75,7 @@ interface DlgControl { kind: string; x: number; y: number; name?: string; text?:
   edit?: boolean; editCols?: string[]; canAdd?: boolean; canDel?: boolean; max?: number; }
 // Linha da grade editável (aHeader/aCols): src 0 = linha nova
 interface EditRow { src: number; del: boolean; cells: Record<string, string>; }
-interface DialogSpec { title: string; rows: DlgControl[][]; buttons: DlgControl[]; }
+interface DialogSpec { title: string; rows: DlgControl[][]; buttons: DlgControl[]; timers?: { index: number; interval: number }[]; }
 interface ServerEvent { type: string; id?: number; kind?: string; title?: string; text?: string; data?: any; resumed?: boolean; }
 // Espelho de menuSpec/inputSpec do servidor (pkg/webui/server.go)
 interface MenuSpec { title: string; items: string[]; }
@@ -492,7 +492,16 @@ export class App {
         this.browseId = ev.id ?? 0;
         this.browse.set(ev.data ?? null);
         break;
+      case 'msdialogclose':
+        this.dlgTimersOff();
+        this.tickPend = false;
+        this.legacyModal.close();
+        this.dlg.set(null);
+        break;
       case 'msdialog': {
+        const reaberto = this.tickPend; // resposta de um tique: tela continua aberta
+        this.tickPend = false;
+        this.dlgTimersOff();
         this.dlgId = ev.id ?? 0;
         const spec = ev.data as DialogSpec;
         this.dlgValues = {};
@@ -515,7 +524,11 @@ export class App {
           }
         }
         this.dlg.set(spec);
-        this.legacyModal.open();
+        if (!reaberto) { this.legacyModal.open(); }
+        for (const tm of spec.timers ?? []) {
+          this.dlgTimers.push(setInterval(() => this.dlgTick(tm.index), Math.max(tm.interval, 50)));
+        }
+        if (this.btnPend !== null) { const b = this.btnPend; this.btnPend = null; this.dlgButton(b); }
         break;
       }
       case 'mvcview':
@@ -850,10 +863,29 @@ export class App {
     this.editCur[ctl.name!] = rows.length;
   }
 
-  protected dlgButton(index: number) {
+  // TTimer do MSDIALOG: cada tique volta à VM, que roda o bloco e manda a
+  // tela de novo (atualizada no lugar). Um tique por vez; clique durante o
+  // tique espera a resposta.
+  private dlgTimers: ReturnType<typeof setInterval>[] = [];
+  private tickPend = false;
+  private btnPend: number | null = null;
+  private dlgTimersOff() { this.dlgTimers.forEach(clearInterval); this.dlgTimers = []; }
+  private dlgEditData() {
     for (const name of Object.keys(this.editRows)) {
       this.dlgValues[name] = JSON.stringify({ n: this.editCur[name] ?? 1, rows: this.editRows[name] });
     }
+  }
+  private dlgTick(index: number) {
+    if (this.tickPend || this.btnPend !== null || !this.dlg()) { return; }
+    this.tickPend = true;
+    this.dlgEditData();
+    this.reply(this.dlgId, JSON.stringify({ action: 'timer', index, data: this.dlgValues }));
+  }
+
+  protected dlgButton(index: number) {
+    if (this.tickPend) { this.btnPend = index; return; }
+    this.dlgTimersOff();
+    this.dlgEditData();
     this.legacyModal.close();
     this.dlg.set(null);
     this.reply(this.dlgId, JSON.stringify({

@@ -47,8 +47,9 @@ func TestGetClassName(t *testing.T) {
 	if !ok {
 		t.Errorf("GetClassName() retornou tipo %T, quer *StringValue", got)
 	}
-	if str.Val != "TestClass" {
-		t.Errorf("GetClassName() = %q, quer %q", str.Val, "TestClass")
+	// medido no Protheus: o nome vem em maiúsculas
+	if str.Val != "TESTCLASS" {
+		t.Errorf("GetClassName() = %q, quer %q", str.Val, "TESTCLASS")
 	}
 }
 
