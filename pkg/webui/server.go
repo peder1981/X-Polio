@@ -242,6 +242,12 @@ func (p *Provider) Dialog(spec []byte) []byte {
 	return []byte(p.s.askData("msdialog", spec))
 }
 
+// DialogClose fecha o MSDIALOG que ficou aberto esperando a volta de um
+// tique de TTimer cujo bloco chamou oDlg:End().
+func (p *Provider) DialogClose() {
+	p.s.post(event{Type: "msdialogclose"})
+}
+
 // ocultaLog: ADVPP_WEBUI_HIDE_LOG=1 não manda o ConOut ao browser (o painel
 // "Log técnico" some); a saída vai só para o stdout do processo. Para produção
 // exposta, onde o log revela detalhes internos (banco, migrações) a qualquer

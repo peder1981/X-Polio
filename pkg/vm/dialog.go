@@ -78,18 +78,28 @@ type webDialog struct {
 	title    string
 	controls []*dlgControl
 	onInit   advplrt.Value
-	aviso    string // mensagem de validação mostrada ao reabrir a tela
-	soBotao  bool   // só um botão que confirma grava de volta (Esc/Cancelar descartam)
+	aviso    string                 // mensagem de validação mostrada ao reabrir a tela
+	soBotao  bool                   // só um botão que confirma grava de volta (Esc/Cancelar descartam)
+	timers   []*advplrt.ObjectValue // TTimer com OWND neste diálogo
+	encerrou bool                   // oDlg:End() rodou num bloco (TTimer)
+}
+
+// dlgTimer: TTimer ativo no spec; a UI devolve {"action":"timer","index":i}
+// a cada intervalo.
+type dlgTimer struct {
+	Index    int `json:"index"`
+	Interval int `json:"interval"`
 }
 
 type dialogSpec struct {
 	Title   string          `json:"title"`
 	Rows    [][]*dlgControl `json:"rows"`
 	Buttons []*dlgControl   `json:"buttons"`
+	Timers  []dlgTimer      `json:"timers,omitempty"`
 }
 
 type dialogAction struct {
-	Action string            `json:"action"` // button | close
+	Action string            `json:"action"` // button | close | timer
 	Index  int               `json:"index"`
 	Data   map[string]string `json:"data"`
 }
@@ -202,7 +212,10 @@ func (v *VM) callMsDialogMethod(obj *advplrt.ObjectValue, method string, _ []adv
 		}
 		v.curDialog = nil
 		v.push(advplrt.Nil)
-	case "END", "CLOSE", "DEACTIVATE", "NEW":
+	case "END", "CLOSE":
+		dlg.encerrou = true
+		v.push(advplrt.Nil)
+	case "DEACTIVATE", "NEW":
 		v.push(advplrt.Nil)
 	default:
 		return errSemMetodo(obj, method)
@@ -284,6 +297,9 @@ func (v *VM) runDialogAct(ui DialogUI, dlg *webDialog) (*dialogAction, error) {
 			}
 		}
 		descarta := (btn != nil && btn.cancel) || (dlg.soBotao && btn == nil)
+		if act.Action == "timer" {
+			descarta = false
+		}
 
 		// marcas e linha escolhida das grades valem também ao fechar
 		for _, ctl := range dlg.controls {
@@ -322,7 +338,25 @@ func (v *VM) runDialogAct(ui DialogUI, dlg *webDialog) (*dialogAction, error) {
 				if err := v.dlgGrava(ctl, raw); err != nil {
 					return nil, err
 				}
+				ctl.Value = raw // redesenho (TTimer, validação) mostra o digitado
 			}
+		}
+		if act.Action == "timer" {
+			if act.Index >= 0 && act.Index < len(dlg.timers) {
+				if b := dlg.timers[act.Index].Props["BACTION"]; isBlock(b) {
+					if _, err := v.callBlockSync(b); err != nil {
+						return nil, err
+					}
+				}
+			}
+			if dlg.encerrou {
+				if c, ok := ui.(interface{ DialogClose() }); ok {
+					c.DialogClose() // a tela ficou aberta esperando o tique
+				}
+				return nil, nil
+			}
+			v.dlgReleGets(dlg)
+			continue
 		}
 		if btn != nil && !descarta && !dlgCancelaRe.MatchString(btn.Text) {
 			msg, err := v.l6EditValida(dlg)
@@ -336,6 +370,31 @@ func (v *VM) runDialogAct(ui DialogUI, dlg *webDialog) (*dialogAction, error) {
 		}
 		dlg.aviso = ""
 		return &act, nil
+	}
+}
+
+// dlgReleGets atualiza o texto de cada GET com o valor atual do alvo (o
+// bloco do TTimer pode ter mudado a variável).
+func (v *VM) dlgReleGets(dlg *webDialog) {
+	for _, ctl := range dlg.controls {
+		if ctl.Kind != "get" || ctl.Name == "" {
+			continue
+		}
+		var x advplrt.Value
+		switch {
+		case ctl.set != nil:
+			continue // bloco SETTER só grava
+		case ctl.frame != nil:
+			if slot, ok := v.localSlot(ctl.frame, ctl.Name); ok {
+				x = ctl.frame.Locals[slot]
+			}
+		}
+		if x == nil {
+			x = v.dynEnv[strings.ToUpper(ctl.Name)]
+		}
+		if x != nil {
+			ctl.Value = v.dlgTexto(x)
+		}
 	}
 }
 
@@ -390,6 +449,11 @@ func (v *VM) dlgConvert(raw, valType string) (advplrt.Value, error) {
 // controles com y próximo na mesma linha; botões vão para o rodapé.
 func buildDialogSpec(dlg *webDialog) *dialogSpec {
 	spec := &dialogSpec{Title: dlg.title, Rows: [][]*dlgControl{}, Buttons: []*dlgControl{}}
+	for i, t := range dlg.timers {
+		if advplrt.ToBool(t.Props["LACTIVE"]) {
+			spec.Timers = append(spec.Timers, dlgTimer{Index: i, Interval: max(int(advplrt.ToFloat(t.Props["NINTERVAL"])), 1)})
+		}
+	}
 
 	fields := []*dlgControl{}
 	if dlg.aviso != "" {
