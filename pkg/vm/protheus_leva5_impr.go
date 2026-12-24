@@ -42,6 +42,7 @@ type oleDoc struct {
 	dados    map[string][]byte
 	vars     map[string]string
 	salvoEm  string
+	arquivo  string // aberto por OLE_OpenFile: o OLE_SaveFile grava nele
 	aberto   bool
 	numero   int
 	varOrdem []string
@@ -253,7 +254,7 @@ func (v *VM) registerOLE(n map[string]nativeFn) {
 		if ct, ok := d.dados["[Content_Types].xml"]; ok {
 			d.dotx = strings.Contains(string(ct), oleCTTemplate)
 		}
-		d.modelo, d.aberto, d.salvoEm = cam, true, ""
+		d.modelo, d.aberto, d.salvoEm, d.arquivo = cam, true, "", ""
 		return advplrt.Nil, nil
 	}
 	n["OLE_SETDOCUMENTVAR"] = func(args []advplrt.Value) (advplrt.Value, error) {
@@ -289,6 +290,25 @@ func (v *VM) registerOLE(n map[string]nativeFn) {
 		}
 		return advplrt.Nil, salvar(d, cam)
 	}
+	// OLE_SaveFile(h): grava onde o documento já tem nome (último
+	// OLE_SaveAsFile ou o arquivo do OLE_OpenFile); novo de modelo não tem.
+	n["OLE_SAVEFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		d, _, err := v.oleDocDe(args)
+		if err != nil {
+			return advplrt.Nil, err
+		}
+		cam := d.salvoEm
+		if cam == "" {
+			cam = d.arquivo
+		}
+		if cam == "" {
+			return advplrt.Nil, l4Err("OLE_SaveFile: documento novo sem nome (use OLE_SaveAsFile)")
+		}
+		return advplrt.Nil, salvar(d, cam)
+	}
+	// OLE_Initialize(h): prepara o vínculo do ExecInClient no SmartClient;
+	// sem Word não há o que preparar.
+	n["OLE_INITIALIZE"] = func(args []advplrt.Value) (advplrt.Value, error) { return advplrt.Nil, nil }
 	// ponytail: sem impressora — grava o .docx (no spool) e devolve o caminho.
 	n["OLE_PRINTFILE"] = func(args []advplrt.Value) (advplrt.Value, error) {
 		d, _, err := v.oleDocDe(args)
@@ -333,6 +353,7 @@ func (v *VM) registerOLE(n map[string]nativeFn) {
 
 func (v *VM) registerLeva5Impr(n map[string]nativeFn) {
 	v.registerMSCB(n)
+	v.registerVarSetGet(n)
 	v.registerOLE(n)
 
 	// Impr(cTexto, cTipo): linha no relatório corrente. "C" (padrão) continua

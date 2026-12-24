@@ -227,6 +227,7 @@ type VM struct {
 	varSessionsMu         *sync.Mutex                   // proteção das operações sobre varSessions
 	qryPendente           *qryPendente                  // último TCGenQry no banco local, à espera do DbUseArea (qryarea_native.go)
 	qryTabelas            map[string]string             // alias -> tabela de trabalho XPQ_* aberta sobre query
+	varGanchos            map[string]*varGancho         // VarSetGet: memvar com bloco getter/setter
 	entryArgs             []advplrt.Value               // argumentos da função de entrada (`advplc run arq -- a b`), consumidos na 1ª chamada
 	entryIP               int                           // IP do CALL_FUNC da função de entrada no main
 }
@@ -1675,7 +1676,13 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.push(v.dynEnv[nomeMemvarDeMacro(v.pop())])
 			break
 		}
-		if val, ok := v.dynEnv[instr.Str]; ok {
+		if g := v.varGanchos[instr.Str]; g != nil && !g.soUpdate {
+			x, err := g.le(v)
+			if err != nil {
+				return err
+			}
+			v.push(x)
+		} else if val, ok := v.dynEnv[instr.Str]; ok {
 			v.push(val)
 		} else if v.dbEngine != nil && v.currentAlias != "" && v.dbEngine.FieldPos(instr.Str) > 0 {
 			// nome sem declaração e sem variável: campo da área corrente
@@ -1698,6 +1705,14 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.dynEnv[nome] = v.pop()
 			break
 		}
+		if g := v.varGanchos[instr.Str]; g != nil {
+			x, err := g.grava(v, v.pop())
+			if err != nil {
+				return err
+			}
+			v.dynEnv[instr.Str] = x
+			break
+		}
 		v.dynEnv[instr.Str] = v.pop()
 	case compiler.OP_DECL_DYN:
 		if instr.Arg == 1 { // Public: global, nasce .F., redeclarar mantém o valor
@@ -1711,6 +1726,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			v.current.dynRestore = append(v.current.dynRestore, dynBinding{name: instr.Str, had: had, prev: prev})
 		}
 		v.dynEnv[instr.Str] = advplrt.Nil
+		delete(v.varGanchos, instr.Str) // Private novo não herda o VarSetGet
 	case compiler.OP_MACRO:
 		if instr.Arg == 1 { // &cAlvo := valor
 			src := advplrt.ToString(v.pop())

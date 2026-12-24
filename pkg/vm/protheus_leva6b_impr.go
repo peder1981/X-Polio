@@ -206,7 +206,11 @@ func (v *VM) registerLeva6bImpr(n map[string]nativeFn) {
 		if _, _, err := v.oleDocDe(args); err != nil {
 			return advplrt.Nil, nil
 		}
-		return v.callNat("OLE_NEWFILE", getArg(args, 0), getArg(args, 1))
+		r, err := v.callNat("OLE_NEWFILE", getArg(args, 0), getArg(args, 1))
+		if d, _, e := v.oleDocDe(args); err == nil && e == nil {
+			d.arquivo = d.modelo
+		}
+		return r, err
 	}
 }
 
