@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
-## [Não lançado]
+## [6.7.0] — 2026-12-24
 
 Leva 13 de compatibilidade. Tudo medido no AppServer 20.3.2.14 (Docker P12).
 

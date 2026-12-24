@@ -229,6 +229,14 @@ Após cada release, auditar em `~/Projetos`:
   `GEBAN_PG_HOST/PORT/DB/USER/PASSWORD`). Código corrigido entra por PR nos
   dois repos e chega a `/opt/geban` por `git merge --ff-only`; reiniciar
   `geban`/`gebweb` depois.
+  Os emuladores do CT106 (`geban-emu-sefaz`/`-cielo`/`-banco`) são os da
+  demo (`/opt/geban`), não os do repositório: o da SEFAZ roda com
+  `SEFAZ_SEED_NOTAS=9` e guarda as notas em memória entre execuções. Com
+  ele, `T_GEBDFE*` falham por estado (em 2026-12-24 o `T_GEBDFE_DIST` viu
+  10 documentos em vez de 3): reinicie o serviço antes da suíte, e o
+  `T_GEBDFE_DIST` só passa com um emulador semeado com 2 notas. Sobra de
+  execução anterior também derruba teste (`public.geh` no `geban_test`
+  falha o `T_GEBSECLOGIN_CATALOG`).
 
 Gate final, rodando cada fonte no próprio diretório:
 
