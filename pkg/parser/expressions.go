@@ -2180,7 +2180,8 @@ func (p *Parser) parseDefine() (ast.Statement, error) {
 		case p.isWord(cur, "PROMPT"):
 			name = "PROMPT"
 		case p.isWord(cur, "BOLD"), p.isWord(cur, "ITALIC"), p.isWord(cur, "UNDERLINE"):
-			p.advance() // DEFINE FONT style flags, no value
+			// DEFINE FONT: sinalizadores sem valor; a VM recebe .T.
+			defCls = append(defCls, atClause{strings.ToUpper(p.advance().Value), nil})
 			continue
 		// `DEFINE CELL ... AUTO SIZE` — coluna de relatório com largura
 		// automática (TReport): par de flags sem valor, "SIZE" aqui não é
