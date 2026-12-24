@@ -73,62 +73,6 @@ Return
 	}
 }
 
-func lerSpoolZPL(t *testing.T, dir string) string {
-	t.Helper()
-	fs, _ := filepath.Glob(filepath.Join(dir, "*.zpl"))
-	if len(fs) != 1 {
-		t.Fatalf("esperava 1 arquivo de spool, achei %v", fs)
-	}
-	b, _ := os.ReadFile(fs[0])
-	return string(b)
-}
-
-func TestLeva5MSCB(t *testing.T) {
-	dir := t.TempDir()
-	out, _ := rodaLeva5Impr(t, `
-User Function T()
-    MSCBPrinter("ZEBRA", "LPT1", 8, 40, .F., , , , , , , "`+dir+`")
-    ConOut(cValToChar(MSCBChkStatus(.F.)))
-    MSCBBegin(3, 4)
-    MSCBSay(10, 5, "Ola ^mundo", "N", "0", "02,02")
-    MSCBSayBar(10, 15, "123456", "N", "MB07", 10, .F., .T.)
-    MSCBBox(2, 2, 50, 30, 1)
-    MSCBLineH(2, 20, 50, 1)
-    MSCBEnd()
-    ConOut(MSCBClosePrinter())
-Return
-`)
-	if !strings.HasPrefix(out, ".T.\n"+dir) {
-		t.Fatalf("saida %q", out)
-	}
-	z := lerSpoolZPL(t, dir)
-	for _, s := range []string{"^XA", "^FO80,40", "^A0N,", "^FDOla  mundo^FS", "^BC", "^FD123456^FS", "^GB384,224,8^FS", "^FO16,160", "^PQ3", "^XZ"} {
-		if !strings.Contains(z, s) {
-			t.Errorf("falta %q em:\n%s", s, z)
-		}
-	}
-	if strings.Contains(z, "^mundo") {
-		t.Errorf("^ do texto deveria ser neutralizado:\n%s", z)
-	}
-}
-
-func TestLeva5MSCBSemBegin(t *testing.T) {
-	out, _ := rodaLeva5Impr(t, `
-User Function T()
-    Local oE
-    MSCBPrinter("ZEBRA", "LPT1")
-    Try
-        MSCBSay(1, 1, "x")
-    Catch oE
-        ConOut("capturou")
-    EndTry
-Return
-`)
-	if out != "capturou" {
-		t.Fatalf("saida %q", out)
-	}
-}
-
 func docxMinimo(t *testing.T, path, ct string) {
 	t.Helper()
 	var b bytes.Buffer

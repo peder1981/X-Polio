@@ -3,7 +3,6 @@ package vm
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -25,28 +24,7 @@ func (v *VM) l6bDataBase() time.Time {
 	return time.Now()
 }
 
-// l6bMscb devolve o estado MSCB; sem MSCBPrinter o Protheus dá este erro.
-func (v *VM) l6bMscb() (*mscbEstado, error) {
-	m := v.imprEst().mscb
-	if m == nil {
-		return nil, advplrt.NewError("variable is not an object")
-	}
-	return m, nil
-}
-
-// l6bGravaMscb escreve o comando na etiqueta aberta; sem etiqueta aberta,
-// direto no spool.
-func (m *mscbEstado) l6bGrava(s string) {
-	if m.lbl != nil {
-		m.lbl.WriteString(s)
-		return
-	}
-	m.buf.WriteString(s)
-}
-
 func (v *VM) registerLeva6bImpr(n map[string]nativeFn) {
-	vazio := advplrt.NewString("")
-
 	// --- Crystal Reports (sem o Crystal) ---
 	// CRWNewFile/CRWNewFileE devolvem array vazio; CRWCloseFile devolve Nil
 	// (medido). CRWPreview depende do cliente: em job derruba a thread.
@@ -59,58 +37,6 @@ func (v *VM) registerLeva6bImpr(n map[string]nativeFn) {
 			return advplrt.Nil, nil // ponytail: sem Crystal Reports, nada a exibir
 		}
 		return advplrt.Nil, advplrt.NewError("Function GetClientDir() isn't available in JOB.")
-	}
-
-	// --- etiquetas ---
-	// MSCBInfoEti(cNome, cModelo): registra o modelo; devolve Nil.
-	n["MSCBINFOETI"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		if _, err := v.l6bMscb(); err != nil {
-			return advplrt.Nil, err
-		}
-		return advplrt.Nil, nil
-	}
-	// MSCBWrite(cComando): grava o comando cru na etiqueta; devolve "".
-	n["MSCBWRITE"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		m, err := v.l6bMscb()
-		if err != nil {
-			return advplrt.Nil, err
-		}
-		m.l6bGrava(getArgString(args, 0, "") + "\n")
-		return vazio, nil
-	}
-	// MSCBGrafic(nX, nY, cNome[, lReverso]): chama o gráfico gravado na
-	// impressora (ZPL ^XG); devolve "". ponytail: ^XG R:NOME.GRF assumido.
-	n["MSCBGRAFIC"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		m, err := v.l6bMscb()
-		if err != nil {
-			return advplrt.Nil, err
-		}
-		nome := strings.ToUpper(strings.TrimSpace(getArgString(args, 2, "")))
-		nome = strings.TrimSuffix(nome, filepath.Ext(nome))
-		rev := ""
-		if optBool(args, 3, false) {
-			rev = "^FR"
-		}
-		m.l6bGrava(fmt.Sprintf("^FO%d,%d%s^XGR:%s.GRF,1,1^FS\n", m.dots(advplrt.ToFloat(getArg(args, 0))),
-			m.dots(advplrt.ToFloat(getArg(args, 1))), rev, zplTexto(nome)))
-		return vazio, nil
-	}
-	// MSCBLoadGrf(cArquivo): carrega o gráfico na impressora; devolve "".
-	// ponytail: só .GRF (já é ~DG em texto) segue para a impressora; PCX/BMP
-	// não são convertidos. Arquivo inexistente: sem erro (medido).
-	n["MSCBLOADGRF"] = func(args []advplrt.Value) (advplrt.Value, error) {
-		m, err := v.l6bMscb()
-		if err != nil {
-			return advplrt.Nil, err
-		}
-		cam := normPath(strings.TrimSpace(getArgString(args, 0, "")))
-		if strings.EqualFold(filepath.Ext(cam), ".grf") {
-			if b, err := os.ReadFile(cam); err == nil {
-				m.buf.Write(b)
-				m.buf.WriteString("\n")
-			}
-		}
-		return vazio, nil
 	}
 
 	// --- portas: arquivo/dispositivo pelo caminho dado ---
