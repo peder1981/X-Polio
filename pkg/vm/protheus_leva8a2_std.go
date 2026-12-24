@@ -65,7 +65,7 @@ func (v *VM) registerLeva8a2Seek(n map[string]nativeFn) {
 		achou := advplrt.ToBool(r)
 		explicito := advplrt.ToBool(getArg(args, 1))
 		soft := explicito
-		if !soft && eofNoMiss {
+		if advplrt.IsNil(getArg(args, 1)) && eofNoMiss {
 			if s, e := v.l6stSet([]advplrt.Value{advplrt.NewNumber(9)}); e == nil {
 				soft = advplrt.ToBool(s)
 			}
@@ -107,6 +107,11 @@ func (v *VM) chaveBloco(uso string) (advplrt.Value, error) {
 		x.mu.Lock()
 		texto = x.chaveIdx[strings.ToUpper(v.currentAlias)]
 		x.mu.Unlock()
+	}
+	if texto == "" { // índice de FWTemporaryTable / IndRegua
+		if e, ok := v.dbEngine.(interface{ OrderKeyParts() []string }); ok {
+			texto = strings.Join(e.OrderKeyParts(), "+")
+		}
 	}
 	if texto == "" {
 		return nil, advplrt.NewError("DbSeek com " + uso + " exige índice com expressão de chave (INDEX ON / OrdCreate)")

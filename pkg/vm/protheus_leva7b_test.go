@@ -201,7 +201,8 @@ func TestLeva7DBStructTCStructViaDBAccess(t *testing.T) {
 		e := r.(*advplrt.ArrayValue).Elements
 		linhas = append(linhas, advplrt.ToString(e[0])+":"+advplrt.ToString(e[1])+":"+advplrt.ToString(e[2])+":"+advplrt.ToString(e[3]))
 	}
-	if want := "ZS_COD:C:6:0 ZS_VAL:N:12:2 ZS_DT:D:8:0 R_E_C_N_O_:N:10:0"; strings.Join(linhas, " ") != want {
+	// R_E_C_N_O_ fica fora do DbStruct de tabela (medido no Protheus)
+	if want := "ZS_COD:C:6:0 ZS_VAL:N:12:2 ZS_DT:D:8:0"; strings.Join(linhas, " ") != want {
 		t.Fatalf("DBSTRUCT = %q, quer %q", strings.Join(linhas, " "), want)
 	}
 	dbstate.mu.Lock()

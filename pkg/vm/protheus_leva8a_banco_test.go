@@ -218,7 +218,7 @@ User Function T()
     LOCATE REST FOR ZA_QTD > 1 WHILE ZA_COD < "D"
     ConOut(cValToChar(Found()) + ZZA->ZA_COD)
 Return
-`+l8aPrep, "2\n4\n2\n.T.B\n.T.C\n.F..T.\n.F..T.\n.T.C")
+`+l8aPrep, "2"+strings.Repeat(" ", 20)+"\n4\n2\n.T.B\n.T.C\n.F..T.\n.F..T.\n.T.C") // no EOF o campo vale brancos (medido); TEXT sem tamanho = 20
 }
 
 func TestLeva8aIndiceOrdemUseStore(t *testing.T) {

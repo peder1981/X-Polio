@@ -1495,7 +1495,9 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if v.dbEngine != nil {
 			var val advplrt.Value
 			if err := v.withArea(alias, func() (err error) {
-				val, err = v.dbEngine.FieldGet(field)
+				if val, err = v.dbEngine.FieldGet(field); err == nil {
+					val = v.brancoNoEof(field, val)
+				}
 				return err
 			}); err != nil {
 				return err
@@ -1681,6 +1683,7 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			if err != nil {
 				return err
 			}
+			val = v.brancoNoEof(instr.Str, val)
 			conv, err := v.tcField("", instr.Str, val)
 			if err != nil {
 				return advplrt.NewError(err.Error())

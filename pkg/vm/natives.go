@@ -1344,7 +1344,11 @@ func (v *VM) registerNatives() {
 			if name == "" {
 				return advplrt.Nil, nil
 			}
-			return v.dbEngine.FieldGet(name)
+			val, err := v.dbEngine.FieldGet(name)
+			if err != nil {
+				return val, err
+			}
+			return v.brancoNoEof(name, val), nil
 		},
 		"FIELDPUT": func(args []advplrt.Value) (advplrt.Value, error) {
 			name := v.campoPorPosicao(getArg(args, 0))
@@ -1359,8 +1363,12 @@ func (v *VM) registerNatives() {
 		},
 		"FIELDPOS": func(args []advplrt.Value) (advplrt.Value, error) {
 			if v.dbEngine != nil {
-				name := advplrt.ToString(getArg(args, 0))
-				return advplrt.NewNumber(float64(v.dbEngine.FieldPos(name))), nil
+				name := strings.ToUpper(strings.TrimSpace(advplrt.ToString(getArg(args, 0))))
+				for i, c := range v.camposVisiveis() {
+					if c == name {
+						return advplrt.NewNumber(float64(i + 1)), nil
+					}
+				}
 			}
 			return advplrt.NewNumber(0), nil
 		},

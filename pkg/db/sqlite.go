@@ -749,6 +749,10 @@ func (e *SQLiteEngine) SetOrderKey(ordem string, parts []string) {
 	e.areas.setKey(e.alias, ordem, parts)
 }
 
+// OrderKeyParts: partes da chave da ordem corrente registrada por
+// SetOrderKey (nil se a ordem é do SIX ou não tem chave conhecida).
+func (e *SQLiteEngine) OrderKeyParts() []string { return e.areas.customKey(e.alias) }
+
 // SetBOF marca BOF com o ponteiro no registro corrente (usado pelo filtro de
 // navegação da VM ao recuar além do primeiro registro visível).
 func (e *SQLiteEngine) SetBOF() {

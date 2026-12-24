@@ -201,11 +201,11 @@ func (p *Parser) parseComandoStd(tok lexer.Token) (ast.Statement, bool, error) {
 			case p.isWord(p.peek(), "LAST"):
 				last = true
 			default:
-				return p.chamada(loc, "SEEK_RECORD", chave, &ast.BoolLit{Loc: loc, Value: soft}, &ast.BoolLit{Loc: loc, Value: last}), true, nil
+				return p.chamada(loc, "SEEK_RECORD", chave, seekSoftArg(loc, soft), &ast.BoolLit{Loc: loc, Value: last}), true, nil
 			}
 			p.advance()
 		}
-		return p.chamada(loc, "SEEK_RECORD", chave, &ast.BoolLit{Loc: loc, Value: soft}, &ast.BoolLit{Loc: loc, Value: last}), true, nil
+		return p.chamada(loc, "SEEK_RECORD", chave, seekSoftArg(loc, soft), &ast.BoolLit{Loc: loc, Value: last}), true, nil
 
 	case p.isWord(tok, "FIND"):
 		// FIND <texto>: o texto vai como está, sem avaliar (um literal entre
@@ -644,4 +644,13 @@ func (p *Parser) parseSetRelation() (ast.Statement, error) {
 		aditivo = true
 	}
 	return p.chamada(loc, "SET_RELATION", &ast.BoolLit{Loc: loc, Value: aditivo}, &ast.ArrayLit{Loc: loc, Elements: itens}), nil
+}
+
+// seekSoftArg: SEEK ... SOFTSEEK passa .T.; sem a palavra passa Nil, para
+// valer o SET SOFTSEEK (um .F. explícito o anularia).
+func seekSoftArg(loc ast.Position, soft bool) ast.Expression {
+	if soft {
+		return &ast.BoolLit{Loc: loc, Value: true}
+	}
+	return &ast.NilLit{Loc: loc}
 }
