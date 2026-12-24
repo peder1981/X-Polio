@@ -1496,8 +1496,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		if v.dbEngine != nil {
 			var val advplrt.Value
 			if err := v.withArea(alias, func() (err error) {
-				if val, err = v.dbEngine.FieldGet(field); err == nil {
-					val = v.brancoNoEof(field, val)
+				if val, err = v.dbEngine.FieldGet(field); err == nil && advplrt.IsNil(val) {
+					if err = v.campoInvalido(alias, field); err == nil {
+						val = v.brancoNoEof(field, val)
+					}
 				}
 				return err
 			}); err != nil {
@@ -1526,7 +1528,12 @@ func (v *VM) execute(instr compiler.Instruction) error {
 		val := v.pop()
 		if v.dbEngine != nil {
 			// em outra área, a gravação fica no buffer daquela área até o MsUnlock
-			if err := v.withArea(alias, func() error { return v.dbEngine.FieldPut(field, val) }); err != nil {
+			if err := v.withArea(alias, func() error {
+				if err := v.campoInvalido(alias, field); err != nil {
+					return err
+				}
+				return v.dbEngine.FieldPut(field, val)
+			}); err != nil {
 				return err
 			}
 		}
@@ -1697,6 +1704,10 @@ func (v *VM) execute(instr compiler.Instruction) error {
 			}
 			v.push(conv)
 		} else {
+			// ponytail: no Protheus é "variable does not exist X" (GenCode 14,
+			// medido); aqui fica Nil porque traduções de comando do compilador
+			// (SET DEVICE TO SCREEN, VTSay ... WEB, colunas do MsGetDados)
+			// carregam nomes soltos — auditar cada uma antes de virar erro
 			v.push(advplrt.Nil)
 		}
 	case compiler.OP_STORE_DYN:

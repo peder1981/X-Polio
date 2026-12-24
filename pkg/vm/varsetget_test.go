@@ -52,3 +52,29 @@ Return
 		t.Fatalf("saída\n%s\nquero\n%s", out, want)
 	}
 }
+
+// Medido: oR, aND e nOt no início da instrução são variáveis (o Protheus
+// imprime "R 1253"); no X-Polio davam erro de parse.
+func TestOrAndNotComoVariavel(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local oR := JsonObject():New(), aND := {1}, nOt := 2
+    oR:FromJson('{"a":1}')
+    oR["b"] := 2
+    aND[1] := 5
+    nOt++
+    ConOut("R " + cValToChar(oR["a"]) + cValToChar(oR["b"]) + cValToChar(aND[1]) + cValToChar(nOt) + cValToChar(.T. OR .F.))
+Return
+`)
+	if out != "R 1253.T." {
+		t.Fatalf("saída %q", out)
+	}
+}
+
+// OR/AND por extenso continuam operadores depois de continuação de linha.
+func TestOrPorExtensoComContinuacao(t *testing.T) {
+	out := rodaComDlg(t, nil, "User Function T()\n    Local a := .F., b := .T.\n    If a ;\n       OR b\n        ConOut(\"ok\")\n    EndIf\n    If b ;\n       AND !a\n        ConOut(\"ok2\")\n    EndIf\nReturn\n")
+	if out != "ok\nok2" {
+		t.Fatalf("saída %q", out)
+	}
+}

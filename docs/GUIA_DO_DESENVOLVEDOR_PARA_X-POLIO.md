@@ -729,7 +729,7 @@ existindo para diálogos tradicionais).
 | `RESTINTER(savePath)` | string | Nil | REST inter (stub) |
 | `SAVEINTER(fileName)` | string | Nil | Save inter (stub) |
 | `PUTSX1HELP(field, help)` | 2 strings | — | SX1 help (stub) |
-| `OLE_CREATELINK(progId)` | string | object | OLE create (stub) |
+| `OLE_CREATELINK(progId)` | string | string | Abre um vínculo de documento (`.docx`/`.dotx`, sem Word); ver `OLE_*` na tabela de impressão |
 | `PROCESSA()` | — | Nil | Process A (stub) |
 | `MENUDEF()` | — | Nil | Menu def (stub) |
 | `I18N(key)` | string | string | i18n translation (stub) |
@@ -797,7 +797,7 @@ existindo para diálogos tradicionais).
 | `MAILSMTPON`/`MAILAUTH`/`MAILSEND`/`MAILGETERR`/`MAILSMTPOFF`, `TMAILMANAGER`, `FTPCONNECT` | — | — | SMTP real (TLS e STARTTLS) e FTP; os comandos `SEND MAIL` etc. passam a enviar de verdade (leva 6) |
 | `TWFPROCESS`/`TWFHTML`/`TNEWPROCESS`/`WFLOADFILE`/`WFSAVEFILE`/`WFNOTIFYADMIN`/`WFSENDMAIL`/`WFPREPENV`/`WFRETURN`/`WFMESSENGER`/`WFKILLPROCESS` | — | — | Workflow (leva 6 e 6b); `TWFPROCESS:START` devolve o ID de 20 posições |
 | `WSAUTOOPC`/`WSPROCH`/`WSQUERYADD`/`WSCTIMEOUT`/`WSCHANGEMODULE`/`WSCHGURL`/`USERFIELDS`/`PUTUSERFIELDS`/`EXECINPAGE`/`PWSHTMLALERT`/`HTMLDEFAULT`/`REDIRPAGE`/`HTMLPROCID` | — | — | Portal e páginas (leva 6b) |
-| `MSCBPRINTER`/`MSCBBEGIN`/`MSCBSAY`/`MSCBSAYBAR`/`MSCBBOX`/`MSCBEND`/`MSCBWRITE`/`MSCBGRAFIC`/`MSCBLOADGRF`/`MSCBINFOETI` | — | — | Etiquetas Zebra: gera ZPL em arquivo de spool (leva 5 e 6b) |
+| `MSCBPRINTER`/`MSCBBEGIN`/`MSCBSAY`/`MSCBSAYBAR`/`MSCBBOX`/`MSCBLINEH`/`MSCBLINEV`/`MSCBEND`/`MSCBWRITE`/`MSCBGRAFIC`/`MSCBLOADGRF`/`MSCBSAYMEMO`/`MSCBINFOETI`/`MSCBCLOSEPRINTER` | — | — | Etiquetas ZPL (Zebra), EPL (Eltron), PPLA (Argox) e IPL (Intermec), byte a byte com o Protheus; envia a `LPTn`/`COMn`, arquivo ou `host:porta` (leva 13) |
 | `CBOPENPORT`/`CBWRITEPORT`/`CBCLOSEPORT`/`MSOPENPORT`/`MSREAD`/`MSCLOSEPORT`/`FREADLN`/`IMPTERM`/`CRWNEWFILE`/`CRWPREVIEW`/`OLE_*` | — | — | Portas e impressão (leva 6b); `OLE_*` trabalha sobre modelos `.docx`/`.dotx`, sem Word |
 | `TRPOSITION`/`TREPINUSE`/`SETPGEJECT`/`PRINTOUT`/`ISPRINTER`/`FWPRINTERXLSX`/`IMPR`/`AVALIMP`/`READDRIVER` | — | — | Impressão e `TReport` (leva 5 e 6) |
 | `MESEXTENSO`/`EXTENSO`/`MODULO11`/`FIRSTDAY`/`LASTDATE`/`DAYSUM`/`MONTHSUM`/`YEARSUM`/`DATEDIFFDAY`/`DATEDIFFMONTH`/`DATEDIFFYEAR`/`STR2ARRAY`/`ARRAY2STR`/`FMTLIN`/`LAST_DAY`/`HRS2MIN`/`MIN2HRS`/`DIAEXTENSO`/`DATEWORKDAY`/`DATENOWORKDAY` | — | — | Texto e datas medidos no Protheus (leva 5 e 6b); `ARRAY2STR` usa o formato binário do Protheus |

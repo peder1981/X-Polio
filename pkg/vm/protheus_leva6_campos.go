@@ -48,3 +48,23 @@ func (v *VM) camposVisiveis() []string {
 		}
 	}
 }
+
+// campoInvalido: ALIAS->CAMPO de campo que a área não tem dá erro no
+// Protheus (medido, GenCode 14). Só acusa quando o motor conhece as colunas
+// da área (estrutura vazia = não sabe, não acusa).
+func (v *VM) campoInvalido(alias, campo string) error {
+	if v.dbEngine == nil || v.dbEngine.FieldPos(campo) > 0 {
+		return nil
+	}
+	e, ok := v.dbEngine.(interface{ FieldName(int) string })
+	if !ok || e.FieldName(1) == "" {
+		return nil
+	}
+	if alias == "" {
+		alias = v.currentAlias
+	}
+	if alias == "" {
+		return nil
+	}
+	return l10eErr("invalid field name in Alias "+strings.ToUpper(strings.TrimSpace(alias))+"->"+strings.ToUpper(strings.TrimSpace(campo)), 14)
+}

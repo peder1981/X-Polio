@@ -674,7 +674,15 @@ Medido no Protheus (build 7.00.210324P):
   direita: `2*3^2` = 36, `8/2^2` = 16, `2^3^2` = 64, `-2^2` = -4. Use
   parênteses para a ordem matemática (`8/(2^2)`). O `advplc check` avisa onde
   a falta deles muda o valor (desde a 6.6.1).
-- **`DbSeek`** sem achar a chave deixa a área em EOF.
+- **`DbSeek`** sem achar a chave deixa a área em EOF; com `.T.` ou `SET
+  SOFTSEEK ON` para no registro seguinte. Campo lido em EOF vale o branco do
+  tipo (espaços, `0`, data vazia, `.F.`).
+- **Campo inexistente** (`SA1->A1_XYZ`, na leitura ou na gravação) dá erro
+  `invalid field name in Alias SA1->A1_XYZ` (GenCode 14). `FCount`,
+  `FieldName`, `FieldPos` e `DbStruct` não enxergam `R_E_C_N_O_` nem
+  `D_E_L_E_T_` numa tabela (num alias de query, `R_E_C_N_O_` aparece).
+- **`oR`, `aND`, `nOt`** são nomes de variável comuns; `OR`/`AND` por extenso
+  só são operador na mesma linha (ou depois de `;`).
 - **`SubStr`** com início negativo conta do fim; **`Val`** entende `1e3` e
   `0x10`.
 

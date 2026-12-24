@@ -62,3 +62,64 @@ Return
 		t.Fatalf("saída\n%s\nquero\n%s", out, want)
 	}
 }
+
+// Medido: campo inexistente na leitura, na escrita e no EOF dá "invalid
+// field name in Alias A->C" e nome solto sem variável nem campo dá
+// "variable does not exist X", os dois com GenCode 14; Type("A->C") enxerga
+// o campo; FieldGet fora da faixa é Nil. Desvio conhecido: nome solto
+// inexistente segue Nil no X-Polio (ver ponytail no OP_LOAD_DYN).
+func TestCampoEVariavelInexistentes(t *testing.T) {
+	out := rodaComDlg(t, nil, `
+User Function T()
+    Local oT := FWTemporaryTable():New("XPI"), cA, oE, x, bE := ErrorBlock({|e| Break(e)})
+    oT:SetFields({{"COD", "C", 3, 0}})
+    oT:Create()
+    cA := oT:GetAlias()
+    RecLock(cA, .T.)
+    (cA)->COD := "100"
+    (cA)->(MsUnlock())
+    Begin Sequence
+        x := XPI->NAOEXISTE
+        ConOut("L1 " + ValType(x))
+    Recover Using oE
+        ConOut("L1E [" + oE:Description + "] gen=" + cValToChar(oE:GenCode))
+    End Sequence
+    Begin Sequence
+        RecLock(cA, .F.)
+        XPI->NAOEXISTE := "x"
+        (cA)->(MsUnlock())
+        ConOut("W1 ok")
+    Recover Using oE
+        ConOut("W1E [" + oE:Description + "] gen=" + cValToChar(oE:GenCode))
+    End Sequence
+    Begin Sequence
+        x := (cA)->(FieldGet(9))
+        ConOut("G1 " + ValType(x))
+    Recover Using oE
+        ConOut("G1E [" + oE:Description + "]")
+    End Sequence
+    Begin Sequence
+        DbSelectArea(cA)
+        x := NAOEXISTE2
+        ConOut("B1 " + ValType(x))
+    Recover Using oE
+        ConOut("B1E [" + oE:Description + "] gen=" + cValToChar(oE:GenCode))
+    End Sequence
+    ConOut("P1 " + cValToChar((cA)->(FieldPos("NAOEXISTE"))) + " type=" + Type("XPI->NAOEXISTE") + " type2=" + Type("XPI->COD"))
+    (cA)->(DbSkip())
+    Begin Sequence
+        x := XPI->NAOEXISTE
+        ConOut("L2 eof " + ValType(x))
+    Recover Using oE
+        ConOut("L2E [" + oE:Description + "] gen=" + cValToChar(oE:GenCode))
+    End Sequence
+    ErrorBlock(bE)
+    oT:Delete()
+Return
+`)
+	want := "L1E [invalid field name in Alias XPI->NAOEXISTE] gen=14\nW1E [invalid field name in Alias XPI->NAOEXISTE] gen=14\nG1 U\n" +
+		"B1 U\nP1 0 type=U type2=C\nL2E [invalid field name in Alias XPI->NAOEXISTE] gen=14"
+	if out != want {
+		t.Fatalf("saída\n%s\nquero\n%s", out, want)
+	}
+}

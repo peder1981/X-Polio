@@ -22,6 +22,8 @@ fontes, mas não foi conferido no Protheus.
 | `#include` de header ausente (fora dos padrões TOTVS/Harbour embutidos) | aviso no `check`; o resto do fonte segue | erro `C2090 File not found` | — (o X-Polio não tem o pacote de includes do ambiente) |
 | `x :=` com o valor só na linha de baixo, sem `;` | aceito, com aviso no `check` | erro `C2003 Syntax Error` | — |
 | `TimeGlbValue` de global existente | 0 | número negativo cujo significado não foi medido | — |
+| Nome solto sem variável nem campo (`x := NAOEXISTE`) | `Nil` | erro `variable does not exist NAOEXISTE` (GenCode 14) | — (traduções de comando do compilador ainda carregam nomes soltos) |
+| `DbSeek(x,, .T.)` (lLast) | posiciona no último registro da chave | erro `DBSeek - <lLast> Parameter not supported` | — |
 | Nome de `.aph` com `.` ou espaço | trocado por `_` (`H_PG_Y`) | mantido (`H_PG.Y`) | — |
 | `.aph` com fim de linha só LF | saída correta | perde o último caractere de cada linha | — |
 | `PlayWave` | erro capturável | derruba a thread (FATAL) | — |
@@ -32,8 +34,7 @@ fontes, mas não foi conferido no Protheus.
 ## 2. Não implementado
 
 - **Funções** (1 uso cada no corpus): `PConvSoma1` (fórmula para 3+
-  caracteres não decifrada), `VarRef` e `VarSetGet` (exigem gancho de
-  variável na VM), `MPDMNU2XNU` (menus `MPMENU_*` não modelados),
+  caracteres não decifrada), `MPDMNU2XNU` (menus `MPMENU_*` não modelados),
   `IPCStart` (semântica não descoberta), `PackRepository` (compacta o RPO,
   que o X-Polio não tem). Regras de módulo do ERP (566 nomes: `MATA*`,
   `FINA*`, `MaFis*`, `GetUserFor`, `WriteNewProf`, `SomaInc`...) não são
@@ -48,8 +49,9 @@ fontes, mas não foi conferido no Protheus.
   (erro explícito); `::&(cProp)` e `obj:&(cProp)` (erro do parser).
 - **`INDEX ON ... UNIQUE/DESCENDING`**: erro explícito (índice temporário não
   suporta). `REINDEX` não faz nada (índices são recalculados a cada leitura).
-- **`SEEK ... LAST` / `SOFTSEEK`**: precisam da expressão de chave, que hoje
-  só o `INDEX ON` fornece; sem ela, erro.
+- **`SEEK ... LAST` / `SOFTSEEK`**: precisam da expressão de chave, que vem
+  do `INDEX ON`, do `IndRegua` ou do índice da `FWTemporaryTable`; sem
+  nenhuma delas, erro.
 - **RPC com AppServer Protheus**: `RpcConnect` devolve `Nil` (conexão
   recusada); o protocolo binário do AppServer não é falado — um Protheus só
   é alcançado pela ponte. `CreateRPCConn` e `CREATE RPCCONN` não existem no
@@ -57,14 +59,14 @@ fontes, mas não foi conferido no Protheus.
 - **Convivência pelo DBAccess** (`LEGACYLOCKBYNAME=0`, `LEGACYAUTONUM=0`): o
   bridge tem os comandos, mas neste build o `RpcSetEnv` em job falha nesse
   modo.
-- **Tela**: timers não disparam; `DEFINE FONT/BRUSH/PEN/MENU/TOOLBAR/COLUMN/
-  QUERY` e `REDEFINE` (exceto `LISTBOX`/`PAGES`) não implementados; no modo
+- **Tela**: `TTimer` só dispara no `MSDIALOG` do `advplc serve` (não no
+  `--webapp-so`); `DEFINE BRUSH/PEN/MENU/TOOLBAR/COLUMN/QUERY` e `REDEFINE` (exceto `LISTBOX`/`PAGES`) não implementados; no modo
   web só botões e `LISTBOX FIELDS` aparecem, os demais controles guardam
   estado. A grade carrega até 5000 linhas; edição na célula
   (`FWBrwColumn:SetEdit`) é ignorada. `@ SAY` com `SET DEVICE TO PRINTER`
   fora de diálogo não vai ao arquivo de impressão.
-- **Impressão**: `MSCB*` grava ZPL em arquivo (sem envio à porta/rede);
-  `OLE_*` não aceita `.dot` binário nem macros; `DataMatrix`, `EAN13` e
+- **Impressão**: `MSCB*` gera ZPL, EPL, PPLA e IPL e envia à porta
+  (`LPTn`/`COMn`, arquivo ou `host:porta`). `OLE_*` não aceita `.dot` binário nem macros; `DataMatrix`, `EAN13` e
   `FWMsBar` da impressora são aceitos sem desenhar (sem codificador).
 - **Classes de framework sem uso nos corpora**: `FWDynDialog`, `FWPanel`,
   `FWGroupBox`, `FWTabs`, `FWSplitter`, `FWTreeView` e `FWListView` não são
