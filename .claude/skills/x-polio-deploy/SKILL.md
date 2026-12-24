@@ -229,14 +229,20 @@ Após cada release, auditar em `~/Projetos`:
   `GEBAN_PG_HOST/PORT/DB/USER/PASSWORD`). Código corrigido entra por PR nos
   dois repos e chega a `/opt/geban` por `git merge --ff-only`; reiniciar
   `geban`/`gebweb` depois.
+  Do laptop, `bash tests/run-all.sh [T_NOME ...]` no checkout do GEBAN já
+  envia o código ao CT106, roda contra o `geban_test` e confere que a
+  produção ficou intacta: rodar a suíte inteira **sempre que possível**
+  (release, deploy, mudança em teste), e duas vezes seguidas quando a
+  mudança mexe em estado, para pegar dependência da execução anterior.
   Os emuladores do CT106 (`geban-emu-sefaz`/`-cielo`/`-banco`) são os da
-  demo (`/opt/geban`), não os do repositório: o da SEFAZ roda com
-  `SEFAZ_SEED_NOTAS=9` e guarda as notas em memória entre execuções. Com
-  ele, `T_GEBDFE*` falham por estado (em 2026-12-24 o `T_GEBDFE_DIST` viu
-  10 documentos em vez de 3): reinicie o serviço antes da suíte, e o
-  `T_GEBDFE_DIST` só passa com um emulador semeado com 2 notas. Sobra de
-  execução anterior também derruba teste (`public.geh` no `geban_test`
-  falha o `T_GEBSECLOGIN_CATALOG`).
+  demo (`/opt/geban`), não os do repositório; o da SEFAZ ocupa a 18766,
+  com `SEFAZ_SEED_NOTAS=9` e estado em memória. Desde peder1981/geban#8 os
+  testes fiscais (`T_GEBDFE`, `_DIST`, `_NFE`, `_NFSE`) sobem cada um o
+  próprio emulador numa porta exclusiva (18776–18779, `tests/EMUSEFAZ.prw`)
+  e não dependem mais do da demo: não é preciso reiniciá-lo. Antes desse
+  PR, o `T_GEBDFE_DIST` falhava sempre e os outros três falhavam na segunda
+  execução seguida. Sobra de execução anterior no banco também derruba
+  teste (`public.geh` no `geban_test` falha o `T_GEBSECLOGIN_CATALOG`).
 
 Gate final, rodando cada fonte no próprio diretório:
 
