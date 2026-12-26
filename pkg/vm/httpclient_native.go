@@ -21,8 +21,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
+	"syscall"
 	"time"
 
 	advplrt "github.com/advpl/compiler/pkg/runtime"
@@ -90,6 +93,26 @@ func (v *VM) registerHttpNatives(natives map[string]func(args []advplrt.Value) (
 		return advplrt.Nil, nil
 	}
 
+	// FWHTTPLIMITS([nRedirects], [nMaxBytes], [lOnlyPublic]) -> Nil
+	// Limites para falar com endereço não confiável, valem para as requisições seguintes desta VM:
+	// redirecionamentos seguidos (padrão 5; 0 devolve o próprio 3xx), bytes de resposta (padrão 0, sem
+	// teto; acima dele a requisição falha) e, com .T., só conecta a IP público, conferido depois do DNS.
+	// Sem argumentos, volta ao padrão.
+	natives["FWHTTPLIMITS"] = func(args []advplrt.Value) (advplrt.Value, error) {
+		lim := httpLimits{redirects: 5}
+		if len(args) > 0 && args[0] != advplrt.Nil {
+			lim.redirects = max(0, int(advplrt.ToFloat(args[0])))
+		}
+		if len(args) > 1 && args[1] != advplrt.Nil {
+			lim.maxBytes = max(0, int64(advplrt.ToFloat(args[1])))
+		}
+		if len(args) > 2 {
+			lim.onlyPublic = advplrt.ToBool(args[2])
+		}
+		v.httpLimits = &lim
+		return advplrt.Nil, nil
+	}
+
 	// FWHTTPHEADER(cName, cValue) -> Nil
 	// Sets a custom header applied to every subsequent FWHTTPGET/POST/PUT/PATCH/DELETE
 	// call (e.g. Authorization), until FWHTTPCLEARHEADERS() is called.
@@ -112,11 +135,51 @@ func (v *VM) registerHttpNatives(natives map[string]func(args []advplrt.Value) (
 	}
 }
 
+type httpLimits struct {
+	redirects  int
+	maxBytes   int64
+	onlyPublic bool
+}
+
+// Faixas que não são da internet pública e que IsPrivate/IsGlobalUnicast deixam passar.
+var httpNaoPublicas = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("64:ff9b::/96"), // NAT64: leva a um IPv4 qualquer
+	netip.MustParsePrefix("2002::/16"),    // 6to4: idem
+}
+
+func httpIPPublico(a netip.Addr) bool {
+	a = a.Unmap()
+	if !a.IsGlobalUnicast() || a.IsPrivate() {
+		return false
+	}
+	for _, p := range httpNaoPublicas {
+		if p.Contains(a) {
+			return false
+		}
+	}
+	return true
+}
+
+// Roda com o IP já resolvido, a cada conexão: nome que resolve para rede interna e redirecionamento
+// para ela são barrados no mesmo lugar.
+func httpSoPublico(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil || !httpIPPublico(ap.Addr()) {
+		return fmt.Errorf("endereço não público recusado: %s", address)
+	}
+	return nil
+}
+
 // fwHTTPRequest performs an HTTPS request with secure configuration.
 // Security features:
 //   - TLS 1.2+ minimum version enforced
 //   - Certificate verification enabled (OWASP A07:2021 compliant, CWE-295 fixed)
-//   - Maximum 5 redirects (prevents open redirect and SSRF attacks)
+//   - Maximum 5 redirects by default; FWHTTPLIMITS restricts redirects, size and destination
 //   - 30-second request timeout (DoS prevention)
 //   - Optional PKCS12 client certificate support for mTLS
 func (v *VM) fwHTTPRequest(method string, args []advplrt.Value) (advplrt.Value, error) {
@@ -183,15 +246,30 @@ func (v *VM) fwHTTPRequest(method string, args []advplrt.Value) (advplrt.Value, 
 		timeoutSec = 30
 	}
 
+	lim := httpLimits{redirects: 5}
+	if v.httpLimits != nil {
+		lim = *v.httpLimits
+	}
+	dialer := &net.Dialer{Timeout: 30 * time.Second}
+	if lim.onlyPublic {
+		dialer.Control = httpSoPublico
+	}
+
 	client := &http.Client{
 		Timeout: time.Duration(timeoutSec) * time.Second,
 		Transport: &http.Transport{
 			TLSClientConfig: tlsConfig,
+			DialContext:     dialer.DialContext,
+			// O transporte é por requisição: com keep-alive, cada uma deixava uma conexão aberta para sempre.
+			DisableKeepAlives: true,
 		},
 		// Limit redirects to prevent redirect loops and SSRF attacks
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return fmt.Errorf("too many redirects (max 5)")
+			if lim.redirects == 0 {
+				return http.ErrUseLastResponse
+			}
+			if len(via) >= lim.redirects {
+				return fmt.Errorf("too many redirects (max %d)", lim.redirects)
 			}
 			return nil
 		},
@@ -225,9 +303,17 @@ func (v *VM) fwHTTPRequest(method string, args []advplrt.Value) (advplrt.Value, 
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	reader := io.Reader(resp.Body)
+	if lim.maxBytes > 0 {
+		reader = io.LimitReader(resp.Body, lim.maxBytes+1)
+	}
+	respBody, err := io.ReadAll(reader)
 	if err != nil {
 		v.httpLastError = fmt.Sprintf("Failed to read response: %v", err)
+		return advplrt.NewNumber(0), nil
+	}
+	if lim.maxBytes > 0 && int64(len(respBody)) > lim.maxBytes {
+		v.httpLastError = fmt.Sprintf("resposta maior que %d bytes", lim.maxBytes)
 		return advplrt.NewNumber(0), nil
 	}
 

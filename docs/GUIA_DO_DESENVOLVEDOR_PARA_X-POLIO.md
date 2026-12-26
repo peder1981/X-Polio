@@ -689,6 +689,7 @@ existindo para diálogos tradicionais).
 | `FWHTTPSTATUS()` | — | number | Status HTTP da última requisição |
 | `FWHTTPERROR()` | — | string | Mensagem de erro da última requisição (se houver) |
 | `FWHTTPTIMEOUT(nSeconds)` | number | Nil | Define o timeout (segundos) aplicado a toda requisição `FWHTTPGET/POST/PUT/PATCH/DELETE` seguinte, até ser trocado de novo. `nSeconds <= 0` restaura o default de 30s |
+| `FWHTTPLIMITS([nRedirects], [nMaxBytes], [lOnlyPublic])` | number, number, bool | Nil | Limites das requisições seguintes: redirecionamentos seguidos (padrão 5; 0 devolve o 3xx), teto de bytes da resposta (padrão sem teto; acima dele, status 0 e `FWHTTPERROR`) e, com `.T.`, só IP público, conferido depois do DNS. Sem argumentos, volta ao padrão |
 | `FWHTTPHEADER(cName, cValue)` | string, string | Nil | Registra um header customizado (ex.: `Authorization: Bearer ...`) aplicado a toda requisição seguinte, até `FWHTTPCLEARHEADERS()` |
 | `FWHTTPCLEARHEADERS()` | — | Nil | Remove todos os headers customizados definidos via `FWHTTPHEADER` |
 | `FWLOADSM0()` | — | bool | .T. stub |

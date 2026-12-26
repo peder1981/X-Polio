@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.8.0] — 2026-12-26
+
+### Novidades
+- **`FWHTTPLIMITS([nRedirects], [nMaxBytes], [lOnlyPublic])`**: limites para as
+  requisições `FWHTTP*` seguintes, para falar com endereço não confiável.
+  `nRedirects` 0 não segue redirecionamento e devolve o próprio 3xx;
+  `nMaxBytes` recusa resposta maior que o teto sem lê-la inteira; com
+  `lOnlyPublic` `.T.` só conecta a IP público, conferido depois do DNS e em
+  cada redirecionamento (rede interna, loopback, link-local, CGNAT e
+  equivalentes em IPv6 são recusados). Sem argumentos, volta ao padrão (5
+  redirecionamentos, sem teto, qualquer destino).
+
+### Correções
+- **`FWHTTP*`**: cada requisição deixava uma conexão aberta com o servidor
+  até ele fechá-la. A conexão agora é encerrada ao fim da requisição.
+
 ## [6.7.0] — 2026-12-24
 
 Leva 13 de compatibilidade. Tudo medido no AppServer 20.3.2.14 (Docker P12).
