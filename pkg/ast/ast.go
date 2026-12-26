@@ -648,13 +648,13 @@ func (m *MacroExp) expressionNode() {}
 
 // DefaultExpr represents a core AdvPP type.
 type DefaultExpr struct {
-	Loc   Position
-	Name  string
-	Value Expression
+	Loc    Position
+	Target Expression
+	Value  Expression
 }
 
 func (d *DefaultExpr) Pos() Position   { return d.Loc }
-func (d *DefaultExpr) String() string  { return fmt.Sprintf("Default %s", d.Name) }
+func (d *DefaultExpr) String() string  { return fmt.Sprintf("Default %s", d.Target) }
 func (d *DefaultExpr) expressionNode() {}
 
 // NamedParam represents a core AdvPP type.

@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes no projeto X-Polio.
 
+## [6.8.1] — 2026-12-26
+
+### Correções
+- **`Default x := v` sobrescrevia o argumento informado.** Agora só grava, e só
+  avalia `v`, quando `x` é `Nil`, como no Protheus (medido no AppServer com
+  parâmetro, `Local` e `Private`; `0`, `""` e `.F.` são valores informados).
+  Todas as versões anteriores tinham o defeito: uma função com
+  `Default nQtd := 1` recebia sempre 1. **Fonte que contava com isso muda de
+  resultado.**
+- **`Default` em `::Prop`, `oObj:Prop`, `aArr[i]`, `Private` e `alias->campo`**
+  era aceito e ignorado. Agora vale como nas variáveis locais.
+
 ## [6.8.0] — 2026-12-26
 
 ### Novidades

@@ -106,9 +106,7 @@ User Function Soma()
 
 User Function SomaArgs()
 	Local o := C():new()
-	// Default é atribuição incondicional nesta semântica (fixture
-	// docase_default_test.prw: Local nVal := 0; Default nVal := 42
-	// resulta 42) — args explícitos são sobrescritos, m(1,2) dá 30.
+	// Argumento informado fica: Default só vale para Nil.
 	Return o:m(1, 2)
 `
 	bc := compProjStat(t, src)
@@ -124,7 +122,7 @@ User Function SomaArgs()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := ret2.String(); got != "30" {
-		t.Fatalf("semântica Default incondicional: esperava 30, obtive %s", got)
+	if got := ret2.String(); got != "3" {
+		t.Fatalf("Default sobrescreveu argumento informado: esperava 3, obtive %s", got)
 	}
 }

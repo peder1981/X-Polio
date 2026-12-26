@@ -1571,75 +1571,12 @@ func (p *Parser) parseDefault() (ast.Statement, error) {
 	return &ast.DefaultGroup{Loc: p.posFromToken(tok), Defaults: defaults}, nil
 }
 
+// parseOneDefault lê `<alvo> := <valor>`. O alvo é qualquer lado esquerdo de
+// atribuição (variável, ::Prop, oObj:Prop, aArr[i], alias->campo).
 func (p *Parser) parseOneDefault(tok lexer.Token) (*ast.DefaultExpr, error) {
-	// `Default ::PageLen := 0` — target can be a self property, not just a
-	// plain local/private var. Recorded with the "::" prefix so it never
-	// collides with (and silently no-ops against, same as any other
-	// unresolvable name) a real local of the bare property name.
-	name := ""
-	if p.peek().Type == lexer.TOKEN_DOUBLECOLON {
-		p.advance()
-		propTok, err := p.expectName()
-		if err != nil {
-			return nil, err
-		}
-		name = "::" + propTok.Value
-	} else if p.isWord(p.peek(), "SELF") && p.peekAt(1).Type == lexer.TOKEN_COLON {
-		// `Default Self:Prop := 0` — same self-property target as `::Prop`,
-		// spelled out explicitly instead of the `::` shorthand.
-		p.advance() // Self
-		p.advance() // :
-		propTok, err := p.expectName()
-		if err != nil {
-			return nil, err
-		}
-		name = "::" + propTok.Value
-	} else {
-		// expectName (IDENT ou KEYWORD): em AdvPL `.prw` nomes de variável
-		// podem colidir com palavras-chave TLPP — `Default json := ...`
-		// aparece no corpus 12.1.2510 (`Local json as OBJECT`).
-		nameTok, err := p.expectName()
-		if err != nil {
-			return nil, err
-		}
-		name = nameTok.Value
-	}
-	// Sufixos do alvo, em qualquer combinação e ordem — `HttpGet->Page`
-	// (alias->campo do DSL web), `oWS:Page` (propriedade), `aArr[1]` /
-	// `oObj["key"]` (elemento) e `::Itens[nY]:Quant` (cadeia). Não há slot
-	// local endereçável para esses alvos: o nome sintetizado nunca resolve
-	// como local simples (computa e descarta, como os demais alvos não
-	// endereçáveis), só evita travar o parser.
-	for {
-		switch p.peek().Type {
-		case lexer.TOKEN_ARROW:
-			p.advance()
-			fieldTok, err := p.expectName()
-			if err != nil {
-				return nil, err
-			}
-			name = name + "->" + fieldTok.Value
-			continue
-		case lexer.TOKEN_COLON:
-			p.advance()
-			propTok, err := p.expectName()
-			if err != nil {
-				return nil, err
-			}
-			name = name + ":" + propTok.Value
-			continue
-		case lexer.TOKEN_LBRACKET:
-			p.advance()
-			if _, err := p.parseOr(); err != nil {
-				return nil, err
-			}
-			if _, err := p.expect(lexer.TOKEN_RBRACKET); err != nil {
-				return nil, err
-			}
-			name = name + "[]"
-			continue
-		}
-		break
+	target, err := p.parseOr()
+	if err != nil {
+		return nil, err
 	}
 	if p.peek().Type == lexer.TOKEN_ASSIGN {
 		p.advance()
@@ -1648,7 +1585,7 @@ func (p *Parser) parseOneDefault(tok lexer.Token) (*ast.DefaultExpr, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ast.DefaultExpr{Loc: p.posFromToken(tok), Name: name, Value: val}, nil
+	return &ast.DefaultExpr{Loc: p.posFromToken(tok), Target: target, Value: val}, nil
 }
 
 // parseAddWidget handles the FDA/mobile `ADD FOLDER/COLUMN` DSL:

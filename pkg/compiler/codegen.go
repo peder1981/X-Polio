@@ -955,8 +955,8 @@ func (c *Compiler) compileStatement(stmt ast.Statement) error {
 		// x++, x--) é descartado. Sem este POP cada iteração de laço vazava
 		// um valor na pilha da VM até estourar MaxStackSize, e o programa
 		// entrava em loop infinito silencioso.
-		// DefaultExpr é exceção: ele já consome o próprio valor (STORE_LOCAL
-		// ou POP interno) e não deixa nada na pilha — um POP aqui comeria
+		// DefaultExpr é exceção: ele já consome o próprio valor (o
+		// store do alvo) e não deixa nada na pilha — um POP aqui comeria
 		// um slot do frame chamador.
 		if _, isDefault := s.Expr.(*ast.DefaultExpr); !isDefault {
 			c.emit(OP_POP, 0, 0, "", s.Loc.Line)
@@ -1684,19 +1684,21 @@ func (c *Compiler) compileExpr(expr ast.Expression) error {
 		}
 		c.emit(OP_MACRO, 0, 0, "", e.Loc.Line)
 	case *ast.DefaultExpr:
+		// Só atribui (e só avalia o valor) se o alvo for Nil, como no
+		// Protheus: medido no AppServer com parâmetro, Local e Private.
+		// É statement: deixa a pilha neutra.
+		line := e.Loc.Line
+		if err := c.compileExpr(&ast.BinaryOp{Loc: e.Loc, Op: "==", Left: e.Target, Right: &ast.NilLit{Loc: e.Loc}}); err != nil {
+			return err
+		}
+		pula := c.emitJump(OP_JUMP_IF_FALSE, line)
 		if err := c.compileExpr(e.Value); err != nil {
 			return err
 		}
-		if idx, ok := c.resolveLocal(e.Name); ok {
-			c.emit(OP_STORE_LOCAL, idx, 0, e.Name, e.Loc.Line)
-		} else {
-			// Alvo não-local (::Prop, aArr[i], oObj:k, alias->campo): o
-			// DefaultExpr é statement — deve deixar a pilha neutra. Sem
-			// este POP o valor vazava para o POP do ExprStmt, que comia um
-			// slot do frame chamador (bug que corrompia pilha em métodos
-			// com `Default param := v`).
-			c.emit(OP_POP, 0, 0, "", e.Loc.Line)
+		if err := c.compileStoreTarget(e.Target, line); err != nil {
+			return err
 		}
+		c.patchJump(pula, len(c.bc.Code))
 	case *ast.JsonLit:
 		for _, pair := range e.Pairs {
 			c.emit(OP_STRING, c.addStringConst(pair.Key), 0, "", pair.Loc.Line)
