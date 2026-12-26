@@ -28,7 +28,7 @@ User Function Main()
     EndCase
 
     // Default com atribuição continua sendo statement Default
-    Local nVal := 0
+    Local nVal := Nil
     Default nVal := 42
     ConOut("DEFAULT_STMT=" + AllTrim(Str(nVal)))
 Return
