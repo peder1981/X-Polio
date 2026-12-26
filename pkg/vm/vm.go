@@ -182,6 +182,7 @@ type VM struct {
 	httpLastStatus        int               // último status HTTP (FWHttpStatus)
 	httpLastError         string            // último erro HTTP (FWHttpError)
 	httpTimeoutSec        int               // timeout em segundos p/ próxima requisição HTTP (FWHTTPTIMEOUT), 0 = default (30s)
+	httpLimits            *httpLimits       // FWHTTPLIMITS; nil = padrão
 	httpHeaders           map[string]string // headers custom aplicados às próximas requisições HTTP (FWHTTPHEADER), até FWHTTPCLEARHEADERS
 	legacyHTTPStatus      int               // último status HTTP da família HTTP*/HTTPS* (HTTPGetStatus)
 	legacyHTTPHeader      string            // último header de resposta da família HTTP*/HTTPS* (cHeaderGet/cHeaderRet)

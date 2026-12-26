@@ -587,7 +587,7 @@ A IDE gráfica fornece:
 
 ## Cliente HTTP Nativo (FWHttp*)
 
-O X-Polio fornece 8 funções nativas para requisições HTTP com suporte a certificados
+O X-Polio fornece funções nativas para requisições HTTP com suporte a certificados
 digitais PKCS#12 (.pfx/.p12). Útil para integração com REST APIs que exigem
 autenticação TLS mútua (ex.: Emissor Nacional NFS-e, bancos, SEFAZ).
 
@@ -601,6 +601,7 @@ autenticação TLS mútua (ex.: Emissor Nacional NFS-e, bancos, SEFAZ).
 | `FWHttpBody()` | Corpo da última resposta |
 | `FWHttpStatus()` | Código HTTP da última resposta |
 | `FWHttpError()` | Mensagem de erro da última requisição |
+| `FWHttpLimits(nRedir, nMaxBytes, lSoPublico)` | Limites para endereço não confiável: redirecionamentos, tamanho da resposta e só IP público |
 
 Timeout de 30s por requisição. TLS com verificação de certificado habilitada.
 Teste de integração: `cmd/advplc/http_native_test.go` (validado com requisições HTTP reais).
